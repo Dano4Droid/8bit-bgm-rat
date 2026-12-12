@@ -5,16 +5,33 @@
 - Repo: `C:\development\github\games\8bit-bgm-rat`.
 - Git: initial commit adds `.scratch/8bit-bgm-rat/spec.md` and this handoff to `origin/main`; `AGENTS.md` and `docs/` stay untracked.
 - No `Cargo.toml` or `src/`; implementation has **not** started.
-- The design is a single document: `.scratch/8bit-bgm-rat/spec.md` (`ready-for-agent`, 632 lines, 94 stories). It folds the approved plan (`8BIT_BGM_RAT_PLAN.md`) and the earlier shell-piano-strip spec; both are deleted.
+- The design is a single document: `.scratch/8bit-bgm-rat/spec.md` (`ready-for-agent`, 668 lines, 94 stories). It folds the approved plan (`8BIT_BGM_RAT_PLAN.md`) and the earlier shell-piano-strip spec; both are deleted.
 - Three parity audits (generator, tracker, spec consistency) ran against the spec on 2026-12-10; every high- and medium-severity finding was applied: drum/rhythm data contract, defaults conversion, bass/validation algorithms, tracker editing contract, tick-token slicing model, and the consistency fixes.
 - A source-parity gap review (2026-12-10, against `8bit-bgm-generator` and `pyxel-tracker`) applied its findings to the spec: compiled tick units (`speed / step_den` ticks), fixed 16-step row list with paste overflow, tracker transport slot anchor and `start_tick` seek, tone editor default tone and name editing, dialog keys, status-line messages, strip preview cut, compiler `shorten`, RNG draw site, 16-semitone chord window, sub quarter-note gate, one-bar generation details, a Rebuild accompaniment action, bass/drum `name`, chord-mask/base and repeat validation, and labelled undo/Beat divergences.
 - A gap review (2026-12-11, against both references) applied 16 findings to the spec — 0 P0, 3 P1, 13 P2 — covering the `first_in_chord` leap restriction, range-mode `Backspace`, repeat-span drums, generated-row timing, forward `repeat` rejection, `check_melody` sub tones, sub re-roll on rebuild, overlay preset selection, the 17-cell rhythm, instrument-sweep range, integer BPM, inherited-field edit baselines, wave `Backspace`, tone-edit undo granularity, and the tracker key bindings.
+- An editor-completeness pass (2026-12-11) closed every Library editor: hex instrument keys `1..=15` (`":a"`..`":f"`), creation defaults for Presets and Chords (plus Bass/Drums/Rhythms/Tones/Instruments), the Drum/Bass/Rhythm/Tone/Instrument field schemes, `P` previews for Drum/Bass/Rhythm rows, `Space` audition with the tone/instrument preview-tone rules, instrument Reset key-collision reassignment, rhythm start-with-onset save validation, and reference guards on instrument key edits.
 - No implementation tickets exist yet. `docs/agents/issue-tracker.md` expects `.scratch/8bit-bgm-rat/issues/NN-*.md`; the spec's 10 implementation steps are the current work breakdown.
-- Next session: scaffold the crate and build it from a `vcvars64` shell.
+
+## Open design items (next work, in order)
+
+Resolve these in `spec.md` before writing tickets. Each is a small, localized edit.
+
+1. **Generator overlay bindings.** Fields and actions are defined; keys are not. Decide the seed row's random/edit toggle, the activation key for the boolean rows (`keep notes`, `share identical`, `use 16ths`), and whether numeric rows (`bars`, `transpose`, `melo_lowest_note`, pattern chord entry) clamp or refuse out-of-range input — including whether digits accumulate per the tracker's `numstock` rule. The same rules apply to the preset editor's numeric fields.
+   - Recommendation: enumerated fields (tempo, meter, step, tone ids, bass, drums, chord, lowest note, layout) cycle with `←`/`→`; booleans toggle with `←`/`→` and `Enter`; only `seed` and `bars` accept typed digits, accumulating per the tracker's `numstock` rule and clamping to their bounds; `Backspace` zeroes a numeric row. Nothing can be typed out of range, so refusal is limited to `bars < 1`.
+2. **Tracker tone re-audition note.** The Interaction section says an ADSR change re-auditions the tone but not at which note. Reuse the Tones page rule (last strip note, else `melo_lowest_note`) or name another source.
+   - Recommendation: one rule everywhere — the last note auditioned by a strip click on the current screen, else `melo_lowest_note` (28 from the built-in first preset with no song). The tracker's tone editor uses it too, not the cursor lane's note.
+3. **Zero-tone library.** Generation fails with `NoTone`, but the compiler indexes tone 0; playback, export and previews of a song with no tones are unspecified. Choose: load validation (at least one tone), a compile error surfaced in the UI, or silent channels.
+   - Recommendation: validate at least one tone on load and save, mirroring the rhythm rule, and have the compiler return a typed `NoTone` error instead of indexing tone 0 if validation is bypassed. A zero-tone song can then never be saved, exported or played, and the error names the missing tone rather than panicking.
+4. **Library form rows: mouse and name editing.** Step grids and actions have mouse rules; form fields on library pages (name rows, numeric rows) do not say whether a click focuses them, and the shared single-line name editor is only referenced (story 50), never stated for these pages. One shared paragraph can cover every page.
+   - Recommendation: a click focuses a form row, and numeric rows remain keyboard-edited (click-then-type, no caret). The name row is append + `Backspace`, with `Enter` leaving the row and `Esc` reverting it. State the shared single-line editor keys once in the Library section and reference them from all seven pages instead of the story-50 pointer.
+5. **Chords `bars` field.** The page shows `bars` but has no edit rule, and shrinking it can orphan entries and repeat spans. Define the range, clamp-or-refuse, and whether a shrink that would cut a mask or a repeat span is refused or prunes entries.
+   - Recommendation: inline numeric edit clamped to `1..=256`; a shrink is refused with an inline error naming the entry when it would cut a mask span, cut a repeat span or source, or leave an entry at or after `bars * 16`. Never prune. Growing is always allowed.
+6. **Song defaults.** Default speed/meter/step appear to be written only by Generate song; the tracker popups edit per-pattern step overrides. Confirm that is intended and document it, or add a small song-settings editor.
+   - Recommendation: keep it generation-only. Document that the song defaults are exactly what the last Generate song wrote from the overlay form and that per-pattern overrides live in the tracker's parameter popups, with no separate song-settings editor — one writer per field.
 
 ## Authoritative artifacts
 
-- `.scratch/8bit-bgm-rat/spec.md` — the only design source. Problem, solution, 94 user stories, every implementation decision (file model and schemas, patterns/channels/tempo, storage, generator, compiler, playback, export, UI shell, piano strip, all pages, keymap, module layout, implementation order), 17 test seams plus the quality gate, out of scope, contingencies.
+- `.scratch/8bit-bgm-rat/spec.md` — the only design source. Problem, solution, 94 user stories, every implementation decision (file model and schemas, patterns/channels/tempo, storage, generator, compiler, playback, export, UI shell, piano strip, all pages, keymap, module layout, implementation order), 21 test seams plus the quality gate, out of scope, contingencies.
 - `C:\development\github\8bit-bgm-generator\src\generator.py` — generator algorithm; the Python control flow is the contract wherever the spec is silent.
 - `C:\development\github\8bit-bgm-generator\src\sounds.py` — `compile` / `putNotes` contract for `music.json` (4×5 channel format).
 - `C:\development\github\8bit-bgm-generator\src\generator.json`, `rhythm.json`, `tones.json`, `patterns.json` — built-in library source data, to be copied into `assets/defaults/`.
@@ -38,11 +55,12 @@ Shell-owned, above the hint row, on every screen and overlay: three rows (range 
 
 ## Immediate next actions
 
-1. `todo` init with the spec's 10 implementation steps.
-2. Scaffold `Cargo.toml` + `src/main.rs` with the spec's dependency list (no `midir`); define the audio trait early, implement in step 6.
-3. Build from a `vcvars64` shell immediately and settle SDL2/bindgen/MSVC before writing more.
-4. Implement in order: model → storage → compiler → generator → audio → UI shell (with the strip) → Song/overlays → Library → integration.
-5. Verify with the spec's seams and gate. Manual pass in a temp cwd.
+1. Close the six open design items above in `spec.md`; each is one paragraph or clause. Re-run the consistency check that no other section contradicts the new rules.
+2. `todo` init with the spec's 10 implementation steps.
+3. Scaffold `Cargo.toml` + `src/main.rs` with the spec's dependency list (no `midir`); define the audio trait early, implement in step 6.
+4. Build from a `vcvars64` shell immediately and settle SDL2/bindgen/MSVC before writing more.
+5. Implement in order: model → storage → compiler → generator → audio → UI shell (with the strip) → Song/overlays → Library → integration.
+6. Verify with the spec's seams and gate. Manual pass in a temp cwd.
 
 ## Environment / build
 
