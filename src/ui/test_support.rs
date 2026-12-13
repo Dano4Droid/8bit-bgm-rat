@@ -113,7 +113,9 @@ impl Audio for RecordingAudio {
     }
 
     fn stop_preview(&mut self) {
-        self.calls.borrow_mut().push(Call::StopPreview);
+        if !self.playing {
+            self.calls.borrow_mut().push(Call::StopPreview);
+        }
     }
 
     fn position(&self) -> Option<StepPosition> {

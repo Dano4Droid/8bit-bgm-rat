@@ -1,7 +1,7 @@
 //! Tracker transport and playback: the start-row slice, the cursor seek, the one strip
 //! inside the content area and the no-audition-during-playback rule.
 
-use ratatui::crossterm::event::KeyCode;
+use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
 use super::{app, lane, open_tracker, press};
 use crate::model::note::LaneNote;
@@ -71,6 +71,50 @@ fn the_tracker_and_song_page_render_inside_the_content_area() {
     assert!(content.contains("Pattern pool"), "{content}");
     assert!(content.contains("Arrangement"), "{content}");
     assert!(content.contains("play 0-0"), "{content}");
+}
+
+#[test]
+fn a_mouse_release_on_the_octave_arrows_does_not_stop_the_transport() {
+    let (_directory, mut app, log) = app();
+    let _id = open_tracker(&mut app);
+    press(&mut app, KeyCode::Enter);
+    assert!(app.is_playing(), "tracker loop started");
+    log.borrow_mut().clear();
+
+    let buffer = draw(&mut app, 100, 30);
+    let bar_row_text = row_text(&buffer, 26);
+    let arrow_x = bar_row_text
+        .chars()
+        .position(|c| c == '<')
+        .expect("octave-down arrow on the bar row") as u16;
+
+    app.handle_mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: arrow_x,
+        row: 26,
+        modifiers: KeyModifiers::NONE,
+    });
+    app.handle_mouse(MouseEvent {
+        kind: MouseEventKind::Up(MouseButton::Left),
+        column: arrow_x,
+        row: 26,
+        modifiers: KeyModifiers::NONE,
+    });
+
+    let calls = log.borrow();
+    assert!(
+        calls
+            .iter()
+            .all(|call| !matches!(call, Call::Stop | Call::StopPreview)),
+        "mouse release on the octave arrow must not stop the transport: {calls:?}"
+    );
+    drop(calls);
+    assert!(
+        app.is_playing(),
+        "transport still playing after arrow release"
+    );
+    assert_eq!(app.playing, crate::ui::playback::PlaybackKind::Tracker);
+    press(&mut app, KeyCode::Enter);
 }
 
 #[test]

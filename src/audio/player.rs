@@ -111,7 +111,9 @@ impl<S: Sink> Player<S> {
     }
 
     pub(super) fn stop_preview(&mut self) {
-        self.sink.stop(0);
+        if self.playhead.is_none() {
+            self.sink.stop(0);
+        }
     }
 
     pub(super) fn position(&self) -> Option<StepPosition> {
