@@ -9,4 +9,4 @@ mod text_field;
 
 pub use confirm::{Confirm, ConfirmOutcome, centered};
 pub use table::{Column, Table, row_at};
-pub use text_field::{TextField, TextFieldOutcome};
+pub use text_field::{NAME_MAX_CHARS, TextField, TextFieldOutcome};

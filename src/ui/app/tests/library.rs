@@ -284,6 +284,16 @@ fn a_long_builtin_chord_name_is_kept_whole_and_survives_the_name_row() {
     press(&mut app, KeyCode::Left);
     assert_eq!(song(&app).libraries.chords[22].name, name);
     assert!(!app.dirty, "cursor moves must not dirty the song");
+
+    // An uppercase character appends past the old 15-character limit.
+    press(&mut app, KeyCode::End);
+    press(&mut app, KeyCode::Char('A'));
+    assert_eq!(
+        song(&app).libraries.chords[22].name,
+        format!("{name}A"),
+        "uppercase input appends"
+    );
+    assert!(app.dirty);
 }
 
 #[test]

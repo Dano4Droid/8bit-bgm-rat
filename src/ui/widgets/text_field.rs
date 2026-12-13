@@ -6,6 +6,9 @@
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
+/// The character cap for name fields.
+pub const NAME_MAX_CHARS: usize = 64;
+
 /// What a key did to the field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TextFieldOutcome {
@@ -34,9 +37,10 @@ impl TextField {
         Self::with_limit(value, usize::MAX, false)
     }
 
-    /// A name field: `a-z`, `0-9`, space, `-` and `_`, at most 15 characters.
+    /// A name field: ASCII letters in both cases, `0-9`, space, `-` and `_`, and at
+    /// most [`NAME_MAX_CHARS`] characters.
     pub fn name(value: &str) -> Self {
-        Self::with_limit(value, 15, true)
+        Self::with_limit(value, NAME_MAX_CHARS, true)
     }
 
     fn with_limit(value: &str, max_chars: usize, name_charset: bool) -> Self {
@@ -70,8 +74,7 @@ impl TextField {
 
     /// Whether `c` may be appended.
     pub fn accepts(&self, c: char) -> bool {
-        !self.name_charset
-            || (c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, ' ' | '-' | '_'))
+        !self.name_charset || (c.is_ascii_alphanumeric() || matches!(c, ' ' | '-' | '_'))
     }
 
     /// Apply one key.
@@ -175,12 +178,17 @@ mod tests {
     }
 
     #[test]
-    fn a_name_field_takes_only_the_name_charset_and_fifteen_chars() {
-        let mut field = TextField::name("Kit");
-        for c in " abcd_efghijklmnopqrstuvwxyz!".chars() {
+    fn a_name_field_takes_the_name_charset_and_sixty_four_chars() {
+        let mut field = TextField::name("");
+        for c in "Ab9 -_!.#".chars() {
             field.handle_key(key(KeyCode::Char(c)));
         }
-        assert_eq!(field.value(), "Kit abcd_efghij");
-        assert_eq!(field.value().chars().count(), 15);
+        assert_eq!(field.value(), "Ab9 -_");
+
+        let mut field = TextField::name("");
+        for _ in 0..70 {
+            field.handle_key(key(KeyCode::Char('a')));
+        }
+        assert_eq!(field.value().chars().count(), NAME_MAX_CHARS);
     }
 }

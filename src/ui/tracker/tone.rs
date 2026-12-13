@@ -177,7 +177,7 @@ fn edit_name(app: &mut App, tone_id: ToneId, character: char) {
         .song
         .as_ref()
         .and_then(|song| song.libraries.tone(tone_id))
-        .is_some_and(|tone| tone.name.chars().count() >= 15);
+        .is_some_and(|tone| tone.name.chars().count() >= crate::ui::widgets::NAME_MAX_CHARS);
     if too_long {
         return;
     }
