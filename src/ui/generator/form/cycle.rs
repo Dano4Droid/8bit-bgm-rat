@@ -9,12 +9,16 @@ use crate::model::step::Meter;
 use super::*;
 
 impl GeneratorForm {
+    /// Apply one `←`/`→` step to `row`: enumerated rows cycle, booleans toggle.
     pub fn cycle(&mut self, row: Row, delta: i32, library: &Library) {
         match row {
             Row::Preset => {
                 let ids: Vec<PresetId> = library.presets.iter().map(|preset| preset.id).collect();
-                let current = self.preset.unwrap_or(ids.first().copied().unwrap_or(0));
-                let next = cycle_value(current, &ids, delta);
+                let next = match self.preset {
+                    Some(current) => cycle_value(current, &ids, delta),
+                    None if delta > 0 => ids.first().copied().unwrap_or(0),
+                    None => ids.last().copied().unwrap_or(0),
+                };
                 if let Some(preset) = library.preset(next) {
                     self.apply_preset(preset);
                 }
@@ -103,7 +107,6 @@ impl GeneratorForm {
         }
     }
 
-    /// The number of entries in the pattern chord progression, at least one.
     fn cycle_tone(&self, current: ToneId, delta: i32, library: &Library) -> ToneId {
         let ids: Vec<ToneId> = library.tones.iter().map(|tone| tone.id).collect();
         cycle_value(current, &ids, delta)

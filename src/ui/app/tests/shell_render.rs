@@ -17,7 +17,9 @@ fn stage_screen(app: &mut crate::ui::App, screen: Screen) {
             crate::ui::tracker::open(app, id, None);
         }
         Screen::Generator => {
+            app.new_song();
             crate::ui::generator::open(app, crate::ui::generator::GeneratorTarget::Song);
+            assert!(app.generator.is_some(), "the overlay opened");
         }
         _ => {}
     }

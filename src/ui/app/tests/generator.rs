@@ -1,8 +1,8 @@
 //! Seam 19: the generator overlay's keys, Generate wiring and the keep-notes transpose.
 
-use ratatui::crossterm::event::KeyCode;
+use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
-use super::{app, press};
+use super::{app, press, press_with};
 use crate::model::ids::PatternId;
 use crate::model::layout::Layout;
 use crate::model::note::{LaneNote, SONG_SPEEDS};
@@ -10,7 +10,6 @@ use crate::model::step::Lane;
 use crate::ui::App;
 use crate::ui::generator::{GeneratorTarget, Row};
 use crate::ui::screen::Tab;
-use crate::ui::song::SongPane;
 
 fn row_index(row: Row) -> usize {
     Row::FIELDS
@@ -256,6 +255,12 @@ fn the_transpose_row_shifts_the_whole_arrangement_in_place() {
     open_song_target(&mut app);
     select_row(&mut app, Row::Transpose);
     press(&mut app, KeyCode::Right);
+    assert_eq!(
+        pitch(&app, first, 0, Lane::Melody),
+        LaneNote::Pitch(30),
+        "the arrow stages the value without shifting"
+    );
+    press(&mut app, KeyCode::Enter);
 
     let song = app.song.as_ref().unwrap();
     assert_eq!(song.generator.transpose, 1);
@@ -278,6 +283,7 @@ fn transpose_refuses_and_keeps_the_previous_value_when_a_pitch_would_leave_the_r
     open_song_target(&mut app);
     select_row(&mut app, Row::Transpose);
     press(&mut app, KeyCode::Right);
+    press(&mut app, KeyCode::Enter);
 
     let state = app.generator.as_ref().unwrap();
     assert_eq!(state.form.transpose, 0, "the staged value reverts");
@@ -309,6 +315,7 @@ fn pattern_target_transpose_shifts_only_the_selected_pool_pattern() {
     app.pool_selection = Some(selected);
     select_row(&mut app, Row::Transpose);
     press(&mut app, KeyCode::Right);
+    press(&mut app, KeyCode::Enter);
 
     assert_eq!(pitch(&app, selected, 0, Lane::Melody), LaneNote::Pitch(31));
     assert_eq!(pitch(&app, other, 0, Lane::Melody), LaneNote::Pitch(40));
@@ -316,47 +323,49 @@ fn pattern_target_transpose_shifts_only_the_selected_pool_pattern() {
 }
 
 #[test]
-fn editing_a_shared_pattern_updates_every_arrangement_slot() {
+fn a_song_transpose_with_no_patterns_still_stores_the_value() {
     let (_directory, mut app, _log) = app();
     app.new_song();
-    app.new_empty_pattern();
-    let id = app.selected_pool().unwrap();
-    app.song.as_mut().unwrap().arrangement = vec![id, id, id];
-    app.song.as_mut().unwrap().playback.play_end = 2;
-    app.song_focus = SongPane::Arrangement;
-    app.tab = Tab::Song;
+    open_song_target(&mut app);
+    select_row(&mut app, Row::Transpose);
+    press(&mut app, KeyCode::Right);
+    press(&mut app, KeyCode::Enter);
 
-    // Open the shared definition in the tracker and write one melody note.
-    crate::ui::tracker::open(&mut app, id, Some(0));
-    press(&mut app, KeyCode::Char('c'));
-    press(&mut app, KeyCode::Esc);
-
-    let song = app.song.as_ref().unwrap();
-    assert_eq!(song.arrangement, vec![id, id, id]);
-    for slot in &song.arrangement {
-        let pattern = song.pattern(*slot).expect("every slot resolves");
-        assert_eq!(
-            pattern.steps[0].lane(Lane::Melody).note,
-            LaneNote::Pitch(app.input_octave() * 12),
-            "the edit lives in the definition every slot references"
-        );
-    }
+    let state = app.generator.as_ref().unwrap();
+    assert!(state.error.is_none(), "{:?}", state.error);
+    assert_eq!(state.form.transpose, 1);
+    assert_eq!(app.song.as_ref().unwrap().generator.transpose, 1);
 }
 
 #[test]
-fn deleting_an_unreferenced_pattern_needs_no_confirmation() {
+fn the_overlay_ctrl_r_regenerates_the_selected_pattern() {
     let (_directory, mut app, _log) = app();
     app.new_song();
-    app.new_empty_pattern();
-    app.song_focus = SongPane::Pool;
-    app.tab = Tab::Song;
-    press(&mut app, KeyCode::Delete);
-    assert!(
-        app.dialog.is_none(),
-        "an unused pattern deletes immediately"
-    );
-    assert!(app.song.as_ref().unwrap().patterns.is_empty());
-    let song = app.song.as_ref().unwrap();
-    assert_eq!(song.playback.play_start, 0);
-    assert_eq!(song.playback.play_end, 0);
+    open_pattern_target(&mut app);
+    activate(&mut app, Row::GeneratePattern);
+    let id = app.selected_pool().unwrap();
+    let before = app
+        .song
+        .as_ref()
+        .unwrap()
+        .pattern(id)
+        .unwrap()
+        .origin
+        .as_ref()
+        .unwrap()
+        .seed;
+
+    open_pattern_target(&mut app);
+    press_with(&mut app, KeyCode::Char('r'), KeyModifiers::CONTROL);
+    let after = app
+        .song
+        .as_ref()
+        .unwrap()
+        .pattern(id)
+        .unwrap()
+        .origin
+        .as_ref()
+        .unwrap()
+        .seed;
+    assert_eq!(after, before.wrapping_add(1), "Ctrl+R rerolls the seed");
 }

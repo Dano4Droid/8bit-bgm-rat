@@ -21,7 +21,7 @@ pub(crate) const TRANSPOSE_MAX: i8 = 6;
 mod cycle;
 mod rows;
 
-pub(crate) use rows::{GeneratorTarget, Row, RowKind};
+pub(crate) use rows::{GeneratorTarget, Row};
 
 /// The overlay's editable values, initialized from the open song's generator block.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -132,7 +132,7 @@ impl GeneratorForm {
         }
     }
 
-    /// Apply one `←`/`→` step to `row`. Enumerated rows cycle, booleans toggle.
+    /// The number of entries in the pattern chord progression, at least one.
     pub fn entry_count(&self, library: &Library) -> usize {
         library
             .chord(self.pattern_chord)

@@ -16,7 +16,8 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 
 use super::app::App;
-pub(crate) use form::{GeneratorForm, GeneratorTarget, Row, RowKind};
+use super::format::layout_text;
+pub(crate) use form::{GeneratorForm, GeneratorTarget, Row};
 
 /// The open overlay's state: the form, the cursor row and the last inline error.
 #[derive(Debug, Clone)]
@@ -78,24 +79,6 @@ impl GeneratorState {
 
 fn yes(value: bool) -> String {
     if value { "on" } else { "off" }.to_owned()
-}
-
-fn layout_text(layout: crate::model::layout::Layout) -> String {
-    let mut parts = Vec::new();
-    if layout.sub {
-        parts.push("sub");
-    }
-    if layout.drums {
-        parts.push("drums");
-    }
-    if layout.reverb {
-        parts.push("reverb");
-    }
-    if parts.is_empty() {
-        "none".to_owned()
-    } else {
-        parts.join("+")
-    }
 }
 
 /// Open the overlay targeting a Generate song or a Generate pattern.
@@ -165,6 +148,13 @@ fn control_key(app: &mut App, key: KeyEvent) -> bool {
 }
 
 fn move_row(app: &mut App, delta: i32) {
+    if app
+        .generator
+        .as_ref()
+        .is_some_and(|state| state.current() == Row::Transpose)
+    {
+        commit_staged_transpose(app);
+    }
     let Some(state) = app.generator.as_mut() else {
         return;
     };
@@ -177,16 +167,23 @@ fn cycle(app: &mut App, delta: i32) {
     let Some(row) = app.generator.as_ref().map(GeneratorState::current) else {
         return;
     };
-    let library = app.library().clone();
     let Some(state) = app.generator.as_mut() else {
         return;
     };
-    let previous_transpose = state.form.transpose;
-    state.form.cycle(row, delta, &library);
+    let library = app
+        .song
+        .as_ref()
+        .map_or(&app.builtin, |song| &song.libraries);
+    state.form.cycle(row, delta, library);
     state.error = None;
-    if row == Row::Transpose {
-        actions::commit_transpose(app, previous_transpose);
-    }
+}
+
+/// Confirm a staged transpose against the value the song currently stores.
+fn commit_staged_transpose(app: &mut App) {
+    let Some(committed) = app.song.as_ref().map(|song| song.generator.transpose) else {
+        return;
+    };
+    actions::commit_transpose(app, committed);
 }
 
 fn confirm(app: &mut App) {
@@ -207,6 +204,7 @@ fn confirm(app: &mut App) {
                 state.error = None;
             }
         }
+        Row::Transpose => commit_staged_transpose(app),
         Row::GenerateSong => actions::request_generate_song(app),
         Row::GeneratePattern => actions::generate_new_pattern(app),
         Row::Rebuild => actions::rebuild(app),

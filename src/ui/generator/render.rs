@@ -7,7 +7,7 @@ use ratatui::text::Line;
 use ratatui::widgets::{Block, Paragraph};
 
 use super::super::app::App;
-use super::{GeneratorTarget, Row, RowKind};
+use super::{GeneratorTarget, Row};
 
 /// Draw the overlay inside the shell's content area.
 pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
@@ -54,19 +54,18 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
 
 fn line_for(row: Row, selected: bool, values: &[String], rows: &[Row]) -> Line<'static> {
     let marker = if selected { ">" } else { " " };
-    let label = match row.kind() {
-        RowKind::Action => row.label().to_owned(),
-        _ => {
-            let index = rows
-                .iter()
-                .position(|candidate| *candidate == row)
-                .unwrap_or(0);
-            format!(
-                "{:<20} {}",
-                row.label(),
-                values.get(index).cloned().unwrap_or_default()
-            )
-        }
+    let label = if row.is_action() {
+        row.label().to_owned()
+    } else {
+        let index = rows
+            .iter()
+            .position(|candidate| *candidate == row)
+            .unwrap_or(0);
+        format!(
+            "{:<20} {}",
+            row.label(),
+            values.get(index).cloned().unwrap_or_default()
+        )
     };
     let text = format!("{marker} {label}");
     if selected {
@@ -87,15 +86,7 @@ fn title(app: &App) -> String {
     let song = app.song.as_ref();
     let patterns = song.map_or(0, |song| song.patterns.len());
     let slots = song.map_or(0, |song| song.arrangement.len());
-    let distinct = song.map_or(0, |song| {
-        let mut ids: Vec<crate::model::ids::PatternId> = Vec::new();
-        for id in &song.arrangement {
-            if !ids.contains(id) {
-                ids.push(*id);
-            }
-        }
-        ids.len()
-    });
+    let distinct = super::actions::distinct_arrangement_ids(app).len();
     let seed = app.generator.as_ref().map_or(0, |state| state.form.seed);
     let bars = app.generator.as_ref().map_or(0, |state| state.form.bars);
     format!(

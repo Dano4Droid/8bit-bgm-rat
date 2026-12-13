@@ -106,10 +106,7 @@ impl Meter {
 
     /// Whether this is one of the allowed meters.
     pub fn is_valid(self) -> bool {
-        matches!(
-            (self.num, self.den),
-            (1, 8) | (1, 4) | (3, 8) | (2, 4) | (5, 8) | (3, 4) | (7, 8) | (4, 4) | (5, 4)
-        )
+        Self::ALL.contains(&self)
     }
 }
 

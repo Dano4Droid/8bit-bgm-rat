@@ -6,7 +6,7 @@ use crate::model::song::{PATTERN_STEPS, Pattern, Song};
 use crate::model::step::Step;
 
 use super::super::app::App;
-use super::super::format::move_selection;
+use super::super::format::{layout_text, move_selection};
 use super::SongPane;
 
 impl App {
@@ -22,7 +22,6 @@ impl App {
     }
 
     /// Apply a Generate song result: pool, arrangement, whole-range handles and tempo.
-    #[allow(dead_code)] // the generator overlay (ticket 09) calls this
     pub(crate) fn apply_generated_song(
         &mut self,
         patterns: Vec<Pattern>,
@@ -298,23 +297,8 @@ impl App {
     }
 }
 
-fn layout_text(layout: Option<Layout>, default: Layout) -> String {
-    let layout = layout.unwrap_or(default);
-    let mut parts = Vec::new();
-    if layout.sub {
-        parts.push("sub");
-    }
-    if layout.drums {
-        parts.push("drums");
-    }
-    if layout.reverb {
-        parts.push("reverb");
-    }
-    if parts.is_empty() {
-        "none".to_owned()
-    } else {
-        parts.join("+")
-    }
+fn layout_label(layout: Option<Layout>, default: Layout) -> String {
+    layout_text(layout.unwrap_or(default))
 }
 
 pub(crate) fn pool_rows(song: &Song) -> (Vec<Vec<String>>, Vec<PatternId>) {
@@ -330,7 +314,7 @@ pub(crate) fn pool_rows(song: &Song) -> (Vec<Vec<String>>, Vec<PatternId>) {
             format!("{:02}", index + 1),
             pattern.name.clone(),
             uses.to_string(),
-            layout_text(pattern.layout, song.generator.layout),
+            layout_label(pattern.layout, song.generator.layout),
             if pattern.origin.is_some() { "yes" } else { "-" }.to_owned(),
         ]);
         ids.push(pattern.id);
@@ -360,7 +344,7 @@ pub(crate) fn arrangement_rows(song: &Song) -> Vec<Vec<String>> {
                 pattern.map_or("MISSING".to_owned(), |pattern| pattern.name.clone()),
                 uses.to_string(),
                 pattern.map_or("-".to_owned(), |pattern| {
-                    layout_text(pattern.layout, song.generator.layout)
+                    layout_label(pattern.layout, song.generator.layout)
                 }),
             ]
         })

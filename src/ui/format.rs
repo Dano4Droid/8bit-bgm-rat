@@ -8,6 +8,27 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::Line;
 use ratatui::widgets::Paragraph;
 
+use crate::model::layout::Layout;
+
+/// The layout's active optional lanes, as `<lane>+<lane>` or `none`.
+pub fn layout_text(layout: Layout) -> String {
+    let mut parts = Vec::new();
+    if layout.sub {
+        parts.push("sub");
+    }
+    if layout.drums {
+        parts.push("drums");
+    }
+    if layout.reverb {
+        parts.push("reverb");
+    }
+    if parts.is_empty() {
+        "none".to_owned()
+    } else {
+        parts.join("+")
+    }
+}
+
 /// A compact age for a file's modification time.
 pub fn format_modified(modified: Option<SystemTime>) -> String {
     let Some(modified) = modified else {

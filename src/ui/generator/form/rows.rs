@@ -1,4 +1,4 @@
-//! The generator form row catalog: every row, its kind and its label.
+//! The generator form row catalog: every row and its label.
 
 /// Which Generate action the overlay was opened for; it also picks the transpose target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -7,15 +7,6 @@ pub(crate) enum GeneratorTarget {
     Song,
     /// Opened from the Song page's Generate action; transpose shifts the selected pattern.
     Pattern,
-}
-
-/// How one row responds to keys.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum RowKind {
-    Enumerated,
-    Boolean,
-    Typed,
-    Action,
 }
 
 /// Every row of the overlay, in display order.
@@ -76,29 +67,12 @@ impl Row {
     /// The action rows, in display order.
     pub const ACTIONS: [Self; 3] = [Self::GenerateSong, Self::GeneratePattern, Self::Rebuild];
 
-    /// The row's key behaviour.
-    pub fn kind(self) -> RowKind {
-        match self {
-            Self::Preset
-            | Self::Transpose
-            | Self::Chord
-            | Self::PatternChord
-            | Self::PatternEntry
-            | Self::Tempo
-            | Self::Meter
-            | Self::StepNote
-            | Self::Bass
-            | Self::BassQuantize
-            | Self::Drums
-            | Self::MeloTone
-            | Self::SubTone
-            | Self::LowestNote
-            | Self::Density
-            | Self::Layout => RowKind::Enumerated,
-            Self::ShareIdentical | Self::KeepNotes | Self::Use16 => RowKind::Boolean,
-            Self::Seed | Self::Bars => RowKind::Typed,
-            Self::GenerateSong | Self::GeneratePattern | Self::Rebuild => RowKind::Action,
-        }
+    /// Whether activating the row runs an action instead of editing a value.
+    pub fn is_action(self) -> bool {
+        matches!(
+            self,
+            Self::GenerateSong | Self::GeneratePattern | Self::Rebuild
+        )
     }
 
     /// The row's label.

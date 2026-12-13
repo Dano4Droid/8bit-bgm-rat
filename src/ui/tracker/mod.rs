@@ -23,6 +23,7 @@ use crate::model::song::PATTERN_STEPS;
 use crate::model::step::Lane;
 
 use super::app::App;
+use super::format::layout_text;
 
 pub(crate) use range::Clipboard;
 
@@ -213,24 +214,6 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
         tone::draw(app, frame, area);
     } else if tracker.params.is_some() {
         params::draw(app, frame, area);
-    }
-}
-
-fn layout_text(layout: crate::model::layout::Layout) -> String {
-    let mut parts = Vec::new();
-    if layout.sub {
-        parts.push("sub");
-    }
-    if layout.drums {
-        parts.push("drums");
-    }
-    if layout.reverb {
-        parts.push("reverb");
-    }
-    if parts.is_empty() {
-        "none".to_owned()
-    } else {
-        parts.join("+")
     }
 }
 

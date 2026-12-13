@@ -162,11 +162,24 @@ pub(crate) fn commit_transpose(app: &mut App, previous: i8) {
     let Some(song) = app.song.as_ref() else {
         return;
     };
-    let ids = match app.generator.as_ref().map(|state| state.target) {
-        Some(GeneratorTarget::Song) => distinct_arrangement_ids(app),
-        _ => app.selected_pool().into_iter().collect(),
+    let song_target = app
+        .generator
+        .as_ref()
+        .is_none_or(|state| state.target == GeneratorTarget::Song);
+    let ids = match song_target {
+        true => distinct_arrangement_ids(app),
+        false => app.selected_pool().into_iter().collect(),
     };
     if ids.is_empty() {
+        if song_target {
+            // No notes to shift yet: the value still becomes the song's transpose.
+            if let Some(song) = app.song.as_mut() {
+                song.generator.transpose = form.transpose;
+            }
+            app.mark_edited();
+            app.set_status("Transposed");
+            return;
+        }
         set_error(app, "select a pool pattern to transpose");
         if let Some(state) = app.generator.as_mut() {
             state.form.transpose = previous;
@@ -205,7 +218,7 @@ pub(crate) fn commit_transpose(app: &mut App, previous: i8) {
     app.set_status("Transposed");
 }
 
-fn distinct_arrangement_ids(app: &App) -> Vec<PatternId> {
+pub(super) fn distinct_arrangement_ids(app: &App) -> Vec<PatternId> {
     let Some(song) = app.song.as_ref() else {
         return Vec::new();
     };

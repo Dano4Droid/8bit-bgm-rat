@@ -5,7 +5,9 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 use super::{app, press, press_with};
 use crate::generator::generate_song;
 use crate::model::ids::PatternId;
+use crate::model::note::LaneNote;
 use crate::model::song::PATTERN_STEPS;
+use crate::model::step::Lane;
 use crate::ui::screen::Tab;
 use crate::ui::song::SongPane;
 
@@ -244,4 +246,50 @@ fn arrangement_insert_duplicate_and_remove_keep_the_references() {
     assert_eq!(app.song.as_ref().unwrap().arrangement, vec![id, id, id]);
     app.remove_arrangement_slot();
     assert_eq!(app.song.as_ref().unwrap().arrangement, vec![id, id]);
+}
+
+#[test]
+fn editing_a_shared_pattern_updates_every_arrangement_slot() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    app.new_empty_pattern();
+    let id = app.selected_pool().unwrap();
+    app.song.as_mut().unwrap().arrangement = vec![id, id, id];
+    app.song.as_mut().unwrap().playback.play_end = 2;
+    app.song_focus = SongPane::Arrangement;
+    app.tab = Tab::Song;
+
+    // Open the shared definition in the tracker and write one melody note.
+    crate::ui::tracker::open(&mut app, id, Some(0));
+    press(&mut app, KeyCode::Char('c'));
+    press(&mut app, KeyCode::Esc);
+
+    let song = app.song.as_ref().unwrap();
+    assert_eq!(song.arrangement, vec![id, id, id]);
+    for slot in &song.arrangement {
+        let pattern = song.pattern(*slot).expect("every slot resolves");
+        assert_eq!(
+            pattern.steps[0].lane(Lane::Melody).note,
+            LaneNote::Pitch(app.input_octave() * 12),
+            "the edit lives in the definition every slot references"
+        );
+    }
+}
+
+#[test]
+fn deleting_an_unreferenced_pattern_needs_no_confirmation() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    app.new_empty_pattern();
+    app.song_focus = SongPane::Pool;
+    app.tab = Tab::Song;
+    press(&mut app, KeyCode::Delete);
+    assert!(
+        app.dialog.is_none(),
+        "an unused pattern deletes immediately"
+    );
+    assert!(app.song.as_ref().unwrap().patterns.is_empty());
+    let song = app.song.as_ref().unwrap();
+    assert_eq!(song.playback.play_start, 0);
+    assert_eq!(song.playback.play_end, 0);
 }

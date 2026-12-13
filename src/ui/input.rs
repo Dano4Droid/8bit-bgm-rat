@@ -75,6 +75,8 @@ impl App {
             if !global {
                 if self.tracker.is_some() {
                     tracker::key(self, key);
+                } else if self.generator.is_some() {
+                    generator::key(self, key);
                 } else {
                     self.handle_page_key(key);
                 }
