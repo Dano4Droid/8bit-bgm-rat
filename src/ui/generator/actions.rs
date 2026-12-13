@@ -116,11 +116,15 @@ fn insert_pattern(app: &mut App, pattern: Pattern, index: usize) {
     pattern.id = id;
     let index = index.min(song.patterns.len());
     song.patterns.insert(index, pattern);
-    let slot = app.arrangement_selection.min(song.arrangement.len());
+    let old_len = song.arrangement.len();
+    let slot = app.arrangement_selection.min(old_len);
     song.arrangement.insert(slot, id);
-    if song.arrangement.len() == 1 {
+    if old_len == 0 {
         song.playback.play_start = 0;
         song.playback.play_end = 0;
+    }
+    if old_len > 0 {
+        app.extend_play_range_for_insert(slot, old_len);
     }
     app.pool_selection = Some(id);
     app.clamp_play_range();

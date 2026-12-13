@@ -307,3 +307,59 @@ fn deleting_an_unreferenced_pattern_needs_no_confirmation() {
     assert_eq!(song.playback.play_start, 0);
     assert_eq!(song.playback.play_end, 0);
 }
+
+#[test]
+fn duplicating_the_last_slot_extends_a_whole_range_so_it_plays() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    let (patterns, arrangement, speed) = generated_song(&mut app);
+    let len = arrangement.len();
+    app.apply_generated_song(patterns, arrangement, speed);
+    app.song_focus = SongPane::Arrangement;
+    app.arrangement_selection = len - 1;
+
+    app.duplicate_arrangement_slot();
+    app.duplicate_arrangement_slot();
+
+    let song = app.song.as_ref().unwrap();
+    assert_eq!(song.arrangement.len(), len + 2);
+    assert_eq!(
+        song.playback.play_end,
+        song.arrangement.len() - 1,
+        "the appended slots are inside the play range"
+    );
+}
+
+#[test]
+fn inserting_a_reference_inside_the_range_extends_its_end() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    let (patterns, arrangement, speed) = generated_song(&mut app);
+    let len = arrangement.len();
+    app.apply_generated_song(patterns, arrangement, speed);
+    app.song.as_mut().unwrap().playback.play_end = 1;
+    app.arrangement_selection = 1;
+
+    app.insert_arrangement_reference();
+
+    let song = app.song.as_ref().unwrap();
+    assert_eq!(song.arrangement.len(), len + 1);
+    assert_eq!(song.playback.play_end, 2);
+}
+
+#[test]
+fn appending_a_reference_after_a_partial_range_leaves_the_end() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    let (patterns, arrangement, speed) = generated_song(&mut app);
+    let len = arrangement.len();
+    app.apply_generated_song(patterns, arrangement, speed);
+    app.song.as_mut().unwrap().playback.play_end = 1;
+    app.arrangement_selection = len;
+
+    app.insert_arrangement_reference();
+
+    let song = app.song.as_ref().unwrap();
+    assert_eq!(song.arrangement.len(), len + 1);
+    assert_eq!(song.playback.play_end, 1);
+}

@@ -141,11 +141,13 @@ impl App {
         if self.song.is_none() {
             return;
         }
+        let old_len = self.song.as_ref().map_or(0, |song| song.arrangement.len());
+        let index = self.arrangement_selection.min(old_len);
+        self.extend_play_range_for_insert(index, old_len);
         self.push_undo();
         let Some(song) = self.song.as_mut() else {
             return;
         };
-        let index = self.arrangement_selection.min(song.arrangement.len());
         song.arrangement.insert(index, id);
         if song.arrangement.len() == 1 {
             song.playback.play_start = 0;
@@ -165,6 +167,8 @@ impl App {
         else {
             return;
         };
+        let old_len = self.song.as_ref().map_or(0, |song| song.arrangement.len());
+        self.extend_play_range_for_insert(self.arrangement_selection + 1, old_len);
         self.push_undo();
         let Some(song) = self.song.as_mut() else {
             return;

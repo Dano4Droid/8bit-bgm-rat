@@ -48,6 +48,22 @@ impl App {
         }
     }
 
+    /// Keep the handled range over the same slots after a slot is inserted at
+    /// `index` into an arrangement that had `old_len` slots.
+    ///
+    /// Inserting at or before the end handle shifts the tail one slot right, so
+    /// the end grows with it; appending to a range that already covered the whole
+    /// arrangement keeps it whole instead of dropping the new slot.
+    pub(crate) fn extend_play_range_for_insert(&mut self, index: usize, old_len: usize) {
+        let Some(song) = self.song.as_mut() else {
+            return;
+        };
+        let playback = &mut song.playback;
+        if index <= playback.play_end || playback.play_end + 1 == old_len {
+            playback.play_end = playback.play_end.saturating_add(1);
+        }
+    }
+
     /// Clamp both handles into the arrangement, keeping `start <= end`.
     pub(crate) fn clamp_play_range(&mut self) {
         let Some(song) = self.song.as_mut() else {
