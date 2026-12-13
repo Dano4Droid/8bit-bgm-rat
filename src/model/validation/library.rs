@@ -81,6 +81,25 @@ pub fn validate_library(library: &Library) -> Result<(), ValidationError> {
                 allowed: "0..=59",
             });
         }
+        for (field, value, limit, allowed) in [
+            ("decay", instrument.decay, TONE_TIME_MAX, "0..=240"),
+            ("sustain", instrument.sustain, TONE_SUSTAIN_MAX, "0..=100"),
+            (
+                "velocity",
+                instrument.velocity,
+                INSTRUMENT_VELOCITY_MAX,
+                "0..=100",
+            ),
+        ] {
+            if value > limit {
+                return Err(ValidationError::OutOfRange {
+                    context: context.clone(),
+                    field,
+                    value: i64::from(value),
+                    allowed,
+                });
+            }
+        }
     }
 
     for preset in &library.presets {
@@ -287,6 +306,23 @@ mod tests {
     }
 
     #[test]
+    fn out_of_order_entry_after_a_repeat_is_reported_without_panicking() {
+        let mut library = builtin_library().unwrap();
+        let mask = crate::model::chord::ChordMask::parse("209019030909").unwrap();
+        library.chords[0].entries = vec![
+            crate::model::chord::ChordEntry::notes(0, mask, None),
+            crate::model::chord::ChordEntry::repeat(16, 0),
+            crate::model::chord::ChordEntry::notes(2, mask, None),
+        ];
+        assert_eq!(
+            validate_library(&library),
+            Err(ValidationError::UnsortedChordEntries {
+                context: "chord 0".into()
+            })
+        );
+    }
+
+    #[test]
     fn chord_entries_must_be_sorted_and_unique() {
         let mut library = builtin_library().unwrap();
         let mut chord = library.chords[0].clone();
@@ -309,6 +345,45 @@ mod tests {
             Err(ValidationError::EmptyField {
                 context: "instrument 0".into(),
                 field: "notes"
+            })
+        );
+    }
+
+    #[test]
+    fn instrument_level_ranges_are_checked() {
+        let mut library = builtin_library().unwrap();
+        library.instruments[0].decay = TONE_TIME_MAX + 1;
+        assert_eq!(
+            validate_library(&library),
+            Err(ValidationError::OutOfRange {
+                context: "instrument 0".into(),
+                field: "decay",
+                value: 241,
+                allowed: "0..=240"
+            })
+        );
+
+        let mut library = builtin_library().unwrap();
+        library.instruments[0].sustain = TONE_SUSTAIN_MAX + 1;
+        assert_eq!(
+            validate_library(&library),
+            Err(ValidationError::OutOfRange {
+                context: "instrument 0".into(),
+                field: "sustain",
+                value: 101,
+                allowed: "0..=100"
+            })
+        );
+
+        let mut library = builtin_library().unwrap();
+        library.instruments[0].velocity = INSTRUMENT_VELOCITY_MAX + 1;
+        assert_eq!(
+            validate_library(&library),
+            Err(ValidationError::OutOfRange {
+                context: "instrument 0".into(),
+                field: "velocity",
+                value: 101,
+                allowed: "0..=100"
             })
         );
     }

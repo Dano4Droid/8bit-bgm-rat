@@ -9,6 +9,8 @@ use super::tone::Wave;
 pub const INSTRUMENT_KEY_MIN: u8 = 1;
 /// Highest addressable drum key (one hex digit, never `0`).
 pub const INSTRUMENT_KEY_MAX: u8 = 15;
+/// Highest instrument velocity.
+pub const INSTRUMENT_VELOCITY_MAX: u8 = 100;
 
 /// A library instrument.
 ///

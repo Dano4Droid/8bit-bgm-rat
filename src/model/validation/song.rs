@@ -2,10 +2,7 @@
 //! transport ranges.
 
 use super::super::chord::ChordSpan;
-use super::super::library::Library;
-use super::super::song::{
-    BARS_MAX, BARS_MIN, GeneratorParams, PATTERN_STEPS, SONG_FORMAT, Song, SongGenerator,
-};
+use super::super::song::{BARS_MAX, BARS_MIN, PATTERN_STEPS, SONG_FORMAT, Song};
 use super::super::template::{TEMPLATE_FORMAT, Template};
 use super::{
     GeneratorRanges, GeneratorRefs, ValidationError, check_base, check_generator_ranges,
@@ -39,66 +36,11 @@ fn check_generator(song: &Song) -> Result<(), ValidationError> {
             allowed: "1..=256",
         });
     }
-    check_generator_ranges(GeneratorRanges {
-        context,
-        speed: generator.speed,
-        meter: generator.meter,
-        step: generator.step,
-        bass_quantize: generator.bass_quantize,
-        melo_lowest_note: generator.melo_lowest_note,
-        melo_density: generator.melo_density,
-        transpose: generator.transpose,
-        layout: generator.layout,
-    })?;
-    check_references(context, &song.libraries, generator)
-}
-
-fn check_params(
-    context: &str,
-    library: &Library,
-    params: &GeneratorParams,
-) -> Result<(), ValidationError> {
-    check_generator_ranges(GeneratorRanges {
-        context,
-        speed: params.speed,
-        meter: params.meter,
-        step: params.step,
-        bass_quantize: params.bass_quantize,
-        melo_lowest_note: params.melo_lowest_note,
-        melo_density: params.melo_density,
-        transpose: params.transpose,
-        layout: params.layout,
-    })?;
+    check_generator_ranges(GeneratorRanges::from_generator(context, generator))?;
     check_generator_references(
         context,
-        library,
-        GeneratorRefs {
-            preset: params.preset,
-            chord: params.chord,
-            bass: params.bass,
-            drums: params.drums,
-            melo_tone: params.melo_tone,
-            sub_tone: params.sub_tone,
-        },
-    )
-}
-
-fn check_references(
-    context: &str,
-    library: &Library,
-    generator: &SongGenerator,
-) -> Result<(), ValidationError> {
-    check_generator_references(
-        context,
-        library,
-        GeneratorRefs {
-            preset: generator.preset,
-            chord: generator.chord,
-            bass: generator.bass,
-            drums: generator.drums,
-            melo_tone: generator.melo_tone,
-            sub_tone: generator.sub_tone,
-        },
+        &song.libraries,
+        GeneratorRefs::from_generator(generator),
     )
 }
 
@@ -124,10 +66,15 @@ fn check_patterns(song: &Song) -> Result<(), ValidationError> {
         }
         check_chord_spans(&context, &pattern.chord_spans)?;
         if let Some(origin) = &pattern.origin {
-            check_params(
-                &format!("{context} origin.params"),
-                &song.libraries,
+            let origin_context = format!("{context} origin.params");
+            check_generator_ranges(GeneratorRanges::from_params(
+                &origin_context,
                 &origin.params,
+            ))?;
+            check_generator_references(
+                &origin_context,
+                &song.libraries,
+                GeneratorRefs::from_params(&origin.params),
             )?;
         }
         for (index, step) in pattern.steps.iter().enumerate() {
@@ -219,11 +166,8 @@ fn check_playback(song: &Song) -> Result<(), ValidationError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::bass::BassRow;
     use crate::model::chord::ChordMask;
     use crate::model::defaults::builtin_library;
-    use crate::model::drum::DrumRow;
-    use crate::model::ids::PatternId;
     use crate::model::layout::Layout;
     use crate::model::note::{DrumKey, LaneNote, LaneStep, Meter, Step};
     use crate::model::song::{FORMAT_VERSION, Pattern, PatternOrigin, Playback, SongMetadata};
@@ -607,12 +551,5 @@ mod tests {
         song.patterns[0].chord_spans.clear();
         song.patterns[0].steps = vec![Step::empty(); PATTERN_STEPS];
         validate_song(&song).unwrap();
-    }
-
-    #[test]
-    fn bass_and_drum_rows_stay_sixteen_cells_by_construction() {
-        let _: BassRow = [None; 16];
-        let _: DrumRow = [None; 16];
-        let _: PatternId = 0;
     }
 }

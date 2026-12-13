@@ -6,7 +6,7 @@ use super::chord::ChordSpan;
 use super::ids::{BassId, ChordId, DrumId, PatternId, PresetId, ToneId};
 use super::layout::Layout;
 use super::library::Library;
-use super::note::Step;
+use super::step::Step;
 
 /// Marker for a song file.
 pub const SONG_FORMAT: &str = "8bit-bgm-rat-song";
@@ -39,7 +39,7 @@ pub struct SongGenerator {
     pub bars: u16,
     pub share_identical: bool,
     pub speed: u16,
-    pub meter: super::note::Meter,
+    pub meter: super::step::Meter,
     pub step: u8,
     pub chord: ChordId,
     pub bass: BassId,
@@ -65,7 +65,7 @@ pub struct GeneratorParams {
     pub preset: Option<PresetId>,
     pub share_identical: bool,
     pub speed: u16,
-    pub meter: super::note::Meter,
+    pub meter: super::step::Meter,
     pub step: u8,
     pub chord: ChordId,
     pub bass: BassId,
@@ -168,7 +168,8 @@ mod tests {
     use super::*;
     use crate::model::defaults::builtin_library;
     use crate::model::layout::Layout;
-    use crate::model::note::{DrumKey, LaneStep, Meter};
+    use crate::model::note::DrumKey;
+    use crate::model::step::{LaneStep, Meter};
 
     fn generator() -> SongGenerator {
         SongGenerator {

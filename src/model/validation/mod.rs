@@ -25,7 +25,8 @@ pub use song::{validate_song, validate_template};
 use thiserror::Error;
 
 use super::layout::Layout;
-use super::note::{Meter, SONG_SPEEDS, STEP_DENOMINATORS, STEP_SPEED_MAX, STEP_SPEED_MIN};
+use super::note::{SONG_SPEEDS, STEP_DENOMINATORS, STEP_SPEED_MAX, STEP_SPEED_MIN};
+use super::step::Meter;
 
 /// Why a document is not a legal song or template.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]

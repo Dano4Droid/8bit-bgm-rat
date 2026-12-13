@@ -3,7 +3,7 @@
 
 use super::super::layout::Layout;
 use super::super::library::Library;
-use super::super::note::Meter;
+use super::super::song::{GeneratorParams, SongGenerator};
 use super::{ValidationError, check_layout, check_meter, check_speed, check_step_denominator};
 
 /// The range-checked generator fields, shared by the song block and `origin.params`.
@@ -17,6 +17,38 @@ pub(crate) struct GeneratorRanges<'a> {
     pub melo_density: u8,
     pub transpose: i8,
     pub layout: Layout,
+}
+
+impl<'a> GeneratorRanges<'a> {
+    /// The range fields of a song's generator block.
+    pub(crate) fn from_generator(context: &'a str, generator: &SongGenerator) -> Self {
+        Self {
+            context,
+            speed: generator.speed,
+            meter: generator.meter,
+            step: generator.step,
+            bass_quantize: generator.bass_quantize,
+            melo_lowest_note: generator.melo_lowest_note,
+            melo_density: generator.melo_density,
+            transpose: generator.transpose,
+            layout: generator.layout,
+        }
+    }
+
+    /// The range fields of a pattern's `origin.params` snapshot.
+    pub(crate) fn from_params(context: &'a str, params: &GeneratorParams) -> Self {
+        Self {
+            context,
+            speed: params.speed,
+            meter: params.meter,
+            step: params.step,
+            bass_quantize: params.bass_quantize,
+            melo_lowest_note: params.melo_lowest_note,
+            melo_density: params.melo_density,
+            transpose: params.transpose,
+            layout: params.layout,
+        }
+    }
 }
 
 /// Shared range checks for the generator block and an `origin.params` snapshot.
@@ -112,6 +144,32 @@ pub(crate) struct GeneratorRefs {
     pub drums: u32,
     pub melo_tone: u32,
     pub sub_tone: u32,
+}
+
+impl GeneratorRefs {
+    /// The id fields of a song's generator block.
+    pub(crate) fn from_generator(generator: &SongGenerator) -> Self {
+        Self {
+            preset: generator.preset,
+            chord: generator.chord,
+            bass: generator.bass,
+            drums: generator.drums,
+            melo_tone: generator.melo_tone,
+            sub_tone: generator.sub_tone,
+        }
+    }
+
+    /// The id fields of a pattern's `origin.params` snapshot.
+    pub(crate) fn from_params(params: &GeneratorParams) -> Self {
+        Self {
+            preset: params.preset,
+            chord: params.chord,
+            bass: params.bass,
+            drums: params.drums,
+            melo_tone: params.melo_tone,
+            sub_tone: params.sub_tone,
+        }
+    }
 }
 
 /// Reference checks shared by the generator block and an `origin.params` snapshot.

@@ -1,7 +1,8 @@
 //! Lane-object validation for one pattern step.
 
 use super::super::library::Library;
-use super::super::note::{Lane, NOTE_MAX, Step};
+use super::super::note::NOTE_MAX;
+use super::super::step::{Lane, Step};
 use super::{ValidationError, check_meter, check_step_denominator, check_step_speed};
 
 /// Validate the lane objects of one step.

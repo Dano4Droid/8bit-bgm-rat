@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use super::note::Lane;
+use super::step::Lane;
 
 /// A channel layout as stored on a preset, a generator block or a pattern override.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]

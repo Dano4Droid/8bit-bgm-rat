@@ -23,8 +23,10 @@ pub(crate) fn check_chord(chord: &Chord) -> Result<(), ValidationError> {
     }
 
     let progression_end = u32::from(chord.bars) * 16;
+    // Sortedness and loc range come first: repeat-span arithmetic below assumes the
+    // locs are ascending, so a malformed order must be rejected before it can underflow.
     let mut previous: Option<u16> = None;
-    for (index, entry) in chord.entries.iter().enumerate() {
+    for entry in &chord.entries {
         if previous.is_some_and(|previous| entry.loc <= previous) {
             return Err(ValidationError::UnsortedChordEntries { context });
         }
@@ -36,6 +38,8 @@ pub(crate) fn check_chord(chord: &Chord) -> Result<(), ValidationError> {
                 bars: chord.bars,
             });
         }
+    }
+    for (index, entry) in chord.entries.iter().enumerate() {
         check_chord_entry(chord, &context, index, entry, progression_end)?;
     }
     Ok(())
