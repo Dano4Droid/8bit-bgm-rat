@@ -6,7 +6,7 @@ use super::{app, click, press, press_with};
 use crate::model::song::Song;
 use crate::ui::library::{self, LibraryFocus, Page};
 use crate::ui::screen::Tab;
-use crate::ui::test_support::{draw, row_text};
+use crate::ui::test_support::{Call, draw, row_text};
 
 fn on_page(app: &mut crate::ui::App, page: Page, item: usize) {
     app.set_tab(Tab::Library);
@@ -279,6 +279,47 @@ fn a_new_progression_clamps_zero_bars_up_to_one() {
     let added = &song(&app).libraries.chords[index];
     assert_eq!(added.bars, 1);
     assert!(app.library.error.is_none(), "{:?}", app.library.error);
+}
+
+#[test]
+fn drums_ctrl_c_keeps_the_name_editor_and_a_repeated_key_still_auditions() {
+    let (_directory, mut app, log) = app();
+    app.new_song();
+    on_page(&mut app, Page::Drums, 0);
+    press(&mut app, KeyCode::F(2));
+    assert_eq!(app.library.row, 0);
+    assert!(app.library.name_field.is_some());
+    let before = song(&app).libraries.drums[0].clone();
+
+    press_with(&mut app, KeyCode::Char('c'), KeyModifiers::CONTROL);
+    assert_eq!(
+        app.library.row, 0,
+        "Ctrl+C is not a grid key on the name row"
+    );
+    assert!(app.library.name_field.is_some());
+    press(&mut app, KeyCode::Char('z'));
+    assert!(song(&app).libraries.drums[0].name.ends_with('z'));
+    assert_eq!(song(&app).libraries.drums[0].basic, before.basic);
+
+    press(&mut app, KeyCode::Enter);
+    press(&mut app, KeyCode::Down);
+    log.borrow_mut().clear();
+    press(&mut app, KeyCode::Char('1'));
+    assert!(
+        log.borrow()
+            .iter()
+            .any(|call| matches!(call, Call::Instrument(..))),
+        "a matching hex key auditions"
+    );
+    press(&mut app, KeyCode::Left);
+    log.borrow_mut().clear();
+    press(&mut app, KeyCode::Char('1'));
+    assert!(
+        log.borrow()
+            .iter()
+            .any(|call| matches!(call, Call::Instrument(..))),
+        "re-pressing the key already in the cell still auditions"
+    );
 }
 
 #[test]

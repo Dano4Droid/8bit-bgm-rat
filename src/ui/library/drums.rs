@@ -142,9 +142,8 @@ fn grid_key(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
     let Some(reduced) = reduce(app, state, action) else {
         return true;
     };
-    let changed = apply(app, state, reduced);
-    if changed
-        && let DrumsKey::Hex(value) = action
+    apply(app, state, reduced);
+    if let DrumsKey::Hex(value) = action
         && !app.is_playing()
         && let Some(instrument) = app.library().instrument_by_key(value).map(|item| item.id)
     {
@@ -208,6 +207,10 @@ fn apply(app: &mut App, state: &mut LibraryState, reduced: Reduced) -> bool {
 
 pub(super) fn control_key(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
     if key.code == KeyCode::Char('c') || key.code == KeyCode::Char('C') {
+        // The name row owns its keys; Ctrl+C there must not move the page into the grid.
+        if state.row == 0 {
+            return false;
+        }
         if let Some(reduced) = reduce(app, state, DrumsKey::CopyBasic) {
             apply(app, state, reduced);
         }
