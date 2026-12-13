@@ -1,0 +1,237 @@
+//! `generate_music` at song scale: run the whole timeline, copy repeat bars, split.
+
+use crate::model::chord::ChordSpan;
+use crate::model::ids::PatternId;
+use crate::model::layout::Layout;
+use crate::model::library::Library;
+use crate::model::song::{
+    BARS_MAX, BARS_MIN, GeneratorParams, Pattern, PatternOrigin, SongGenerator,
+};
+use crate::model::step::Step;
+
+use super::chords::mask_from_digits;
+use super::engine::Engine;
+use super::spans::song_span_specs;
+use super::steps::{LaneRows, LaneTones, TimingOverrides, build_steps, lane_tones};
+use super::{GeneratorError, ORIGIN_SEED_STEP, Timing};
+
+/// Patterns plus the id-reference arrangement a Generate song produces.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GeneratedSong {
+    /// One definition per distinct bar, ids assigned from 0.
+    pub patterns: Vec<Pattern>,
+    /// One slot per bar, in order.
+    pub arrangement: Vec<PatternId>,
+    /// The committed timing values the UI writes to the song defaults.
+    pub timing: Timing,
+}
+
+impl GeneratedSong {
+    /// The pattern with `id`, if present.
+    pub fn pattern(&self, id: PatternId) -> Option<&Pattern> {
+        self.patterns.iter().find(|pattern| pattern.id == id)
+    }
+}
+
+/// Generate a whole song: N bars of melody, bass, optional sub/drums/reverb, then split
+/// into shared 16-step patterns.
+pub fn generate_song(
+    generator: &SongGenerator,
+    library: &Library,
+) -> Result<GeneratedSong, GeneratorError> {
+    if !(BARS_MIN..=BARS_MAX).contains(&generator.bars) {
+        return Err(GeneratorError::Bars(generator.bars));
+    }
+    if library.tones.is_empty() {
+        return Err(GeneratorError::NoTone);
+    }
+    let progression = library
+        .chord(generator.chord)
+        .ok_or(GeneratorError::NoChord(generator.chord))?;
+    let params = GeneratorParams::from(generator);
+    params.layout.validate()?;
+    let total_len = usize::from(generator.bars) * 16;
+    let specs = song_span_specs(progression, total_len)?;
+    let tones = lane_tones(library, params.melo_tone, params.sub_tone)?;
+
+    let mut engine = Engine::new(params.clone(), library, specs, total_len, generator.seed)?;
+    engine.chord_label = progression.name.clone();
+    engine.generate_all()?;
+
+    let (patterns, arrangement) = split(&mut engine, &params, generator.seed, tones)?;
+    Ok(GeneratedSong {
+        patterns,
+        arrangement,
+        timing: Timing::from(generator),
+    })
+}
+
+/// One bar's resolved content, used for identical-bar sharing and pattern creation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct BarData {
+    steps: Vec<Step>,
+    spans: Vec<ChordSpan>,
+    layout: Layout,
+}
+
+pub(crate) fn split(
+    engine: &mut Engine<'_>,
+    params: &GeneratorParams,
+    song_seed: u64,
+    tones: LaneTones,
+) -> Result<(Vec<Pattern>, Vec<PatternId>), GeneratorError> {
+    let bars = engine.bars();
+    let bar_source = engine.bar_sources();
+    engine.copy_repeat_bars(&bar_source);
+
+    let mut data = Vec::with_capacity(bars);
+    let layout = engine.layout;
+    for bar in 0..bars {
+        let offset = bar * 16;
+        let steps = build_steps(
+            LaneRows {
+                melody: &engine.melody,
+                sub: &engine.sub,
+                bass: &engine.bass,
+                drums: &engine.drums,
+                reverb: &engine.reverb,
+                offset,
+            },
+            layout,
+            tones,
+            params.bass_quantize,
+            TimingOverrides::default(),
+        )?;
+        data.push(BarData {
+            steps,
+            spans: engine.bar_spans(bar),
+            layout,
+        });
+    }
+
+    let mut patterns: Vec<Pattern> = Vec::new();
+    let mut arrangement: Vec<PatternId> = Vec::with_capacity(bars);
+    let mut bar_ids: Vec<Option<PatternId>> = vec![None; bars];
+    for bar in 0..bars {
+        if let Some(source) = bar_source[bar] {
+            let id = bar_ids[source].expect("a repeat bar's source precedes it");
+            arrangement.push(id);
+            bar_ids[bar] = Some(id);
+            continue;
+        }
+        if params.share_identical
+            && let Some(previous) = data[..bar].iter().position(|other| *other == data[bar])
+        {
+            let id = bar_ids[previous].expect("a shared bar's twin precedes it");
+            arrangement.push(id);
+            bar_ids[bar] = Some(id);
+            continue;
+        }
+        let id = patterns.len() as PatternId;
+        let origin = PatternOrigin {
+            seed: song_seed ^ (bar as u64).wrapping_mul(ORIGIN_SEED_STEP),
+            params: params.clone(),
+        };
+        patterns.push(Pattern {
+            id,
+            name: format!("Pattern {}", patterns.len() + 1),
+            chord_spans: data[bar].spans.clone(),
+            layout: None,
+            origin: Some(origin),
+            steps: data[bar].steps.clone(),
+        });
+        arrangement.push(id);
+        bar_ids[bar] = Some(id);
+    }
+    Ok((patterns, arrangement))
+}
+
+/// The bar's chord contexts: `loc 0` first, then every mid-bar change with a resolved mask.
+fn bar_spans(engine: &Engine<'_>, bar: usize) -> Vec<ChordSpan> {
+    let bar_start = bar * 16;
+    let bar_end = bar_start + 16;
+    let mut spans = Vec::new();
+    for (idx, chord_list) in engine.chord_lists.iter().enumerate() {
+        let span_start = chord_list.loc;
+        let span_end = engine.span_end(idx);
+        if span_start >= bar_end || span_end <= bar_start {
+            continue;
+        }
+        let loc = span_start.saturating_sub(bar_start);
+        let digits = engine.resolved_origin(idx);
+        spans.push(ChordSpan {
+            loc: loc as u8,
+            notes: mask_from_digits(&digits),
+            base: Some(chord_list.base),
+        });
+    }
+    spans
+}
+
+impl Engine<'_> {
+    /// Map every bar of a repeated span to the corresponding bar of its source span.
+    fn bar_sources(&self) -> Vec<Option<usize>> {
+        let mut bar_source = vec![None; self.bars()];
+        for (start, source_start, length) in self.repeat_span_copies() {
+            let mut offset = 0usize;
+            while offset < length {
+                let bar = (start + offset) / 16;
+                let source_bar = (source_start + offset) / 16;
+                if bar < bar_source.len() && source_bar < bar_source.len() {
+                    bar_source[bar] = Some(source_bar);
+                }
+                offset += 16;
+            }
+        }
+        bar_source
+    }
+
+    /// Copy every active lane of a repeat bar from its source before splitting.
+    fn copy_repeat_bars(&mut self, bar_source: &[Option<usize>]) {
+        let layout = self.layout;
+        let total = self.total_len;
+        for (bar, source) in bar_source.iter().enumerate() {
+            let Some(source) = *source else {
+                continue;
+            };
+            let from = source * 16;
+            let to = bar * 16;
+            if to + 16 > total || from + 16 > total {
+                continue;
+            }
+            self.melody.copy_within(from..from + 16, to);
+            self.bass.copy_within(from..from + 16, to);
+            if layout.sub {
+                self.sub.copy_within(from..from + 16, to);
+            }
+            if layout.drums {
+                self.drums.copy_within(from..from + 16, to);
+            }
+            if layout.reverb {
+                self.reverb.copy_within(from..from + 16, to);
+            }
+        }
+    }
+
+    /// The bar's chord contexts: `loc 0` first, then every mid-bar change with a resolved mask.
+    fn bar_spans(&self, bar: usize) -> Vec<ChordSpan> {
+        let bar_start = bar * 16;
+        let bar_end = bar_start + 16;
+        let mut spans = Vec::new();
+        for (idx, chord_list) in self.chord_lists.iter().enumerate() {
+            let span_start = chord_list.loc;
+            let span_end = self.span_end(idx);
+            if span_start >= bar_end || span_end <= bar_start {
+                continue;
+            }
+            let loc = span_start.saturating_sub(bar_start);
+            let digits = self.resolved_origin(idx);
+            spans.push(ChordSpan {
+                loc: loc as u8,
+                notes: mask_from_digits(&digits),
+                base: chord_list.base_override,
+            });
+        }
+        spans
+    }
+}

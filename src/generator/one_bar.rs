@@ -1,0 +1,222 @@
+//! One-bar generation: Generate pattern, Regenerate selected pattern, Rebuild
+//! accompaniment. All three are deterministic in their seed and never touch the pattern
+//! they start from on failure.
+
+use crate::model::chord::{Chord, ChordSpan};
+use crate::model::layout::Layout;
+use crate::model::library::Library;
+use crate::model::song::{GeneratorParams, PATTERN_STEPS, Pattern, PatternOrigin};
+
+use super::engine::Engine;
+use super::spans::{SpanSpec, entry_span_specs, pattern_span_specs};
+use super::steps::{LaneRows, TimingOverrides, build_steps, lane_tones, melody_values};
+use super::{GeneratorError, Timing};
+
+/// Generate a one-bar pattern from the selected progression entry.
+///
+/// A `repeat` entry resolves to its target's mask and base first. The pattern stores the
+/// chosen layout and its step-0 timing overrides when the form differs from the song
+/// defaults.
+#[allow(clippy::too_many_arguments)]
+pub fn generate_pattern(
+    progression: &Chord,
+    entry: usize,
+    params: &GeneratorParams,
+    library: &Library,
+    layout: Layout,
+    seed: u64,
+    form: Timing,
+    defaults: Timing,
+    name: &str,
+) -> Result<Pattern, GeneratorError> {
+    layout.validate()?;
+    let specs = entry_span_specs(progression, entry)?;
+    run_bar(
+        &specs,
+        params,
+        library,
+        layout,
+        seed,
+        TimingOverrides::between(form, defaults),
+        name,
+        None,
+    )
+}
+
+/// Fresh deterministic one-bar generation from a pattern's stored spans and settings.
+///
+/// The caller supplies the effective params (origin params plus any overlay overrides),
+/// the current song chord progression for an empty-span fallback, and the new seed
+/// (`origin.seed + 1` for a re-roll, or the same seed for `Ctrl+Shift+R`).
+pub fn regenerate_pattern(
+    pattern: &Pattern,
+    params: &GeneratorParams,
+    library: &Library,
+    song_chord: &Chord,
+    seed: u64,
+    defaults: Timing,
+) -> Result<Pattern, GeneratorError> {
+    let (specs, stored) = resolve_spans(pattern, song_chord)?;
+    let layout = pattern.layout.unwrap_or(params.layout);
+    layout.validate()?;
+    let form = Timing::from(params);
+    let mut fresh = run_bar(
+        &specs,
+        params,
+        library,
+        layout,
+        seed,
+        TimingOverrides::between(form, defaults),
+        &pattern.name,
+        None,
+    )?;
+    fresh.id = pattern.id;
+    fresh.name = pattern.name.clone();
+    fresh.layout = pattern.layout;
+    fresh.chord_spans = stored;
+    Ok(fresh)
+}
+
+/// Keep every melody step, re-roll bass, drums, sub and reverb from the kept melody.
+pub fn rebuild_accompaniment(
+    pattern: &Pattern,
+    params: &GeneratorParams,
+    library: &Library,
+    song_chord: &Chord,
+    seed: u64,
+    defaults: Timing,
+) -> Result<Pattern, GeneratorError> {
+    let melody = melody_values(&pattern.steps);
+    if !melody.iter().any(|note| note.is_some_and(|note| note >= 0)) {
+        return Err(GeneratorError::NoMelody);
+    }
+    let (specs, _) = resolve_spans(pattern, song_chord)?;
+    let layout = pattern.layout.unwrap_or(params.layout);
+    layout.validate()?;
+    let form = Timing::from(params);
+    let generated = run_bar(
+        &specs,
+        params,
+        library,
+        layout,
+        seed,
+        TimingOverrides::between(form, defaults),
+        &pattern.name,
+        Some(&melody),
+    )?;
+
+    let mut result = pattern.clone();
+    for (index, step) in result.steps.iter_mut().enumerate() {
+        let source = &generated.steps[index];
+        step.bass = source.bass;
+        if layout.sub {
+            step.sub = source.sub;
+        }
+        if layout.drums {
+            step.drums = source.drums;
+        }
+        if layout.reverb {
+            step.reverb = source.reverb;
+        }
+    }
+    let mut effective = params.clone();
+    effective.layout = layout;
+    result.origin = Some(PatternOrigin {
+        seed,
+        params: effective,
+    });
+    Ok(result)
+}
+
+/// The pattern's spans, plus the stored list (falling back to the progression's first entry).
+fn resolve_spans(
+    pattern: &Pattern,
+    song_chord: &Chord,
+) -> Result<(Vec<SpanSpec>, Vec<ChordSpan>), GeneratorError> {
+    if pattern.chord_spans.is_empty() {
+        let specs = entry_span_specs(song_chord, 0)?;
+        let stored = stored_spans(&specs);
+        Ok((specs, stored))
+    } else {
+        Ok((
+            pattern_span_specs(&pattern.chord_spans),
+            pattern.chord_spans.clone(),
+        ))
+    }
+}
+
+fn stored_spans(specs: &[SpanSpec]) -> Vec<ChordSpan> {
+    specs
+        .iter()
+        .map(|spec| ChordSpan {
+            loc: spec.loc as u8,
+            notes: spec.notes,
+            base: spec.base,
+        })
+        .collect()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_bar(
+    specs: &[SpanSpec],
+    params: &GeneratorParams,
+    library: &Library,
+    layout: Layout,
+    seed: u64,
+    overrides: TimingOverrides,
+    name: &str,
+    melody_override: Option<&[Option<i16>]>,
+) -> Result<Pattern, GeneratorError> {
+    let mut effective = params.clone();
+    effective.layout = layout;
+    let tones = lane_tones(library, effective.melo_tone, effective.sub_tone)?;
+    let mut engine = Engine::new(
+        effective.clone(),
+        library,
+        specs.to_vec(),
+        PATTERN_STEPS,
+        seed,
+    )?;
+    engine.chord_label = specs
+        .first()
+        .map_or_else(String::new, |spec| spec.notes.as_string());
+
+    if let Some(melody) = melody_override {
+        engine.generate_accompaniment()?;
+        engine.melody = melody.to_vec();
+        engine.sub = vec![Some(-2); PATTERN_STEPS];
+        if layout.sub {
+            engine.generate_sub_melody()?;
+        }
+        engine.fill_reverb();
+    } else {
+        engine.generate_all()?;
+    }
+
+    let steps = build_steps(
+        LaneRows {
+            melody: &engine.melody,
+            sub: &engine.sub,
+            bass: &engine.bass,
+            drums: &engine.drums,
+            reverb: &engine.reverb,
+            offset: 0,
+        },
+        layout,
+        tones,
+        effective.bass_quantize,
+        overrides,
+    )?;
+
+    Ok(Pattern {
+        id: 0,
+        name: name.to_string(),
+        chord_spans: stored_spans(specs),
+        layout: Some(layout),
+        origin: Some(PatternOrigin {
+            seed,
+            params: effective,
+        }),
+        steps,
+    })
+}

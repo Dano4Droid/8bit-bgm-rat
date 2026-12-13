@@ -1,7 +1,9 @@
 //! Terminal wiring for the 8bit BGM rat TUI: setup, event loop skeleton, restore.
 
-#[allow(dead_code)] // declaration-only until ticket 06
-mod audio;
+#[allow(dead_code)]
+mod audio; // declaration-only until ticket 06
+#[allow(dead_code)]
+mod generator; // consumed from ticket 09 on
 #[allow(dead_code)] // consumed from ticket 03 on
 mod model;
 #[allow(dead_code, unused_imports)] // consumed from ticket 07 on
@@ -31,12 +33,10 @@ use ratatui::crossterm::terminal::{
 #[derive(Debug, thiserror::Error)]
 #[error("terminal I/O failed: {0}")]
 pub struct AppError(#[from] io::Error);
-
 /// Restores the terminal exactly once, whether the process exits normally or panics.
 struct TerminalGuard {
     restored: Arc<AtomicBool>,
 }
-
 impl TerminalGuard {
     fn new() -> Self {
         let restored = Arc::new(AtomicBool::new(false));
