@@ -257,22 +257,6 @@ pub fn layout(input: StripInput<'_>, previous: &mut MarkerCells) -> StripLayout 
     }
 }
 
-/// Every key rectangle, absolute. Sharps come after whites so a registry resolving the
-/// topmost rect also resolves an overlapping sharp.
-pub fn key_rects(area: Rect) -> Vec<KeyRect> {
-    let origin = area.x + ARROW_CELLS;
-    let mut keys: Vec<KeyRect> = (0..KEYBOARD_NOTES)
-        .filter_map(|note| key_rect(note, origin))
-        .filter(|key| !key.sharp)
-        .collect();
-    keys.extend(
-        (0..KEYBOARD_NOTES)
-            .filter_map(|note| key_rect(note, origin))
-            .filter(|key| key.sharp),
-    );
-    keys
-}
-
 /// The rectangle of `note` inside a key band starting at `origin`.
 pub fn key_rect(note: u8, origin: u16) -> Option<KeyRect> {
     if note >= KEYBOARD_NOTES {

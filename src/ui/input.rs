@@ -88,11 +88,11 @@ impl App {
 
     /// Handle one mouse event against the latest render's registry.
     pub(crate) fn handle_mouse(&mut self, mouse: MouseEvent) {
+        if self.dialog.is_some() {
+            return;
+        }
         match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => {
-                if self.dialog.is_some() {
-                    return;
-                }
                 if let Some(action) = self.mouse.action_at(mouse.column, mouse.row) {
                     self.run_mouse(action);
                 }

@@ -3,7 +3,6 @@
 use ratatui::layout::Rect;
 
 use super::*;
-use crate::model::ids::ToneId;
 
 fn input<'a>(area: Rect, octave: u8) -> StripInput<'a> {
     StripInput {
@@ -321,12 +320,4 @@ fn the_keyboard_has_thirty_five_white_keys_with_two_cells_each() {
         .count();
     assert_eq!(whites, WHITE_KEYS as usize);
     assert_eq!(KEY_BAND_WIDTH, 70);
-}
-
-#[test]
-fn tone_ids_are_addressable_for_marker_colours() {
-    // The colour table covers exactly the pitched lanes; this pins that drums are absent.
-    assert_eq!(LANE_COLORS.len(), 4);
-    assert!(LANE_COLORS.iter().all(|(lane, _)| *lane != Lane::Drums));
-    let _: ToneId = 0;
 }

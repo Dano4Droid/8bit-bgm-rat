@@ -4,7 +4,6 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 use ratatui::style::Modifier;
 
 use super::{app, click, press, press_with, wheel};
-use crate::model::ids::ToneId;
 use crate::ui::App;
 use crate::ui::screen::Tab;
 use crate::ui::strip::STRIP_WIDTH;
@@ -220,5 +219,31 @@ fn audition_tone_precedence_prefers_the_tracker_lane_over_the_pool() {
     draw(&mut app, 100, 30);
     click(&mut app, 2, 28);
     assert_eq!(log.borrow().as_slice(), &[Call::Note(0, 7)]);
-    let _: Option<ToneId> = app.selected_tone;
+}
+
+#[test]
+fn a_tab_rect_includes_its_padding_and_trailing_character() {
+    let (_directory, mut app, _log) = app();
+    draw(&mut app, 100, 30);
+    // " Songs " spans 0..7; clicking its final `s` still switches to Songs.
+    app.tab = Tab::Export;
+    draw(&mut app, 100, 30);
+    click(&mut app, 5, 1);
+    assert_eq!(app.tab(), Tab::Songs);
+}
+
+#[test]
+fn a_dialog_blocks_wheel_scrolling_too() {
+    let (directory, mut app, _log) = app();
+    for name in ["A", "B", "C", "D", "E"] {
+        super::seed_song(directory.path(), name);
+    }
+    crate::ui::songs::refresh(&mut app);
+    app.mark_edited();
+    press_with(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL);
+    assert!(app.dialog.is_some());
+    draw(&mut app, 120, 30);
+    let before = app.song_selection;
+    wheel(&mut app, 10, 5, true);
+    assert_eq!(app.song_selection, before, "the dialog captures the wheel");
 }

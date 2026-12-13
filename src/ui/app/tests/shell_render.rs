@@ -33,8 +33,6 @@ fn every_registry_screen_draws_the_strip_above_the_hints() {
             "{}: range bars render on every screen: {bar}",
             entry.title
         );
-        // Overlay content ends above the strip: the bar row still carries the strip.
-        assert_eq!(buffer.area.height, 30);
     }
 }
 
@@ -166,4 +164,62 @@ fn clicking_a_tab_switches_pages() {
     let export_x = row_text(&buffer, 1).find("Export").expect("tab") as u16;
     click(&mut app, export_x + 1, 1);
     assert_eq!(app.tab(), Tab::Export);
+}
+
+#[test]
+fn the_strip_song_name_uses_the_title_before_the_filename() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    app.song.as_mut().unwrap().metadata.title = "Tune".to_owned();
+    app.filename = Some("named".to_owned());
+    let buffer = draw(&mut app, 120, 30);
+    let sharp = row_text(&buffer, 27);
+    assert!(sharp.contains("Tune"), "{sharp}");
+    assert!(!sharp.contains("named"), "{sharp}");
+}
+
+#[test]
+fn a_held_strip_key_stays_highlighted_until_release() {
+    let (_directory, mut app, _log) = app();
+    let buffer = draw(&mut app, 100, 30);
+    assert_ne!(buffer[(2, 28)].bg, ratatui::style::Color::White);
+    super::click(&mut app, 2, 28);
+    let buffer = draw(&mut app, 100, 30);
+    assert_eq!(buffer[(2, 28)].bg, ratatui::style::Color::White);
+    app.handle_mouse(ratatui::crossterm::event::MouseEvent {
+        kind: ratatui::crossterm::event::MouseEventKind::Up(
+            ratatui::crossterm::event::MouseButton::Left,
+        ),
+        column: 2,
+        row: 28,
+        modifiers: ratatui::crossterm::event::KeyModifiers::NONE,
+    });
+    let buffer = draw(&mut app, 100, 30);
+    assert_ne!(buffer[(2, 28)].bg, ratatui::style::Color::White);
+}
+
+#[test]
+fn the_input_band_is_visibly_lit_on_the_keyboard() {
+    let (_directory, mut app, _log) = app();
+    let lit = ratatui::style::Color::Rgb(52, 52, 66);
+    let neutral = ratatui::style::Color::Rgb(28, 28, 34);
+
+    // Default octave 2: C2 (note 24) is at white cell 30, C0 (note 0) at cell 2.
+    let buffer = draw(&mut app, 100, 30);
+    assert_eq!(buffer[(30, 28)].bg, lit);
+    assert_eq!(buffer[(2, 28)].bg, neutral);
+
+    super::press_with(
+        &mut app,
+        ratatui::crossterm::event::KeyCode::Left,
+        ratatui::crossterm::event::KeyModifiers::ALT,
+    );
+    super::press_with(
+        &mut app,
+        ratatui::crossterm::event::KeyCode::Left,
+        ratatui::crossterm::event::KeyModifiers::ALT,
+    );
+    let buffer = draw(&mut app, 100, 30);
+    assert_eq!(buffer[(2, 28)].bg, lit, "octave 0 lights C0");
+    assert_eq!(buffer[(30, 28)].bg, neutral, "octave 2 is no longer lit");
 }

@@ -23,6 +23,7 @@ use crate::storage::{SETTINGS_FILE_NAME, SettingsStore};
 
 use super::configs::{self, ConfigRow};
 use super::dialog::Dialog;
+use super::export::{self, Summary};
 use super::mouse::{MouseAction, MouseRegistry};
 use super::screen::{Screen, Tab};
 use super::shell::{self, ShellLayout};
@@ -58,11 +59,15 @@ pub struct App {
     pub(crate) template_scroll: usize,
     pub(crate) markers: MarkerCells,
     pub(crate) held_key: Option<u8>,
+    /// The last note a strip click auditioned; ticket 08's echo work reads it.
+    #[allow(dead_code)]
     pub(crate) last_strip_note: Option<u8>,
     pub(crate) status: StatusLine,
     pub(crate) mouse: MouseRegistry,
     pub(crate) dialog: Option<Dialog>,
     pub(crate) export_status: Option<String>,
+    /// The last computed export summary; `None` means it must be rebuilt.
+    pub(crate) export_summary: Option<Summary>,
     pub(crate) quit: bool,
     /// Ticket 08 fills the playback step view; until then it stays empty.
     pub(crate) step_view: Option<StepView>,
@@ -72,8 +77,6 @@ pub struct App {
     pub(crate) selected_instrument: Option<InstrumentId>,
     pub(crate) tracker_lane_tone: Option<ToneId>,
     pub(crate) pool_selection: Option<PatternId>,
-    /// The strip layout built by the last draw, for mouse hit-testing in tests.
-    pub(crate) strip: Option<StripLayout>,
 }
 
 impl App {
@@ -106,6 +109,7 @@ impl App {
             mouse: MouseRegistry::default(),
             dialog: None,
             export_status: None,
+            export_summary: None,
             quit: false,
             step_view: None,
             cursor: None,
@@ -113,7 +117,6 @@ impl App {
             selected_instrument: None,
             tracker_lane_tone: None,
             pool_selection: None,
-            strip: None,
         };
         songs::refresh(&mut app);
         configs::refresh(&mut app);
@@ -186,6 +189,17 @@ impl App {
     pub fn mark_edited(&mut self) {
         self.status.clear();
         self.dirty = true;
+        self.export_summary = None;
+    }
+
+    /// The export summary, recompiled only when the song changed.
+    pub(crate) fn export_summary(&mut self) -> Summary {
+        if self.export_summary.is_none() {
+            self.export_summary = Some(export::summary(self.song.as_ref()));
+        }
+        self.export_summary
+            .clone()
+            .expect("summary was just computed")
     }
 
     /// The screen the shell renders: the active tab, or the help overlay.
@@ -249,6 +263,7 @@ impl App {
             sharp_row,
             white_row,
             shell.shows_drum_abbreviations(),
+            self.held_key,
         );
         self.register_strip_mouse(&strip_layout, shell);
         if let Some(hints) = shell.hints {
@@ -257,11 +272,14 @@ impl App {
         if let Some(dialog) = &self.dialog {
             dialog.draw(frame, shell.content);
         }
-        self.strip = Some(strip_layout);
     }
 
     fn build_strip(&mut self, shell: ShellLayout) -> StripLayout {
-        let song_name = self.filename.clone().unwrap_or_default();
+        let filename = self.filename.clone().unwrap_or_default();
+        let song_name = match self.song.as_ref() {
+            Some(song) if !song.metadata.title.is_empty() => song.metadata.title.clone(),
+            _ => filename,
+        };
         let melody_low = self
             .song
             .as_ref()
@@ -291,7 +309,7 @@ impl App {
         strip::layout(input, &mut self.markers)
     }
 
-    fn register_strip_mouse(&mut self, _strip_layout: &StripLayout, shell: ShellLayout) {
+    fn register_strip_mouse(&mut self, strip_layout: &StripLayout, shell: ShellLayout) {
         let bar_y = shell.bar_row.map(|row| row.y);
         let sharp_y = shell.sharp_row.map(|row| row.y);
         let white_y = shell.white_row.map(|row| row.y);
@@ -316,10 +334,7 @@ impl App {
             let Some(y) = row else {
                 continue;
             };
-            for key in strip::key_rects(shell.area) {
-                if key.sharp != sharp {
-                    continue;
-                }
+            for key in strip_layout.keys.iter().filter(|key| key.sharp == sharp) {
                 self.mouse.push(
                     Rect::new(key.x, y, key.width, 1),
                     MouseAction::StripKey(key.note),

@@ -60,7 +60,7 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
         chunks[0],
     );
 
-    let summary = summary(app.song.as_ref());
+    let summary = app.export_summary();
     let last = app.export_status.as_deref().unwrap_or("none yet");
     let duration = summary
         .duration

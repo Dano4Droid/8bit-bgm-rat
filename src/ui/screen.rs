@@ -41,6 +41,17 @@ impl Tab {
         Self::ALL[(index + Self::ALL.len() - 1) % Self::ALL.len()]
     }
 
+    /// The label shown in the tab row.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Songs => "Songs",
+            Self::Configs => "Configs",
+            Self::Song => "Song",
+            Self::Library => "Library",
+            Self::Export => "Export",
+        }
+    }
+
     /// The screen this tab shows.
     pub fn screen(self) -> Screen {
         match self {

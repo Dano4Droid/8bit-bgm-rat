@@ -3,17 +3,12 @@
 use crate::model::song::{
     FORMAT_VERSION, Playback, SONG_FORMAT, Song, SongGenerator, SongMetadata,
 };
-use crate::storage::{SettingsStore, load_song, save_song, song_path};
+use crate::storage::{load_song, save_song, song_path};
 
 use super::app::App;
 use super::dialog::{Dialog, Intent};
 
 impl App {
-    #[allow(dead_code)]
-    pub(crate) fn settings(&self) -> &SettingsStore {
-        &self.settings
-    }
-
     /// Load the song named `name` from the working directory.
     pub(crate) fn open_song_name(&mut self, name: &str) {
         let path = song_path(&self.dir, name);
@@ -27,6 +22,7 @@ impl App {
                 self.held_key = None;
                 self.cursor = None;
                 self.step_view = None;
+                self.export_summary = None;
                 self.set_status("Loaded");
             }
             Err(error) => self.set_status(error.to_string()),
@@ -95,6 +91,7 @@ impl App {
         self.held_key = None;
         self.cursor = None;
         self.step_view = None;
+        self.export_summary = None;
     }
 
     /// Quit, prompting first when the song is dirty.

@@ -148,6 +148,7 @@ pub fn key(app: &mut App, key: ratatui::crossterm::event::KeyEvent) -> bool {
         KeyCode::PageDown => move_selection(&mut app.template_selection, app.templates.len(), 10),
         KeyCode::Home => app.template_selection = 0,
         KeyCode::End => app.template_selection = app.templates.len().saturating_sub(1),
+        KeyCode::Insert => app.prompt_new_template(),
         KeyCode::F(2) => app.prompt_rename_template(),
         KeyCode::Delete => app.prompt_delete_template(),
         KeyCode::F(5) => refresh(app),

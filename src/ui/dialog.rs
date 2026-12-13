@@ -228,9 +228,7 @@ impl App {
                     self.set_status(format!("cannot rename {old}: {error}"));
                     return false;
                 }
-                if self.filename.as_deref() == Some(old.as_str()) {
-                    self.filename = Some(value.to_owned());
-                }
+                // File actions never mutate the open document, its dirty flag or its name.
                 super::songs::refresh(self);
                 true
             }

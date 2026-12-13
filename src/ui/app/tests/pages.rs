@@ -41,7 +41,7 @@ fn renaming_and_deleting_a_song_file_updates_the_list_without_touching_state() {
 }
 
 #[test]
-fn renaming_the_open_song_keeps_its_content_and_updates_the_file() {
+fn renaming_the_open_song_keeps_the_document_and_its_name_untouched() {
     let (directory, mut app, _log) = app();
     super::seed_song(directory.path(), "Open");
     crate::ui::songs::refresh(&mut app);
@@ -51,8 +51,9 @@ fn renaming_the_open_song_keeps_its_content_and_updates_the_file() {
     press(&mut app, KeyCode::F(2));
     retype(&mut app, "moved");
     assert!(song_path(directory.path(), "moved").exists());
+    assert!(!song_path(directory.path(), "Open").exists());
     assert_eq!(app.song, before);
-    assert_eq!(app.filename(), Some("moved"));
+    assert_eq!(app.filename(), Some("Open"), "file actions touch no state");
     assert!(load_song(&song_path(directory.path(), "moved")).is_ok());
 }
 

@@ -20,22 +20,36 @@ pub fn draw(
     sharp_row: Rect,
     white_row: Rect,
     show_drums: bool,
+    held_key: Option<u8>,
 ) {
     let limit = frame.area();
     let buffer = frame.buffer_mut();
     let band = layout.area.x + ARROW_CELLS..(layout.area.x + STRIP_WIDTH).min(limit.right());
-    let band_style = Style::default().bg(Color::Rgb(28, 28, 34));
 
-    // The band highlight behind every key, on all three rows that exist.
-    let strip_rows = [
+    let band_style = Style::default().bg(Color::Rgb(28, 28, 34));
+    let input_style = Style::default().bg(Color::Rgb(52, 52, 66));
+    let strip_rows: Vec<u16> = [
         bar_row.map(|row| row.y),
         Some(sharp_row.y),
         Some(white_row.y),
-    ];
-    for y in strip_rows.into_iter().flatten() {
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    // Every key sits on the neutral band background; the writable input band is lit up.
+    for y in &strip_rows {
         for x in band.clone() {
-            if y < limit.bottom() {
-                buffer[(x, y)].set_style(band_style);
+            if *y < limit.bottom() {
+                buffer[(x, *y)].set_style(band_style);
+            }
+        }
+    }
+    for note in layout.band.clone() {
+        if let Some(rect) = key_rect(note, layout.area.x + ARROW_CELLS) {
+            for y in &strip_rows {
+                for x in rect.x..rect.x + rect.width {
+                    highlight(buffer, x, *y, input_style);
+                }
             }
         }
     }
@@ -143,6 +157,15 @@ pub fn draw(
         put(buffer, layout.area.x + STRIP_WIDTH - 2, y, ">", up);
         put(buffer, layout.area.x + STRIP_WIDTH - 1, y, ">", up);
     }
+}
+
+fn highlight(buffer: &mut ratatui::buffer::Buffer, x: u16, y: u16, style: Style) {
+    let limit = buffer.area;
+    if x < limit.left() || x >= limit.right() || y < limit.top() || y >= limit.bottom() {
+        return;
+    }
+    let cell = &mut buffer[(x, y)];
+    cell.set_style(style);
 }
 
 fn put(buffer: &mut ratatui::buffer::Buffer, x: u16, y: u16, symbol: &str, style: Style) {

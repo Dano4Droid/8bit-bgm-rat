@@ -82,28 +82,18 @@ impl ShellLayout {
     }
 }
 
-/// Column the tab labels start at; the tab row is a single run of labels.
-pub fn tab_labels() -> [(Tab, &'static str); 5] {
-    [
-        (Tab::Songs, "Songs"),
-        (Tab::Configs, "Configs"),
-        (Tab::Song, "Song"),
-        (Tab::Library, "Library"),
-        (Tab::Export, "Export"),
-    ]
-}
-
 /// The rectangles of each tab label, shared by rendering and the mouse registry.
 pub fn tab_rects(area: Rect) -> Vec<(Tab, Rect)> {
     let mut x = area.x;
-    let mut rects = Vec::with_capacity(5);
-    for (tab, label) in tab_labels() {
-        let width = label.len() as u16;
+    let mut rects = Vec::with_capacity(Tab::ALL.len());
+    for tab in Tab::ALL {
+        // The drawn label is padded with one space on each side.
+        let width = tab.label().len() as u16 + 2;
         if x + width > area.x + area.width {
             break;
         }
         rects.push((tab, Rect::new(x, area.y, width, area.height.min(1))));
-        x += width + 2;
+        x += width;
     }
     rects
 }
@@ -125,18 +115,13 @@ pub fn draw_tabs(frame: &mut Frame, app: &App, area: Rect) {
     use ratatui::style::{Modifier, Style};
     use ratatui::text::{Line, Span};
     let mut spans = Vec::new();
-    for (tab, rect) in tab_rects(area) {
-        let _ = rect;
+    for (tab, _) in tab_rects(area) {
         let style = if tab == app.tab() {
             Style::default().add_modifier(Modifier::REVERSED | Modifier::BOLD)
         } else {
             Style::default()
         };
-        let label = tab_labels()
-            .into_iter()
-            .find(|(candidate, _)| *candidate == tab)
-            .map_or("", |(_, label)| label);
-        spans.push(Span::styled(format!(" {label} "), style));
+        spans.push(Span::styled(format!(" {} ", tab.label()), style));
     }
     frame.render_widget(ratatui::widgets::Paragraph::new(Line::from(spans)), area);
 }
