@@ -4,6 +4,8 @@
 mod audio;
 #[allow(dead_code)] // consumed from ticket 03 on
 mod model;
+#[allow(dead_code, unused_imports)] // consumed from ticket 07 on
+mod storage;
 mod ui;
 
 use std::io::{self, Stdout, stdout};
@@ -45,7 +47,6 @@ impl Drop for TerminalGuard {
         restore_once(&self.restored);
     }
 }
-
 /// Both cleanups must be attempted even when one fails, or a write error leaves raw mode on.
 fn restore_terminal() -> io::Result<()> {
     let raw_mode = disable_raw_mode();
@@ -65,7 +66,6 @@ fn install_panic_hook(restored: Arc<AtomicBool>) {
         previous(info);
     }));
 }
-
 fn setup_terminal() -> io::Result<Terminal<CrosstermBackend<Stdout>>> {
     enable_raw_mode()?;
     execute!(stdout(), EnterAlternateScreen, EnableMouseCapture)?;
