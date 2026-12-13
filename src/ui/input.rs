@@ -8,6 +8,7 @@ use super::app::{App, Control};
 use super::configs;
 use super::export;
 use super::format::move_selection;
+use super::generator;
 use super::mouse::{ConfigCommand, ListId, MouseAction, SongCommand};
 use super::screen::Tab;
 use super::song;
@@ -89,10 +90,8 @@ impl App {
             tracker::key(self, key);
             return self.control();
         }
-        if self.generator_open {
-            if key.code == KeyCode::Esc {
-                self.generator_open = false;
-            }
+        if self.generator.is_some() {
+            generator::key(self, key);
             return self.control();
         }
 

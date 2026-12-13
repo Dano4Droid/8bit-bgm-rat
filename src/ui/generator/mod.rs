@@ -1,0 +1,240 @@
+//! The generator overlay: an enumerated form over the Song page, opened with `G` or the
+//! page's Generate action.
+//!
+//! `↑`/`↓` move, `←`/`→` cycle enumerated rows and toggle booleans, digits type into
+//! `seed`/`bars` with the tracker's `numstock` rule, `Backspace` zeroes a typed row and
+//! `Enter` toggles a boolean, rerolls the seed or runs an action row.
+
+mod actions;
+mod form;
+mod render;
+
+pub(crate) use actions::run_generate_song;
+
+use ratatui::Frame;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
+
+use super::app::App;
+pub(crate) use form::{GeneratorForm, GeneratorTarget, Row, RowKind};
+
+/// The open overlay's state: the form, the cursor row and the last inline error.
+#[derive(Debug, Clone)]
+pub(crate) struct GeneratorState {
+    pub target: GeneratorTarget,
+    pub form: GeneratorForm,
+    pub row: usize,
+    pub scroll: usize,
+    pub error: Option<String>,
+}
+
+impl GeneratorState {
+    /// Every row the overlay shows, field rows then action rows.
+    pub fn rows(&self) -> Vec<Row> {
+        Row::FIELDS.into_iter().chain(Row::ACTIONS).collect()
+    }
+
+    /// The row under the cursor.
+    pub fn current(&self) -> Row {
+        let rows = self.rows();
+        rows[self.row.min(rows.len().saturating_sub(1))]
+    }
+
+    /// The display text of every value.
+    pub fn values(&self) -> Vec<String> {
+        Row::FIELDS.iter().map(|row| self.value(*row)).collect()
+    }
+
+    fn value(&self, row: Row) -> String {
+        match row {
+            Row::Preset => self
+                .form
+                .preset
+                .map_or_else(|| "(manual)".to_owned(), |id| id.to_string()),
+            Row::Seed => self.form.seed.to_string(),
+            Row::Bars => self.form.bars.to_string(),
+            Row::ShareIdentical => yes(self.form.share_identical),
+            Row::Transpose => format!("{:+}", self.form.transpose),
+            Row::KeepNotes => yes(self.form.keep_notes),
+            Row::Chord => self.form.chord.to_string(),
+            Row::PatternChord => self.form.pattern_chord.to_string(),
+            Row::PatternEntry => (self.form.pattern_entry + 1).to_string(),
+            Row::Tempo => format!("{} ({})", self.form.speed, 28800 / self.form.speed.max(1)),
+            Row::Meter => format!("{}/{}", self.form.meter.num, self.form.meter.den),
+            Row::StepNote => format!("1/{}", self.form.step),
+            Row::Bass => self.form.bass.to_string(),
+            Row::BassQuantize => self.form.bass_quantize.to_string(),
+            Row::Drums => self.form.drums.to_string(),
+            Row::MeloTone => self.form.melo_tone.to_string(),
+            Row::SubTone => self.form.sub_tone.to_string(),
+            Row::LowestNote => self.form.melo_lowest_note.to_string(),
+            Row::Density => self.form.melo_density.to_string(),
+            Row::Use16 => yes(self.form.melo_use16),
+            Row::Layout => layout_text(self.form.layout),
+            Row::GenerateSong | Row::GeneratePattern | Row::Rebuild => String::new(),
+        }
+    }
+}
+
+fn yes(value: bool) -> String {
+    if value { "on" } else { "off" }.to_owned()
+}
+
+fn layout_text(layout: crate::model::layout::Layout) -> String {
+    let mut parts = Vec::new();
+    if layout.sub {
+        parts.push("sub");
+    }
+    if layout.drums {
+        parts.push("drums");
+    }
+    if layout.reverb {
+        parts.push("reverb");
+    }
+    if parts.is_empty() {
+        "none".to_owned()
+    } else {
+        parts.join("+")
+    }
+}
+
+/// Open the overlay targeting a Generate song or a Generate pattern.
+pub(crate) fn open(app: &mut App, target: GeneratorTarget) {
+    let Some(generator) = app.song.as_ref().map(|song| song.generator.clone()) else {
+        return;
+    };
+    app.generator = Some(GeneratorState {
+        target,
+        form: GeneratorForm::from_generator(&generator),
+        row: 0,
+        scroll: 0,
+        error: None,
+    });
+}
+
+/// Close the overlay without generating; the form is discarded.
+pub(crate) fn close(app: &mut App) {
+    app.generator = None;
+}
+
+fn set_error(app: &mut App, message: impl Into<String>) {
+    if let Some(state) = app.generator.as_mut() {
+        state.error = Some(message.into());
+    }
+}
+
+/// Dispatch one key press while the overlay is open.
+pub(crate) fn key(app: &mut App, key: KeyEvent) -> bool {
+    if app.generator.is_none() {
+        return false;
+    }
+    if key.modifiers.contains(KeyModifiers::CONTROL) {
+        return control_key(app, key);
+    }
+    match key.code {
+        KeyCode::Esc => close(app),
+        KeyCode::Up => move_row(app, -1),
+        KeyCode::Down => move_row(app, 1),
+        KeyCode::Left => cycle(app, -1),
+        KeyCode::Right => cycle(app, 1),
+        KeyCode::Enter => confirm(app),
+        KeyCode::Backspace => zero_row(app),
+        KeyCode::Char(character) => {
+            if let Some(digit) = character.to_digit(10) {
+                type_digit(app, digit as u8);
+            }
+        }
+        _ => {}
+    }
+    true
+}
+
+fn control_key(app: &mut App, key: KeyEvent) -> bool {
+    match key.code {
+        KeyCode::Char('r') | KeyCode::Char('R') => {
+            actions::regenerate(app, key.modifiers.contains(KeyModifiers::SHIFT));
+            true
+        }
+        KeyCode::Char('b') | KeyCode::Char('B') => {
+            actions::rebuild(app);
+            true
+        }
+        KeyCode::Up | KeyCode::Down => true,
+        _ => false,
+    }
+}
+
+fn move_row(app: &mut App, delta: i32) {
+    let Some(state) = app.generator.as_mut() else {
+        return;
+    };
+    let count = state.rows().len() as i32;
+    state.row = (state.row as i32 + delta).rem_euclid(count) as usize;
+    state.error = None;
+}
+
+fn cycle(app: &mut App, delta: i32) {
+    let Some(row) = app.generator.as_ref().map(GeneratorState::current) else {
+        return;
+    };
+    let library = app.library().clone();
+    let Some(state) = app.generator.as_mut() else {
+        return;
+    };
+    let previous_transpose = state.form.transpose;
+    state.form.cycle(row, delta, &library);
+    state.error = None;
+    if row == Row::Transpose {
+        actions::commit_transpose(app, previous_transpose);
+    }
+}
+
+fn confirm(app: &mut App) {
+    let Some(row) = app.generator.as_ref().map(GeneratorState::current) else {
+        return;
+    };
+    match row {
+        Row::ShareIdentical | Row::KeepNotes | Row::Use16 => cycle(app, 1),
+        Row::Seed => {
+            if let Some(state) = app.generator.as_mut() {
+                state.form.seed = rand::random::<u64>();
+                state.form.preset = None;
+                state.error = None;
+            }
+        }
+        Row::Bars => {
+            if let Some(state) = app.generator.as_mut() {
+                state.error = None;
+            }
+        }
+        Row::GenerateSong => actions::request_generate_song(app),
+        Row::GeneratePattern => actions::generate_new_pattern(app),
+        Row::Rebuild => actions::rebuild(app),
+        _ => {}
+    }
+}
+
+fn zero_row(app: &mut App) {
+    let Some(row) = app.generator.as_ref().map(GeneratorState::current) else {
+        return;
+    };
+    if let Some(state) = app.generator.as_mut() {
+        state.form.zero(row);
+        state.error = None;
+    }
+}
+
+fn type_digit(app: &mut App, digit: u8) {
+    let Some(row) = app.generator.as_ref().map(GeneratorState::current) else {
+        return;
+    };
+    if let Some(state) = app.generator.as_mut() {
+        state.form.type_digit(row, digit);
+        state.error = None;
+    }
+}
+
+/// Draw the overlay form into the content area.
+pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
+    render::draw(app, frame, area);
+}

@@ -1,16 +1,23 @@
-//! Tracker pattern actions: regenerate (new/same seed) and rebuild accompaniment.
+//! Pattern-level actions shared by the tracker and the generator overlay:
+//! Regenerate (new or same seed) and Rebuild accompaniment.
 
 use crate::generator::{Timing, next_seed, rebuild_accompaniment, regenerate_pattern};
+use crate::model::chord::Chord;
+use crate::model::ids::PatternId;
+use crate::model::library::Library;
 use crate::model::song::{GeneratorParams, Pattern};
 
-use super::super::app::App;
-use super::refresh_lanes;
+use super::app::App;
+use super::tracker;
 
-pub(crate) fn regenerate(app: &mut App, keep_seed: bool) {
-    let Some((pattern, params, chord, seed, defaults)) = prepared(app, keep_seed) else {
+/// Regenerate `pattern_id` from its stored spans and origin settings.
+pub(crate) fn regenerate(app: &mut App, pattern_id: PatternId, keep_seed: bool) {
+    let Some((pattern, params, library, chord, seed, defaults)) =
+        prepared(app, pattern_id, keep_seed)
+    else {
         return;
     };
-    match regenerate_pattern(&pattern, &params, &chord.1, &chord.0, seed, defaults) {
+    match regenerate_pattern(&pattern, &params, &library, &chord, seed, defaults) {
         Ok(mut fresh) => {
             fresh.id = pattern.id;
             fresh.name = pattern.name;
@@ -20,15 +27,17 @@ pub(crate) fn regenerate(app: &mut App, keep_seed: bool) {
     }
 }
 
-pub(crate) fn rebuild(app: &mut App) {
-    let Some((pattern, params, chord, seed, defaults)) = prepared(app, false) else {
+/// Keep the pattern's melody and re-roll its accompaniment.
+pub(crate) fn rebuild(app: &mut App, pattern_id: PatternId) {
+    let Some((pattern, params, library, chord, seed, defaults)) = prepared(app, pattern_id, false)
+    else {
         return;
     };
     let seed = pattern
         .origin
         .as_ref()
         .map_or(seed, |origin| origin.seed.wrapping_add(1));
-    match rebuild_accompaniment(&pattern, &params, &chord.1, &chord.0, seed, defaults) {
+    match rebuild_accompaniment(&pattern, &params, &library, &chord, seed, defaults) {
         Ok(mut fresh) => {
             fresh.id = pattern.id;
             fresh.name = pattern.name;
@@ -38,18 +47,11 @@ pub(crate) fn rebuild(app: &mut App) {
     }
 }
 
-type Prepared = (
-    Pattern,
-    GeneratorParams,
-    (crate::model::chord::Chord, crate::model::library::Library),
-    u64,
-    Timing,
-);
+type Prepared = (Pattern, GeneratorParams, Library, Chord, u64, Timing);
 
-fn prepared(app: &mut App, keep_seed: bool) -> Option<Prepared> {
-    let tracker = app.tracker.as_ref()?;
+fn prepared(app: &mut App, pattern_id: PatternId, keep_seed: bool) -> Option<Prepared> {
     let song = app.song.as_ref()?;
-    let pattern = song.pattern(tracker.pattern_id)?.clone();
+    let pattern = song.pattern(pattern_id)?.clone();
     let params = pattern.origin.as_ref().map_or_else(
         || GeneratorParams::from(&song.generator),
         |origin| origin.params.clone(),
@@ -63,7 +65,8 @@ fn prepared(app: &mut App, keep_seed: bool) -> Option<Prepared> {
     Some((
         pattern,
         params,
-        (chord, song.libraries.clone()),
+        song.libraries.clone(),
+        chord,
         seed,
         defaults,
     ))
@@ -81,5 +84,7 @@ fn replace(app: &mut App, fresh: Pattern) {
     }
     app.markers.clear();
     app.mark_edited();
-    refresh_lanes(app);
+    if app.tracker.is_some() {
+        tracker::refresh_lanes(app);
+    }
 }

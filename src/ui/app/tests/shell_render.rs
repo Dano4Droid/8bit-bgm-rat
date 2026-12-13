@@ -16,7 +16,9 @@ fn stage_screen(app: &mut crate::ui::App, screen: Screen) {
             let id = app.selected_pool().expect("pattern");
             crate::ui::tracker::open(app, id, None);
         }
-        Screen::Generator => app.generator_open = true,
+        Screen::Generator => {
+            crate::ui::generator::open(app, crate::ui::generator::GeneratorTarget::Song);
+        }
         _ => {}
     }
     if let Some(tab) = screen.tab() {

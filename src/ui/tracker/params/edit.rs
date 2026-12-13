@@ -7,18 +7,6 @@ use crate::model::step::Meter;
 use super::super::super::app::App;
 use super::super::{refresh_lanes, resolve};
 
-const METERS: [Meter; 9] = [
-    Meter { num: 1, den: 8 },
-    Meter { num: 1, den: 4 },
-    Meter { num: 3, den: 8 },
-    Meter { num: 2, den: 4 },
-    Meter { num: 5, den: 8 },
-    Meter { num: 3, den: 4 },
-    Meter { num: 7, den: 8 },
-    Meter { num: 4, den: 4 },
-    Meter { num: 5, den: 4 },
-];
-
 pub(super) fn adjust(app: &mut App, delta: i32) {
     let Some((column, row)) = app.tracker.as_ref().map(|tracker| {
         (
@@ -59,13 +47,15 @@ fn control_adjust(app: &mut App, row: usize, delta: i32) {
                 app.set_status("Beat can only change on a bar start");
                 return;
             }
-            let index = METERS
+            let index = Meter::ALL
                 .iter()
                 .position(|meter| *meter == resolved.meter)
                 .unwrap_or(0);
-            let next = (index as i32 + delta).rem_euclid(METERS.len() as i32) as usize;
+            let next = (index as i32 + delta).rem_euclid(Meter::ALL.len() as i32) as usize;
             super::ensure_push(app);
-            super::set_step(app, pattern_id, step, |row| row.meter = Some(METERS[next]));
+            super::set_step(app, pattern_id, step, |row| {
+                row.meter = Some(Meter::ALL[next])
+            });
         }
         2 => {
             let index = STEP_DENOMINATORS

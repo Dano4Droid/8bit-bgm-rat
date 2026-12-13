@@ -24,6 +24,7 @@ use crate::storage::{SETTINGS_FILE_NAME, SettingsStore};
 use super::configs::{self, ConfigRow};
 use super::dialog::Dialog;
 use super::export::{self, Summary};
+use super::generator::GeneratorState;
 use super::mouse::{MouseAction, MouseRegistry};
 use super::screen::{Screen, Tab};
 use super::shell::{self, ShellLayout};
@@ -86,8 +87,8 @@ pub struct App {
     pub(crate) arrangement_selection: usize,
     pub(crate) song_pool_scroll: usize,
     pub(crate) song_arrangement_scroll: usize,
-    /// The generator overlay; ticket 09 fills its content.
-    pub(crate) generator_open: bool,
+    /// The open generator overlay, if any.
+    pub(crate) generator: Option<GeneratorState>,
     /// Song-snapshot undo and redo stacks.
     pub(crate) undo: Vec<Song>,
     pub(crate) redo: Vec<Song>,
@@ -143,7 +144,7 @@ impl App {
             arrangement_selection: 0,
             song_pool_scroll: 0,
             song_arrangement_scroll: 0,
-            generator_open: false,
+            generator: None,
             undo: Vec::new(),
             redo: Vec::new(),
             playing: super::playback::PlaybackKind::Stopped,
@@ -239,7 +240,7 @@ impl App {
             Screen::Help
         } else if self.tracker.is_some() {
             Screen::Tracker
-        } else if self.generator_open {
+        } else if self.generator.is_some() {
             Screen::Generator
         } else {
             self.tab.screen()

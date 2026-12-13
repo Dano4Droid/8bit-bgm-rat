@@ -174,11 +174,19 @@ fn control_key(app: &mut App, key: KeyEvent) -> bool {
             true
         }
         KeyCode::Char('r') | KeyCode::Char('R') => {
-            super::pattern::regenerate(app, key.modifiers.contains(KeyModifiers::SHIFT));
+            if let Some(id) = app.tracker.as_ref().map(|tracker| tracker.pattern_id) {
+                super::super::pattern_actions::regenerate(
+                    app,
+                    id,
+                    key.modifiers.contains(KeyModifiers::SHIFT),
+                );
+            }
             true
         }
         KeyCode::Char('b') | KeyCode::Char('B') => {
-            super::pattern::rebuild(app);
+            if let Some(id) = app.tracker.as_ref().map(|tracker| tracker.pattern_id) {
+                super::super::pattern_actions::rebuild(app, id);
+            }
             true
         }
         KeyCode::Up | KeyCode::Down => {

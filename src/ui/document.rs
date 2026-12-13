@@ -27,7 +27,7 @@ impl App {
                 self.redo.clear();
                 self.tracker = None;
                 self.tracker_clipboard = None;
-                self.generator_open = false;
+                self.generator = None;
                 self.playing = super::playback::PlaybackKind::Stopped;
                 self.audio.stop();
                 self.arrangement_selection = 0;
@@ -106,7 +106,7 @@ impl App {
         self.redo.clear();
         self.tracker = None;
         self.tracker_clipboard = None;
-        self.generator_open = false;
+        self.generator = None;
         self.playing = super::playback::PlaybackKind::Stopped;
         self.audio.stop();
         self.arrangement_selection = 0;

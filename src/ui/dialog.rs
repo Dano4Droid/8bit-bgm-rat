@@ -33,6 +33,7 @@ pub enum ConfirmAction {
     DeleteSong(String),
     DeleteTemplate(String),
     DeletePattern(PatternId),
+    GenerateSong,
 }
 
 /// The file action a text prompt performs.
@@ -208,6 +209,7 @@ impl App {
                 }
             }
             ConfirmAction::DeletePattern(id) => self.delete_pattern(id),
+            ConfirmAction::GenerateSong => super::generator::run_generate_song(self),
         }
     }
 

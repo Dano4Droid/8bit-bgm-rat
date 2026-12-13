@@ -1,6 +1,7 @@
 //! Shell, page and input tests, split by seam.
 
 mod behaviour;
+mod generator;
 mod input;
 mod pages;
 mod shell_render;

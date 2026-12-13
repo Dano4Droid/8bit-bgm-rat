@@ -91,6 +91,19 @@ impl Meter {
     /// The 4/4 default a new song starts with.
     pub const COMMON: Self = Self { num: 4, den: 4 };
 
+    /// Every allowed meter, in the source UI's cycle order.
+    pub const ALL: [Self; 9] = [
+        Self { num: 1, den: 8 },
+        Self { num: 1, den: 4 },
+        Self { num: 3, den: 8 },
+        Self { num: 2, den: 4 },
+        Self { num: 5, den: 8 },
+        Self { num: 3, den: 4 },
+        Self { num: 7, den: 8 },
+        Self { num: 4, den: 4 },
+        Self { num: 5, den: 4 },
+    ];
+
     /// Whether this is one of the allowed meters.
     pub fn is_valid(self) -> bool {
         matches!(

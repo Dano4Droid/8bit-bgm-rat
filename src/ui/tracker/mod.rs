@@ -6,7 +6,6 @@
 
 mod grid;
 mod params;
-mod pattern;
 mod range;
 mod render;
 mod resolve;

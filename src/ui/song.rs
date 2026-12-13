@@ -19,6 +19,7 @@ pub(crate) use self::ops::pool_rows;
 use super::app::App;
 use super::dialog::{ConfirmAction, Dialog};
 use super::format::ensure_visible;
+use super::generator;
 use super::mouse::{MouseAction, SongPatternCommand};
 use super::screen::Tab;
 use super::widgets::{Column, Table};
@@ -287,7 +288,9 @@ pub fn key(app: &mut App, key: KeyEvent) -> bool {
             }
         }
         KeyCode::Char('n') | KeyCode::Char('N') => app.new_empty_pattern(),
-        KeyCode::Char('g') | KeyCode::Char('G') => app.generator_open = true,
+        KeyCode::Char('g') | KeyCode::Char('G') => {
+            generator::open(app, generator::GeneratorTarget::Song);
+        }
         KeyCode::Char('e') | KeyCode::Char('E') => app.tab = Tab::Export,
         _ => return false,
     }
@@ -325,7 +328,9 @@ pub(crate) fn command(app: &mut App, command: SongPatternCommand) {
                 app.copy_pattern(id);
             }
         }
-        SongPatternCommand::Generate => app.generator_open = true,
+        SongPatternCommand::Generate => {
+            generator::open(app, generator::GeneratorTarget::Pattern);
+        }
         SongPatternCommand::Delete => match app.song_focus {
             SongPane::Pool => request_delete_pattern(app),
             SongPane::Arrangement => app.remove_arrangement_slot(),

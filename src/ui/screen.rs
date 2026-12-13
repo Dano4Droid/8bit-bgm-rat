@@ -7,7 +7,7 @@
 use ratatui::Frame;
 use ratatui::layout::Rect;
 
-use super::{App, configs, export, help, song, songs, tracker};
+use super::{App, configs, export, generator, help, song, songs, tracker};
 
 /// One of the five mode tabs, in `[`/`]` order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -154,12 +154,7 @@ impl Screen {
             Self::Library => placeholder(app, frame, area, "Library page is not available yet."),
             Self::Export => export::draw(app, frame, area),
             Self::Tracker => tracker::draw(app, frame, area),
-            Self::Generator => placeholder(
-                app,
-                frame,
-                area,
-                "The generator overlay arrives with ticket 09.",
-            ),
+            Self::Generator => generator::draw(app, frame, area),
             Self::Help => help::draw(app, frame, area),
         }
     }
