@@ -117,9 +117,6 @@ impl Dialog {
                 ..
             } => {
                 let width = area.width.saturating_sub(10).clamp(24, 60);
-                let height = 5.min(area.height);
-                let dialog = centered(area, width, height);
-                frame.render_widget(Clear, dialog);
                 let mut lines = vec![Line::from(format!("> {}_", field.value()))];
                 if let Some(error) = error {
                     lines.push(Line::from(error.clone()));
@@ -128,6 +125,11 @@ impl Dialog {
                     "Enter confirm  Esc cancel",
                     Style::default().add_modifier(Modifier::DIM),
                 ));
+                // The border adds two rows on top of the content, so an error line
+                // must grow the dialog instead of being clipped by it.
+                let height = (lines.len() as u16).saturating_add(2).min(area.height);
+                let dialog = centered(area, width, height);
+                frame.render_widget(Clear, dialog);
                 frame.render_widget(
                     Paragraph::new(lines).block(Block::bordered().title(title.clone())),
                     dialog,

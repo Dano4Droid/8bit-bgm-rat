@@ -81,7 +81,8 @@ impl Confirm {
             )
             .saturating_add(4)
             .min(area.width);
-        let height = 3u16.min(area.height);
+        // Three content lines (prompt, options, hint) plus the two border rows.
+        let height = 5u16.min(area.height);
         let dialog = centered(area, width.max(12), height);
         frame.render_widget(Clear, dialog);
         let mut spans = Vec::new();
@@ -121,6 +122,35 @@ pub fn centered(area: Rect, width: u16, height: u16) -> Rect {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_prompt_options_and_hint_fit_inside_the_border() {
+        use ratatui::Terminal;
+        use ratatui::backend::TestBackend;
+
+        let confirm = Confirm::new(
+            "Save changes before continuing?",
+            &["Save", "Discard", "Cancel"],
+        );
+        let mut terminal = Terminal::new(TestBackend::new(60, 12)).expect("test terminal");
+        terminal
+            .draw(|frame| confirm.render(frame, frame.area()))
+            .expect("draw");
+        let buffer = terminal.backend().buffer();
+        let area = buffer.area;
+        let text: String = (area.y..area.bottom())
+            .map(|y| {
+                (area.x..area.right())
+                    .map(|x| buffer[(x, y)].symbol())
+                    .collect::<String>()
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        for option in &confirm.options {
+            assert!(text.contains(option.as_str()), "missing {option}: {text}");
+        }
+        assert!(text.contains("Enter confirm"), "{text}");
+    }
 
     fn key(code: KeyCode) -> KeyEvent {
         KeyEvent::new(code, KeyModifiers::NONE)

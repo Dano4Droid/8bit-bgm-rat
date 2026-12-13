@@ -131,6 +131,26 @@ fn quitting_with_a_dirty_song_offers_save_discard_cancel_and_cancel_aborts() {
 }
 
 #[test]
+fn the_quit_dialog_draws_its_options_below_the_prompt() {
+    use crate::ui::test_support::{draw, row_text};
+
+    let (directory, mut app, _log) = app();
+    super::seed_song(directory.path(), "Dirty");
+    app.open_song_name("Dirty");
+    app.mark_edited();
+    press_with(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL);
+
+    let buffer = draw(&mut app, 100, 30);
+    let rows: Vec<String> = (0..30).map(|y| row_text(&buffer, y)).collect();
+    let options = rows
+        .iter()
+        .find(|text| text.contains("Discard"))
+        .expect("the options row is drawn");
+    assert!(options.contains("Save"), "{options}");
+    assert!(options.contains("Cancel"), "{options}");
+}
+
+#[test]
 fn opening_another_song_while_dirty_prompts_and_cancel_keeps_the_document() {
     let (directory, mut app, _log) = app();
     super::seed_song(directory.path(), "First");
