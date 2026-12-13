@@ -16,11 +16,14 @@ pub(crate) fn render_lines(
     header: &str,
 ) -> Vec<Line<'static>> {
     let mut lines = vec![Line::from(header.to_owned())];
-    let mut headings = vec!["   st BPM  Beat Tick".to_owned()];
+    // The heading prefix is exactly as wide as a step row's prefix (`marker + step`
+    // then the 13-cell timing block) and lanes join without a separator, so every
+    // `|` column sits above its step-row `|`.
+    let mut headings = vec![" st BPM Beat Tick".to_owned()];
     for lane in &tracker.lanes {
         headings.push(format!("| {:<11}", lane.name()));
     }
-    lines.push(Line::from(headings.join(" ")));
+    lines.push(Line::from(headings.join("")));
 
     let Some(song) = app.song.as_ref() else {
         return lines;

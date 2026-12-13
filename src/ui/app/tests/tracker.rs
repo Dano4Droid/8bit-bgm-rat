@@ -271,6 +271,45 @@ fn drums_hex_letters_b_c_and_f_reach_instruments_above_ten() {
 }
 
 #[test]
+fn the_lane_headings_line_up_with_the_step_rows() {
+    use crate::ui::test_support::{draw, row_text};
+
+    let (_directory, mut app, _log) = app();
+    let _id = open_tracker(&mut app);
+    let buffer = draw(&mut app, 120, 30);
+
+    let mut header = None;
+    let mut step_row = None;
+    for y in 0..30 {
+        let text = row_text(&buffer, y);
+        if header.is_none() {
+            if text.contains("| melody") {
+                header = Some(text);
+            }
+            continue;
+        }
+        if text.matches('|').count() == 4 && text.contains("4/4") {
+            step_row = Some(text);
+            break;
+        }
+    }
+    let pipes = |text: &str| -> Vec<usize> {
+        text.char_indices()
+            .filter(|(_, character)| *character == '|')
+            .map(|(index, _)| index)
+            .collect()
+    };
+    let header = header.expect("lane headings row");
+    let step_row = step_row.expect("first step row");
+    assert_eq!(pipes(&header).len(), 4, "{header}");
+    assert_eq!(
+        pipes(&header),
+        pipes(&step_row),
+        "{header:?} vs {step_row:?}"
+    );
+}
+
+#[test]
 fn paste_moves_the_block_to_the_cursor_lane_and_refuses_overflow_whole() {
     let (_directory, mut app, _log) = app();
     let _id = open_tracker(&mut app);
