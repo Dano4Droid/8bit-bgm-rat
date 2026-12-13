@@ -1,10 +1,8 @@
 //! Terminal wiring for the 8bit BGM rat TUI: setup, event loop skeleton, restore.
 
-// The audio trait is a declaration until ticket 06 wires it; nothing calls it yet.
-#[allow(dead_code)]
+#[allow(dead_code)] // declaration-only until ticket 06
 mod audio;
-// The model is exercised by its own tests until storage and UI tickets consume it.
-#[allow(dead_code)]
+#[allow(dead_code)] // consumed from ticket 03 on
 mod model;
 mod ui;
 
@@ -42,7 +40,6 @@ impl TerminalGuard {
         Self { restored }
     }
 }
-
 impl Drop for TerminalGuard {
     fn drop(&mut self) {
         restore_once(&self.restored);
