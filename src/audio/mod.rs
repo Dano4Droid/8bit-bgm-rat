@@ -34,6 +34,14 @@ pub struct StepPosition {
 
 /// The single seam every audio caller uses (spec: Playback).
 pub trait Audio {
+    /// The status line's audio state. A fake backend may leave the default.
+    fn state(&self) -> AudioState {
+        AudioState::Unavailable
+    }
+
+    /// Update the library audition resolves ids from; backends without sound ignore it.
+    fn set_library(&mut self, _library: &Library) {}
+
     fn preview_note(&mut self, note: u8, tone: ToneId);
     fn preview_instrument(&mut self, note: u8, instrument: InstrumentId, tone: ToneId);
     fn play(
@@ -131,6 +139,14 @@ impl AudioSystem {
 }
 
 impl Audio for AudioSystem {
+    fn state(&self) -> AudioState {
+        AudioSystem::state(self)
+    }
+
+    fn set_library(&mut self, library: &Library) {
+        AudioSystem::set_library(self, library);
+    }
+
     fn preview_note(&mut self, note: u8, tone: ToneId) {
         if let Backend::Pyxel(player) = &mut self.backend {
             player.preview_note(note, tone, &self.library);

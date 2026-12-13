@@ -1,24 +1,33 @@
-//! Shell rendering. The tab/status/strip layout arrives in later tickets; for now the
-//! shell draws an empty frame, which keeps the draw seam testable without a TTY.
+//! The user interface: the shell, the piano strip, the tab pages and shared widgets.
+//!
+//! `ui::run` owns the event loop; `main` owns only terminal setup and restore. Every page
+//! receives an [`App`] with injected audio and working-directory paths, so tests render
+//! through `TestBackend` and click the same registry the real terminal uses.
 
-use ratatui::Frame;
-use ratatui::widgets::Clear;
+mod app;
+mod configs;
+mod dialog;
+mod document;
+mod export;
+mod format;
+mod help;
+mod input;
+mod mouse;
+mod screen;
+mod session;
+mod shell;
+mod songs;
+mod status;
+mod strip;
 
-/// Draw the whole shell into `frame`. The shell state parameter is added in ticket 07.
-pub fn draw(frame: &mut Frame) {
-    frame.render_widget(Clear, frame.area());
-}
+pub mod widgets;
 
 #[cfg(test)]
-mod tests {
-    use ratatui::Terminal;
-    use ratatui::backend::TestBackend;
+mod test_support;
 
-    #[test]
-    fn empty_frame_renders_blank_without_terminal_or_audio() {
-        let mut terminal = Terminal::new(TestBackend::new(80, 24)).expect("test terminal");
-        terminal.draw(super::draw).expect("draw empty frame");
-        let buffer = terminal.backend().buffer();
-        assert!(buffer.content().iter().all(|cell| cell.symbol() == " "));
-    }
-}
+#[allow(unused_imports)]
+pub use app::{App, Control};
+#[allow(unused_imports)]
+pub use screen::{Screen, Tab};
+#[allow(unused_imports)]
+pub use session::run;

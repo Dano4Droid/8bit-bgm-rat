@@ -7,7 +7,7 @@
 //! The store owns no global state: paths are parameters, and tests use temp
 //! directories instead of changing the process directory.
 
-mod atomic;
+pub(crate) mod atomic;
 mod document;
 mod errors;
 mod paths;

@@ -1,0 +1,169 @@
+//! Seam 1: the whole shell renders the same chrome on every registry screen.
+
+use ratatui::style::Modifier;
+
+use crate::ui::screen::{SCREENS, Screen, Tab};
+use crate::ui::strip::KEY_BAND_WIDTH;
+use crate::ui::test_support::{draw, row_text};
+
+#[test]
+fn every_registry_screen_draws_the_strip_above_the_hints() {
+    for entry in SCREENS {
+        let (_directory, mut app, _log) = app();
+        app.help_open = entry.screen == Screen::Help;
+        if let Some(tab) = entry.screen.tab() {
+            app.tab = tab;
+        } else {
+            app.tab = Tab::Song;
+        }
+        let buffer = draw(&mut app, 100, 30);
+
+        let hints = row_text(&buffer, 29);
+        assert!(hints.contains("octave"), "{}: {hints}", entry.title);
+        let white = row_text(&buffer, 28);
+        assert_eq!(&white[..2], "<<", "{}: {white}", entry.title);
+        assert_eq!(white.chars().count(), 100);
+        assert_eq!(white.matches('<').count(), 2, "{}", entry.title);
+        assert_eq!(white.matches('>').count(), 2, "{}", entry.title);
+        assert_eq!(white.chars().nth(2), Some('C'), "{}", entry.title);
+
+        let bar = row_text(&buffer, 26);
+        assert!(
+            bar.contains('▄') || bar.contains('▀'),
+            "{}: range bars render on every screen: {bar}",
+            entry.title
+        );
+        // Overlay content ends above the strip: the bar row still carries the strip.
+        assert_eq!(buffer.area.height, 30);
+    }
+}
+
+#[test]
+fn exactly_one_strip_is_drawn_on_every_screen() {
+    for entry in SCREENS {
+        let (_directory, mut app, _log) = app();
+        app.help_open = entry.screen == Screen::Help;
+        if let Some(tab) = entry.screen.tab() {
+            app.tab = tab;
+        }
+        let buffer = draw(&mut app, 120, 30);
+        for row in [26u16, 27, 28] {
+            let text = row_text(&buffer, row);
+            assert_eq!(
+                text.chars().filter(|c| *c == '<').count(),
+                2,
+                "{} row {row}: {text}",
+                entry.title
+            );
+        }
+        // The band is 70 cells between the arrows and never repeats.
+        let sharp = row_text(&buffer, 27);
+        assert_eq!(sharp.chars().nth(3), Some('#'));
+        assert_eq!(sharp.chars().nth(2 + KEY_BAND_WIDTH as usize), Some('>'));
+    }
+}
+
+#[test]
+fn twenty_eight_rows_drop_the_drum_abbreviations_but_keep_the_bars() {
+    let (_directory, mut app, _log) = app();
+    let full = draw(&mut app, 100, 30);
+    let bar30 = row_text(&full, 26);
+    let tail30: String = bar30.chars().skip(74).collect();
+    assert!(tail30.contains("BD"), "drum labels at 30 rows: {bar30}");
+
+    let short = draw(&mut app, 100, 28);
+    let bar28 = row_text(&short, 25);
+    let tail28: String = bar28.chars().skip(74).collect();
+    assert!(!tail28.contains("BD"), "no drum labels at 28 rows: {bar28}");
+    assert!(
+        bar28.contains('▄') || bar28.contains('▀'),
+        "range bars survive at 28 rows: {bar28}"
+    );
+    let hints = row_text(&short, 27);
+    assert!(!hints.contains("octave"), "hints are gone: {hints}");
+}
+
+#[test]
+fn the_status_line_shows_name_file_dirty_marker_transport_and_audio() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    assert!(app.save_to("Status", None));
+    app.mark_edited();
+    let buffer = draw(&mut app, 120, 30);
+    let status = row_text(&buffer, 0);
+    assert!(status.contains("8bit BGM rat"), "{status}");
+    assert!(status.contains("Status.bgmrat"), "{status}");
+    assert!(status.contains('*'), "dirty marker: {status}");
+    assert!(status.contains("BPM"), "{status}");
+    assert!(status.contains("slot 0"), "{status}");
+    assert!(status.contains("step 0"), "{status}");
+    assert!(status.contains("audio ready"), "{status}");
+}
+
+#[test]
+fn an_unavailable_audio_backend_is_named_on_the_status_line() {
+    use crate::audio::AudioState;
+    use crate::ui::test_support::RecordingAudio;
+
+    let directory = tempfile::tempdir().unwrap();
+    let (audio, _log) = RecordingAudio::with_state(AudioState::Unavailable);
+    let mut app = crate::ui::App::new(Box::new(audio), directory.path());
+    let buffer = draw(&mut app, 100, 30);
+    assert!(row_text(&buffer, 0).contains("audio unavailable"));
+
+    let (audio, _log) = RecordingAudio::with_state(AudioState::Failed("device lost".into()));
+    let mut app = crate::ui::App::new(Box::new(audio), directory.path());
+    let buffer = draw(&mut app, 100, 30);
+    assert!(row_text(&buffer, 0).contains("audio error: device lost"));
+}
+
+#[test]
+fn the_tab_row_lists_all_five_tabs_and_highlight_moves() {
+    let (_directory, mut app, _log) = app();
+    let buffer = draw(&mut app, 100, 30);
+    let tabs = row_text(&buffer, 1);
+    for label in ["Songs", "Configs", "Song", "Library", "Export"] {
+        assert!(tabs.contains(label), "{label} missing from {tabs}");
+    }
+    assert!(buffer[(1, 1)].modifier.contains(Modifier::REVERSED));
+}
+
+#[test]
+fn help_is_a_registry_overlay_that_toggles_and_stays_above_the_strip() {
+    let (_directory, mut app, _log) = app();
+    press(&mut app, ratatui::crossterm::event::KeyCode::Char('?'));
+    assert_eq!(app.current_screen(), Screen::Help);
+    let buffer = draw(&mut app, 100, 30);
+    let content: String = (2u16..26).map(|y| row_text(&buffer, y)).collect();
+    assert!(content.contains("Help"), "{content}");
+    assert!(content.contains("Ctrl+S"), "{content}");
+    assert!(row_text(&buffer, 26).contains('▄'), "strip still visible");
+
+    press(&mut app, ratatui::crossterm::event::KeyCode::Esc);
+    assert_ne!(app.current_screen(), Screen::Help);
+}
+
+#[test]
+fn songs_and_configs_tables_render_their_headers() {
+    let (directory, mut app, _log) = app();
+    super::seed_song(directory.path(), "Alpha");
+    crate::ui::songs::refresh(&mut app);
+    let buffer = draw(&mut app, 120, 30);
+    let header = row_text(&buffer, 3);
+    assert!(header.contains("name"), "{header}");
+    assert!(header.contains("BPM"), "{header}");
+    assert!(header.contains("bars"), "{header}");
+    assert!(header.contains("patterns"), "{header}");
+    assert!(header.contains("modified"), "{header}");
+    let body: String = (4u16..24).map(|y| row_text(&buffer, y)).collect();
+    assert!(body.contains("Alpha"), "{body}");
+}
+
+#[test]
+fn clicking_a_tab_switches_pages() {
+    let (_directory, mut app, _log) = app();
+    let buffer = draw(&mut app, 100, 30);
+    let export_x = row_text(&buffer, 1).find("Export").expect("tab") as u16;
+    click(&mut app, export_x + 1, 1);
+    assert_eq!(app.tab(), Tab::Export);
+}
