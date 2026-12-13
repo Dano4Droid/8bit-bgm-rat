@@ -1,0 +1,403 @@
+# 8bit BGM rat
+
+`bgmrat` is a terminal (ratatui) editor for 8-bit game music. It generates and edits
+four-channel chiptune songs, stores each song as a self-contained library plus pattern
+pool and arrangement, plays them through pyxel, and exports the compiled result as JSON.
+The TUI keeps a status line, a tab row, a piano strip and (when the terminal is tall
+enough) a hint row around every screen.
+
+## Build and run
+
+```sh
+cargo build
+cargo run
+```
+
+The app reads and writes its files in the **current working directory**, so run it from
+the folder whose songs and templates you want to work on.
+
+Audio comes from `pyxel-core`, which builds SDL2 statically; a C/C++ toolchain and CMake
+are therefore needed to build the crate. On Windows, build from a shell with the MSVC
+environment loaded (for example after `vcvars64.bat`). If audio initialisation fails or
+pyxel is unavailable, the app starts with a silent backend: the status line says
+`audio unavailable`, the playhead still advances, and editing and export keep working.
+
+## Tabs
+
+The tab row has five pages, in this order: **Songs**, **Configs**, **Song**, **Library**,
+**Export**. The active tab is highlighted. Switch with `[` (previous) and `]` (next),
+wrapping around, or by clicking a tab label. The Tracker is a content-area overlay opened
+from the Song page; the Generator is opened there too, or by applying a Library preset.
+Help is a content-area overlay opened from anywhere.
+
+Every screen keeps the status line, tab row and piano strip visible. The status line shows
+the app name, the open file (or `untitled`), a `*` when the song is dirty, BPM, the current
+slot and step, the audio state, and a transient message. Below 30 terminal rows the hint
+row is dropped; below 29 the drum abbreviations go; below 28 the range-bar row goes. The
+two piano key rows never drop.
+
+### Songs
+
+The Songs tab lists the `<name>.bgmrat` files in the working directory with their name (or
+the song title when it has one), BPM, bar count, pattern count and modified time. It is the
+place to open, create, save, rename and delete song files.
+
+- `Up` / `Down`, `PageUp` / `PageDown`, `Home` / `End` move the selection.
+- `Enter` opens the selected song. If the open song is dirty, a Save / Discard / Cancel
+  prompt appears first.
+- `F2` renames the selected file, `Delete` deletes it after a confirmation, and `F5`
+  rescans the folder.
+- The button row runs `New`, `Open`, `Save`, `Save As`, `Rename`, `Delete` and `Refresh`.
+  `New` creates a song from the built-in library, prompting first when the current song is
+  dirty. `Save` writes the open song (asking for a name when it has none) and `Save As`
+  always asks for a name.
+- Click a row to select it, click a button to run it, and scroll the wheel over the table
+  to move the selection; the mouse buttons act on the selected row.
+- Renaming or deleting files never mutates the open document, its dirty flag or its
+  filename.
+
+### Configs
+
+The Configs tab lists the `<name>.bgmrat-config` template files with the counts of their
+seven library lists and their modified time. A template is a snapshot of a song's library;
+it is never opened as a document.
+
+- `Up` / `Down`, `PageUp` / `PageDown`, `Home` / `End` move the selection.
+- `Insert` creates a new template from the built-in library. `s` writes the open song's
+  current library over the selected template, and `a` applies the selected template's
+  library to the open song.
+- `F2` renames the file, `Delete` deletes it after a confirmation, and `F5` rescans.
+- The button row carries `New`, `Save from song`, `Apply to song`, `Rename`, `Delete` and
+  `Refresh`. `Save from song` needs an open song; `Apply to song` refuses a template whose
+  ids the open song cannot resolve and reports why on the status line.
+- Click a row to select it; click a button to run it. Wheel scrolling moves the selection.
+
+### Song
+
+The Song tab is the arrangement view for the open song. It shows the pattern pool on the
+left and the arrangement on the right, with a play-range strip above the arrangement. With
+no song open it only shows a prompt to open or create one.
+
+The header reports the pool size, the arrangement length, the play range and whether
+looping is on. Focus starts on the pattern pool; `Tab` switches between the pool and the
+arrangement.
+
+- `Up` / `Down`, `PageUp` / `PageDown`, `Home` / `End` move the selection inside the focused
+  pane.
+- `Enter` opens the selected pool pattern, or the pattern in the selected arrangement slot,
+  in the Tracker.
+- `Insert` inserts the selected pool pattern into the arrangement at the cursor slot.
+- In the arrangement, `d` duplicates the focused slot as another reference.
+- `Delete` deletes the selected pool pattern (with a confirmation when the arrangement still
+  uses it) or removes the focused arrangement slot.
+- `Space` starts or stops playback of the play range; `l` toggles looping.
+- `c` copies the selected pool pattern to a new pattern ending in ` copy`; `n` appends a
+  new empty pattern.
+- `g` opens the Generator for the whole song; `e` jumps to the Export tab.
+- `i` opens the read-only pattern-info popup for the selected pool pattern.
+- `Ctrl+Home` and `Ctrl+End` set the play-range start and end to the cursor slot.
+- `Ctrl+Up` / `Ctrl+Down` move the focused pool pattern or arrangement slot up or down.
+- `Ctrl+Shift+Backspace` resets the play range to the whole arrangement.
+- Above the arrangement, drag the `S` and `E` handles to move the range ends; click a pool
+  row or arrangement row to select and focus that pane.
+- The action buttons follow the focus: the pool offers `New`, `Copy`, `Generate`, `Delete`,
+  `Info` and `Open`; the arrangement offers `Insert ref`, `Duplicate`, `Remove` and `Open`.
+  `Generate` opens the Generator targeting one new pattern.
+
+Pattern and arrangement mutations push undo snapshots; copying a pattern and changing the
+loop or play range do not.
+
+#### Pattern info popup
+
+With the pool focused, `i` (or the `Info` button) opens a read-only popup describing the
+selected pattern: its generator origin and seed, progression, preset, speed, meter and
+step, bass and quantize, drums, tones, melody settings, transpose, layout, share-identical
+setting and every chord span. It changes nothing and sets no dirty flag. `Esc`, `Enter` or
+`i` closes it, and no other key or mouse event reaches the page while it is open.
+
+### Library
+
+The Library tab edits the open song's embedded library. It has seven sub-tabs, in order:
+**Presets**, **Chords**, **Bass**, **Drums**, **Rhythms**, **Tones**, **Instruments**. The
+page is split into sub-tabs, an item list, an editor and an action bar.
+
+With no song open the page is read-only: you can switch sub-tabs and move focus, and the
+editor says to open a song to edit its library.
+
+Focus cycles through the four surfaces with `Tab` (forward) and `Shift+Tab` (backward):
+sub-tabs, list, editor, actions.
+
+- **Sub-tabs:** `Left` / `Right` (or `h` / `l`) switch pages; `Down` or `Enter` moves to the
+  list; `Up` moves to the actions. Click a sub-tab label to switch.
+- **List:** `Up` / `Down`, `PageUp` / `PageDown`, `Home` / `End` move the selection. `Enter`
+  moves to the editor. `Insert` adds an item, `F2` focuses the name row for renaming, and
+  `Delete` deletes the item. `Left` returns to the sub-tabs and `Right` moves to the editor.
+  `Ctrl+Up` / `Ctrl+Down` reorder the selected item. Click a row to select it.
+- **Editor:** the row scheme belongs to the sub-page (below). A click focuses a form row.
+  Name rows use the shared name editor: type to insert, plus `Backspace`, `Delete`, `Left`,
+  `Right`, `Home`, `End`; `Enter` commits, `Esc` cancels. Names accept ASCII letters and
+  digits, space, `-` and `_`, capped at 64 characters. On Bass, Drums and Rhythms, `p`
+  toggles a one-bar preview of the focused grid row.
+- **Actions:** `Left` / `Right` select a button and `Enter` or `Space` runs it; `Up` goes to
+  the list and `Down` to the sub-tabs. Click a button to run it. Delete is refused with a
+  message when the item is still referenced by the open song.
+- **The buttons** are `Add`, `Copy`, `Delete`, then `Preview` on Bass/Drums/Rhythms, then
+  `Apply` on Presets, and always `Reset`. `Add` appends a new item with defaults, `Copy`
+  duplicates the selection under a new id, `Preview` toggles the one-bar preview, and
+  `Reset` restores the built-in library entries while keeping custom items.
+
+#### Presets
+
+Rows: `name`, `speed`, `chord`, `bass`, `bass quantize`, `drums`, `melody tone`,
+`sub tone`, `lowest note`, `density`, `use 16ths`, `layout`. `Up` / `Down` move through the
+rows; `Left` / `Right` cycle a field's value or toggle a boolean (and `Enter` also toggles
+`use 16ths`). The `Apply` action loads the selected preset into the Generator form without
+generating: it opens the Generator for the song if it is closed and reports
+`Applied <name>`.
+
+#### Chords
+
+Rows: `name`, `bars`, `entries`. `bars` is entered digit by digit: `Enter` starts a draft,
+digits accumulate, `Enter` commits and `Backspace` zeroes the draft; `Esc` cancels. A shrink
+that would cut an entry or a repeat/source span is refused with a message.
+
+The `entries` row is a small grid: the entry's start step, its kind, and twelve note-role
+cells. `Up` / `Down` select an entry; `Left` / `Right` move across the columns (on the kind
+column of a repeat entry they choose the repeat target). `Insert` adds an entry and
+`Delete` removes one. `Enter` on the step column starts or commits a step draft; `Enter` on
+the kind column toggles the entry between its own notes and a repeat of an earlier entry;
+`Space` cycles a note role. Role shortcuts are `0` unused, `1` required, `3` tone, `9`
+extension, and `2`/`r` root; `Backspace` clears a role (or zeroes the step draft). Clicking
+a role cell cycles it.
+
+#### Bass
+
+Rows: `name`, `basic`, `final`. The two grid rows are sixteen cells. `Up` / `Down` switch
+between `basic` and `final`; `Left` / `Right` / `Home` / `End` move the column. `1`–`4` set
+that scale degree and advance, `0` sets a rest and advances, `Space` clears the cell and
+advances, and `Backspace` clears and moves left. `Ctrl+C` copies `basic` over `final`.
+Clicking a cell cycles it (`none` → `1` … → `4` → rest → `none`) and right-clicking clears
+it. `p` previews the focused row.
+
+#### Drums
+
+Rows: `name`, `basic`, `final`, each grid sixteen cells. `Up` / `Down` switch rows;
+`Left` / `Right` / `Home` / `End` move. Hex digits `1`–`F` write that instrument key and
+advance; `0` or `Space` writes a hold and advances; `Backspace` writes a hold and moves
+left. `Enter` auditions the current cell, and `Ctrl+C` copies `basic` over `final`. Clicking
+a cell cycles through the library's instrument keys and right-clicking clears it. `p`
+previews the focused row.
+
+#### Rhythms
+
+Rows: `name`, `grid`, a sixteen-step row. `Left` / `Right` / `Home` / `End` move. `0` writes
+an onset and advances, `-` or `r` writes a rest and advances, `Space` writes a hold and
+advances, and `Backspace` writes a hold and moves left. Clicking a cell cycles it and
+right-clicking clears it. `p` previews the row; a rhythm whose first step is a hold cannot
+be previewed.
+
+#### Tones
+
+Rows: `name`, `wave`, `attack`, `decay`, `sustain`, `release`, `vibrato`. `Up` / `Down`
+move through the rows (wrapping); `Left` / `Right` cycle the wave or adjust a numeric value;
+`Space` auditions with the current strip note; digits type a number on the numeric rows;
+`Backspace` zeroes a number (and resets the wave to pulse). The name row uses the shared
+name editor.
+
+#### Instruments
+
+Rows: `key`, `abbr`, `name`, `wave`, `note sweep`, `decay`, `sustain`, `velocity`. `Up` /
+`Down` wrap through the rows. On `key`, `Left` / `Right` move to the next free key and a hex
+digit `1`–`F` sets it; a key still referenced by the open song or already taken is refused.
+`abbr` and `name` are name rows. `wave` cycles with `Left` / `Right`. On `note sweep`,
+`Left` / `Right` select a pitch, `Insert` duplicates it after the cursor, `Delete` removes it
+(one pitch always remains), and digits type a pitch in `0..59`. `decay`, `sustain` and
+`velocity` are numeric rows. `Space` auditions on the wave, sweep and numeric rows.
+
+### Export
+
+The Export tab compiles the open song and writes the result to `export/music.json`. It
+shows the output path, duration, channel count, bar count, pattern count and the last
+export result. `Enter` or the `Export music.json` button runs the export.
+
+The export is refused with a message when no song is open, when the arrangement or the
+pattern pool is empty, or when the song does not compile. The write is atomic, so a failed
+export leaves any previous `music.json` untouched.
+
+### Tracker (overlay)
+
+`Enter` on the Song page opens the tracker for the selected pool pattern or arrangement
+slot. It is a content-area overlay with a header (pattern number and name, chord, layout,
+use count, anchor and song timing), a sixteen-step grid over the control block and four
+lane columns, and the transport. Active lanes come first, followed by any inactive ones.
+
+- `Esc` closes the tracker.
+- `Left` / `Right` move between the control block and the four lane columns, wrapping;
+  `Up` / `Down` move between steps, wrapping around the sixteen steps and the pad row.
+  `Ctrl+Up` / `Ctrl+Down` jump to the bar start.
+- `Enter` starts or stops the one-pattern loop. Stopping snaps the cursor to the last row
+  that played.
+- On a lane column, note entry: `c f v g b n j m k , l .` write the one-octave palette in
+  the current input octave (from the piano strip) to the cursor lane and advance.
+- On the drums lane, hex digits `1`–`F` write a drum key and preview it. On the control
+  block, a hex digit previews that instrument.
+- On a lane column, `Space` writes a hold and advances; on the control block it only
+  advances.
+- `-`, `r` or `R` writes a rest and advances.
+- `Backspace` clears the cursor cell (or a step's timing on the control block), or deletes
+  the selected block when a range is anchored.
+- `o` transposes the selection up and `i` transposes it down, clamped to the keyboard.
+- `F8` or `Shift+S` starts or clears a range anchor.
+- `Ctrl+Enter` toggles the `<<` play-start row; tracker playback loops the pattern from
+  that row (never later than the cursor).
+- `Ctrl+C` copies the current block, `Ctrl+V` pastes it at the cursor (refused when it would
+  leave the grid or the lane columns), and `Ctrl+O` / `Ctrl+I` transpose.
+- `Ctrl+R` regenerates the pattern with a new seed and `Ctrl+Shift+R` regenerates with the
+  stored seed; `Ctrl+B` rebuilds the accompaniment while keeping the melody.
+- `Ctrl+Z` / `Ctrl+Y` undo and redo.
+- `Tab` opens the tone editor and `;` or `@` opens the params popup.
+- While playback runs, note, drum and rest writes are refused; stop first.
+
+#### Tone editor popup
+
+`Tab` in the tracker opens the tone editor for the cursor lane's effective tone. The rows
+are `name`, `wave`, `attack`, `decay`, `sustain`, `release`, `vibrato`. `Up` / `Down` move
+between rows; `Left` / `Right` cycle the tone on `name`, cycle the wave on `wave`, and
+adjust the numeric values elsewhere; typing edits the name; digits accumulate a number on
+the numeric rows; `Backspace` erases the name or zeros/resets a value. Wave and ADSR
+changes re-audition the tone. `Tab` or `Esc` closes it.
+
+#### Params popup
+
+`;` or `@` opens the params popup. On the control block it has four rows — speed, beat, step
+and layout — and on a lane column it has three — tone, volume and gate.
+
+- `Up` / `Down` choose a row, `Left` / `Right` adjust it, and `Backspace` clears the
+  override.
+- On a lane row, digits type a tone id (checked against the library) or a number for the
+  volume or gate (clamped to `7` and `16`).
+- Beat can only change on a bar start.
+- The layout row changes the pattern's layout override and refreshes the displayed lanes.
+- `Tab` switches to the tone editor; `Esc`, `Enter`, `;` or `@` closes the popup.
+- The popup writes per-step overrides, never the song defaults, and one undo snapshot
+  covers an editing session.
+
+### Generator (overlay)
+
+The Generator is opened with `g` on the Song page for a whole song, or from the Song page's
+`Generate` action for one new pattern; the Presets `Apply` action applies a preset to this
+form, opening it for the song when it is closed. It is a content-area form whose title
+names the target, the pattern and slot counts, the bar count and the seed. Rows are, in
+order: `preset`, `seed`, `bars`, `share identical`, `transpose`, `keep notes`,
+`chord progression`, `pattern chord`, `pattern entry`, `tempo`, `meter`,
+`step note`, `bass`, `bass quantize`, `drums`, `melody tone`, `sub tone`, `lowest note`,
+`density`, `use 16ths`, `default layout`, then the actions `Generate song`,
+`Generate pattern` and `Rebuild accompaniment`.
+
+- `Up` / `Down` move between rows, wrapping.
+- `Left` / `Right` cycle enumerated rows and toggle booleans.
+- `Enter` toggles a boolean, rerolls the seed on `seed`, commits the transpose on
+  `transpose`, and runs an action row.
+- `Backspace` zeroes `seed` or `bars`; digits type into those two rows (bars are clamped to
+  the song maximum), and typing drops the preset shortcut.
+- `Esc` closes the overlay without generating.
+- `Ctrl+R` regenerates the selected pool pattern (with `Shift`, keeps the seed) and `Ctrl+B`
+  rebuilds its accompaniment.
+
+`Generate song` replaces the pattern pool and arrangement. When the pool is not empty it
+asks for confirmation first. On success it also makes the form the song's generator
+defaults and reports `Generated song`. `Generate pattern` generates one bar from the
+pattern chord and entry, inserts it after the selected pool pattern and adds an
+arrangement reference, reporting `Generated pattern`. `Rebuild accompaniment` keeps the
+selected pattern's melody and re-rolls the rest.
+
+Leaving the `transpose` row or pressing `Enter` on it commits the value. With `keep notes`
+on, every pitched note in the target is shifted in place; the commit is refused if a note
+would leave `0..59`. With `keep notes` off, the value is only staged for the next
+generation.
+
+### Help (overlay)
+
+`?` opens a content-area keymap overlay listing the global, list and Song-page bindings.
+`Esc` or `?` closes it. While it is open, other keys are ignored, the tabs and piano strip
+stay visible, and the page underneath receives no keys.
+
+### Dialogs
+
+Dialogs render inside the content area and capture all input; mouse clicks do nothing
+while one is open.
+
+- **Dirty prompt** (Save / Discard / Cancel): appears before quitting, creating a new song
+  or opening another song. Focus starts on Cancel; `Left` / `Right` and `Tab` / `Shift+Tab`
+  move; `Enter` confirms; `Esc` cancels. Choosing Save with no filename opens the Save As
+  prompt first.
+- **Confirmations** (delete a song, template or used pattern; replace the pool on Generate
+  song): options are Delete / Cancel or Generate / Cancel. Focus starts on the last option;
+  the same movement keys apply.
+- **Text prompts** (Save As, Rename song, Rename template, New template): printable
+  characters insert, `Backspace` / `Delete` / `Left` / `Right` / `Home` / `End` edit,
+  `Enter` commits and `Esc` cancels. A failed action keeps the dialog open with an inline
+  error.
+
+## Keys and mouse
+
+These bindings apply everywhere; per-page keys are in the sections above.
+
+| Key | Action |
+| --- | --- |
+| `[` / `]` | previous / next tab |
+| `Alt+Left` / `Alt+Right` | lower / raise the input octave |
+| `?` | open help; `Esc` or `?` closes it |
+| `Ctrl+S` | save the song (asks for a name when it has none) |
+| `Ctrl+Shift+S` | Save As |
+| `Ctrl+N` | new song from the built-ins |
+| `Ctrl+Q` | quit |
+| `Ctrl+Z` / `Ctrl+Y` | undo / redo |
+
+`Ctrl+Q`, `Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+N` and `Ctrl+Z` / `Ctrl+Y` stay global even while
+the tracker or generator overlay is open. A dialog captures every key, then the pattern-info
+popup, then the help overlay, then the tracker or generator, and only then the active page.
+
+The mouse registry is rebuilt every frame; the topmost target under the pointer wins. Click
+tab labels, buttons (`[Label]`), list rows, pool and arrangement rows, library sub-tabs,
+form rows, grid cells and action buttons. Clicking a Bass, Drums or Rhythms grid cell cycles
+it; right-clicking one clears it. Wheel scrolling moves the Songs and Configs selections by
+three rows. Dialog and pattern-info input blocks the mouse.
+
+### Piano strip
+
+The strip sits above the hint row on every screen and overlay and never scrolls. It has
+three rows: range bars, sharps and white keys, for a fixed five-octave keyboard. The
+persisted input octave (0–4, default 2) marks the one-octave note-entry band; `<<` and `>>`
+at the strip edges, or `Alt+Left` / `Alt+Right`, shift it. The octave is saved to the
+settings file. The melody bar follows the song's lowest melody note and the bass bar the
+bass range; playback marks the current pitch of each pitched lane, and the tracker cursor's
+note is echoed. The song title or filename is right-aligned on the sharp row, and drum
+abbreviations appear on the bar row when the terminal is at least 29 rows tall.
+
+Click a key on the sharp or white row to audition it; the clicks set the note the tone
+editor re-auditions but never write a note into the song. Audition and octave shifts are
+refused while any playback is running.
+
+## Files
+
+All files live in the app's working directory.
+
+- **`<name>.bgmrat`** — a self-contained song: metadata, generator settings, pattern pool,
+  arrangement, playback range and its entire library. The file is one gzip member of
+  canonical pretty JSON plus a trailing newline; plain JSON files written before
+  compression still load, and every save writes the compressed form. A bad, truncated,
+  trailing-data or over-64-MiB stream is refused with a message on the status line.
+- **`<name>.bgmrat-config`** — an optional standalone library template: the same
+  document container, holding only a library. Templates are created with `New`, written
+  with `Save from song`, and read with `Apply to song`; they are never opened as documents.
+- **`export/music.json`** — the export output: plain JSON for the compiled four-channel
+  song. The `export/` directory is created if needed.
+- **`.bgmrat-settings`** — plain JSON application settings,
+  `{"version":1,"piano_octave":<0..4>}`. It stores the piano input octave; a missing,
+  unreadable or invalid file quietly falls back to the default octave.
+
+Song and template saves validate first, then replace the target atomically through a
+temporary file and rename, so a failed save leaves the previous file byte-identical. The
+Songs list is a non-recursive scan of the working directory for the `.bgmrat` extension,
+and the Configs list does the same for `.bgmrat-config`.
