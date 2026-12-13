@@ -3,15 +3,58 @@
 ## Status
 
 - Repo: `C:\development\github\games\8bit-bgm-rat`.
-- Git: `.scratch/8bit-bgm-rat/spec.md` is tracked with uncommitted 2026-12-12 edits (`+49/−30`, review-clean; commit when appropriate); this handoff is tracked and updated today. `AGENTS.md` and `docs/` stay untracked.
-- No `Cargo.toml` or `src/`; implementation has **not** started.
-- The design is a single document: `.scratch/8bit-bgm-rat/spec.md` (`ready-for-agent`, 687 lines, 94 stories). It folds the approved plan (`8BIT_BGM_RAT_PLAN.md`) and the earlier shell-piano-strip spec; both are deleted.
-- Three parity audits (generator, tracker, spec consistency) ran against the spec on 2026-12-10; every high- and medium-severity finding was applied: drum/rhythm data contract, defaults conversion, bass/validation algorithms, tracker editing contract, tick-token slicing model, and the consistency fixes.
-- A source-parity gap review (2026-12-10, against `8bit-bgm-generator` and `pyxel-tracker`) applied its findings to the spec: compiled tick units (`speed / step_den` ticks), fixed 16-step row list with paste overflow, tracker transport slot anchor and `start_tick` seek, tone editor default tone and name editing, dialog keys, status-line messages, strip preview cut, compiler `shorten`, RNG draw site, 16-semitone chord window, sub quarter-note gate, one-bar generation details, a Rebuild accompaniment action, bass/drum `name`, chord-mask/base and repeat validation, and labelled undo/Beat divergences.
-- A gap review (2026-12-11, against both references) applied 16 findings to the spec — 0 P0, 3 P1, 13 P2 — covering the `first_in_chord` leap restriction, range-mode `Backspace`, repeat-span drums, generated-row timing, forward `repeat` rejection, `check_melody` sub tones, sub re-roll on rebuild, overlay preset selection, the 17-cell rhythm, instrument-sweep range, integer BPM, inherited-field edit baselines, wave `Backspace`, tone-edit undo granularity, and the tracker key bindings.
-- An editor-completeness pass (2026-12-11) closed every Library editor: hex instrument keys `1..=15` (`":a"`..`":f"`), creation defaults for Presets and Chords (plus Bass/Drums/Rhythms/Tones/Instruments), the Drum/Bass/Rhythm/Tone/Instrument field schemes, `P` previews for Drum/Bass/Rhythm rows, `Space` audition with the tone/instrument preview-tone rules, instrument Reset key-collision reassignment, rhythm start-with-onset save validation, and reference guards on instrument key edits.
-- All six design items from the previous handoff were closed in `spec.md` on 2026-12-12 by applying their recommendations. Generator overlay keys, one audition-note rule, zero-tone load/save/compile validation, the shared Library form-row/name-editor rule, Chords `bars` editing/refusals, and generation-only song defaults are decided. Three read-only review rounds fixed every finding; the final round reports no defects (`correct`, confidence 0.85).
-- No implementation tickets exist yet. `docs/agents/issue-tracker.md` expects `.scratch/8bit-bgm-rat/issues/NN-*.md`; the spec's 10 implementation steps are the current work breakdown.
+- Git: all 11 tickets implemented (`873df7d`) and marked done (`ed491d0`); `origin/main` is level with `main` at `ed491d0`. `AGENTS.md`, `docs/` and `.scratch/8bit-bgm-rat/tmp/` stay untracked.
+- Implementation state: tickets 01–11 done and independently verified. Quality gate green: `326 passed, 0 failed, 1 ignored` (lib), `2 passed` (seam-17 `tests/end_to_end.rs`), no doc tests; `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` clean. The one ignore is `audio::tests::pyxel_initializes_at_most_once_and_never_blocks_startup`, which needs a live audio device.
+- Built: `Cargo.toml`/`Cargo.lock`, `assets/defaults/` (the four source JSONs verbatim), `src/{model,storage,tracker,generator,audio,ui}`, `tests/fixtures/compile_{song,expected}.json` plus the Python regenerator, and `tests/end_to_end.rs` against the `src/lib.rs` target. `src/main.rs` is 86 lines of wiring; app state and the event loop live in `src/ui/`.
+- Design source is still single: `.scratch/8bit-bgm-rat/spec.md` (687 lines, 94 stories, 21 seams). Audit history applied: the three 2026-12-10 parity audits, both 2026-12-11 gap passes, the editor-completeness pass, and the six 2026-12-12 design items. No open design questions.
+- Tickets: `.scratch/8bit-bgm-rat/issues/01`–`11`, published 2026-12-12 from the spec's implementation order (dependency map below).
+- Verification workflow: each executor ran `skill://implement` → commit → `skill://code-review`; the main agent re-ran the gate and checked every acceptance box against the diff. Verification found and fixed: ticket 02 pushing `main.rs` past 100 lines, ticket 05 leaving a stale duplicate `bar_spans` with the invalid derived-base bug, ticket 06's silent backend ignoring `seek_tick` and its suite opening a real audio device, ticket 08's paste lane shift and whole-paste overflow, ticket 09's overlay `Ctrl+R`/`Ctrl+B` never reaching the action, ticket 10's stale action bar and post-mutation undo snapshots, and ticket 11's empty-Song-page arithmetic panic plus the duplicate Drums page reducer.
+
+## Ticket set (published 2026-12-12)
+
+11 tracer-bullet tickets, one file each under `.scratch/8bit-bgm-rat/issues/NN-<slug>.md`, each with `Status:`, `Blocked by:` and per-ticket acceptance boxes tied to the spec's test seams. **01–11 are `done` with every box ticked.**
+
+```mermaid
+flowchart TD
+  T01[01 Scaffold] --> T02[02 Model & defaults]
+  T02 --> T03[03 Storage]
+  T02 --> T04[04 Compiler]
+  T02 --> T05[05 Generator]
+  T02 --> T06[06 Audio]
+  T04 --> T06
+  T03 --> T07[07 Shell & strip]
+  T06 --> T07
+  T07 --> T08[08 Song & tracker]
+  T08 --> T09[09 Generator page]
+  T08 --> T10[10 Library pages]
+  T09 --> T11[11 Integration]
+  T10 --> T11
+```
+
+- **01 scaffold-terminal-skeleton** — Cargo deps (no `midir`), terminal setup/restore, event loop skeleton, audio trait declaration; SDL2/MSVC build settled.
+- **02 model-defaults** — song/library/template/settings structs, ids, layouts, lane step objects, validation, defaults conversion; four source JSONs embedded as built-in library (seams 8, 9).
+- **03 storage** — song/template load/save, atomic writes, injectable settings path; corrupt/version/out-of-range fallbacks (seam 6, story 7).
+- **04 compiler** — `sounds.py` port, range slicing, typed `CompileError::NoTone`; committed fixture parity (seams 7, 13 partial).
+- **05 generator** — `generator.py` port: 1..256 bars, repeat-span sharing, `share_identical`, one-bar regeneration, `chord_spans`, `check_melody` (seams 10–12).
+- **06 audio** — pyxel headless init, play/stop/position, step view, `slice_start_tick`/`seek_tick`, `audio unavailable` fallback (seams 5, 12, 13).
+- **07 ui-shell-strip-pages** — shell layout ladder, piano strip geometry/hit-testing/input, `?` help overlay, Songs/Configs/Export tabs (template file actions; `Apply to song` wiring lives in 10), Save As + open/new dirty prompts, `src/ui/widgets/` created here, mouse-target registry, status-line transient messages; Song/Library placeholders (seams 1–4, stories 2, 8, 45, 51).
+- **08 song-tracker** — transport/play range, tracker grid editing (tone/volume/gate/note), drums reducer, range ops (`slice_start_tick`/`seek_tick`), pattern copy/arrangement slot operations, tracker bindings for Rebuild/Regenerate/bar-start navigation, popups, dialog keys, labelled undo, dirty/save (seams 18, 20 partial).
+- **09 generator-page** — generator overlay (opened from Song with `G`) keys, Generate song/pattern wiring, transpose/keep-notes commit, pattern editing updates every slot, pool deletion, Regenerate/Rebuild (seams 19, 38). Blocked by 05, 08 (05 supplies the generation algorithm the Generate boxes need).
+- **10 library-pages** — all seven editors, form-row/name-editor rule, `P`/`Space` previews plus pattern previews (seam 21, Library Drum/Bass/Rhythm editors), list actions (`Add`/`Copy`/reorder/rename/Presets `Apply`), reference guards, template `Save from song`/`Apply to song` (seams 14–16, 21).
+- **11 integration-manual-pass** — end-to-end load→generate→edit→save→export→reload, full quality gate, manual TUI pass from a temp cwd, `code-review` over the whole implementation (seam 17).
+
+- Order was 08, then 09 and 10, then 11 — all done. 10 was gated on 08 rather than 07 because its reference guards and `Apply to song` need the open-song context the Song page provides.
+
+## Ticket audit (2026-12-12)
+
+Two read-only reviewer agents audited the published set before any implementation: a coverage audit (all 94 stories, 21 seams, module layout, order, contingencies) and an accuracy audit (every number, dependency version, keymap, constant cross-checked against the spec and both source repos). Results: 21 seams + quality gate fully pinned, module layout and order complete, contingencies placed; every factual claim verified (counts 8/24/8/8/63/16/6, `BASE_HIGHEST_NOTE = 26`, progression 5 `chord_spans` loc 0/8, beat 36/tick 6, pyxel rev → `pyxel-core` v3.0.6, all crate versions).
+
+Fixes applied by one agent and verified by a second (13/14 PASS; the one miss, the leftover tone-rename box in 08, was removed manually):
+- 09 `Blocked by` corrected to 05, 08 (the only structural edge error).
+- The two major coverage holes closed: `?` help overlay → 07; generator transpose/keep-notes → 09.
+- Seam-21 pattern previews moved from 09 to 10 (Library-owned).
+- Prose corrections: `effect` control → note (08), `start_tick` → `slice_start_tick`/`seek_tick` (08), forward `repeat` rejection out of tracker range ops (08), unspecifiable tone-rename-labels box removed (08), generator tab → overlay opened with `G` (09), "Regenerate accompaniment" → Regenerate `Ctrl+R`/`Ctrl+Shift+R` + Rebuild `Ctrl+B` (09), six → seven sub-pages (10), `Apply to song` ownership moved out of 07's Configs description.
+- Minor ownership items named: pattern Copy/slot operations (08), library list actions + Presets Apply (10), template file actions (07), Save As + open/new dirty prompts (07), `ui/widgets/` created in 07, tracker Ctrl+B/Ctrl+R/Ctrl+↑↓ bindings (08), status-line transient messages (07), mouse-target registry convention (07).
 
 ## Closed design items (2026-12-12)
 
@@ -29,8 +72,10 @@ All six were resolved in `spec.md` using the recommendations below. The consiste
 - `.scratch/8bit-bgm-rat/spec.md` — the only design source. Problem, solution, 94 user stories, every implementation decision (file model and schemas, patterns/channels/tempo, storage, generator, compiler, playback, export, UI shell, piano strip, all pages, keymap, module layout, implementation order), 21 test seams plus the quality gate, out of scope, contingencies.
 - `C:\development\github\8bit-bgm-generator\src\generator.py` — generator algorithm; the Python control flow is the contract wherever the spec is silent.
 - `C:\development\github\8bit-bgm-generator\src\sounds.py` — `compile` / `putNotes` contract for `music.json` (4×5 channel format).
-- `C:\development\github\8bit-bgm-generator\src\generator.json`, `rhythm.json`, `tones.json`, `patterns.json` — built-in library source data, to be copied into `assets/defaults/`.
+- `C:\development\github\8bit-bgm-generator\src\generator.json`, `rhythm.json`, `tones.json`, `patterns.json` — built-in library source data; copied verbatim into `assets/defaults/` and embedded with `include_str!`.
 - `C:\development\github\pyxel-tracker\editor.py` — tracker layout, `dict_playkey`, note entry, drum-key entry, tone editor, params popup, piano strip.
+- `C:\Users\dana_\.cargo\git\checkouts\pyxel-6764657844044efe\66c3a9f\crates\pyxel-core\src\` — the pinned pyxel API (`init`, `channels`, `Sound::set`, `Channel::play`/`stop`/`play_position`) and the seek/loop clock semantics the playhead mirrors.
+- `tests/fixtures/generate_compile_expected.py` — the only Python at fixture time; the Rust test never invokes it.
 
 ## Locked decisions
 
@@ -43,26 +88,27 @@ All six were resolved in `spec.md` using the recommendations below. The consiste
 - Generator is a Rust port of `generator.py` generalized to 1..256 bars with repeat-span sharing and optional identical-bar sharing. No `bgm_generator`.
 - Layouts are the source's five optional combinations plus a bare two-channel `none`; `sub`+`reverb` is invalid (the ported generator is an `elif` chain).
 - `pyxel-core` v3.0.6 git pin, playback only, `sdl2_static`.
+- Audio publishes `StepPosition { slot, step }` (tick offsets → position); the shell builds the per-lane `StepView` (`Pitch`/`Rest`/`Hold`/`Drum`) from the open song. Audition resolves tone/instrument ids through the library handed to `AudioSystem::set_library` on open/new/library change.
 
 ## Piano strip, in one paragraph
 
 Shell-owned, above the hint row, on every screen and overlay: three rows (range bars, sharps, white keys). Fixed five-octave keyboard 0..59 that never scrolls. The persisted input octave `0..=4` (default 2) marks the input band, exactly one octave: `12*o ..= 12*o + 11` (`0..=11` at 0, `48..=59` at 4). Note entry is a one-octave palette `C F V G B N J M K , L .` = c..b, taken verbatim from the source's `dict_playkey` middle row, so `Alt`+`Left`/`Right` reaches every octave instead of the source's 20-key three-row window. Click a key to audition, `<<`/`>>` or `Alt`+`Left`/`Right` to shift; clicks never write notes. Audition is refused during any playback. Melody bar from the song's `melo_lowest_note`, bass bar from the `BASE_HIGHEST_NOTE = 26` constant. Degradation below 30 rows: hints, then drum abbreviations, then bars; key rows never drop.
 
-## Immediate next actions
+## Final state
 
-1. `todo` init with the spec's 10 implementation steps.
-2. Scaffold `Cargo.toml` + `src/main.rs` with the spec's dependency list (no `midir`); define the audio trait early, implement in step 6.
-3. Build from a `vcvars64` shell immediately and settle SDL2/bindgen/MSVC before writing more.
-4. Implement in order: model → storage → compiler → generator → audio → UI shell (with the strip) → Song/overlays → Library → integration.
-5. Verify with the spec's seams and gate. Manual pass in a temp cwd.
+- The manual pass ran from a temp cwd on the debug binary: launched with `audio ready`, all five tabs reached, generator set to 12 bars → "Generated song" (12 slots), tracker opened a shared pattern ("uses 2") and wrote `c2`/`d2`, Save As → "Saved", export → "Exported" with `export/music.json` beside `manual.bgmrat`, relaunch → Enter → "Loaded". It found and fixed an empty-Song-page arithmetic panic.
+- Keep `target/` intact (see the SDL extraction caveat below).
+- Use the gate batch below from the repo root.
 
 ## Environment / build
 
 - Windows 10, `x86_64-pc-windows-msvc`, Rust 1.99.1.
 - VS 2019 BuildTools at `C:\Program Files (x86)\Microsoft Visual Studio\2019\BuildTools`; `vcvars64.bat` present.
 - cmake 4.1.1, curl, clang present.
-- Build from a `vcvars64` shell; `pyxel-core` builds SDL2 with cmake/MSVC.
-- If `sdl2_static` fails, switch to `sdl2_dynamic` + SDL2 2.32.10 dev libraries. If audio init fails or headless init panics, catch it, set `audio unavailable`, keep editing and export working.
+- Build from a `vcvars64` shell; `pyxel-core` builds SDL2 with cmake/MSVC. Known-good gate batch:
+  `printf '@echo off\r\ncall "C:\\Program Files (x86)\\Microsoft Visual Studio\\2019\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat" >nul\r\ncargo fmt --check || exit /b 1\r\ncargo clippy --all-targets -- -D warnings || exit /b 1\r\ncargo test\r\n' > .scratch/8bit-bgm-rat/tmp/gate.bat` then `cmd /c '<repo>\.scratch\8bit-bgm-rat\tmp\gate.bat'`.
+- **SDL extraction caveat:** pyxel's build script extracts the SDL2 tarball with tar-rs, which fails on two unused `android-project-ant/` symlinks without Windows Developer Mode. The current `target/` holds an already-extracted, verified SDL2 2.32.10 in the pyxel-core `OUT_DIR`s. **Never `cargo clean` or delete `target/`.** A wiped target needs symlink privilege or the `sdl2_dynamic` fallback (SDL2 2.32.10 dev libraries are not installed).
+- If audio init fails or headless init panics, `audio::init()` catches it and yields the silent backend; editing and export keep working.
 
 ## Gotchas
 
@@ -74,16 +120,21 @@ Shell-owned, above the hint row, on every screen and overlay: three rows (range 
 - Built-in progressions 0, 2, 4, 5 and 6 start chords mid-bar (steps 56, 104, 120, 124), so a pattern stores `chord_spans` (first item always at `loc 0`), never a single chord. Regeneration and one-bar generation must use the spans, and `check_melody` validates per span.
 - Library deletion is checked only against the open song: tone ids and drum keys in pattern lane steps, ids in generator settings and `origin.params`. No cross-file scan; `.bgmrat-settings` is never scanned.
 - Manual tests run in a temp cwd; the settings path is injectable so automated tests never `chdir`.
-- `.scratch/8bit-bgm-rat/spec.md` has uncommitted 2026-12-12 edits; commit when appropriate. `AGENTS.md` and `docs/` are untracked.
+- Model serde is the wire contract: every lane object always writes `note` (`null` hold, `-1` rest, `":1"`…`":f"` drums); `tone`/`volume`/`gate` are omitted while inherited; `.bgmrat-settings` is `{"version":1,"piano_octave":2}` (Rust field `input_octave`); `origin.params` excludes `seed` and `bars`; keywords serialize via rename (`final_row` → `"final"`, `looping` → `"loop"`).
+- Compiler fixture regeneration: `python tests/fixtures/generate_compile_expected.py --source C:/development/github/8bit-bgm-generator/src`; output must stay byte-identical (SHA-256 `9cff4ac6…`). The test suite never runs Python.
+- Audio: one `audio::init()` per process (pyxel asserts on a second); call `AudioSystem::set_library` on open/new; the silent backend includes `seek_tick` in its playhead; the real-init test is `#[ignore]`. A runtime `set`/`play` failure stops all channels and disables audio (`AudioState::Failed`).
+- UI: `SCREENS` is the registry of `(screen, title, render fn)` that both dispatch and the seam-1 test iterate; `App::draw` draws the shell chrome, content, exactly one strip, hints and the dialog; the mouse registry is rebuilt per frame and the last-registered rect wins. Keep `src/main.rs` at or under 100 lines.
+- Songs rename/delete never touch the open document by design (story 2), so renaming the open song's file leaves `filename` and a later Save at the old name. Dirty prompts start focused on Cancel; Esc always cancels.
+- `AGENTS.md` and `docs/` are untracked; `.scratch/8bit-bgm-rat/tmp/` holds scratch batch files and logs and is never committed.
 
-## Not yet written
+## Outstanding
 
-- Implementation tickets: `.scratch/8bit-bgm-rat/issues/NN-*.md`, one per spec implementation step, each with a `Status:` line. Until they exist, work comes straight from the spec's Implementation order section.
-- `Cargo.toml`, `src/`, `assets/defaults/`, `tests/fixtures/`.
+- `src/ui/app/tests/library.rs` is 417 lines (over the 400 test target, under the 600 ceiling). Split it by behavior family if it grows further.
+- Everything else is closed: every feature in `spec.md` and every ticket in `.scratch/8bit-bgm-rat/issues/` is implemented, reviewed and gate-green, and the branch is pushed.
 
 ## Suggested skills
 
-- `tdd` — compiler parity, generator invariants, storage/save, strip geometry.
+- `tdd` — reducers, range ops, library editors, generator overlay wiring.
 - `codebase-design` — module boundaries.
 - `diagnosing-bugs` — `pyxel-core` / SDL / audio build failures.
 - `code-review` — before declaring done.
