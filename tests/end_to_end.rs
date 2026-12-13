@@ -219,6 +219,12 @@ fn create_generate_edit_share_save_export_and_reload() {
     let path = song_path(directory.path(), "Song");
     assert!(path.exists());
     assert_eq!(list_songs(directory.path()).unwrap().len(), 1);
+    let saved = std::fs::read(&path).expect("the saved song is on disk");
+    assert_eq!(
+        saved.get(..2),
+        Some(&[0x1f, 0x8b][..]),
+        "the saved song starts with the gzip magic"
+    );
 
     // Export from the Export tab.
     press(&mut app, KeyCode::Char('e'));
@@ -227,6 +233,11 @@ fn create_generate_edit_share_save_export_and_reload() {
     assert_eq!(app.status_message(), Some("Exported"));
     let export = std::fs::read(directory.path().join("export").join("music.json"))
         .expect("export/music.json lands in the working directory");
+    assert_ne!(
+        export.get(..2),
+        Some(&[0x1f, 0x8b][..]),
+        "the export stays plain JSON, not compressed"
+    );
     let exported: serde_json::Value = serde_json::from_slice(&export).expect("valid JSON");
     let exported_notes = exported[0][0].as_str().expect("channel notes");
     for slot in &slots {
@@ -237,7 +248,7 @@ fn create_generate_edit_share_save_export_and_reload() {
     // Reload the saved file: the model is byte-stable through load, and the Songs page
     // opens the very same document.
     let reloaded = load_song(&path).expect("the saved song loads");
-    assert_eq!(reloaded, edited, "save and reload round-trip the edit");
+    assert_eq!(reloaded, edited, "the reload equals the saved song");
     let mut reopened = App::new(Box::new(SilentAudio), directory.path());
     press(&mut reopened, KeyCode::Enter);
     assert_eq!(reopened.filename(), Some("Song"));
