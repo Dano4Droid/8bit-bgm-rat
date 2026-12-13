@@ -32,6 +32,14 @@ pub enum SongPane {
     Arrangement,
 }
 
+/// A play-range drag: a handle directly, or the `S`/`E` tie cell, whose handle the
+/// first drag direction picks (`Start` on a left move, `End` on a right move).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlayDrag {
+    Handle(RangeHandle),
+    Tie { column: u16 },
+}
+
 /// Which play-range handle a drag is moving.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RangeHandle {
@@ -133,14 +141,24 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     if len > 0 && range_row.width > 0 {
         let start = handle_cell(playback.play_start, len, range_row.width);
         let end = handle_cell(playback.play_end, len, range_row.width);
-        app.mouse.push(
-            Rect::new(range_row.x + start as u16, range_row.y, 1, 1),
-            MouseAction::PlayRangeStart,
-        );
-        app.mouse.push(
-            Rect::new(range_row.x + end as u16, range_row.y, 1, 1),
-            MouseAction::PlayRangeEnd,
-        );
+        if start == end {
+            // The `S` and `E` handles overlap: a tie cell whose first drag
+            // direction picks the handle, so the collapsed end can be dragged
+            // back apart instead of clamping against the other.
+            app.mouse.push(
+                Rect::new(range_row.x + start as u16, range_row.y, 1, 1),
+                MouseAction::PlayRangeTie,
+            );
+        } else {
+            app.mouse.push(
+                Rect::new(range_row.x + start as u16, range_row.y, 1, 1),
+                MouseAction::PlayRangeStart,
+            );
+            app.mouse.push(
+                Rect::new(range_row.x + end as u16, range_row.y, 1, 1),
+                MouseAction::PlayRangeEnd,
+            );
+        }
     }
 
     ensure_visible(

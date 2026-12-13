@@ -61,6 +61,7 @@ pub enum MouseAction {
     SongPatternRow(usize),
     SongSlotRow(usize),
     SongPattern(SongPatternCommand),
+    PlayRangeTie,
     PlayRangeStart,
     PlayRangeEnd,
     StripKey(u8),

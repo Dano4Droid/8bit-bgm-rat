@@ -149,8 +149,9 @@ impl App {
         }
         match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => {
-                if let Some(action) = self.mouse.action_at(mouse.column, mouse.row) {
-                    self.run_mouse(action);
+                let column = mouse.column;
+                if let Some(action) = self.mouse.action_at(column, mouse.row) {
+                    self.run_mouse(action, column);
                 }
             }
             MouseEventKind::Down(MouseButton::Right) => {
@@ -191,7 +192,7 @@ impl App {
         }
     }
 
-    fn run_mouse(&mut self, action: MouseAction) {
+    fn run_mouse(&mut self, action: MouseAction, click_column: u16) {
         match action {
             MouseAction::Tab(tab) => self.set_tab(tab),
             MouseAction::SongRow(index) => {
@@ -215,11 +216,16 @@ impl App {
                 self.arrangement_selection = index;
             }
             MouseAction::SongPattern(command) => song::command(self, command),
+            MouseAction::PlayRangeTie => {
+                self.play_drag = Some(song::PlayDrag::Tie {
+                    column: click_column,
+                });
+            }
             MouseAction::PlayRangeStart => {
-                self.play_drag = Some(song::RangeHandle::Start);
+                self.play_drag = Some(song::PlayDrag::Handle(song::RangeHandle::Start));
             }
             MouseAction::PlayRangeEnd => {
-                self.play_drag = Some(song::RangeHandle::End);
+                self.play_drag = Some(song::PlayDrag::Handle(song::RangeHandle::End));
             }
             MouseAction::StripKey(note) => {
                 self.held_key = Some(note);
@@ -262,13 +268,19 @@ impl App {
     }
 }
 
-fn drag_range_handle(app: &mut App, handle: song::RangeHandle, column: u16) {
+fn drag_range_handle(app: &mut App, drag: song::PlayDrag, column: u16) {
     let Some((rect, len)) = app.range_strip else {
         return;
     };
     if rect.width == 0 || len == 0 {
         return;
     }
+    let handle = match drag {
+        song::PlayDrag::Handle(handle) => handle,
+        song::PlayDrag::Tie { column: from } if column > from => song::RangeHandle::End,
+        song::PlayDrag::Tie { column: from } if column < from => song::RangeHandle::Start,
+        song::PlayDrag::Tie { .. } => return,
+    };
     let offset = column.saturating_sub(rect.x) as usize;
     let slot = (offset * len / usize::from(rect.width)).min(len - 1);
     match handle {

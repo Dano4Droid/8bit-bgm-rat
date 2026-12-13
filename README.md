@@ -98,7 +98,9 @@ arrangement.
 - `Ctrl+Home` and `Ctrl+End` set the play-range start and end to the cursor slot.
 - `Ctrl+Up` / `Ctrl+Down` move the focused pool pattern or arrangement slot up or down.
 - `Ctrl+Shift+Backspace` resets the play range to the whole arrangement.
-- Above the arrangement, drag the `S` and `E` handles to move the range ends; click a pool
+- Above the arrangement, drag the `S` and `E` handles to move the range ends. When the two
+  handles overlap on one cell, dragging that cell left moves `S` and right moves `E`, so a
+  collapsed range can be dragged back open; click a pool
   row or arrangement row to select and focus that pane.
 - The action buttons follow the focus: the pool offers `New`, `Copy`, `Generate`, `Delete`,
   `Info` and `Open`; the arrangement offers `Insert ref`, `Duplicate`, `Remove` and `Open`.

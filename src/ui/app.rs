@@ -96,8 +96,9 @@ pub struct App {
     pub(crate) redo: Vec<Song>,
     /// What the transport is currently playing.
     pub(crate) playing: super::playback::PlaybackKind,
-    /// The play-range handle being dragged.
-    pub(crate) play_drag: Option<super::song::RangeHandle>,
+    /// The play-range drag in progress; a tie drag resolves to `Start`/`End` by the
+    /// first drag direction after the click.
+    pub(crate) play_drag: Option<super::song::PlayDrag>,
     /// The range strip's rectangle and slot count, rebuilt each Song-page frame.
     pub(crate) range_strip: Option<(Rect, usize)>,
     /// The Library tab's cursor, focus and shared name editor.

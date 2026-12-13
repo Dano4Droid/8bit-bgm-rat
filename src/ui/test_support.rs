@@ -128,6 +128,11 @@ pub fn draw(app: &mut App, width: u16, height: u16) -> Buffer {
     terminal.backend().buffer().clone()
 }
 
+/// One cell's symbol.
+pub fn cell(buffer: &Buffer, x: u16, y: u16) -> char {
+    buffer[(x, y)].symbol().chars().next().unwrap_or(' ')
+}
+
 /// The text of one frame row.
 pub fn row_text(buffer: &Buffer, y: u16) -> String {
     let area = buffer.area;
