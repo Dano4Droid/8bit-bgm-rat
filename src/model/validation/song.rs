@@ -169,8 +169,12 @@ mod tests {
     use crate::model::chord::ChordMask;
     use crate::model::defaults::builtin_library;
     use crate::model::layout::Layout;
-    use crate::model::note::{DrumKey, LaneNote, LaneStep, Meter, Step};
-    use crate::model::song::{FORMAT_VERSION, Pattern, PatternOrigin, Playback, SongMetadata};
+    use crate::model::note::{DrumKey, LaneNote};
+    use crate::model::song::{
+        FORMAT_VERSION, GeneratorParams, Pattern, PatternOrigin, Playback, SongGenerator,
+        SongMetadata,
+    };
+    use crate::model::step::{LaneStep, Meter, Step};
 
     fn generator() -> SongGenerator {
         SongGenerator {

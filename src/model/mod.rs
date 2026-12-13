@@ -18,6 +18,7 @@ pub mod preset;
 pub mod rhythm;
 pub mod settings;
 pub mod song;
+pub mod step;
 pub mod template;
 pub mod tone;
 pub mod validation;

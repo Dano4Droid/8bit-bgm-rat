@@ -1,7 +1,7 @@
 //! Library-level validation: ids, keys, item ranges and preset references.
 
 use super::super::bass::BASS_DEGREE_MAX;
-use super::super::instrument::{INSTRUMENT_KEY_MAX, INSTRUMENT_KEY_MIN};
+use super::super::instrument::{INSTRUMENT_KEY_MAX, INSTRUMENT_KEY_MIN, INSTRUMENT_VELOCITY_MAX};
 use super::super::library::Library;
 use super::super::note::NOTE_MAX;
 use super::super::tone::{TONE_SUSTAIN_MAX, TONE_TIME_MAX};

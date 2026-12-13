@@ -9,7 +9,6 @@ use std::fmt;
 use serde::de::{self, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-
 /// Lowest addressable pitch.
 pub const NOTE_MIN: u8 = 0;
 /// Highest addressable pitch.

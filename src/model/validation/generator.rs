@@ -4,6 +4,7 @@
 use super::super::layout::Layout;
 use super::super::library::Library;
 use super::super::song::{GeneratorParams, SongGenerator};
+use super::super::step::Meter;
 use super::{ValidationError, check_layout, check_meter, check_speed, check_step_denominator};
 
 /// The range-checked generator fields, shared by the song block and `origin.params`.
