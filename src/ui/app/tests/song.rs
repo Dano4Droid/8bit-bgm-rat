@@ -117,6 +117,105 @@ fn removing_slots_clamps_both_handles_and_the_empty_arrangement_stores_zero() {
 }
 
 #[test]
+fn a_collapsed_tie_drags_left_back_to_start_and_right_back_to_end() {
+    fn collapsed_song() -> (
+        tempfile::TempDir,
+        crate::ui::App,
+        std::rc::Rc<std::cell::RefCell<Vec<crate::ui::test_support::Call>>>,
+    ) {
+        let (directory, mut app, log) = app();
+        app.new_song();
+        let (patterns, arrangement, speed) = generated_song(&mut app);
+        let len = arrangement.len();
+        app.apply_generated_song(patterns, arrangement, speed);
+        let song = app.song.as_mut().unwrap();
+        song.playback.play_start = len - 1;
+        song.playback.play_end = len - 1;
+        app.tab = Tab::Song;
+        let buffer = crate::ui::test_support::draw(&mut app, 100, 30);
+        let (rect, _) = app.range_strip.expect("range strip");
+        // The collapsed handles share one cell, drawn as `E`.
+        strip_handle_x(&buffer, rect, 'E').expect("tie cell");
+        (directory, app, log)
+    }
+
+    // Drag the tie cell left: S moves off the end, E stays.
+    {
+        let (_directory, mut app, _log) = collapsed_song();
+        let (rect, len) = app.range_strip.unwrap();
+        let end_x = strip_handle_x(&crate::ui::test_support::draw(&mut app, 100, 30), rect, 'E')
+            .expect("tie cell");
+        app.handle_mouse(tie_click(end_x, rect.y));
+        app.handle_mouse(tie_drag(end_x - 1, rect.y));
+        let song = app.song.as_ref().unwrap();
+        assert!(
+            song.playback.play_start < len - 1,
+            "S moved left off the tie: {}",
+            song.playback.play_start
+        );
+        assert_eq!(song.playback.play_end, len - 1);
+        app.handle_mouse(tie_up());
+    }
+
+    // Drag the tie cell right: both clamp, so the range stays collapsed.
+    {
+        let (_directory, mut app, _log) = collapsed_song();
+        let (rect, len) = app.range_strip.unwrap();
+        let end_x = strip_handle_x(&crate::ui::test_support::draw(&mut app, 100, 30), rect, 'E')
+            .expect("tie cell");
+        app.handle_mouse(tie_click(end_x, rect.y));
+        app.handle_mouse(tie_drag(end_x + 1, rect.y));
+        let song = app.song.as_ref().unwrap();
+        assert_eq!(song.playback.play_start, len - 1, "S clamps against E");
+        assert_eq!(song.playback.play_end, len - 1, "E stayed on the tie");
+        app.handle_mouse(tie_up());
+    }
+}
+
+fn strip_handle_x(
+    buffer: &ratatui::buffer::Buffer,
+    rect: ratatui::layout::Rect,
+    handle: char,
+) -> Option<u16> {
+    let row = crate::ui::test_support::row_text(buffer, rect.y);
+    row.chars()
+        .skip(usize::from(rect.x))
+        .take(usize::from(rect.width))
+        .position(|cell| cell == handle)
+        .map(|offset| rect.x + offset as u16)
+}
+
+fn tie_click(column: u16, row: u16) -> ratatui::crossterm::event::MouseEvent {
+    use ratatui::crossterm::event::{MouseButton, MouseEventKind};
+    ratatui::crossterm::event::MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column,
+        row,
+        modifiers: ratatui::crossterm::event::KeyModifiers::NONE,
+    }
+}
+
+fn tie_drag(column: u16, row: u16) -> ratatui::crossterm::event::MouseEvent {
+    use ratatui::crossterm::event::{MouseButton, MouseEventKind};
+    ratatui::crossterm::event::MouseEvent {
+        kind: MouseEventKind::Drag(MouseButton::Left),
+        column,
+        row,
+        modifiers: ratatui::crossterm::event::KeyModifiers::NONE,
+    }
+}
+
+fn tie_up() -> ratatui::crossterm::event::MouseEvent {
+    use ratatui::crossterm::event::{MouseButton, MouseEventKind};
+    ratatui::crossterm::event::MouseEvent {
+        kind: MouseEventKind::Up(MouseButton::Left),
+        column: 0,
+        row: 0,
+        modifiers: ratatui::crossterm::event::KeyModifiers::NONE,
+    }
+}
+
+#[test]
 fn copying_a_pattern_adds_an_independent_definition_under_a_new_id() {
     let (_directory, mut app, _log) = app();
     app.new_song();
