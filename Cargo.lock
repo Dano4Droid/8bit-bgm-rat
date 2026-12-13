@@ -172,6 +172,7 @@ name = "bgmrat"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "flate2",
  "pyxel-core",
  "rand 0.10.5",
  "rand_xoshiro",

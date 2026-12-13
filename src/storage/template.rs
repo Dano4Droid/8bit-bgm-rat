@@ -31,6 +31,7 @@ pub fn save_template(path: &Path, template: &Template) -> Result<(), SaveError> 
 mod tests {
     use super::*;
     use crate::model::defaults::builtin_library;
+    use crate::storage::decoded_for_tests;
     use crate::storage::paths;
 
     fn template() -> Template {
@@ -38,17 +39,54 @@ mod tests {
     }
 
     #[test]
-    fn template_saves_and_reloads_byte_stably() {
+    fn template_saves_and_reloads_stably() {
         let directory = tempfile::tempdir().unwrap();
         let path = paths::template_path(directory.path(), "Kit");
         let template = template();
 
         save_template(&path, &template).unwrap();
-        let first = std::fs::read(&path).unwrap();
+        let first = decoded_for_tests(&std::fs::read(&path).unwrap());
         assert_eq!(load_template(&path).unwrap(), template);
 
         save_template(&path, &load_template(&path).unwrap()).unwrap();
-        assert_eq!(std::fs::read(&path).unwrap(), first);
+        assert_eq!(
+            decoded_for_tests(&std::fs::read(&path).unwrap()),
+            first,
+            "the decoded payload is stable"
+        );
+        assert_eq!(load_template(&path).unwrap(), template);
+    }
+
+    #[test]
+    fn template_saves_as_gzip_of_the_canonical_json() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = paths::template_path(directory.path(), "Kit");
+        let template = template();
+
+        save_template(&path, &template).unwrap();
+
+        let bytes = std::fs::read(&path).unwrap();
+        assert_eq!(&bytes[..2], &[0x1f, 0x8b]);
+        let mut expected = serde_json::to_vec_pretty(&template).unwrap();
+        expected.push(b'\n');
+        assert_eq!(decoded_for_tests(&bytes), expected);
+        assert_eq!(load_template(&path).unwrap(), template);
+    }
+
+    #[test]
+    fn legacy_plain_json_template_loads_and_saves_compressed() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = paths::template_path(directory.path(), "Kit");
+        let template = template();
+        std::fs::write(&path, serde_json::to_vec_pretty(&template).unwrap()).unwrap();
+
+        let loaded = load_template(&path).unwrap();
+        assert_eq!(loaded, template);
+
+        save_template(&path, &loaded).unwrap();
+        let bytes = std::fs::read(&path).unwrap();
+        assert_eq!(&bytes[..2], &[0x1f, 0x8b]);
+        assert_eq!(load_template(&path).unwrap(), template);
     }
 
     #[test]

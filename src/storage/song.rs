@@ -38,6 +38,7 @@ mod tests {
         FORMAT_VERSION, PATTERN_STEPS, Pattern, Playback, SONG_FORMAT, SongGenerator, SongMetadata,
     };
     use crate::model::step::{LaneStep, Meter, Step};
+    use crate::storage::decoded_for_tests;
     use crate::storage::paths;
 
     fn generator() -> SongGenerator {
@@ -110,18 +111,55 @@ mod tests {
     }
 
     #[test]
-    fn song_saves_and_reloads_byte_stably() {
+    fn song_saves_and_reloads_stably() {
         let directory = directory();
         let path = paths::song_path(directory.path(), "Demo");
         let song = song();
 
         save_song(&path, &song).unwrap();
-        let first = std::fs::read(&path).unwrap();
+        let first = decoded_for_tests(&std::fs::read(&path).unwrap());
         let loaded = load_song(&path).unwrap();
         assert_eq!(loaded, song);
 
         save_song(&path, &loaded).unwrap();
-        assert_eq!(std::fs::read(&path).unwrap(), first);
+        assert_eq!(
+            decoded_for_tests(&std::fs::read(&path).unwrap()),
+            first,
+            "the decoded payload is stable"
+        );
+        assert_eq!(load_song(&path).unwrap(), song);
+    }
+
+    #[test]
+    fn song_saves_as_gzip_of_the_canonical_json() {
+        let directory = directory();
+        let path = paths::song_path(directory.path(), "Demo");
+        let song = song();
+
+        save_song(&path, &song).unwrap();
+
+        let bytes = std::fs::read(&path).unwrap();
+        assert_eq!(&bytes[..2], &[0x1f, 0x8b]);
+        let mut expected = serde_json::to_vec_pretty(&song).unwrap();
+        expected.push(b'\n');
+        assert_eq!(decoded_for_tests(&bytes), expected);
+        assert_eq!(load_song(&path).unwrap(), song);
+    }
+
+    #[test]
+    fn legacy_plain_json_song_loads_and_saves_compressed() {
+        let directory = directory();
+        let path = paths::song_path(directory.path(), "Demo");
+        let song = song();
+        raw_write(&path, &song);
+
+        let loaded = load_song(&path).unwrap();
+        assert_eq!(loaded, song);
+
+        save_song(&path, &loaded).unwrap();
+        let bytes = std::fs::read(&path).unwrap();
+        assert_eq!(&bytes[..2], &[0x1f, 0x8b]);
+        assert_eq!(load_song(&path).unwrap(), song);
     }
 
     #[test]
@@ -130,8 +168,9 @@ mod tests {
         let path = paths::song_path(directory.path(), "Demo");
         save_song(&path, &song()).unwrap();
 
-        let bytes = String::from_utf8(std::fs::read(&path).unwrap()).unwrap();
-        assert!(bytes.contains("\"libraries\": {"));
+        let bytes = decoded_for_tests(&std::fs::read(&path).unwrap());
+        let text = String::from_utf8(bytes).unwrap();
+        assert!(text.contains("\"libraries\": {"));
         let loaded = load_song(&path).unwrap();
         assert_eq!(loaded.libraries, builtin_library().unwrap());
         assert_eq!(loaded.libraries.tones.len(), 16);

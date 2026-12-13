@@ -64,7 +64,7 @@ fn every_invalid_song_file_leaves_the_open_document_untouched() {
     crate::ui::songs::refresh(&mut app);
     app.open_song_name("Good");
     let before = app.song.clone();
-    let good = std::fs::read(song_path(directory.path(), "Good")).unwrap();
+    let good = serde_json::to_vec(app.song.as_ref().unwrap()).unwrap();
 
     let cases = vec![
         ("Malformed", b"not json".to_vec()),

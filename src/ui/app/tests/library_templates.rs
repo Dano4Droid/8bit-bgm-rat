@@ -40,7 +40,8 @@ fn editing_a_library_item_then_save_writes_only_the_song_and_template_actions_ar
         "Save writes only the song"
     );
     let song_file = std::fs::read(crate::storage::song_path(directory.path(), "Song")).unwrap();
-    assert!(String::from_utf8_lossy(&song_file).contains(&format!("{name}z")));
+    let decoded = crate::storage::decoded_for_tests(&song_file);
+    assert!(String::from_utf8_lossy(&decoded).contains(&format!("{name}z")));
 }
 
 #[test]
