@@ -1,12 +1,33 @@
 //! The bass and drum loops from the source `generate_music`.
 
 use super::engine::Engine;
+use super::spans::entry_span_specs;
 use super::{BASE_HIGHEST_NOTE, GeneratorError};
 
 /// Bass degrees from a bass cell digit.
 const DEGREE_OFFSETS: [(u8, i32); 4] = [(1, 7), (2, 12), (3, 19), (4, 24)];
 /// The source's bounded search order.
 const ADJUSTMENTS: [i32; 7] = [0, -1, 1, -2, 2, -3, 3];
+
+/// Resolve one library bass degree for a preview through the ported bass step.
+///
+/// The preview uses the selected progression entry (normally entry 0) and the song's
+/// transpose; the result is `None` for a hold, `Some(-1)` for a rest and a pitch
+/// otherwise.
+pub fn preview_bass_note(
+    progression: &crate::model::chord::Chord,
+    entry: usize,
+    degree: u8,
+    params: &crate::model::song::GeneratorParams,
+    library: &crate::model::library::Library,
+) -> Result<Option<i16>, GeneratorError> {
+    let specs = entry_span_specs(progression, entry)?;
+    let engine = Engine::new(params.clone(), library, specs, 16, 0)?;
+    if degree == 0 {
+        return Ok(Some(-1));
+    }
+    engine.bass_note(0, degree, 0).map(Some)
+}
 
 impl Engine<'_> {
     /// Fill the bass and (when the layout enables them) drum lanes before the melody.

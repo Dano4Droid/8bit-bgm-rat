@@ -167,7 +167,8 @@ impl GeneratorForm {
         self.edited();
     }
 
-    fn apply_preset(&mut self, preset: &Preset) {
+    /// Apply a library preset's fields to the form; never generates.
+    pub(crate) fn apply_preset(&mut self, preset: &Preset) {
         self.preset = Some(preset.id);
         self.speed = preset.speed;
         self.chord = preset.chord;

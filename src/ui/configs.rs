@@ -17,8 +17,10 @@ use super::screen::Tab;
 use super::widgets::{Column, Table, row_at};
 use crate::storage::{list_templates, load_template, template_path};
 
-const BUTTONS: [(ConfigCommand, &str); 4] = [
+const BUTTONS: [(ConfigCommand, &str); 6] = [
     (ConfigCommand::New, "New"),
+    (ConfigCommand::SaveFromSong, "Save from song"),
+    (ConfigCommand::ApplyToSong, "Apply to song"),
     (ConfigCommand::Rename, "Rename"),
     (ConfigCommand::Delete, "Delete"),
     (ConfigCommand::Refresh, "Refresh"),
@@ -149,6 +151,8 @@ pub fn key(app: &mut App, key: ratatui::crossterm::event::KeyEvent) -> bool {
         KeyCode::Home => app.template_selection = 0,
         KeyCode::End => app.template_selection = app.templates.len().saturating_sub(1),
         KeyCode::Insert => app.prompt_new_template(),
+        KeyCode::Char('s') | KeyCode::Char('S') => app.save_template_from_song(),
+        KeyCode::Char('a') | KeyCode::Char('A') => app.apply_template_to_song(),
         KeyCode::F(2) => app.prompt_rename_template(),
         KeyCode::Delete => app.prompt_delete_template(),
         KeyCode::F(5) => refresh(app),

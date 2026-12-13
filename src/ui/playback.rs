@@ -18,6 +18,7 @@ pub enum PlaybackKind {
     Stopped,
     Song,
     Tracker,
+    Preview,
 }
 
 impl App {
@@ -113,6 +114,7 @@ impl App {
         self.audio.stop();
         self.playing = PlaybackKind::Stopped;
         self.step_view = None;
+        self.preview = None;
         if was_tracker
             && let Some(tracker) = self.tracker.as_mut()
             && let Some(row) = tracker.last_played_row.take()
@@ -138,6 +140,10 @@ impl App {
             self.tracker
                 .as_ref()
                 .and_then(|tracker| step_view_pattern(song, tracker.pattern_id, position.step))
+        } else if self.playing == PlaybackKind::Preview {
+            self.preview
+                .as_ref()
+                .and_then(|preview| step_view_preview(&preview.pattern, position.step))
         } else {
             step_view(song, position)
         };

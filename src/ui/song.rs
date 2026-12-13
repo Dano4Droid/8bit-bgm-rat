@@ -291,7 +291,7 @@ pub fn key(app: &mut App, key: KeyEvent) -> bool {
         KeyCode::Char('g') | KeyCode::Char('G') => {
             generator::open(app, generator::GeneratorTarget::Song);
         }
-        KeyCode::Char('e') | KeyCode::Char('E') => app.tab = Tab::Export,
+        KeyCode::Char('e') | KeyCode::Char('E') => app.set_tab(Tab::Export),
         _ => return false,
     }
     true

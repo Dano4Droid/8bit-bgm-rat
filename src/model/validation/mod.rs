@@ -68,6 +68,8 @@ pub enum ValidationError {
     },
     #[error("{context} uses drum key {key} but no instrument has that key")]
     MissingDrumKey { context: String, key: u8 },
+    #[error("the library has no rhythm that starts with an onset")]
+    NoRhythmOnset,
     #[error("{context}.{field} must be exactly {expected} steps, found {found}")]
     WrongStepCount {
         context: String,

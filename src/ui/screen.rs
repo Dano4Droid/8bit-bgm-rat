@@ -7,7 +7,7 @@
 use ratatui::Frame;
 use ratatui::layout::Rect;
 
-use super::{App, configs, export, generator, help, song, songs, tracker};
+use super::{App, configs, export, generator, help, library, song, songs, tracker};
 
 /// One of the five mode tabs, in `[`/`]` order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -151,7 +151,7 @@ impl Screen {
             Self::Songs => songs::draw(app, frame, area),
             Self::Configs => configs::draw(app, frame, area),
             Self::Song => song::draw(app, frame, area),
-            Self::Library => placeholder(app, frame, area, "Library page is not available yet."),
+            Self::Library => library::draw(app, frame, area),
             Self::Export => export::draw(app, frame, area),
             Self::Tracker => tracker::draw(app, frame, area),
             Self::Generator => generator::draw(app, frame, area),
@@ -160,8 +160,3 @@ impl Screen {
     }
 }
 
-fn placeholder(app: &mut App, frame: &mut Frame, area: Rect, text: &str) {
-    use ratatui::widgets::Paragraph;
-    let _ = app;
-    frame.render_widget(Paragraph::new(text), area);
-}

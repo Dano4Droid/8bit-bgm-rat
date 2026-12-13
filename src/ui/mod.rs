@@ -15,6 +15,7 @@ mod format;
 mod generator;
 mod help;
 mod input;
+pub(crate) mod library;
 mod mouse;
 mod pattern_actions;
 mod playback;

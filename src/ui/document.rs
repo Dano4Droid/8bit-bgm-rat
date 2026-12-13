@@ -3,7 +3,10 @@
 use crate::model::song::{
     FORMAT_VERSION, Playback, SONG_FORMAT, Song, SongGenerator, SongMetadata,
 };
-use crate::storage::{load_song, save_song, song_path};
+use crate::model::template::Template;
+use crate::storage::{
+    load_song, load_template, save_song, save_template, song_path, template_path,
+};
 
 use super::app::App;
 use super::dialog::{Dialog, Intent};
@@ -33,6 +36,10 @@ impl App {
                 self.arrangement_selection = 0;
                 self.song_focus = super::song::SongPane::Pool;
                 self.pool_selection = None;
+                self.library = super::library::LibraryState::default();
+                self.preview = None;
+                self.selected_tone = None;
+                self.selected_instrument = None;
                 self.set_status("Loaded");
             }
             Err(error) => self.set_status(error.to_string()),
@@ -112,6 +119,10 @@ impl App {
         self.arrangement_selection = 0;
         self.song_focus = super::song::SongPane::Pool;
         self.pool_selection = None;
+        self.library = super::library::LibraryState::default();
+        self.preview = None;
+        self.selected_tone = None;
+        self.selected_instrument = None;
     }
 
     /// Quit, prompting first when the song is dirty.

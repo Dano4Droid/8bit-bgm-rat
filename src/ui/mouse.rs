@@ -34,6 +34,8 @@ pub enum SongPatternCommand {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConfigCommand {
     New,
+    SaveFromSong,
+    ApplyToSong,
     Rename,
     Delete,
     Refresh,
@@ -64,6 +66,12 @@ pub enum MouseAction {
     OctaveDown,
     OctaveUp,
     Scroll(ListId),
+    LibrarySubtab(usize),
+    LibraryItem(usize),
+    LibraryField(usize),
+    LibraryEntry(usize),
+    LibraryCell { row: usize, column: usize },
+    LibraryAction(usize),
 }
 
 /// One registered rectangle.

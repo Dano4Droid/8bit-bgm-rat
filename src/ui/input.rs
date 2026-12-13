@@ -9,6 +9,7 @@ use super::configs;
 use super::export;
 use super::format::move_selection;
 use super::generator;
+use super::library;
 use super::mouse::{ConfigCommand, ListId, MouseAction, SongCommand};
 use super::screen::Tab;
 use super::song;
@@ -28,6 +29,7 @@ impl App {
         if self.help_open {
             if matches!(key.code, KeyCode::Esc) || key.code == KeyCode::Char('?') {
                 self.help_open = false;
+                self.last_strip_note = None;
             }
             return Control::Continue;
         }
@@ -86,6 +88,7 @@ impl App {
 
         if key.code == KeyCode::Char('?') {
             self.help_open = true;
+            self.last_strip_note = None;
             return self.control();
         }
         if self.tracker.is_some() {
@@ -98,9 +101,11 @@ impl App {
         }
 
         match key.code {
-            KeyCode::Char('[') => self.tab = self.tab.previous(),
-            KeyCode::Char(']') => self.tab = self.tab.next(),
-            KeyCode::Esc => {}
+            KeyCode::Char('[') => self.set_tab(self.tab.previous()),
+            KeyCode::Char(']') => self.set_tab(self.tab.next()),
+            KeyCode::Esc => {
+                self.handle_page_key(key);
+            }
             _ => {
                 self.handle_page_key(key);
             }
@@ -130,7 +135,9 @@ impl App {
             Tab::Song => {
                 song::key(self, key);
             }
-            Tab::Library => {}
+            Tab::Library => {
+                library::key(self, key);
+            }
         }
     }
 
@@ -143,6 +150,13 @@ impl App {
             MouseEventKind::Down(MouseButton::Left) => {
                 if let Some(action) = self.mouse.action_at(mouse.column, mouse.row) {
                     self.run_mouse(action);
+                }
+            }
+            MouseEventKind::Down(MouseButton::Right) => {
+                if let Some(MouseAction::LibraryCell { row, column }) =
+                    self.mouse.action_at(mouse.column, mouse.row)
+                {
+                    library::cell_right_click(self, row, column);
                 }
             }
             MouseEventKind::Drag(MouseButton::Left) => {
@@ -178,7 +192,7 @@ impl App {
 
     fn run_mouse(&mut self, action: MouseAction) {
         match action {
-            MouseAction::Tab(tab) => self.tab = tab,
+            MouseAction::Tab(tab) => self.set_tab(tab),
             MouseAction::SongRow(index) => {
                 self.song_selection = index;
             }
@@ -214,6 +228,12 @@ impl App {
             MouseAction::OctaveDown => self.shift_octave(-1),
             MouseAction::OctaveUp => self.shift_octave(1),
             MouseAction::Scroll(_) => {}
+            MouseAction::LibrarySubtab(index) => library::subtab_click(self, index),
+            MouseAction::LibraryItem(index) => library::item_click(self, index),
+            MouseAction::LibraryField(row) => library::field_click(self, row),
+            MouseAction::LibraryEntry(index) => library::entry_click(self, index),
+            MouseAction::LibraryCell { row, column } => library::cell_click(self, row, column),
+            MouseAction::LibraryAction(index) => library::action_click(self, index),
         }
     }
 
@@ -232,6 +252,8 @@ impl App {
     fn config_command(&mut self, command: ConfigCommand) {
         match command {
             ConfigCommand::New => self.prompt_new_template(),
+            ConfigCommand::SaveFromSong => self.save_template_from_song(),
+            ConfigCommand::ApplyToSong => self.apply_template_to_song(),
             ConfigCommand::Rename => self.prompt_rename_template(),
             ConfigCommand::Delete => self.prompt_delete_template(),
             ConfigCommand::Refresh => configs::refresh(self),

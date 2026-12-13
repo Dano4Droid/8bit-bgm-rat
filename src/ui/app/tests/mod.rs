@@ -3,6 +3,8 @@
 mod behaviour;
 mod generator;
 mod input;
+mod library;
+mod library_preview;
 mod pages;
 mod shell_render;
 mod song;
