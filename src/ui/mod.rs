@@ -5,6 +5,7 @@
 //! through `TestBackend` and click the same registry the real terminal uses.
 
 mod app;
+mod audition;
 mod configs;
 mod dialog;
 mod document;

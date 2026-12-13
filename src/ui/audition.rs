@@ -1,0 +1,67 @@
+//! Input octave shifting and the audition tone precedence.
+
+use crate::model::ids::ToneId;
+use crate::model::library::Library;
+use crate::model::settings::{INPUT_OCTAVE_MAX, SETTINGS_VERSION, Settings};
+
+use super::app::App;
+
+impl App {
+    /// Change the input octave, clamped, and persist it. Refused during playback.
+    pub(crate) fn shift_octave(&mut self, delta: i8) {
+        if self.audio.position().is_some() {
+            return;
+        }
+        let target = (i16::from(self.input_octave) + i16::from(delta))
+            .clamp(0, i16::from(INPUT_OCTAVE_MAX)) as u8;
+        if target == self.input_octave {
+            return;
+        }
+        self.input_octave = target;
+        let settings = Settings {
+            version: SETTINGS_VERSION,
+            input_octave: target,
+        };
+        let _ = self.settings.save(&settings);
+    }
+
+    /// Audition `note` through the audio seam, honouring the tone precedence.
+    pub(crate) fn audition(&mut self, note: u8) {
+        if self.audio.position().is_some() {
+            return;
+        }
+        let library = self.library();
+        if library.tones.is_empty() {
+            return;
+        }
+        let fallback = if library.tone(0).is_some() {
+            0
+        } else {
+            library.tones[0].id
+        };
+        let selected_tone = self.selected_tone.filter(|id| library.tone(*id).is_some());
+        let selected_instrument = self
+            .selected_instrument
+            .filter(|id| library.instrument(*id).is_some());
+        let tracker_tone = self
+            .tracker_lane_tone
+            .filter(|id| library.tone(*id).is_some());
+        let pool_tone = self.pool_pattern_tone(library);
+        if let Some(instrument) = selected_instrument {
+            self.audio.preview_instrument(note, instrument, fallback);
+            return;
+        }
+        let tone = selected_tone
+            .or(tracker_tone)
+            .or(pool_tone)
+            .unwrap_or(fallback);
+        self.audio.preview_note(note, tone);
+    }
+
+    fn pool_pattern_tone(&self, library: &Library) -> Option<ToneId> {
+        let id = self.pool_selection?;
+        let pattern = self.song.as_ref()?.pattern(id)?;
+        let tone = pattern.steps.first()?.melody.tone?;
+        library.tone(tone).map(|_| tone)
+    }
+}
