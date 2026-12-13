@@ -1,9 +1,11 @@
 //! The Chords entry table and mask strip: loc, kind, repeat target and roles.
 
 use crate::model::chord::{Chord, ChordEntry, ChordMask, Role};
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use super::super::super::app::App;
 use super::super::LibraryState;
+use super::super::edit;
 use super::model::{builtin_entry, builtin_mask, end_step, entries_are_valid};
 use super::{selected, selected_mut, set_repeat_target};
 

@@ -177,6 +177,22 @@ pub(crate) fn step_view(song: &Song, position: StepPosition) -> Option<StepView>
     })
 }
 
+/// The step view for a preview's temporary pattern.
+fn step_view_preview(pattern: &crate::model::song::Pattern, step: usize) -> Option<StepView> {
+    let row = pattern.steps.get(step)?;
+    let layout = pattern.layout.unwrap_or_default();
+    let lanes = Lane::ALL
+        .into_iter()
+        .filter(|lane| layout.is_active(*lane))
+        .map(|lane| (lane, step_note(row.lane(lane).note)))
+        .collect();
+    Some(StepView {
+        slot: 0,
+        step,
+        lanes,
+    })
+}
+
 /// The step view for one pattern's step, used by the tracker's one-slot loop.
 pub(crate) fn step_view_pattern(
     song: &Song,

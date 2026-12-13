@@ -235,6 +235,64 @@ impl App {
         ));
     }
 
+    /// Write the open song's current library over the selected template.
+    pub(crate) fn save_template_from_song(&mut self) {
+        let Some(song) = self.song.as_ref() else {
+            self.set_status("open a song to save its library");
+            return;
+        };
+        let Some(row) = self.templates.get(self.template_selection).cloned() else {
+            self.set_status("select a template to write");
+            return;
+        };
+        let template = Template::new(song.libraries.clone());
+        let path = template_path(&self.dir, &row.name);
+        match save_template(&path, &template) {
+            Ok(()) => {
+                let name = row.name.clone();
+                super::configs::refresh(self);
+                self.set_status(format!("Saved template {name}"));
+            }
+            Err(error) => self.set_status(error.to_string()),
+        }
+    }
+
+    /// Apply the selected template's library to the open song after validating every
+    /// reference; one undo step restores the previous library.
+    pub(crate) fn apply_template_to_song(&mut self) {
+        let Some(song) = self.song.as_ref() else {
+            self.set_status("open a song to apply a template");
+            return;
+        };
+        let Some(row) = self.templates.get(self.template_selection).cloned() else {
+            self.set_status("select a template to apply");
+            return;
+        };
+        let path = template_path(&self.dir, &row.name);
+        let template = match load_template(&path) {
+            Ok(template) => template,
+            Err(error) => {
+                self.set_status(error.to_string());
+                return;
+            }
+        };
+        if let Err(message) =
+            super::library::references::apply_compatible(song, &template.libraries)
+        {
+            self.set_status(message);
+            return;
+        }
+        super::library::stop_preview(self);
+        self.push_undo();
+        if let Some(song) = self.song.as_mut() {
+            song.libraries = template.libraries;
+        }
+        let library = self.library().clone();
+        self.audio.set_library(&library);
+        self.mark_edited();
+        self.set_status("Applied template");
+    }
+
     pub(crate) fn prompt_delete_template(&mut self) {
         let Some(row) = self.templates.get(self.template_selection) else {
             return;

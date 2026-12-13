@@ -26,6 +26,7 @@ use crate::model::layout::LayoutError;
 use crate::model::song::{BARS_MAX, BARS_MIN, GeneratorParams, Pattern, SongGenerator};
 use crate::model::step::Meter;
 
+pub use accompaniment::preview_bass_note;
 #[allow(unused_imports)] // consumed from ticket 09 on
 pub use one_bar::{generate_pattern, rebuild_accompaniment, regenerate_pattern};
 #[allow(unused_imports)] // consumed from ticket 09 on

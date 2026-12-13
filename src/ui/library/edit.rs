@@ -8,6 +8,7 @@ use crate::model::tone::Wave;
 use super::super::app::App;
 use super::super::widgets::{TextField, TextFieldOutcome};
 use super::LibraryState;
+use super::rows::Page;
 
 /// Push one snapshot for a structural edit (Add, Copy, Delete, reorder, Reset, grid write).
 pub(super) fn snapshot(app: &mut App) {

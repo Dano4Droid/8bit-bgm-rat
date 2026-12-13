@@ -1,9 +1,11 @@
 //! The `bars` row's inline numeric edit.
 
 use crate::model::song::{BARS_MAX, BARS_MIN};
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use super::super::super::app::App;
 use super::super::LibraryState;
+use super::super::edit;
 use super::model::change_bars;
 use super::{selected, selected_mut};
 

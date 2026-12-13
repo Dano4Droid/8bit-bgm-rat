@@ -37,6 +37,15 @@ pub fn validate_library(library: &Library) -> Result<(), ValidationError> {
         });
     }
 
+    if !library.rhythms.is_empty()
+        && !library
+            .rhythms
+            .iter()
+            .any(|rhythm| rhythm.starts_with_onset())
+    {
+        return Err(ValidationError::NoRhythmOnset);
+    }
+
     for tone in &library.tones {
         let context = format!("tone {}", tone.id);
         for (field, value, limit, allowed) in [

@@ -5,6 +5,7 @@ use ratatui::layout::Rect;
 use super::super::mouse::MouseAction;
 use super::super::shell::ShellLayout;
 use super::super::strip::{self, StripInput, StripLayout};
+use super::App;
 use crate::model::step::Lane;
 
 impl App {
