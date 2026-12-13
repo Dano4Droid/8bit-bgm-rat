@@ -40,6 +40,9 @@ impl Clock for SystemClock {
 pub(super) struct SilentAudio {
     clock: Box<dyn Clock>,
     started: f64,
+    /// `seek_tick` expressed in seconds; the backend reports elapsed time including it,
+    /// so the silent playhead must start where a real seek would.
+    seek_secs: f64,
     playhead: Option<Playhead>,
 }
 
@@ -52,6 +55,7 @@ impl SilentAudio {
         Self {
             clock,
             started: 0.0,
+            seek_secs: 0.0,
             playhead: None,
         }
     }
@@ -68,10 +72,11 @@ impl Audio for SilentAudio {
         start_slot: usize,
         end_slot: usize,
         slice_start_tick: usize,
-        _seek_tick: usize,
+        seek_tick: usize,
         looped: bool,
     ) {
         self.started = self.clock.seconds();
+        self.seek_secs = seek_tick as f64 / super::position::TICKS_PER_SECOND;
         self.playhead = Some(Playhead::new(
             compiled,
             start_slot,
@@ -89,7 +94,7 @@ impl Audio for SilentAudio {
 
     fn position(&self) -> Option<StepPosition> {
         let playhead = self.playhead.as_ref()?;
-        let elapsed = (self.clock.seconds() - self.started).max(0.0);
+        let elapsed = self.seek_secs + (self.clock.seconds() - self.started).max(0.0);
         playhead.locate(elapsed)
     }
 }
@@ -127,6 +132,18 @@ mod tests {
         clock.advance(0.25);
         assert_eq!(audio.position(), None);
         audio.stop();
+        assert_eq!(audio.position(), None);
+    }
+
+    #[test]
+    fn a_seek_starts_the_silent_playhead_at_the_cursor() {
+        let (mut audio, clock) = silent();
+        // Seek 30 of 60 ticks (two of four steps); elapsed time includes the seek.
+        audio.play(&compiled(), 0, 0, 0, 30, false);
+        assert_eq!(audio.position(), Some(StepPosition { slot: 0, step: 2 }));
+        clock.advance(0.125);
+        assert_eq!(audio.position(), Some(StepPosition { slot: 0, step: 3 }));
+        clock.advance(0.125);
         assert_eq!(audio.position(), None);
     }
 

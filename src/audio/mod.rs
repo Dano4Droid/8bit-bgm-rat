@@ -261,6 +261,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "initializes the real pyxel/SDL audio backend; run manually (cargo test -- --ignored)"]
     fn pyxel_initializes_at_most_once_and_never_blocks_startup() {
         let first = init();
         assert!(matches!(
