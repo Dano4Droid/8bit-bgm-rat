@@ -108,6 +108,7 @@ Shell-owned, above the hint row, on every screen and overlay: three rows (range 
 - Build from a `vcvars64` shell; `pyxel-core` builds SDL2 with cmake/MSVC. Known-good gate batch:
   `printf '@echo off\r\ncall "C:\\Program Files (x86)\\Microsoft Visual Studio\\2019\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat" >nul\r\ncargo fmt --check || exit /b 1\r\ncargo clippy --all-targets -- -D warnings || exit /b 1\r\ncargo test\r\n' > .scratch/8bit-bgm-rat/tmp/gate.bat` then `cmd /c '<repo>\.scratch\8bit-bgm-rat\tmp\gate.bat'`.
 - **SDL extraction caveat:** pyxel's build script extracts the SDL2 tarball with tar-rs, which fails on two unused `android-project-ant/` symlinks without Windows Developer Mode. The current `target/` holds an already-extracted, verified SDL2 2.32.10 in the pyxel-core `OUT_DIR`s. **Never `cargo clean` or delete `target/`.** A wiped target needs symlink privilege or the `sdl2_dynamic` fallback (SDL2 2.32.10 dev libraries are not installed).
+- **Release builds:** each profile gets its own `OUT_DIR`, so a first `cargo build --release` hits the same extraction panic (2026-12-12). Fix: copy `target/debug/build/pyxel-core-<hash>/out/SDL2-2.32.10` into `target/release/build/pyxel-core-<hash>/out/` before building — the build script skips the download when that directory already exists. `target/release` now holds a seeded tree; the copy takes ~10 s (~76 MiB).
 - If audio init fails or headless init panics, `audio::init()` catches it and yields the silent backend; editing and export keep working.
 
 ## Gotchas
