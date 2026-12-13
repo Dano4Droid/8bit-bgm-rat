@@ -1,0 +1,237 @@
+//! Songs and Configs page behaviour, dirty prompts and Save As.
+
+use ratatui::crossterm::event::{KeyCode, KeyModifiers};
+
+use super::{app, press, press_with, retype, type_text};
+use crate::storage::{load_song, song_path, template_path};
+use crate::ui::screen::Tab;
+
+#[test]
+fn renaming_and_deleting_a_song_file_updates_the_list_without_touching_state() {
+    let (directory, mut app, _log) = app();
+    super::seed_song(directory.path(), "Alpha");
+    super::seed_song(directory.path(), "Beta");
+    crate::ui::songs::refresh(&mut app);
+    app.open_song_name("Beta");
+    let before = app.song.clone();
+    assert_eq!(app.filename(), Some("Beta"));
+
+    app.song_selection = 0; // Alpha
+    press(&mut app, KeyCode::F(2));
+    retype(&mut app, "renamed");
+    assert!(song_path(directory.path(), "renamed").exists());
+    assert!(!song_path(directory.path(), "Alpha").exists());
+    assert!(app.songs.iter().any(|row| row.name == "renamed"));
+    assert_eq!(app.song, before, "open song untouched");
+    assert_eq!(app.filename(), Some("Beta"), "the other file is still open");
+    assert!(!app.is_dirty());
+
+    app.song_selection = app
+        .songs
+        .iter()
+        .position(|row| row.name == "renamed")
+        .unwrap();
+    press(&mut app, KeyCode::Delete);
+    assert!(app.dialog.is_some(), "delete asks for confirmation");
+    press(&mut app, KeyCode::Left);
+    press(&mut app, KeyCode::Enter);
+    assert!(!song_path(directory.path(), "renamed").exists());
+    assert!(app.songs.iter().all(|row| row.name != "renamed"));
+    assert_eq!(app.song, before);
+}
+
+#[test]
+fn renaming_the_open_song_keeps_its_content_and_updates_the_file() {
+    let (directory, mut app, _log) = app();
+    super::seed_song(directory.path(), "Open");
+    crate::ui::songs::refresh(&mut app);
+    app.open_song_name("Open");
+    let before = app.song.clone();
+
+    press(&mut app, KeyCode::F(2));
+    retype(&mut app, "moved");
+    assert!(song_path(directory.path(), "moved").exists());
+    assert_eq!(app.song, before);
+    assert_eq!(app.filename(), Some("moved"));
+    assert!(load_song(&song_path(directory.path(), "moved")).is_ok());
+}
+
+#[test]
+fn quitting_with_a_dirty_song_offers_save_discard_cancel_and_cancel_aborts() {
+    let (directory, mut app, _log) = app();
+    super::seed_song(directory.path(), "Dirty");
+    app.open_song_name("Dirty");
+    app.mark_edited();
+
+    press_with(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL);
+    assert!(app.dialog.is_some());
+    press(&mut app, KeyCode::Esc);
+    assert!(!app.should_quit(), "Cancel aborts the quit");
+    assert!(app.dialog.is_none());
+
+    press_with(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL);
+    press(&mut app, KeyCode::Left); // Discard
+    press(&mut app, KeyCode::Enter);
+    assert!(app.should_quit());
+
+    // Save from the prompt writes the song and then quits.
+    let (directory, mut app, _log) = super::app();
+    super::seed_song(directory.path(), "SaveMe");
+    app.open_song_name("SaveMe");
+    app.mark_edited();
+    press_with(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL);
+    press(&mut app, KeyCode::Left);
+    press(&mut app, KeyCode::Left); // Save
+    press(&mut app, KeyCode::Enter);
+    assert!(app.should_quit());
+}
+
+#[test]
+fn opening_another_song_while_dirty_prompts_and_cancel_keeps_the_document() {
+    let (directory, mut app, _log) = app();
+    super::seed_song(directory.path(), "First");
+    super::seed_song(directory.path(), "Second");
+    crate::ui::songs::refresh(&mut app);
+    app.open_song_name("First");
+    app.mark_edited();
+    let before = app.song.clone();
+
+    app.song_selection = app
+        .songs
+        .iter()
+        .position(|row| row.name == "Second")
+        .unwrap();
+    press(&mut app, KeyCode::Enter);
+    assert!(app.dialog.is_some(), "dirty open prompt");
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(app.filename(), Some("First"));
+    assert_eq!(app.song, before);
+    assert!(app.is_dirty());
+
+    app.song_selection = app
+        .songs
+        .iter()
+        .position(|row| row.name == "Second")
+        .unwrap();
+    press(&mut app, KeyCode::Enter);
+    press(&mut app, KeyCode::Left); // Discard
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(app.filename(), Some("Second"));
+    assert!(!app.is_dirty());
+}
+
+#[test]
+fn creating_a_song_while_dirty_prompts_and_cancel_keeps_the_document() {
+    let (directory, mut app, _log) = app();
+    super::seed_song(directory.path(), "Keep");
+    crate::ui::songs::refresh(&mut app);
+    app.open_song_name("Keep");
+    app.mark_edited();
+    let before = app.song.clone();
+
+    press_with(&mut app, KeyCode::Char('n'), KeyModifiers::CONTROL);
+    assert!(app.dialog.is_some(), "dirty new prompt");
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(app.song, before);
+    assert_eq!(app.filename(), Some("Keep"));
+}
+
+#[test]
+fn save_as_with_ctrl_shift_s_writes_the_named_file() {
+    let (directory, mut app, _log) = app();
+    app.new_song();
+    app.mark_edited();
+    press_with(
+        &mut app,
+        KeyCode::Char('S'),
+        KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+    );
+    assert!(app.dialog.is_some(), "Save As prompt");
+    type_text(&mut app, "AsSong");
+    assert!(song_path(directory.path(), "AsSong").exists());
+    assert_eq!(app.filename(), Some("AsSong"));
+    assert!(!app.is_dirty());
+    assert_eq!(app.status_message(), Some("Saved"));
+}
+
+#[test]
+fn saving_and_loading_report_saved_and_loaded() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    press_with(&mut app, KeyCode::Char('s'), KeyModifiers::CONTROL);
+    assert!(
+        app.dialog.is_some(),
+        "no filename yet, so Save asks for one"
+    );
+    press(&mut app, KeyCode::Esc);
+    app.save_to("Named", None);
+    assert_eq!(app.status_message(), Some("Saved"));
+    app.open_song_name("Named");
+    assert_eq!(app.status_message(), Some("Loaded"));
+}
+
+#[test]
+fn configs_new_refuses_an_existing_name_with_an_inline_error_and_writes_one_file() {
+    let (directory, mut app, _log) = app();
+    app.tab = Tab::Configs;
+    app.prompt_new_template();
+    type_text(&mut app, "Kit");
+    let path = template_path(directory.path(), "Kit");
+    assert!(path.exists());
+    assert!(app.dialog.is_none(), "the prompt closed on success");
+    assert!(app.templates.iter().any(|row| row.name == "Kit"));
+
+    app.prompt_new_template();
+    type_text(&mut app, "Kit");
+    assert!(app.dialog.is_some(), "existing name keeps the prompt open");
+    assert!(
+        app.status_message()
+            .is_some_and(|message| message.contains("already exists")),
+        "{:?}",
+        app.status_message()
+    );
+    assert!(path.exists());
+}
+
+#[test]
+fn configs_rename_and_delete_touch_only_files() {
+    let (directory, mut app, _log) = app();
+    app.prompt_new_template();
+    type_text(&mut app, "Old");
+    assert!(template_path(directory.path(), "Old").exists());
+
+    app.template_selection = app
+        .templates
+        .iter()
+        .position(|row| row.name == "Old")
+        .unwrap();
+    app.prompt_rename_template();
+    retype(&mut app, "kit2");
+    assert!(template_path(directory.path(), "kit2").exists());
+    assert!(!template_path(directory.path(), "Old").exists());
+
+    app.template_selection = app
+        .templates
+        .iter()
+        .position(|row| row.name == "kit2")
+        .unwrap();
+    app.prompt_delete_template();
+    press(&mut app, KeyCode::Left);
+    press(&mut app, KeyCode::Enter);
+    assert!(!template_path(directory.path(), "kit2").exists());
+    assert!(app.templates.is_empty());
+}
+
+#[test]
+fn a_rename_to_an_existing_song_is_refused_inline() {
+    let (directory, mut app, _log) = app();
+    super::seed_song(directory.path(), "One");
+    super::seed_song(directory.path(), "Two");
+    crate::ui::songs::refresh(&mut app);
+    app.song_selection = 0;
+    press(&mut app, KeyCode::F(2));
+    retype(&mut app, "two");
+    assert!(app.dialog.is_some(), "collision keeps the prompt");
+    assert!(app.status_message().unwrap().contains("already exists"));
+    assert!(song_path(directory.path(), "One").exists());
+}

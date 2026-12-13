@@ -1,0 +1,125 @@
+//! Shared test doubles: a recording audio backend and frame helpers without a TTY.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use ratatui::Terminal;
+use ratatui::backend::TestBackend;
+use ratatui::buffer::Buffer;
+
+use super::App;
+use crate::audio::{Audio, AudioState, StepPosition};
+use crate::model::ids::{InstrumentId, ToneId};
+use crate::model::library::Library;
+use crate::tracker::CompiledSong;
+
+/// One request the shell made through the audio seam.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Call {
+    Note(u8, ToneId),
+    Instrument(u8, InstrumentId, ToneId),
+    StopPreview,
+    Play,
+    Stop,
+    Library(usize),
+}
+
+/// A call log shared with the test that owns the audio handle inside the app.
+pub type CallLog = Rc<RefCell<Vec<Call>>>;
+
+/// An audio backend that records requests instead of making sound.
+pub struct RecordingAudio {
+    calls: CallLog,
+    state: AudioState,
+    playing: bool,
+}
+
+impl RecordingAudio {
+    /// A silent ready backend with an empty log.
+    pub fn new() -> (Self, CallLog) {
+        let calls = CallLog::default();
+        (
+            Self {
+                calls: Rc::clone(&calls),
+                state: AudioState::Ready,
+                playing: false,
+            },
+            calls,
+        )
+    }
+
+    /// A backend that reports the given status.
+    pub fn with_state(state: AudioState) -> (Self, CallLog) {
+        let (mut audio, calls) = Self::new();
+        audio.state = state;
+        (audio, calls)
+    }
+
+    /// Pretend the transport is running so audition and shifts are refused.
+    pub fn set_playing(&mut self, playing: bool) {
+        self.playing = playing;
+    }
+}
+
+impl Audio for RecordingAudio {
+    fn state(&self) -> AudioState {
+        self.state.clone()
+    }
+
+    fn set_library(&mut self, library: &Library) {
+        self.calls
+            .borrow_mut()
+            .push(Call::Library(library.tones.len()));
+    }
+
+    fn preview_note(&mut self, note: u8, tone: ToneId) {
+        self.calls.borrow_mut().push(Call::Note(note, tone));
+    }
+
+    fn preview_instrument(&mut self, note: u8, instrument: InstrumentId, tone: ToneId) {
+        self.calls
+            .borrow_mut()
+            .push(Call::Instrument(note, instrument, tone));
+    }
+
+    fn play(
+        &mut self,
+        _compiled: &CompiledSong,
+        _start_slot: usize,
+        _end_slot: usize,
+        _slice_start_tick: usize,
+        _seek_tick: usize,
+        _looped: bool,
+    ) {
+        self.playing = true;
+        self.calls.borrow_mut().push(Call::Play);
+    }
+
+    fn stop(&mut self) {
+        self.playing = false;
+        self.calls.borrow_mut().push(Call::Stop);
+    }
+
+    fn stop_preview(&mut self) {
+        self.calls.borrow_mut().push(Call::StopPreview);
+    }
+
+    fn position(&self) -> Option<StepPosition> {
+        self.playing.then_some(StepPosition { slot: 0, step: 0 })
+    }
+}
+
+/// Render one frame and return its buffer.
+pub fn draw(app: &mut App, width: u16, height: u16) -> Buffer {
+    let mut terminal = Terminal::new(TestBackend::new(width, height)).expect("test terminal");
+    terminal.draw(|frame| app.draw(frame)).expect("draw");
+    terminal.backend().buffer().clone()
+}
+
+/// The text of one frame row.
+pub fn row_text(buffer: &Buffer, y: u16) -> String {
+    let area = buffer.area;
+    (area.x..area.right())
+        .map(|x| buffer[(x, y)].symbol())
+        .collect()
+}

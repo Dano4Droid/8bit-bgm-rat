@@ -1,0 +1,224 @@
+//! Seam 3: shell input, tab wrapping, octave clamping and click audition.
+
+use ratatui::crossterm::event::{KeyCode, KeyModifiers};
+use ratatui::style::Modifier;
+
+use super::{app, click, press, press_with, wheel};
+use crate::model::ids::ToneId;
+use crate::ui::App;
+use crate::ui::screen::Tab;
+use crate::ui::strip::STRIP_WIDTH;
+use crate::ui::test_support::{Call, RecordingAudio, draw};
+
+#[test]
+fn brackets_wrap_across_all_five_tabs() {
+    let (_directory, mut app, _log) = app();
+    assert_eq!(app.tab(), Tab::Songs);
+    let mut seen = vec![app.tab()];
+    for _ in 0..4 {
+        press(&mut app, KeyCode::Char(']'));
+        seen.push(app.tab());
+    }
+    assert_eq!(
+        seen,
+        vec![
+            Tab::Songs,
+            Tab::Configs,
+            Tab::Song,
+            Tab::Library,
+            Tab::Export
+        ]
+    );
+    press(&mut app, KeyCode::Char(']'));
+    assert_eq!(app.tab(), Tab::Songs, "next wraps");
+    press(&mut app, KeyCode::Char('['));
+    assert_eq!(app.tab(), Tab::Export, "previous wraps");
+}
+
+#[test]
+fn alt_arrows_change_the_octave_and_clamp_at_both_ends() {
+    let (directory, mut app, _log) = app();
+    assert_eq!(app.input_octave(), 2);
+    press_with(&mut app, KeyCode::Right, KeyModifiers::ALT);
+    press_with(&mut app, KeyCode::Right, KeyModifiers::ALT);
+    assert_eq!(app.input_octave(), 4);
+    press_with(&mut app, KeyCode::Right, KeyModifiers::ALT);
+    assert_eq!(app.input_octave(), 4, "clamped at the top");
+
+    for _ in 0..6 {
+        press_with(&mut app, KeyCode::Left, KeyModifiers::ALT);
+    }
+    assert_eq!(app.input_octave(), 0, "clamped at the bottom");
+
+    let settings = crate::storage::SettingsStore::new(
+        directory.path().join(crate::storage::SETTINGS_FILE_NAME),
+    );
+    assert_eq!(settings.load().input_octave, 0, "persisted on change");
+}
+
+#[test]
+fn the_persisted_octave_is_read_back_at_startup() {
+    let (directory, mut app, _log) = app();
+    press_with(&mut app, KeyCode::Right, KeyModifiers::ALT);
+    press_with(&mut app, KeyCode::Right, KeyModifiers::ALT);
+    drop(app);
+    let (audio, _log) = RecordingAudio::new();
+    let app = App::new(Box::new(audio), directory.path());
+    assert_eq!(app.input_octave(), 4);
+}
+
+#[test]
+fn octave_arrows_dim_at_the_ends() {
+    let (_directory, mut app, _log) = app();
+    let buffer = draw(&mut app, 100, 30);
+    let left = buffer[(0, 28)].modifier;
+    let right = buffer[(STRIP_WIDTH - 1, 28)].modifier;
+    assert!(!left.contains(Modifier::DIM), "left arrow active at o=2");
+    assert!(!right.contains(Modifier::DIM), "right arrow active at o=2");
+
+    press_with(&mut app, KeyCode::Left, KeyModifiers::ALT);
+    press_with(&mut app, KeyCode::Left, KeyModifiers::ALT);
+    let buffer = draw(&mut app, 100, 30);
+    assert!(buffer[(0, 28)].modifier.contains(Modifier::DIM));
+    assert!(
+        !buffer[(STRIP_WIDTH - 1, 28)]
+            .modifier
+            .contains(Modifier::DIM)
+    );
+
+    for _ in 0..4 {
+        press_with(&mut app, KeyCode::Right, KeyModifiers::ALT);
+    }
+    let buffer = draw(&mut app, 100, 30);
+    assert!(!buffer[(0, 28)].modifier.contains(Modifier::DIM));
+    assert!(
+        buffer[(STRIP_WIDTH - 1, 28)]
+            .modifier
+            .contains(Modifier::DIM)
+    );
+}
+
+#[test]
+fn clicking_a_key_auditions_without_touching_the_song_or_dirty_flag() {
+    let (_directory, mut app, log) = app();
+    app.new_song();
+    log.borrow_mut().clear();
+    let before = app.song.clone();
+    draw(&mut app, 100, 30);
+    // White cell 2 is note 0: C of the lowest octave.
+    click(&mut app, 2, 28);
+    assert_eq!(log.borrow().as_slice(), &[Call::Note(0, 0)]);
+    assert_eq!(app.song, before, "no step written");
+    assert!(!app.is_dirty(), "audition never dirties");
+    assert!(app.cursor.is_none(), "the tracker cursor stays put");
+    assert!(app.step_view.is_none());
+}
+
+#[test]
+fn audition_uses_the_selected_tone_then_the_selected_instrument() {
+    let (_directory, mut app, log) = app();
+    app.selected_tone = Some(5);
+    draw(&mut app, 100, 30);
+    click(&mut app, 2, 28);
+    assert_eq!(log.borrow().as_slice(), &[Call::Note(0, 5)]);
+
+    log.borrow_mut().clear();
+    let instrument = app.builtin.instruments[0].id;
+    app.selected_tone = None;
+    app.selected_instrument = Some(instrument);
+    draw(&mut app, 100, 30);
+    click(&mut app, 2, 28);
+    assert_eq!(
+        log.borrow().as_slice(),
+        &[Call::Instrument(0, instrument, 0)]
+    );
+}
+
+#[test]
+fn audition_is_silent_when_the_library_has_no_tones() {
+    let (_directory, mut app, log) = app();
+    app.builtin.tones.clear();
+    draw(&mut app, 100, 30);
+    click(&mut app, 2, 28);
+    assert!(log.borrow().is_empty());
+}
+
+#[test]
+fn audition_and_octave_shifts_are_refused_during_playback() {
+    let directory = tempfile::tempdir().unwrap();
+    let (mut audio, log) = RecordingAudio::new();
+    audio.set_playing(true);
+    let mut app = App::new(Box::new(audio), directory.path());
+    draw(&mut app, 100, 30);
+    click(&mut app, 2, 28);
+    assert!(log.borrow().is_empty(), "no audition request");
+    press_with(&mut app, KeyCode::Right, KeyModifiers::ALT);
+    assert_eq!(app.input_octave(), 2, "octave shift ignored while playing");
+}
+
+#[test]
+fn a_strip_click_while_a_dialog_is_open_does_nothing() {
+    let (_directory, mut app, log) = app();
+    app.new_song();
+    log.borrow_mut().clear();
+    app.mark_edited();
+    press_with(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL);
+    assert!(app.dialog.is_some(), "dirty prompt opened");
+    draw(&mut app, 100, 30);
+    click(&mut app, 2, 28);
+    assert!(log.borrow().is_empty(), "dialog blocks strip clicks");
+    assert!(app.dialog.is_some());
+    assert!(!app.should_quit());
+
+    press(&mut app, KeyCode::Esc);
+    assert!(app.dialog.is_none());
+    assert!(!app.should_quit(), "Cancel aborts the quit");
+    draw(&mut app, 100, 30);
+    click(&mut app, 2, 28);
+    assert_eq!(log.borrow().as_slice(), &[Call::Note(0, 0)]);
+}
+
+#[test]
+fn clicking_the_strip_arrows_changes_the_octave() {
+    let (directory, mut app, _log) = app();
+    draw(&mut app, 100, 30);
+    click(&mut app, STRIP_WIDTH - 1, 28);
+    assert_eq!(app.input_octave(), 3);
+    click(&mut app, 0, 27);
+    assert_eq!(app.input_octave(), 2);
+    let settings = crate::storage::SettingsStore::new(
+        directory.path().join(crate::storage::SETTINGS_FILE_NAME),
+    );
+    assert_eq!(settings.load().input_octave, 2);
+}
+
+#[test]
+fn the_mouse_registry_selects_rows_and_the_wheel_scrolls_the_list() {
+    let (directory, mut app, _log) = app();
+    for name in ["A", "B", "C", "D", "E", "F"] {
+        super::seed_song(directory.path(), name);
+    }
+    crate::ui::songs::refresh(&mut app);
+    let buffer = draw(&mut app, 120, 30);
+    assert!(buffer.area.height == 30);
+
+    // The table starts under the heading; row 4 is the first song.
+    click(&mut app, 4, 5);
+    assert_eq!(app.song_selection, 1);
+
+    wheel(&mut app, 10, 5, true);
+    assert_eq!(app.song_selection, 4, "wheel selects further down the list");
+    wheel(&mut app, 10, 5, false);
+    assert_eq!(app.song_selection, 1, "wheel up moves back");
+}
+
+#[test]
+fn audition_tone_precedence_prefers_the_tracker_lane_over_the_pool() {
+    let (_directory, mut app, log) = app();
+    app.selected_tone = None;
+    app.tracker_lane_tone = Some(7);
+    draw(&mut app, 100, 30);
+    click(&mut app, 2, 28);
+    assert_eq!(log.borrow().as_slice(), &[Call::Note(0, 7)]);
+    let _: Option<ToneId> = app.selected_tone;
+}

@@ -1,0 +1,130 @@
+//! Per-render mouse-target registry: every clickable element records its rectangle and
+//! action, and a click resolves the topmost rectangle containing the cell.
+
+use ratatui::layout::Rect;
+
+use super::screen::Tab;
+
+/// A command a Songs-page button runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SongCommand {
+    New,
+    Open,
+    Save,
+    SaveAs,
+    Rename,
+    Delete,
+    Refresh,
+}
+
+/// A command a Configs-page button runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConfigCommand {
+    New,
+    Rename,
+    Delete,
+    Refresh,
+}
+
+/// A scrollable list a wheel event may target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ListId {
+    Songs,
+    Templates,
+}
+
+/// What a click does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MouseAction {
+    Tab(Tab),
+    SongRow(usize),
+    TemplateRow(usize),
+    SongCommand(SongCommand),
+    ConfigCommand(ConfigCommand),
+    Export,
+    StripKey(u8),
+    OctaveDown,
+    OctaveUp,
+    Scroll(ListId),
+}
+
+/// One registered rectangle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MouseTarget {
+    pub rect: Rect,
+    pub action: MouseAction,
+}
+
+/// Every target recorded during the latest render pass, in draw order.
+#[derive(Debug, Clone, Default)]
+pub struct MouseRegistry {
+    targets: Vec<MouseTarget>,
+}
+
+impl MouseRegistry {
+    /// Forget last frame's targets; the shell calls this before rendering.
+    pub fn clear(&mut self) {
+        self.targets.clear();
+    }
+
+    /// Record a target before the elements drawn later can cover it.
+    pub fn push(&mut self, rect: Rect, action: MouseAction) {
+        if rect.width == 0 || rect.height == 0 {
+            return;
+        }
+        self.targets.push(MouseTarget { rect, action });
+    }
+
+    /// The topmost action at a cell.
+    pub fn action_at(&self, x: u16, y: u16) -> Option<MouseAction> {
+        self.targets
+            .iter()
+            .rev()
+            .find(|target| contains(target.rect, x, y))
+            .map(|target| target.action)
+    }
+
+    /// The topmost scroll target at a cell, ignoring ordinary click targets drawn above it.
+    pub fn wheel_at(&self, x: u16, y: u16) -> Option<MouseAction> {
+        self.targets
+            .iter()
+            .rev()
+            .find(|target| {
+                matches!(target.action, MouseAction::Scroll(_)) && contains(target.rect, x, y)
+            })
+            .map(|target| target.action)
+    }
+
+    /// The number of recorded targets, for the registry test.
+    #[allow(dead_code)]
+    pub fn len(&self) -> usize {
+        self.targets.len()
+    }
+
+    /// Whether nothing was registered this pass.
+    #[allow(dead_code)]
+    pub fn is_empty(&self) -> bool {
+        self.targets.is_empty()
+    }
+}
+
+fn contains(rect: Rect, x: u16, y: u16) -> bool {
+    x >= rect.x && x < rect.right() && y >= rect.y && y < rect.bottom()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_topmost_rect_wins() {
+        let mut registry = MouseRegistry::default();
+        registry.push(Rect::new(0, 0, 10, 10), MouseAction::Tab(Tab::Songs));
+        registry.push(Rect::new(2, 2, 4, 4), MouseAction::Export);
+        assert_eq!(registry.action_at(4, 4), Some(MouseAction::Export));
+        assert_eq!(registry.action_at(9, 9), Some(MouseAction::Tab(Tab::Songs)));
+        assert_eq!(registry.action_at(20, 20), None);
+        registry.clear();
+        assert!(registry.is_empty());
+    }
+}
