@@ -146,28 +146,6 @@ pub(crate) fn split(
     Ok((patterns, arrangement))
 }
 
-/// The bar's chord contexts: `loc 0` first, then every mid-bar change with a resolved mask.
-fn bar_spans(engine: &Engine<'_>, bar: usize) -> Vec<ChordSpan> {
-    let bar_start = bar * 16;
-    let bar_end = bar_start + 16;
-    let mut spans = Vec::new();
-    for (idx, chord_list) in engine.chord_lists.iter().enumerate() {
-        let span_start = chord_list.loc;
-        let span_end = engine.span_end(idx);
-        if span_start >= bar_end || span_end <= bar_start {
-            continue;
-        }
-        let loc = span_start.saturating_sub(bar_start);
-        let digits = engine.resolved_origin(idx);
-        spans.push(ChordSpan {
-            loc: loc as u8,
-            notes: mask_from_digits(&digits),
-            base: Some(chord_list.base),
-        });
-    }
-    spans
-}
-
 impl Engine<'_> {
     /// Map every bar of a repeated span to the corresponding bar of its source span.
     fn bar_sources(&self) -> Vec<Option<usize>> {
