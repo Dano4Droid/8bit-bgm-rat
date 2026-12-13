@@ -25,4 +25,7 @@ pub use song::{load_song, save_song};
 pub use template::{load_template, save_template};
 
 #[cfg(test)]
-pub(crate) use document::decode_for_tests;
+mod container_tests;
+
+#[cfg(test)]
+pub(crate) use document::{decode_for_tests, encode_for_tests};

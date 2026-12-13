@@ -38,8 +38,8 @@ mod tests {
         FORMAT_VERSION, PATTERN_STEPS, Pattern, Playback, SONG_FORMAT, SongGenerator, SongMetadata,
     };
     use crate::model::step::{LaneStep, Meter, Step};
-    use crate::storage::decode_for_tests;
     use crate::storage::paths;
+    use crate::storage::{decode_for_tests, encode_for_tests};
 
     fn generator() -> SongGenerator {
         SongGenerator {
@@ -267,6 +267,18 @@ mod tests {
         let mut broken = song();
         broken.libraries.tones.clear();
         raw_write(&path, &broken);
+
+        assert!(matches!(refused_load(&path), LoadError::Validation { .. }));
+    }
+
+    #[test]
+    fn gzipped_invalid_document_is_still_a_validation_error() {
+        let directory = directory();
+        let path = paths::song_path(directory.path(), "Empty");
+        let mut broken = song();
+        broken.libraries.tones.clear();
+        let json = serde_json::to_vec_pretty(&broken).unwrap();
+        std::fs::write(&path, encode_for_tests(&json)).unwrap();
 
         assert!(matches!(refused_load(&path), LoadError::Validation { .. }));
     }

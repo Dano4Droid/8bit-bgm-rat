@@ -18,6 +18,12 @@ pub enum LoadError {
         #[source]
         source: io::Error,
     },
+    #[error("cannot decompress {path}: {source}")]
+    Decompress {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
     #[error("cannot parse {path}: {source}")]
     Parse {
         path: PathBuf,

@@ -21,6 +21,10 @@ use super::errors::{LoadError, SaveError};
 
 const GZIP_MAGIC: &[u8] = &[0x1f, 0x8b];
 
+/// Decoded payload ceiling. A stream that would produce more is refused as soon as
+/// one byte past the ceiling appears, so the whole payload is never buffered.
+const MAX_DECODED: usize = 64 * 1024 * 1024;
+
 /// Read and parse a document. Structural validation belongs to the caller.
 pub(crate) fn read<T: DeserializeOwned>(path: &Path) -> Result<T, LoadError> {
     let bytes = fs::read(path).map_err(|source| LoadError::Io {
@@ -28,7 +32,7 @@ pub(crate) fn read<T: DeserializeOwned>(path: &Path) -> Result<T, LoadError> {
         source,
     })?;
     let json = if bytes.starts_with(GZIP_MAGIC) {
-        decode(&bytes).map_err(|source| LoadError::Io {
+        decode(&bytes).map_err(|source| LoadError::Decompress {
             path: path.to_owned(),
             source,
         })?
@@ -88,11 +92,28 @@ fn encode(json: &[u8]) -> std::io::Result<Vec<u8>> {
     encoder.finish()
 }
 
-/// Decode a single gzip member.
+/// Decode exactly one gzip member, refusing trailing data and an oversized payload.
 fn decode(bytes: &[u8]) -> std::io::Result<Vec<u8>> {
+    // The bufread decoder leaves bytes after the member in the underlying reader,
+    // which is what makes the trailing-data check possible.
+    let mut decoder = flate2::bufread::GzDecoder::new(bytes);
     let mut decoded = Vec::new();
-    flate2::read::GzDecoder::new(bytes).read_to_end(&mut decoded)?;
+    // Stop one byte past the ceiling: a larger stream is refused without reading it.
+    (&mut decoder)
+        .take(MAX_DECODED as u64 + 1)
+        .read_to_end(&mut decoded)?;
+    if decoded.len() > MAX_DECODED {
+        return Err(invalid_data("decompressed document exceeds 64 MiB"));
+    }
+    if !decoder.into_inner().is_empty() {
+        return Err(invalid_data("trailing data after the gzip stream"));
+    }
     Ok(decoded)
+}
+
+/// A decode failure that is not reported by the gzip decoder itself.
+fn invalid_data(message: &'static str) -> std::io::Error {
+    std::io::Error::new(std::io::ErrorKind::InvalidData, message)
 }
 
 /// Test-only: decode a saved document through the production decoder, so format
@@ -100,4 +121,11 @@ fn decode(bytes: &[u8]) -> std::io::Result<Vec<u8>> {
 #[cfg(test)]
 pub(crate) fn decode_for_tests(bytes: &[u8]) -> Vec<u8> {
     decode(bytes).expect("a saved document is one gzip stream")
+}
+
+/// Test-only: encode arbitrary bytes as the kind of member the app writes, so
+/// container tests can build valid and malformed streams around real payloads.
+#[cfg(test)]
+pub(crate) fn encode_for_tests(bytes: &[u8]) -> Vec<u8> {
+    encode(bytes).expect("encoding into memory cannot fail")
 }

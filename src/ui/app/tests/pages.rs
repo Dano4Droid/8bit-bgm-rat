@@ -65,9 +65,12 @@ fn every_invalid_song_file_leaves_the_open_document_untouched() {
     app.open_song_name("Good");
     let before = app.song.clone();
     let good = serde_json::to_vec(app.song.as_ref().unwrap()).unwrap();
+    app.push_undo();
+    let undo = app.undo.clone();
 
     let cases = vec![
         ("Malformed", b"not json".to_vec()),
+        ("Corrupt", corrupt_gzip(b"not json")),
         (
             "Format",
             altered(&good, |song| song["format"] = "other".into()),
@@ -89,8 +92,12 @@ fn every_invalid_song_file_leaves_the_open_document_untouched() {
         assert_eq!(app.song, before, "{name} swapped the open document");
         assert_eq!(app.filename(), Some("Good"));
         assert!(!app.is_dirty());
+        assert_eq!(app.undo, undo, "{name} changed the undo history");
         let message = app.status_message().expect("the failure is shown");
         assert!(message.contains(name), "{name}: {message}");
+        if *name == "Corrupt" {
+            assert!(message.starts_with("cannot decompress"), "{message}");
+        }
     }
 }
 
@@ -98,6 +105,15 @@ fn altered(bytes: &[u8], change: impl FnOnce(&mut serde_json::Value)) -> Vec<u8>
     let mut song: serde_json::Value = serde_json::from_slice(bytes).unwrap();
     change(&mut song);
     serde_json::to_vec(&song).unwrap()
+}
+
+/// A gzip stream whose trailer is corrupted, so the open path must refuse it as a
+/// decompression failure rather than a parse failure.
+fn corrupt_gzip(payload: &[u8]) -> Vec<u8> {
+    let mut bytes = crate::storage::encode_for_tests(payload);
+    let last = bytes.len() - 1;
+    bytes[last] ^= 0xff;
+    bytes
 }
 
 #[test]
