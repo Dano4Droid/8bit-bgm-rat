@@ -1,0 +1,247 @@
+//! Seam 18: song transport/defaults and the Song page's pool/arrangement operations.
+
+use ratatui::crossterm::event::{KeyCode, KeyModifiers};
+
+use super::{app, press, press_with};
+use crate::generator::generate_song;
+use crate::model::ids::PatternId;
+use crate::model::song::PATTERN_STEPS;
+use crate::ui::screen::Tab;
+use crate::ui::song::SongPane;
+
+fn generated_song(
+    app: &mut crate::ui::App,
+) -> (Vec<crate::model::song::Pattern>, Vec<PatternId>, u16) {
+    let song = app.song.as_ref().expect("song");
+    let generated = generate_song(&song.generator, &song.libraries).expect("generate");
+    (
+        generated.patterns,
+        generated.arrangement,
+        generated.timing.speed,
+    )
+}
+
+#[test]
+fn a_new_song_has_preset_zero_and_an_empty_range() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    let song = app.song.as_ref().unwrap();
+    assert_eq!(song.generator.preset, Some(0));
+    assert_eq!(song.generator.speed, 216);
+    assert_eq!(song.generator.chord, 0);
+    assert_eq!(song.generator.bass, 4);
+    assert_eq!(song.generator.bass_quantize, 14);
+    assert_eq!(song.generator.drums, 4);
+    assert_eq!(song.generator.melo_tone, 11);
+    assert_eq!(song.generator.sub_tone, 11);
+    assert_eq!(song.generator.melo_lowest_note, 28);
+    assert_eq!(song.generator.melo_density, 2);
+    assert_eq!(song.generator.bars, 8);
+    assert_eq!(song.playback.play_start, 0);
+    assert_eq!(song.playback.play_end, 0);
+    assert_eq!(song.arrangement.len(), 0);
+}
+
+#[test]
+fn generate_song_sets_the_whole_range_and_ctrl_shift_backspace_resets_it() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    let (patterns, arrangement, speed) = generated_song(&mut app);
+    let len = arrangement.len();
+    app.apply_generated_song(patterns, arrangement, speed);
+    {
+        let song = app.song.as_ref().unwrap();
+        assert_eq!(song.playback.play_start, 0);
+        assert_eq!(song.playback.play_end, len - 1);
+        assert_eq!(song.generator.speed, speed);
+    }
+
+    app.tab = Tab::Song;
+    app.arrangement_selection = 3;
+    press_with(&mut app, KeyCode::Home, KeyModifiers::CONTROL);
+    assert_eq!(app.song.as_ref().unwrap().playback.play_start, 3);
+    press_with(&mut app, KeyCode::End, KeyModifiers::CONTROL);
+    assert_eq!(app.song.as_ref().unwrap().playback.play_end, 3);
+
+    press_with(
+        &mut app,
+        KeyCode::Backspace,
+        KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+    );
+    let song = app.song.as_ref().unwrap();
+    assert_eq!(song.playback.play_start, 0);
+    assert_eq!(song.playback.play_end, len - 1);
+}
+
+#[test]
+fn removing_slots_clamps_both_handles_and_the_empty_arrangement_stores_zero() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    let (patterns, arrangement, speed) = generated_song(&mut app);
+    let len = arrangement.len();
+    app.apply_generated_song(patterns, arrangement, speed);
+    {
+        let song = app.song.as_mut().unwrap();
+        song.playback.play_start = len - 1;
+        song.playback.play_end = len - 1;
+    }
+    app.song_focus = SongPane::Arrangement;
+    for _ in 0..len {
+        app.remove_arrangement_slot();
+        let song = app.song.as_ref().unwrap();
+        if let Some(last) = song.arrangement.len().checked_sub(1) {
+            assert!(song.playback.play_start <= song.playback.play_end);
+            assert!(song.playback.play_end <= last);
+        }
+    }
+    let song = app.song.as_ref().unwrap();
+    assert_eq!(song.arrangement.len(), 0);
+    assert_eq!(song.playback.play_start, 0);
+    assert_eq!(song.playback.play_end, 0);
+}
+
+#[test]
+fn copying_a_pattern_adds_an_independent_definition_under_a_new_id() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    app.new_empty_pattern();
+    let original = app.selected_pool().unwrap();
+    app.copy_pattern(original);
+    let song = app.song.as_ref().unwrap();
+    assert_eq!(song.patterns.len(), 2);
+    let copy = song.patterns.last().unwrap();
+    assert_ne!(copy.id, original);
+    assert!(copy.name.ends_with(" copy"));
+    assert_eq!(copy.steps.len(), PATTERN_STEPS);
+}
+
+#[test]
+fn deleting_a_referenced_pattern_confirms_then_removes_its_slots() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    app.new_empty_pattern();
+    let id = app.selected_pool().unwrap();
+    app.song.as_mut().unwrap().arrangement = vec![id, id];
+    app.song.as_mut().unwrap().playback.play_start = 0;
+    app.song.as_mut().unwrap().playback.play_end = 1;
+    app.song_focus = SongPane::Pool;
+    app.tab = Tab::Song;
+    press(&mut app, KeyCode::Delete);
+    assert!(app.dialog.is_some(), "referenced delete asks first");
+    press(&mut app, KeyCode::Left);
+    press(&mut app, KeyCode::Enter);
+    let song = app.song.as_ref().unwrap();
+    assert!(song.patterns.is_empty());
+    assert!(song.arrangement.is_empty());
+    assert_eq!(song.playback.play_start, 0);
+    assert_eq!(song.playback.play_end, 0);
+}
+
+#[test]
+fn a_new_song_and_a_generated_song_store_a_source_list_speed() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    assert!(crate::model::note::SONG_SPEEDS.contains(&app.song.as_ref().unwrap().generator.speed));
+    let (patterns, arrangement, speed) = generated_song(&mut app);
+    app.apply_generated_song(patterns, arrangement, speed);
+    assert!(crate::model::note::SONG_SPEEDS.contains(&app.song.as_ref().unwrap().generator.speed));
+}
+
+#[test]
+fn the_song_transport_plays_the_explicit_slot_range() {
+    let (_directory, mut app, log) = app();
+    app.new_song();
+    let (patterns, arrangement, speed) = generated_song(&mut app);
+    let len = arrangement.len();
+    app.apply_generated_song(patterns, arrangement, speed);
+    {
+        let song = app.song.as_mut().unwrap();
+        song.playback.play_start = 1;
+        song.playback.play_end = 3;
+    }
+    log.borrow_mut().clear();
+    app.toggle_song_transport();
+    let calls = log.borrow();
+    let play = calls
+        .iter()
+        .find_map(|call| match call {
+            crate::ui::test_support::Call::Play {
+                start_slot,
+                end_slot,
+                slice_start_tick,
+                seek_tick,
+                looped,
+            } => Some((
+                *start_slot,
+                *end_slot,
+                *slice_start_tick,
+                *seek_tick,
+                *looped,
+            )),
+            _ => None,
+        })
+        .expect("played");
+    assert_eq!(play, (1, 3, 0, 0, true));
+    assert_eq!(len, app.song.as_ref().unwrap().arrangement.len());
+    drop(calls);
+    app.stop_transport();
+}
+
+#[test]
+fn changing_the_range_while_the_song_plays_restarts_the_transport() {
+    let (_directory, mut app, log) = app();
+    app.new_song();
+    let (patterns, arrangement, speed) = generated_song(&mut app);
+    app.apply_generated_song(patterns, arrangement, speed);
+    app.toggle_song_transport();
+    log.borrow_mut().clear();
+    app.set_play_end(2);
+    let calls = log.borrow().clone();
+    assert!(
+        calls
+            .iter()
+            .any(|call| matches!(call, crate::ui::test_support::Call::Stop))
+    );
+    assert!(calls.iter().any(|call| matches!(
+        call,
+        crate::ui::test_support::Call::Play { end_slot: 2, .. }
+    )));
+}
+
+#[test]
+fn the_song_page_draws_the_range_handles_above_the_arrangement() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    let (patterns, arrangement, speed) = generated_song(&mut app);
+    let len = arrangement.len();
+    app.apply_generated_song(patterns, arrangement, speed);
+    app.tab = Tab::Song;
+    let buffer = crate::ui::test_support::draw(&mut app, 100, 30);
+    let (rect, slots) = app.range_strip.expect("range strip");
+    assert_eq!(slots, len);
+    let row = crate::ui::test_support::row_text(&buffer, rect.y);
+    let line: String = row
+        .chars()
+        .skip(usize::from(rect.x))
+        .take(usize::from(rect.width))
+        .collect();
+    assert!(line.contains('S'), "{line}");
+    assert!(line.contains('E'), "{line}");
+}
+
+#[test]
+fn arrangement_insert_duplicate_and_remove_keep_the_references() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    app.new_empty_pattern();
+    let id = app.selected_pool().unwrap();
+    app.song_focus = SongPane::Arrangement;
+    app.insert_arrangement_reference();
+    app.insert_arrangement_reference();
+    assert_eq!(app.song.as_ref().unwrap().arrangement, vec![id, id]);
+    app.arrangement_selection = 0;
+    app.duplicate_arrangement_slot();
+    assert_eq!(app.song.as_ref().unwrap().arrangement, vec![id, id, id]);
+    app.remove_arrangement_slot();
+    assert_eq!(app.song.as_ref().unwrap().arrangement, vec![id, id]);
+}

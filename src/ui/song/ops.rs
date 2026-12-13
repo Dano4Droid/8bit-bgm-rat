@@ -1,0 +1,368 @@
+//! Song-page operations: pool/arrangement editing, the play range and Generate hand-off.
+
+use crate::model::ids::PatternId;
+use crate::model::layout::Layout;
+use crate::model::song::{PATTERN_STEPS, Pattern, Song};
+use crate::model::step::Step;
+
+use super::super::app::App;
+use super::super::format::move_selection;
+use super::SongPane;
+
+impl App {
+    /// The pattern id selected in the pool.
+    pub(crate) fn selected_pool(&self) -> Option<PatternId> {
+        let song = self.song.as_ref()?;
+        if let Some(id) = self.pool_selection
+            && song.pattern(id).is_some()
+        {
+            return Some(id);
+        }
+        song.patterns.first().map(|pattern| pattern.id)
+    }
+
+    /// Apply a Generate song result: pool, arrangement, whole-range handles and tempo.
+    #[allow(dead_code)] // the generator overlay (ticket 09) calls this
+    pub(crate) fn apply_generated_song(
+        &mut self,
+        patterns: Vec<Pattern>,
+        arrangement: Vec<PatternId>,
+        speed: u16,
+    ) {
+        let Some(song) = self.song.as_mut() else {
+            return;
+        };
+        self.pool_selection = patterns.first().map(|pattern| pattern.id);
+        song.generator.speed = speed;
+        song.patterns = patterns;
+        song.arrangement = arrangement;
+        song.playback.play_start = 0;
+        song.playback.play_end = song.arrangement.len().saturating_sub(1);
+        self.arrangement_selection = 0;
+        self.song_pool_scroll = 0;
+        self.song_arrangement_scroll = 0;
+        self.markers.clear();
+        self.mark_edited();
+    }
+
+    fn remove_pattern_slots(&mut self, id: PatternId) {
+        let Some(song) = self.song.as_mut() else {
+            return;
+        };
+        song.arrangement.retain(|slot| *slot != id);
+        let len = song.arrangement.len();
+        self.clamp_play_range();
+        self.arrangement_selection = self.arrangement_selection.min(len.saturating_sub(1));
+    }
+
+    /// Delete a pool pattern and its slots; the caller confirms when it is referenced.
+    pub(crate) fn delete_pattern(&mut self, id: PatternId) {
+        if self
+            .song
+            .as_ref()
+            .is_some_and(|song| song.pattern(id).is_some())
+        {
+            self.push_undo();
+        }
+        let Some(song) = self.song.as_mut() else {
+            return;
+        };
+        song.patterns.retain(|pattern| pattern.id != id);
+        let next_selection = song.patterns.first().map(|pattern| pattern.id);
+        if self.pool_selection == Some(id) {
+            self.pool_selection = next_selection;
+        }
+        self.remove_pattern_slots(id);
+        self.mark_edited();
+    }
+
+    /// Duplicate a pool pattern under a new id with `" copy"` appended to its name.
+    pub(crate) fn copy_pattern(&mut self, id: PatternId) {
+        let Some(source) = self
+            .song
+            .as_ref()
+            .and_then(|song| song.pattern(id))
+            .cloned()
+        else {
+            return;
+        };
+        self.push_undo();
+        let Some(song) = self.song.as_mut() else {
+            return;
+        };
+        let new_id = song
+            .patterns
+            .iter()
+            .map(|pattern| pattern.id)
+            .max()
+            .unwrap_or(0)
+            + 1;
+        let mut copy = source;
+        copy.id = new_id;
+        copy.name = format!("{} copy", copy.name);
+        song.patterns.push(copy);
+        self.pool_selection = Some(new_id);
+        self.mark_edited();
+    }
+
+    /// Append a new empty pattern to the pool.
+    pub(crate) fn new_empty_pattern(&mut self) {
+        if self.song.is_none() {
+            return;
+        }
+        self.push_undo();
+        let Some(song) = self.song.as_mut() else {
+            return;
+        };
+        let id = song
+            .patterns
+            .iter()
+            .map(|pattern| pattern.id)
+            .max()
+            .unwrap_or(0)
+            + 1;
+        let name = format!("Pattern {}", song.patterns.len() + 1);
+        song.patterns.push(Pattern {
+            id,
+            name,
+            chord_spans: Vec::new(),
+            layout: None,
+            origin: None,
+            steps: vec![Step::empty(); PATTERN_STEPS],
+        });
+        self.pool_selection = Some(id);
+        self.mark_edited();
+    }
+
+    /// Insert the selected pool pattern into the arrangement at the cursor slot.
+    pub(crate) fn insert_arrangement_reference(&mut self) {
+        let Some(id) = self.selected_pool() else {
+            return;
+        };
+        if self.song.is_none() {
+            return;
+        }
+        self.push_undo();
+        let Some(song) = self.song.as_mut() else {
+            return;
+        };
+        let index = self.arrangement_selection.min(song.arrangement.len());
+        song.arrangement.insert(index, id);
+        if song.arrangement.len() == 1 {
+            song.playback.play_start = 0;
+            song.playback.play_end = 0;
+        }
+        self.clamp_play_range();
+        self.mark_edited();
+    }
+
+    /// Duplicate the focused arrangement slot as another reference.
+    pub(crate) fn duplicate_arrangement_slot(&mut self) {
+        let Some(id) = self
+            .song
+            .as_ref()
+            .and_then(|song| song.arrangement.get(self.arrangement_selection))
+            .copied()
+        else {
+            return;
+        };
+        self.push_undo();
+        let Some(song) = self.song.as_mut() else {
+            return;
+        };
+        song.arrangement.insert(self.arrangement_selection + 1, id);
+        self.arrangement_selection += 1;
+        self.clamp_play_range();
+        self.mark_edited();
+    }
+
+    /// Remove the focused arrangement slot.
+    pub(crate) fn remove_arrangement_slot(&mut self) {
+        let within = self
+            .song
+            .as_ref()
+            .is_some_and(|song| self.arrangement_selection < song.arrangement.len());
+        if !within {
+            return;
+        }
+        self.push_undo();
+        let Some(song) = self.song.as_mut() else {
+            return;
+        };
+        song.arrangement.remove(self.arrangement_selection);
+        let len = song.arrangement.len();
+        self.clamp_play_range();
+        if self.arrangement_selection >= len {
+            self.arrangement_selection = len.saturating_sub(1);
+        }
+        self.mark_edited();
+    }
+
+    /// Move the focused pane's selection by `delta`, clamped.
+    pub(crate) fn move_song_selection(&mut self, delta: i32) {
+        match self.song_focus {
+            SongPane::Pool => {
+                let len = self.song.as_ref().map_or(0, |song| song.patterns.len());
+                if len == 0 {
+                    return;
+                }
+                let mut index = self
+                    .selected_pool()
+                    .and_then(|id| {
+                        self.song
+                            .as_ref()?
+                            .patterns
+                            .iter()
+                            .position(|pattern| pattern.id == id)
+                    })
+                    .unwrap_or(0);
+                move_selection(&mut index, len, delta);
+                self.pool_selection = self
+                    .song
+                    .as_ref()
+                    .and_then(|song| song.patterns.get(index))
+                    .map(|pattern| pattern.id);
+            }
+            SongPane::Arrangement => {
+                let len = self.song.as_ref().map_or(0, |song| song.arrangement.len());
+                if len == 0 {
+                    return;
+                }
+                move_selection(&mut self.arrangement_selection, len, delta);
+            }
+        }
+    }
+
+    /// Move the focused pool pattern or arrangement slot by `delta`.
+    pub(crate) fn move_song_item(&mut self, delta: i32) {
+        match self.song_focus {
+            SongPane::Pool => {
+                let Some(id) = self.selected_pool() else {
+                    return;
+                };
+                let Some(from) = self
+                    .song
+                    .as_ref()
+                    .and_then(|song| song.patterns.iter().position(|pattern| pattern.id == id))
+                else {
+                    return;
+                };
+                let len = self.song.as_ref().map_or(0, |song| song.patterns.len());
+                let to = (from as i32 + delta).clamp(0, len as i32 - 1) as usize;
+                if from == to {
+                    return;
+                }
+                self.push_undo();
+                if let Some(song) = self.song.as_mut() {
+                    let pattern = song.patterns.remove(from);
+                    song.patterns.insert(to, pattern);
+                }
+                self.mark_edited();
+            }
+            SongPane::Arrangement => {
+                let Some(len) = self.song.as_ref().map(|song| song.arrangement.len()) else {
+                    return;
+                };
+                if len < 2 {
+                    return;
+                }
+                let from = self.arrangement_selection.min(len - 1);
+                let to = (from as i32 + delta).clamp(0, len as i32 - 1) as usize;
+                if from == to {
+                    return;
+                }
+                self.push_undo();
+                let Some(song) = self.song.as_mut() else {
+                    return;
+                };
+                song.arrangement.swap(from, to);
+                self.arrangement_selection = to;
+                self.clamp_play_range();
+                self.mark_edited();
+            }
+        }
+    }
+
+    /// Open the tracker for the focused pattern, recording the arrangement anchor.
+    pub(crate) fn open_tracker_for_selection(&mut self) {
+        let selected = match self.song_focus {
+            SongPane::Pool => self.selected_pool().map(|id| (id, None)),
+            SongPane::Arrangement => self.song.as_ref().and_then(|song| {
+                let id = *song.arrangement.get(self.arrangement_selection)?;
+                Some((id, Some(self.arrangement_selection)))
+            }),
+        };
+        if let Some((id, anchor)) = selected {
+            super::super::tracker::open(self, id, anchor);
+        }
+    }
+}
+
+fn layout_text(layout: Option<Layout>, default: Layout) -> String {
+    let layout = layout.unwrap_or(default);
+    let mut parts = Vec::new();
+    if layout.sub {
+        parts.push("sub");
+    }
+    if layout.drums {
+        parts.push("drums");
+    }
+    if layout.reverb {
+        parts.push("reverb");
+    }
+    if parts.is_empty() {
+        "none".to_owned()
+    } else {
+        parts.join("+")
+    }
+}
+
+pub(crate) fn pool_rows(song: &Song) -> (Vec<Vec<String>>, Vec<PatternId>) {
+    let mut rows = Vec::new();
+    let mut ids = Vec::new();
+    for (index, pattern) in song.patterns.iter().enumerate() {
+        let uses = song
+            .arrangement
+            .iter()
+            .filter(|id| **id == pattern.id)
+            .count();
+        rows.push(vec![
+            format!("{:02}", index + 1),
+            pattern.name.clone(),
+            uses.to_string(),
+            layout_text(pattern.layout, song.generator.layout),
+            if pattern.origin.is_some() { "yes" } else { "-" }.to_owned(),
+        ]);
+        ids.push(pattern.id);
+    }
+    (rows, ids)
+}
+
+pub(crate) fn arrangement_rows(song: &Song) -> Vec<Vec<String>> {
+    song.arrangement
+        .iter()
+        .enumerate()
+        .map(|(slot, id)| {
+            let index = song
+                .patterns
+                .iter()
+                .position(|pattern| pattern.id == *id)
+                .unwrap_or(0);
+            let pattern = song.pattern(*id);
+            let uses = song
+                .arrangement
+                .iter()
+                .filter(|candidate| *candidate == id)
+                .count();
+            vec![
+                format!("{slot:02}"),
+                format!("{:02}", index + 1),
+                pattern.map_or("MISSING".to_owned(), |pattern| pattern.name.clone()),
+                uses.to_string(),
+                pattern.map_or("-".to_owned(), |pattern| {
+                    layout_text(pattern.layout, song.generator.layout)
+                }),
+            ]
+        })
+        .collect()
+}
