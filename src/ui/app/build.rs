@@ -57,35 +57,22 @@ impl App {
     }
 
     pub(super) fn register_strip_mouse(&mut self, strip_layout: &StripLayout, shell: ShellLayout) {
-        let bar_y = shell.bar_row.map(|row| row.y);
-        let sharp_y = shell.sharp_row.map(|row| row.y);
-        let white_y = shell.white_row.map(|row| row.y);
-        for y in [bar_y, sharp_y, white_y].into_iter().flatten() {
-            self.mouse.push(
-                Rect::new(shell.area.x, y, strip::ARROW_CELLS, 1),
-                MouseAction::OctaveDown,
-            );
-            self.mouse.push(
-                Rect::new(
-                    shell.area.x + strip::STRIP_WIDTH - strip::ARROW_CELLS,
-                    y,
-                    strip::ARROW_CELLS,
-                    1,
-                ),
-                MouseAction::OctaveUp,
-            );
-        }
-        // Keys register after the arrows; sharps after whites so the topmost wins.
-        for sharp in [false, true] {
-            let row = if sharp { sharp_y } else { white_y };
-            let Some(y) = row else {
-                continue;
-            };
-            for key in strip_layout.keys.iter().filter(|key| key.sharp == sharp) {
-                self.mouse.push(
-                    Rect::new(key.x, y, key.width, 1),
-                    MouseAction::StripKey(key.note),
-                );
+        // One entry per cell, resolved by the same pure hit-test seam 4 pins; the bar row
+        // only answers through its arrows.
+        for row in [shell.bar_row, shell.sharp_row, shell.white_row]
+            .into_iter()
+            .flatten()
+        {
+            let key_row = shell.bar_row.is_none_or(|bar| bar.y != row.y);
+            for cell in 0..strip::STRIP_WIDTH {
+                let action = match strip_layout.hit(row.x + cell, key_row) {
+                    strip::StripHit::Note(note) => MouseAction::StripKey(note),
+                    strip::StripHit::OctaveDown => MouseAction::OctaveDown,
+                    strip::StripHit::OctaveUp => MouseAction::OctaveUp,
+                    strip::StripHit::None => continue,
+                };
+                self.mouse
+                    .push(Rect::new(row.x + cell, row.y, 1, 1), action);
             }
         }
     }

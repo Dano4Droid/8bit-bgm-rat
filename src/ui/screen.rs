@@ -77,47 +77,55 @@ pub enum Screen {
     Help,
 }
 
-/// One registry entry: the screen and the title it renders under.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// One registry entry: the screen, its title and the function that renders it.
+#[derive(Clone, Copy)]
 pub struct ScreenEntry {
     pub screen: Screen,
     pub title: &'static str,
+    pub render: fn(&mut App, &mut Frame, Rect),
 }
 
 /// The registry the shell dispatches and the tests iterate.
-#[allow(dead_code)] // the render dispatch and the whole-shell test both read it
 pub const SCREENS: [ScreenEntry; 8] = [
     ScreenEntry {
         screen: Screen::Songs,
         title: "Songs",
+        render: songs::draw,
     },
     ScreenEntry {
         screen: Screen::Configs,
         title: "Configs",
+        render: configs::draw,
     },
     ScreenEntry {
         screen: Screen::Song,
         title: "Song",
+        render: song::draw,
     },
     ScreenEntry {
         screen: Screen::Library,
         title: "Library",
+        render: library::draw,
     },
     ScreenEntry {
         screen: Screen::Export,
         title: "Export",
+        render: export::draw,
     },
     ScreenEntry {
         screen: Screen::Tracker,
         title: "Tracker",
+        render: tracker::draw,
     },
     ScreenEntry {
         screen: Screen::Generator,
         title: "Generator",
+        render: generator::draw,
     },
     ScreenEntry {
         screen: Screen::Help,
         title: "Help",
+        render: help::draw,
     },
 ];
 
@@ -145,17 +153,10 @@ impl Screen {
             .map_or("", |entry| entry.title)
     }
 
-    /// Render this screen into the content area.
+    /// Render this screen into the content area through its registry entry.
     pub fn draw(self, app: &mut App, frame: &mut Frame, area: Rect) {
-        match self {
-            Self::Songs => songs::draw(app, frame, area),
-            Self::Configs => configs::draw(app, frame, area),
-            Self::Song => song::draw(app, frame, area),
-            Self::Library => library::draw(app, frame, area),
-            Self::Export => export::draw(app, frame, area),
-            Self::Tracker => tracker::draw(app, frame, area),
-            Self::Generator => generator::draw(app, frame, area),
-            Self::Help => help::draw(app, frame, area),
+        if let Some(entry) = SCREENS.iter().find(|entry| entry.screen == self) {
+            (entry.render)(app, frame, area);
         }
     }
 }

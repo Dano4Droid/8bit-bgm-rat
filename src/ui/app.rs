@@ -192,13 +192,11 @@ impl App {
     }
 
     /// The open song.
-    #[allow(dead_code)] // read by the page tests and later tickets
     pub fn song(&self) -> Option<&Song> {
         self.song.as_ref()
     }
 
     /// The input octave index `0..=4`.
-    #[allow(dead_code)] // read by the shell test and ticket 08's entry
     pub fn input_octave(&self) -> u8 {
         self.input_octave
     }
@@ -273,7 +271,6 @@ impl App {
     }
 
     /// Whether a quit was accepted.
-    #[allow(dead_code)] // the event loop returns directly; tests ask
     pub fn should_quit(&self) -> bool {
         self.quit
     }

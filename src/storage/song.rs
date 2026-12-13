@@ -101,13 +101,10 @@ mod tests {
         std::fs::write(path, serde_json::to_vec_pretty(song).unwrap()).unwrap();
     }
 
-    /// Run a load that must fail, leaving `current` untouched, and return the error.
-    fn refused_load(current: &mut Song, path: &Path) -> LoadError {
+    /// Run a load that must fail and return the error.
+    fn refused_load(path: &Path) -> LoadError {
         match load_song(path) {
-            Ok(loaded) => {
-                *current = loaded;
-                panic!("{} unexpectedly loaded", path.display());
-            }
+            Ok(_) => panic!("{} unexpectedly loaded", path.display()),
             Err(error) => error,
         }
     }
@@ -179,84 +176,60 @@ mod tests {
     }
 
     #[test]
-    fn missing_file_is_an_io_error_and_state_stays_untouched() {
+    fn missing_file_is_an_io_error() {
         let directory = directory();
         let path = paths::song_path(directory.path(), "Missing");
-        let mut current = song();
-        let before = current.clone();
-        assert!(matches!(
-            refused_load(&mut current, &path),
-            LoadError::Io { .. }
-        ));
-        assert_eq!(current, before);
+        assert!(matches!(refused_load(&path), LoadError::Io { .. }));
     }
 
     #[test]
-    fn malformed_json_is_a_parse_error_and_state_stays_untouched() {
+    fn malformed_json_is_a_parse_error() {
         let directory = directory();
         let path = paths::song_path(directory.path(), "Broken");
         std::fs::write(&path, b"not json").unwrap();
-        let mut current = song();
-        let before = current.clone();
-        assert!(matches!(
-            refused_load(&mut current, &path),
-            LoadError::Parse { .. }
-        ));
-        assert_eq!(current, before);
+        assert!(matches!(refused_load(&path), LoadError::Parse { .. }));
     }
 
     #[test]
-    fn wrong_format_is_reported_separately_and_state_stays_untouched() {
+    fn wrong_format_is_reported_separately() {
         let directory = directory();
         let path = paths::song_path(directory.path(), "Wrong");
         let mut broken = song();
         broken.format = "something-else".into();
         raw_write(&path, &broken);
 
-        let mut current = song();
-        let before = current.clone();
         assert!(matches!(
-            refused_load(&mut current, &path),
+            refused_load(&path),
             LoadError::Format {
                 expected: SONG_FORMAT,
                 ..
             }
         ));
-        assert_eq!(current, before);
     }
 
     #[test]
-    fn wrong_version_is_reported_separately_and_state_stays_untouched() {
+    fn wrong_version_is_reported_separately() {
         let directory = directory();
         let path = paths::song_path(directory.path(), "Old");
         let mut broken = song();
         broken.version = FORMAT_VERSION + 1;
         raw_write(&path, &broken);
 
-        let mut current = song();
-        let before = current.clone();
         assert!(matches!(
-            refused_load(&mut current, &path),
+            refused_load(&path),
             LoadError::Version { found, .. } if found == FORMAT_VERSION + 1
         ));
-        assert_eq!(current, before);
     }
 
     #[test]
-    fn invalid_document_is_a_validation_error_and_state_stays_untouched() {
+    fn invalid_document_is_a_validation_error() {
         let directory = directory();
         let path = paths::song_path(directory.path(), "Empty");
         let mut broken = song();
         broken.libraries.tones.clear();
         raw_write(&path, &broken);
 
-        let mut current = song();
-        let before = current.clone();
-        assert!(matches!(
-            refused_load(&mut current, &path),
-            LoadError::Validation { .. }
-        ));
-        assert_eq!(current, before);
+        assert!(matches!(refused_load(&path), LoadError::Validation { .. }));
     }
 
     #[test]

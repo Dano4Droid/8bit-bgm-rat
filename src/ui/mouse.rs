@@ -120,18 +120,6 @@ impl MouseRegistry {
             })
             .map(|target| target.action)
     }
-
-    /// The number of recorded targets, for the registry test.
-    #[allow(dead_code)]
-    pub fn len(&self) -> usize {
-        self.targets.len()
-    }
-
-    /// Whether nothing was registered this pass.
-    #[allow(dead_code)]
-    pub fn is_empty(&self) -> bool {
-        self.targets.is_empty()
-    }
 }
 
 fn contains(rect: Rect, x: u16, y: u16) -> bool {
@@ -151,6 +139,6 @@ mod tests {
         assert_eq!(registry.action_at(9, 9), Some(MouseAction::Tab(Tab::Songs)));
         assert_eq!(registry.action_at(20, 20), None);
         registry.clear();
-        assert!(registry.is_empty());
+        assert_eq!(registry.action_at(4, 4), None);
     }
 }

@@ -18,8 +18,6 @@ pub(crate) use generator::{
 pub(crate) use step::check_step;
 
 pub use library::validate_library;
-// Re-exported for the storage and UI tickets; the model tests call the module functions directly.
-#[allow(unused_imports)]
 pub use song::{validate_song, validate_template};
 
 use thiserror::Error;

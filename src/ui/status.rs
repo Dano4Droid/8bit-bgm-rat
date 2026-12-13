@@ -24,7 +24,6 @@ impl StatusLine {
     }
 
     /// Drop the message; called on the next edit.
-    #[allow(dead_code)]
     pub fn clear(&mut self) {
         self.message = None;
     }
@@ -41,12 +40,6 @@ impl StatusLine {
         if self.visible(now).is_none() {
             self.message = None;
         }
-    }
-
-    /// Whether anything is still visible at `now`.
-    #[allow(dead_code)]
-    pub fn is_active(&self, now: Instant) -> bool {
-        self.visible(now).is_some()
     }
 }
 
@@ -101,7 +94,7 @@ mod tests {
         );
         assert_eq!(status.visible(start + MESSAGE_TTL), None);
         status.tick(start + MESSAGE_TTL);
-        assert!(!status.is_active(start + MESSAGE_TTL));
+        assert_eq!(status.visible(start + MESSAGE_TTL), None);
     }
 
     #[test]

@@ -182,7 +182,8 @@ fn undo_restores_snapshots_labels_the_result_and_stops_at_one_hundred() {
     for _ in 0..105 {
         app.push_undo();
     }
-    assert!(app.undo.len() <= crate::ui::undo::UNDO_CAP);
+    assert_eq!(app.undo.len(), crate::ui::undo::UNDO_CAP);
+    assert_eq!(crate::ui::undo::UNDO_CAP, 100);
 }
 
 #[test]

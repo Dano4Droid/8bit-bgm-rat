@@ -27,9 +27,7 @@ use crate::model::song::{BARS_MAX, BARS_MIN, GeneratorParams, Pattern, SongGener
 use crate::model::step::Meter;
 
 pub use accompaniment::preview_bass_note;
-#[allow(unused_imports)] // consumed from ticket 09 on
 pub use one_bar::{generate_pattern, rebuild_accompaniment, regenerate_pattern};
-#[allow(unused_imports)] // consumed from ticket 09 on
 pub use song::{GeneratedSong, generate_song};
 
 /// The spec's seed rule for a regeneration: `Ctrl+R` adds one to the pattern's origin

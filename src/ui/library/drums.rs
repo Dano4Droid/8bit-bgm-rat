@@ -8,6 +8,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
 use super::super::app::App;
+use super::super::drums_grid::{self, DrumsKey, Reduced};
 use super::super::mouse::MouseAction;
 use super::edit;
 use super::grid;
@@ -31,10 +32,6 @@ fn row_of(pattern: &DrumPattern, row: usize) -> DrumRow {
     } else {
         pattern.basic
     }
-}
-
-fn hex_value(character: char) -> Option<u8> {
-    character.to_digit(16).map(|value| value as u8)
 }
 
 pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame, area: Rect) {
@@ -132,67 +129,88 @@ pub(super) fn key(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> boo
 }
 
 fn grid_key(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
-    match key.code {
-        KeyCode::Up | KeyCode::Down => {
-            preview::stop(app);
-            state.row = if state.row == 1 { 2 } else { 1 };
-            true
-        }
-        KeyCode::Left => {
-            state.column = (state.column + DRUM_CELLS - 1) % DRUM_CELLS;
-            true
-        }
-        KeyCode::Right => {
-            state.column = (state.column + 1) % DRUM_CELLS;
-            true
-        }
-        KeyCode::Home => {
-            state.column = 0;
-            true
-        }
-        KeyCode::End => {
-            state.column = DRUM_CELLS - 1;
-            true
-        }
-        KeyCode::Char(character) => {
-            if let Some(value) = hex_value(character) {
-                if value == 0 {
-                    write_and_advance(app, state, None);
-                } else if app.library().instrument_by_key(value).is_some() {
-                    write_and_advance(app, state, Some(value));
-                    if !app.is_playing()
-                        && let Some(instrument) = app
-                            .library()
-                            .instrument_by_key(value)
-                            .map(|instrument| instrument.id)
-                    {
-                        edit::audition_instrument(app, instrument);
-                    }
-                }
-                true
-            } else if character == ' ' {
-                write_and_advance(app, state, None);
-                true
-            } else {
-                false
-            }
-        }
-        KeyCode::Backspace => {
-            write(app, state, None);
-            state.column = state.column.saturating_sub(1);
-            true
-        }
-        KeyCode::Enter => {
-            audition_cell(app, state);
-            true
-        }
-        _ => false,
+    if key.code == KeyCode::Enter {
+        audition_cell(app, state);
+        return true;
     }
+    let Some(action) = grid_action(key.code) else {
+        return false;
+    };
+    if key.code == KeyCode::Up || key.code == KeyCode::Down {
+        preview::stop(app);
+    }
+    let Some(reduced) = reduce(app, state, action) else {
+        return true;
+    };
+    let changed = apply(app, state, reduced);
+    if changed
+        && let DrumsKey::Hex(value) = action
+        && !app.is_playing()
+        && let Some(instrument) = app.library().instrument_by_key(value).map(|item| item.id)
+    {
+        edit::audition_instrument(app, instrument);
+    }
+    true
+}
+
+fn grid_action(code: KeyCode) -> Option<DrumsKey> {
+    match code {
+        KeyCode::Up => Some(DrumsKey::Up),
+        KeyCode::Down => Some(DrumsKey::Down),
+        KeyCode::Left => Some(DrumsKey::Left),
+        KeyCode::Right => Some(DrumsKey::Right),
+        KeyCode::Home => Some(DrumsKey::Home),
+        KeyCode::End => Some(DrumsKey::End),
+        KeyCode::Backspace => Some(DrumsKey::HoldBack),
+        KeyCode::Char(' ') => Some(DrumsKey::Hold),
+        KeyCode::Char(character) => character.to_digit(16).map(|value| {
+            if value == 0 {
+                DrumsKey::Hold
+            } else {
+                DrumsKey::Hex(value as u8)
+            }
+        }),
+        _ => None,
+    }
+}
+
+/// Reduce one action against the selected pattern's rows and the page cursor.
+fn reduce(app: &App, state: &LibraryState, action: DrumsKey) -> Option<Reduced> {
+    let pattern = selected(app, state)?;
+    drums_grid::reduce(
+        &pattern.basic,
+        &pattern.final_row,
+        (state.row.saturating_sub(1), state.column),
+        action,
+        &app.library().instruments,
+    )
+}
+
+/// Write the reduced rows as one undo step and move the page cursor.
+fn apply(app: &mut App, state: &mut LibraryState, reduced: Reduced) -> bool {
+    let changed = selected(app, state).is_some_and(|pattern| {
+        pattern.basic != reduced.basic || pattern.final_row != reduced.final_row
+    });
+    if changed {
+        edit::snapshot(app);
+        if let Some(pattern) = selected_mut(app, state) {
+            pattern.basic = reduced.basic;
+            pattern.final_row = reduced.final_row;
+        }
+        app.mark_edited();
+        state.error = None;
+        preview::reload(app, state);
+    }
+    state.row = reduced.cursor.0 + 1;
+    state.column = reduced.cursor.1;
+    changed
 }
 
 pub(super) fn control_key(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
     if key.code == KeyCode::Char('c') || key.code == KeyCode::Char('C') {
-        copy_basic_to_final(app, state);
+        if let Some(reduced) = reduce(app, state, DrumsKey::CopyBasic) {
+            apply(app, state, reduced);
+        }
         return true;
     }
     false
@@ -213,11 +231,6 @@ fn audition_cell(app: &mut App, state: &mut LibraryState) {
         return;
     };
     edit::audition_instrument(app, instrument);
-}
-
-fn write_and_advance(app: &mut App, state: &mut LibraryState, value: Option<u8>) {
-    write(app, state, value);
-    state.column = (state.column + 1).min(DRUM_CELLS - 1);
 }
 
 fn write(app: &mut App, state: &mut LibraryState, value: Option<u8>) {
@@ -247,39 +260,29 @@ fn write(app: &mut App, state: &mut LibraryState, value: Option<u8>) {
     preview::reload(app, state);
 }
 
-fn copy_basic_to_final(app: &mut App, state: &mut LibraryState) {
-    let copy = selected(app, state).is_some_and(|pattern| pattern.basic != pattern.final_row);
-    if !copy {
-        return;
-    }
-    edit::snapshot(app);
-    let Some(pattern) = selected_mut(app, state) else {
-        return;
-    };
-    pattern.final_row = pattern.basic;
-    app.mark_edited();
-    state.error = None;
-    preview::reload(app, state);
-}
-
 pub(super) fn cycle_cell(app: &mut App, state: &mut LibraryState) {
-    let Some(pattern) = selected(app, state) else {
+    let (Some(basic), Some(final_row)) = (
+        selected(app, state).map(|pattern| pattern.basic),
+        selected(app, state).map(|pattern| pattern.final_row),
+    ) else {
         return;
     };
-    let current = row_of(pattern, state.row)[state.column];
     let keys: Vec<u8> = {
         let mut keys: Vec<u8> = app.library().instrument_keys().collect();
         keys.sort_unstable();
+        keys.dedup();
         keys
     };
-    let next = match current {
-        None => keys.first().copied(),
-        Some(key) => {
-            let position = keys.iter().position(|candidate| *candidate == key);
-            position.and_then(|index| keys.get(index + 1)).copied()
-        }
+    let Some(reduced) = drums_grid::cycle(
+        &basic,
+        &final_row,
+        state.row.saturating_sub(1),
+        state.column,
+        &keys,
+    ) else {
+        return;
     };
-    write(app, state, next);
+    apply(app, state, reduced);
 }
 
 pub(super) fn clear_cell(app: &mut App, state: &mut LibraryState) {

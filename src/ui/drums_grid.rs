@@ -1,16 +1,10 @@
-//! The Drums editor's pure grid reducer (seam 20) and its audition rule.
+//! The Drums editor's pure grid reducer (seam 20): keys and clicks over the two
+//! 16-cell rows become new rows plus a cursor, with no state or audio of its own.
 //!
-//! `reduce` is a pure function over the two 16-cell rows, the cursor and an input key.
-//! `perform` wraps it for a live editor: an instrument entry auditions only when the
-//! transport is stopped, while the write itself happens during playback too.
-//!
-//! The Library Drums page (ticket 10) consumes this reducer; until then only the tests
-//! exercise it.
-#![allow(dead_code)]
+//! The Library Drums page owns the snapshot, the write and the audition; this module
+//! only decides what a key means for `(basic, final, cursor)`.
 
-use crate::audio::Audio;
-use crate::model::drum::{DRUM_CELLS, DrumPattern, DrumRow};
-use crate::model::ids::{InstrumentId, ToneId};
+use crate::model::drum::{DRUM_CELLS, DrumRow};
 use crate::model::instrument::Instrument;
 
 /// One key press the Drums grid understands.
@@ -73,8 +67,7 @@ pub fn reduce(
         DrumsKey::CopyBasic => {
             final_row = basic;
         }
-        DrumsKey::Up => cursor.0 = (row + 1) % 2,
-        DrumsKey::Down => cursor.0 = (row + 1) % 2,
+        DrumsKey::Up | DrumsKey::Down => cursor.0 = (row + 1) % 2,
         DrumsKey::Left => cursor.1 = (step + DRUM_CELLS - 1) % DRUM_CELLS,
         DrumsKey::Right => cursor.1 = (step + 1) % DRUM_CELLS,
         DrumsKey::Home => cursor.1 = 0,
@@ -87,6 +80,43 @@ pub fn reduce(
     })
 }
 
+/// Click-cycle one cell: hold, then the existing instrument keys ascending, then hold.
+/// `None` means the cell already ends the cycle.
+pub fn cycle(
+    basic: &DrumRow,
+    final_row: &DrumRow,
+    row: usize,
+    step: usize,
+    keys: &[u8],
+) -> Option<Reduced> {
+    let row = row.min(1);
+    let step = step.min(DRUM_CELLS - 1);
+    let mut basic = *basic;
+    let mut final_row = *final_row;
+    let current = if row == 0 {
+        basic[step]
+    } else {
+        final_row[step]
+    };
+    let next = match current {
+        None => keys.first().copied(),
+        Some(value) => keys
+            .iter()
+            .position(|candidate| *candidate == value)
+            .and_then(|index| keys.get(index + 1))
+            .copied(),
+    };
+    if next == current {
+        return None;
+    }
+    cell(&mut basic, &mut final_row, row, step, next);
+    Some(Reduced {
+        basic,
+        final_row,
+        cursor: (row, step),
+    })
+}
+
 fn cell(basic: &mut DrumRow, final_row: &mut DrumRow, row: usize, step: usize, value: Option<u8>) {
     if row == 0 {
         basic[step] = value;
@@ -95,110 +125,10 @@ fn cell(basic: &mut DrumRow, final_row: &mut DrumRow, row: usize, step: usize, v
     }
 }
 
-/// A live Drums grid: the two rows and the cursor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct DrumsGrid {
-    pub basic: DrumRow,
-    pub final_row: DrumRow,
-    pub cursor: (usize, usize),
-}
-
-impl DrumsGrid {
-    /// A grid with both rows holding.
-    pub fn empty() -> Self {
-        Self {
-            basic: [None; DRUM_CELLS],
-            final_row: [None; DRUM_CELLS],
-            cursor: (0, 0),
-        }
-    }
-
-    /// The grid for a library pattern, at the basic row's first cell.
-    pub fn from_pattern(pattern: &DrumPattern) -> Self {
-        Self {
-            basic: pattern.basic,
-            final_row: pattern.final_row,
-            cursor: (0, 0),
-        }
-    }
-
-    /// Apply a key; returns whether the rows changed and auditions when stopped.
-    pub fn perform(
-        &mut self,
-        key: DrumsKey,
-        instruments: &[Instrument],
-        playing: bool,
-        tone: ToneId,
-        audio: &mut dyn Audio,
-    ) -> bool {
-        let Some(reduced) = reduce(&self.basic, &self.final_row, self.cursor, key, instruments)
-        else {
-            return false;
-        };
-        let changed = reduced.basic != self.basic || reduced.final_row != self.final_row;
-        self.basic = reduced.basic;
-        self.final_row = reduced.final_row;
-        self.cursor = reduced.cursor;
-        if changed
-            && !playing
-            && let DrumsKey::Hex(hex) = key
-            && let Some(instrument) = instruments.iter().find(|item| item.key == hex)
-        {
-            let id: InstrumentId = instrument.id;
-            audio.preview_instrument(hex, id, tone);
-        }
-        changed
-    }
-
-    /// Click-cycle the cursor cell: hold -> existing keys ascending -> hold.
-    pub fn cycle_cell(&mut self, row: usize, step: usize, instruments: &[Instrument]) -> bool {
-        let row = row.min(1);
-        let step = step.min(DRUM_CELLS - 1);
-        self.cursor = (row, step);
-        let mut keys: Vec<u8> = instruments
-            .iter()
-            .map(|instrument| instrument.key)
-            .collect();
-        keys.sort_unstable();
-        keys.dedup();
-        let current = if row == 0 {
-            self.basic[step]
-        } else {
-            self.final_row[step]
-        };
-        let next = match current {
-            None => keys.first().copied(),
-            Some(value) => {
-                let position = keys.iter().position(|key| *key == value);
-                match position {
-                    Some(index) if index + 1 < keys.len() => Some(keys[index + 1]),
-                    _ => None,
-                }
-            }
-        };
-        if row == 0 {
-            self.basic[step] = next;
-        } else {
-            self.final_row[step] = next;
-        }
-        next != current
-    }
-
-    /// The cell under the cursor.
-    pub fn current(&self) -> Option<u8> {
-        if self.cursor.0 == 0 {
-            self.basic[self.cursor.1]
-        } else {
-            self.final_row[self.cursor.1]
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::model::tone::Wave;
-    use crate::ui::test_support::{Call, RecordingAudio};
 
     fn instruments() -> Vec<Instrument> {
         vec![
@@ -326,40 +256,16 @@ mod tests {
     }
 
     #[test]
-    fn entry_writes_while_playing_but_auditions_only_when_stopped() {
-        let (mut audio, log) = RecordingAudio::new();
-        let mut grid = DrumsGrid::empty();
-        assert!(grid.perform(DrumsKey::Hex(1), &instruments(), true, 0, &mut audio));
-        assert_eq!(grid.basic[0], Some(1));
-        assert!(log.borrow().is_empty(), "no audition while playing");
-
-        assert!(grid.perform(DrumsKey::Hex(6), &instruments(), false, 0, &mut audio));
-        assert_eq!(grid.basic[1], Some(6));
-        assert_eq!(log.borrow().as_slice(), &[Call::Instrument(6, 1, 0)]);
-    }
-
-    #[test]
     fn a_click_cycle_walks_hold_then_existing_keys_then_hold() {
-        let mut grid = DrumsGrid::empty();
-        assert!(grid.cycle_cell(0, 2, &instruments()));
-        assert_eq!(grid.basic[2], Some(1));
-        assert!(grid.cycle_cell(0, 2, &instruments()));
-        assert_eq!(grid.basic[2], Some(6));
-        assert!(grid.cycle_cell(0, 2, &instruments()));
-        assert_eq!(grid.basic[2], None);
-    }
-
-    #[test]
-    fn sixteen_null_cells_round_trip_through_json() {
-        let pattern = DrumPattern {
-            id: 0,
-            name: "empty".into(),
-            basic: [None; DRUM_CELLS],
-            final_row: [None; DRUM_CELLS],
-        };
-        let json = serde_json::to_string(&pattern).unwrap();
-        let parsed: DrumPattern = serde_json::from_str(&json).unwrap();
-        assert_eq!(parsed, pattern);
-        assert_eq!(json.matches("null").count(), 32);
+        let basic = [None; DRUM_CELLS];
+        let final_row = [None; DRUM_CELLS];
+        let keys = [1, 6];
+        let first = cycle(&basic, &final_row, 0, 2, &keys).expect("first step");
+        assert_eq!(first.basic[2], Some(1));
+        let second = cycle(&first.basic, &first.final_row, 0, 2, &keys).expect("second step");
+        assert_eq!(second.basic[2], Some(6));
+        let third = cycle(&second.basic, &second.final_row, 0, 2, &keys).expect("third step");
+        assert_eq!(third.basic[2], None);
+        assert_eq!(cycle(&third.basic, &third.final_row, 0, 2, &[]), None);
     }
 }

@@ -34,9 +34,6 @@ pub mod widgets;
 #[cfg(test)]
 mod test_support;
 
-#[allow(unused_imports)]
 pub use app::{App, Control};
-#[allow(unused_imports)]
 pub use screen::{Screen, Tab};
-#[allow(unused_imports)]
 pub use session::run;

@@ -59,7 +59,6 @@ pub struct KeyRect {
 }
 
 /// What the step being heard says about one lane.
-#[allow(dead_code)] // ticket 08 publishes the live view
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StepNote {
     Pitch(u8),
@@ -176,7 +175,6 @@ pub struct StripLayout {
 }
 
 /// The result of clicking one strip cell.
-#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StripHit {
     Note(u8),
@@ -193,7 +191,6 @@ impl StripLayout {
     }
 
     /// Resolve an absolute cell on a key row (or the bar row for the arrows only).
-    #[allow(dead_code)] // the shell resolves through the mouse registry instead
     pub fn hit(&self, x: u16, key_row: bool) -> StripHit {
         let left = self.area.x;
         let right = self.area.x + STRIP_WIDTH;
@@ -287,7 +284,6 @@ pub fn key_rect(note: u8, origin: u16) -> Option<KeyRect> {
 
 /// The note drawn at `cell`, a cell index inside the key band. Sharps win the cell where
 /// they overlap the white key boundary.
-#[allow(dead_code)] // seam 4 queries the layout directly
 pub fn key_at(cell: u16) -> Option<u8> {
     if cell >= KEY_BAND_WIDTH {
         return None;
