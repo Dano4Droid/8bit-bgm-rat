@@ -3,8 +3,8 @@
 ## Status
 
 - Repo: `C:\development\github\games\8bit-bgm-rat`.
-- Git: all 11 tickets implemented (`873df7d`) and marked done (`ed491d0`); `origin/main` is level with `main` at `ed491d0`. `AGENTS.md`, `docs/` and `.scratch/8bit-bgm-rat/tmp/` stay untracked.
-- Implementation state: tickets 01–11 done and independently verified. Quality gate green: `326 passed, 0 failed, 1 ignored` (lib), `2 passed` (seam-17 `tests/end_to_end.rs`), no doc tests; `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` clean. The one ignore is `audio::tests::pyxel_initializes_at_most_once_and_never_blocks_startup`, which needs a live audio device.
+- Git: all 11 tickets implemented (`873df7d`), marked done (`ed491d0`), then post-completion fixes through `5153cf6`; `origin/main` is level with `main` at `5153cf6`. `AGENTS.md`, `docs/` and `.scratch/8bit-bgm-rat/tmp/` stay untracked.
+- Implementation state: tickets 01–11 done and independently verified. Quality gate green: `343 passed, 0 failed, 1 ignored` (lib), `2 passed` (seam-17 `tests/end_to_end.rs`), no doc tests; `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` clean. The one ignore is `audio::tests::pyxel_initializes_at_most_once_and_never_blocks_startup`, which needs a live audio device.
 - Built: `Cargo.toml`/`Cargo.lock`, `assets/defaults/` (the four source JSONs verbatim), `src/{model,storage,tracker,generator,audio,ui}`, `tests/fixtures/compile_{song,expected}.json` plus the Python regenerator, and `tests/end_to_end.rs` against the `src/lib.rs` target. `src/main.rs` is 86 lines of wiring; app state and the event loop live in `src/ui/`.
 - Design source is still single: `.scratch/8bit-bgm-rat/spec.md` (687 lines, 94 stories, 21 seams). Audit history applied: the three 2026-12-10 parity audits, both 2026-12-11 gap passes, the editor-completeness pass, and the six 2026-12-12 design items. No open design questions.
 - Tickets: `.scratch/8bit-bgm-rat/issues/01`–`11`, published 2026-12-12 from the spec's implementation order (dependency map below).
@@ -97,6 +97,13 @@ Shell-owned, above the hint row, on every screen and overlay: three rows (range 
 ## Final state
 
 - The manual pass ran from a temp cwd on the debug binary: launched with `audio ready`, all five tabs reached, generator set to 12 bars → "Generated song" (12 slots), tracker opened a shared pattern ("uses 2") and wrote `c2`/`d2`, Save As → "Saved", export → "Exported" with `export/music.json` beside `manual.bgmrat`, relaunch → Enter → "Loaded". It found and fixed an empty-Song-page arithmetic panic.
+- Post-completion fixes (2026-12-12/13) after driving the real TUI:
+  - Tracker lane headings sat 3 cells right of the data and drifted +1 per lane (`headings.join(" ")` over 13-cell fields, 20-cell prefix vs 17); fixed to an 18-cell prefix, exact field columns and a `|`-alignment test.
+  - The confirm dialog was 3 rows tall for 3 content lines plus a 2-row border, so its options were clipped; text dialogs clipped their error line. Both now size to their content, with render tests.
+  - The shared name editor truncated loaded values at 15 characters and cursor moves wrote the truncated value back. Names now load whole, typing is capped at 64 and accepts `A-Z` (spec lines 493/519 updated); only changed values dirty the song.
+  - Song page pool replaced the `origin` yes/no column with `chord` (id) and `progression` (resolved name from `origin.params.chord`), and gained an `i` / `Info` read-only provenance popup (`src/ui/song/info.rs`): seed, progression, preset, timing, bass/drums/tones, melody flags, transpose, layout and chord spans.
+  - Inserting or duplicating arrangement slots never extended `play_end`, so appended slots were skipped by the transport. Insert at/before `E`, or append while the range covered the whole arrangement, now grows `E` (spec seam 18 updated; three tests).
+  - Release builds were fixed by seeding `target/release/build/pyxel-core-*/out/SDL2-2.32.10` from the debug tree (see Environment).
 - Keep `target/` intact (see the SDL extraction caveat below).
 - Use the gate batch below from the repo root.
 
@@ -131,6 +138,7 @@ Shell-owned, above the hint row, on every screen and overlay: three rows (range 
 ## Outstanding
 
 - `src/ui/app/tests/library.rs` is 417 lines (over the 400 test target, under the 600 ceiling). Split it by behavior family if it grows further.
+- The pattern-info popup opens from the pool but can only be closed from the keyboard (`Esc`/`Enter`/`i`); `handle_mouse` ignores events while it is open.
 - Everything else is closed: every feature in `spec.md` and every ticket in `.scratch/8bit-bgm-rat/issues/` is implemented, reviewed and gate-green, and the branch is pushed.
 
 ## Suggested skills
