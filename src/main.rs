@@ -1,7 +1,7 @@
 //! Terminal wiring for the 8bit BGM rat TUI: setup, event loop skeleton, restore.
 
 #[allow(dead_code)]
-mod audio; // declaration-only until ticket 06
+mod audio;
 #[allow(dead_code)]
 mod generator; // consumed from ticket 09 on
 #[allow(dead_code)] // consumed from ticket 03 on
@@ -88,13 +88,13 @@ fn event_loop(terminal: &mut Terminal<CrosstermBackend<Stdout>>) -> io::Result<(
         terminal.draw(ui::draw)?;
     }
 }
-
 /// `Ctrl+Q` quits, per the spec keymap; playback-driven redraws arrive in ticket 06.
 fn is_quit(key: &KeyEvent) -> bool {
     key.code == KeyCode::Char('q') && key.modifiers.contains(KeyModifiers::CONTROL)
 }
 fn main() -> Result<(), AppError> {
     let _guard = TerminalGuard::new();
+    let _audio = audio::init();
     let mut terminal = setup_terminal()?;
     Ok(event_loop(&mut terminal)?)
 }

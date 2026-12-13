@@ -180,6 +180,37 @@ fn push_note_name(out: &mut String, note: u8) {
     out.push(char::from(b'0' + note / 12));
 }
 
+/// The source preview's one-note length in ticks (`960 * 48`), before the speed-1 loop.
+const PREVIEW_NOTE_LEN: f64 = 960.0 * 48.0;
+
+/// Build the one-note audition sound the source's `play_piano_note` sets on channel 0.
+///
+/// The state is exactly the source preview's: note count 1, volume 7, quantize 0.5,
+/// duration 0, tick 0. An instrument (the source's `pattern`) overrides the note and
+/// supplies wave, sweep, decay, sustain and velocity; the tone supplies attack, release
+/// and vibrato.
+pub(crate) fn preview_channel(
+    library: &Library,
+    tone: ToneId,
+    note: u8,
+    instrument: Option<&Instrument>,
+) -> Result<CompiledChannel, CompileError> {
+    let mut state = ChannelState::new(tone);
+    state.note_cnt = 1;
+    state.volume = 7;
+    state.quantize = 0.5;
+    state.duration = 0;
+    state.note = Some(i32::from(note));
+    state.is_rest = false;
+    state.pattern = instrument;
+    state.pattern_key = instrument.map_or(0, |instrument| instrument.key);
+    state.tick = 0.0;
+
+    let mut builder = ChannelBuilder::new();
+    put_notes(PREVIEW_NOTE_LEN, &mut state, library, &mut builder)?;
+    Ok(builder.finish())
+}
+
 pub(super) struct ChannelBuilder {
     notes: String,
     tone: String,

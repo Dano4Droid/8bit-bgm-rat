@@ -6,3 +6,4 @@ pub mod range;
 mod voice;
 
 pub use compiled::CompiledSong;
+pub(crate) use voice::preview_channel;
