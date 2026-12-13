@@ -18,17 +18,14 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use ratatui::Terminal;
-use ratatui::backend::CrosstermBackend;
-use ratatui::crossterm::cursor::Show;
+use audio::{Audio, AudioSystem};
 use ratatui::crossterm::event::{
     self, DisableMouseCapture, EnableMouseCapture, KeyCode, KeyEvent, KeyEventKind, KeyModifiers,
 };
-use ratatui::crossterm::execute;
 use ratatui::crossterm::terminal::{
     EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
 };
-
+type Term = Terminal<CrosstermBackend<Stdout>>;
 /// Top-level failure. Everything the binary can fail at today is terminal I/O.
 #[derive(Debug, thiserror::Error)]
 #[error("terminal I/O failed: {0}")]
@@ -54,7 +51,6 @@ fn restore_terminal() -> io::Result<()> {
     let raw_mode = disable_raw_mode();
     execute!(stdout(), LeaveAlternateScreen, Show, DisableMouseCapture).and(raw_mode)
 }
-
 fn restore_once(restored: &AtomicBool) {
     if !restored.swap(true, Ordering::SeqCst) {
         let _ = restore_terminal();
@@ -67,16 +63,18 @@ fn install_panic_hook(restored: Arc<AtomicBool>) {
         previous(info);
     }));
 }
-fn setup_terminal() -> io::Result<Terminal<CrosstermBackend<Stdout>>> {
+fn setup_terminal() -> io::Result<Term> {
     enable_raw_mode()?;
     execute!(stdout(), EnterAlternateScreen, EnableMouseCapture)?;
     Terminal::new(CrosstermBackend::new(stdout()))
 }
-
-fn event_loop(terminal: &mut Terminal<CrosstermBackend<Stdout>>) -> io::Result<()> {
+fn event_loop(terminal: &mut Term, audio: &mut AudioSystem) -> io::Result<()> {
     terminal.draw(ui::draw)?;
     loop {
         if !event::poll(Duration::from_millis(16))? {
+            if audio.position().is_some() {
+                terminal.draw(ui::draw)?;
+            }
             continue;
         }
         match event::read()? {
@@ -88,13 +86,13 @@ fn event_loop(terminal: &mut Terminal<CrosstermBackend<Stdout>>) -> io::Result<(
         terminal.draw(ui::draw)?;
     }
 }
-/// `Ctrl+Q` quits, per the spec keymap; playback-driven redraws arrive in ticket 06.
+/// `Ctrl+Q` quits, per the spec keymap.
 fn is_quit(key: &KeyEvent) -> bool {
     key.code == KeyCode::Char('q') && key.modifiers.contains(KeyModifiers::CONTROL)
 }
 fn main() -> Result<(), AppError> {
     let _guard = TerminalGuard::new();
-    let _audio = audio::init();
+    let mut audio = audio::init();
     let mut terminal = setup_terminal()?;
-    Ok(event_loop(&mut terminal)?)
+    Ok(event_loop(&mut terminal, &mut audio)?)
 }

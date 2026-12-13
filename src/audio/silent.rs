@@ -96,41 +96,8 @@ impl Audio for SilentAudio {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::{Arc, Mutex};
-
     use super::*;
-    use crate::tracker::compiled::CompiledChannel;
-
-    #[derive(Clone, Default)]
-    struct FakeClock(Arc<Mutex<f64>>);
-
-    impl FakeClock {
-        fn advance(&self, seconds: f64) {
-            let mut now = self.0.lock().unwrap();
-            *now += seconds;
-        }
-    }
-
-    impl Clock for FakeClock {
-        fn seconds(&self) -> f64 {
-            *self.0.lock().unwrap()
-        }
-    }
-
-    fn compiled() -> CompiledSong {
-        CompiledSong {
-            channels: std::array::from_fn(|_| CompiledChannel {
-                notes: String::new(),
-                tone: String::new(),
-                volume: String::new(),
-                effect: String::new(),
-                speed: 1,
-            }),
-            // Four steps of 15 ticks in one 60-tick slot.
-            step_tick_offsets: vec![0, 15, 30, 45],
-            slot_tick_offsets: vec![0, 60],
-        }
-    }
+    use crate::audio::test_support::{FakeClock, compiled};
 
     fn silent() -> (SilentAudio, FakeClock) {
         let clock = FakeClock::default();

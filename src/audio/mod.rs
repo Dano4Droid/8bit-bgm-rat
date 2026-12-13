@@ -10,7 +10,6 @@ mod position;
 mod pyxel_backend;
 mod silent;
 
-use std::any::Any;
 use std::panic::UnwindSafe;
 use std::sync::OnceLock;
 
@@ -77,20 +76,15 @@ pub struct AudioSystem {
 
 /// Initialize audio once per process; always returns a usable handle.
 pub fn init() -> AudioSystem {
-    AudioSystem::init()
+    static ATTEMPTED: OnceLock<()> = OnceLock::new();
+    if ATTEMPTED.set(()).is_err() {
+        // pyxel asserts on a second initialization, so a repeated call stays silent.
+        return AudioSystem::silent();
+    }
+    start(|| pyxel::init(1, 1, None, None, None, None, None, None, Some(true)))
 }
 
 impl AudioSystem {
-    /// Initialize pyxel once per process and fall back to silence on error or panic.
-    pub fn init() -> Self {
-        static ATTEMPTED: OnceLock<()> = OnceLock::new();
-        if ATTEMPTED.set(()).is_err() {
-            // pyxel asserts on a second initialization, so a repeated call stays silent.
-            return Self::silent();
-        }
-        start(|| pyxel::init(1, 1, None, None, None, None, None, None, Some(true)))
-    }
-
     /// The status line's audio state.
     pub fn state(&self) -> AudioState {
         match &self.backend {
@@ -100,11 +94,6 @@ impl AudioSystem {
             },
             Backend::Silent(_) => AudioState::Unavailable,
         }
-    }
-
-    /// Whether a working backend is attached.
-    pub fn available(&self) -> bool {
-        self.state() == AudioState::Ready
     }
 
     /// Replace the library audition resolves ids from.
@@ -205,25 +194,12 @@ impl Audio for AudioSystem {
     }
 }
 
-/// Run one initialization attempt, catching a panic and turning it into an error.
-fn guard_init<F>(attempt: F) -> Result<(), String>
+/// Run one initialization attempt; `true` only when it returned `Ok`.
+fn guard_init<F>(attempt: F) -> bool
 where
     F: FnOnce() -> Result<(), String> + UnwindSafe,
 {
-    match std::panic::catch_unwind(attempt) {
-        Ok(result) => result,
-        Err(payload) => Err(panic_message(payload.as_ref())),
-    }
-}
-
-fn panic_message(payload: &(dyn Any + Send)) -> String {
-    if let Some(message) = payload.downcast_ref::<String>() {
-        return message.clone();
-    }
-    if let Some(message) = payload.downcast_ref::<&str>() {
-        return (*message).to_string();
-    }
-    "audio initialization panicked".to_string()
+    std::panic::catch_unwind(attempt).is_ok_and(|result| result.is_ok())
 }
 
 /// Select the backend for an attempt: success is the pyxel sink, error/panic is silent.
@@ -231,51 +207,23 @@ fn start<F>(attempt: F) -> AudioSystem
 where
     F: FnOnce() -> Result<(), String> + UnwindSafe,
 {
-    match guard_init(attempt) {
-        Ok(()) => AudioSystem {
+    if guard_init(attempt) {
+        AudioSystem {
             backend: Backend::Pyxel(Player::new(PyxelSink::new())),
             library: Library::default(),
-        },
-        Err(_) => AudioSystem::silent(),
+        }
+    } else {
+        AudioSystem::silent()
     }
 }
 
 #[cfg(test)]
+mod test_support;
+
+#[cfg(test)]
 mod tests {
-    use std::sync::{Arc, Mutex};
-
+    use super::test_support::{FakeClock, compiled};
     use super::*;
-    use crate::tracker::compiled::CompiledChannel;
-
-    #[derive(Clone, Default)]
-    struct FakeClock(Arc<Mutex<f64>>);
-
-    impl FakeClock {
-        fn advance(&self, seconds: f64) {
-            let mut now = self.0.lock().unwrap();
-            *now += seconds;
-        }
-    }
-
-    impl Clock for FakeClock {
-        fn seconds(&self) -> f64 {
-            *self.0.lock().unwrap()
-        }
-    }
-
-    fn compiled() -> CompiledSong {
-        CompiledSong {
-            channels: std::array::from_fn(|_| CompiledChannel {
-                notes: String::new(),
-                tone: String::new(),
-                volume: String::new(),
-                effect: String::new(),
-                speed: 1,
-            }),
-            step_tick_offsets: vec![0, 15, 30, 45],
-            slot_tick_offsets: vec![0, 60],
-        }
-    }
 
     #[test]
     fn an_init_error_selects_the_silent_backend() {
@@ -290,13 +238,10 @@ mod tests {
     }
 
     #[test]
-    fn guard_init_reports_the_error_or_panic_message() {
-        assert_eq!(
-            guard_init(|| Err("no device".to_string())),
-            Err("no device".to_string())
-        );
-        let message = guard_init(|| panic!("boom")).expect_err("panic is an error");
-        assert_eq!(message, "boom");
+    fn guard_init_catches_an_error_or_a_panic() {
+        assert!(!guard_init(|| Err("no device".to_string())));
+        assert!(!guard_init(|| panic!("boom")));
+        assert!(guard_init(|| Ok(())));
     }
 
     #[test]
@@ -317,13 +262,13 @@ mod tests {
 
     #[test]
     fn pyxel_initializes_at_most_once_and_never_blocks_startup() {
-        let first = AudioSystem::init();
+        let first = init();
         assert!(matches!(
             first.state(),
             AudioState::Ready | AudioState::Unavailable
         ));
         // A second call must not initialize pyxel again; pyxel asserts on that.
-        let second = AudioSystem::init();
+        let second = init();
         assert_eq!(second.state(), AudioState::Unavailable);
     }
 }
