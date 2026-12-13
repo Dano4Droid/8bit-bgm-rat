@@ -1,10 +1,7 @@
 //! Audio seam. Declarations only; the pyxel and silent implementations arrive in ticket 06.
 
 use crate::model::ids::{InstrumentId, ToneId};
-
-/// Compiled song handed to the audio seam. Opaque here: the tracker compiler owns its
-/// contents from ticket 04, so this declaration must not invent a shape to undo.
-pub struct CompiledSong;
+use crate::tracker::CompiledSong;
 
 /// Playhead position inside the played slice. Playback (ticket 06) owns the final shape.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

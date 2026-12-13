@@ -6,6 +6,8 @@ mod audio;
 mod model;
 #[allow(dead_code, unused_imports)] // consumed from ticket 07 on
 mod storage;
+#[allow(dead_code)] // consumed from ticket 06 on
+mod tracker;
 mod ui;
 
 use std::io::{self, Stdout, stdout};
@@ -58,7 +60,6 @@ fn restore_once(restored: &AtomicBool) {
         let _ = restore_terminal();
     }
 }
-
 fn install_panic_hook(restored: Arc<AtomicBool>) {
     let previous = panic::take_hook();
     panic::set_hook(Box::new(move |info| {
@@ -92,7 +93,6 @@ fn event_loop(terminal: &mut Terminal<CrosstermBackend<Stdout>>) -> io::Result<(
 fn is_quit(key: &KeyEvent) -> bool {
     key.code == KeyCode::Char('q') && key.modifiers.contains(KeyModifiers::CONTROL)
 }
-
 fn main() -> Result<(), AppError> {
     let _guard = TerminalGuard::new();
     let mut terminal = setup_terminal()?;

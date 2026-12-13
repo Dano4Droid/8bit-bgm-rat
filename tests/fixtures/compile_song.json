@@ -1,0 +1,752 @@
+{
+  "format": "8bit-bgm-rat-song",
+  "version": 1,
+  "libraries": {
+    "presets": [],
+    "chords": [],
+    "bass": [],
+    "drums": [],
+    "rhythms": [],
+    "tones": [
+      {
+        "id": 0,
+        "name": "pure triangle",
+        "wave": "T",
+        "attack": 0,
+        "decay": 0,
+        "sustain": 100,
+        "release": 0,
+        "vibrato": 0
+      },
+      {
+        "id": 7,
+        "name": "base",
+        "wave": "T",
+        "attack": 0,
+        "decay": 0,
+        "sustain": 100,
+        "release": 0,
+        "vibrato": 60
+      }
+    ],
+    "instruments": [
+      {
+        "id": 0,
+        "key": 1,
+        "abbr": "BD",
+        "name": "Bass Drum",
+        "wave": "N",
+        "notes": [
+          36,
+          24
+        ],
+        "decay": 8,
+        "sustain": 0,
+        "velocity": 100
+      }
+    ]
+  },
+  "metadata": {
+    "title": "Compile fixture",
+    "author": "",
+    "notes": ""
+  },
+  "generator": {
+    "preset": null,
+    "seed": 1,
+    "bars": 2,
+    "share_identical": true,
+    "speed": 240,
+    "meter": {
+      "num": 4,
+      "den": 4
+    },
+    "step": 16,
+    "chord": 0,
+    "bass": 0,
+    "bass_quantize": 14,
+    "drums": 0,
+    "melo_tone": 0,
+    "sub_tone": 0,
+    "melo_lowest_note": 28,
+    "melo_density": 2,
+    "melo_use16": true,
+    "transpose": 0,
+    "layout": {
+      "sub": false,
+      "drums": false,
+      "reverb": false
+    }
+  },
+  "patterns": [
+    {
+      "id": 0,
+      "name": "A",
+      "chord_spans": [],
+      "steps": [
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": 36,
+            "tone": 0,
+            "volume": 6,
+            "gate": 14
+          },
+          "bass": {
+            "note": 24,
+            "tone": 7,
+            "volume": 7,
+            "gate": 14
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": 38
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": -1
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": 216,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": 40
+          },
+          "bass": {
+            "note": 26
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": -1
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "name": "B",
+      "chord_spans": [],
+      "steps": [
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": 43
+          },
+          "bass": {
+            "note": 31
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": 45
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": -1
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": 33
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": null
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        },
+        {
+          "speed": null,
+          "meter": null,
+          "step": null,
+          "melody": {
+            "note": 36
+          },
+          "bass": {
+            "note": null
+          },
+          "sub": {
+            "note": null
+          },
+          "drums": {
+            "note": null
+          },
+          "reverb": {
+            "note": null
+          }
+        }
+      ]
+    }
+  ],
+  "arrangement": [
+    0,
+    1
+  ],
+  "playback": {
+    "loop": true,
+    "play_start": 0,
+    "play_end": 1
+  }
+}
