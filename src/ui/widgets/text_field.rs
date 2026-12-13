@@ -40,7 +40,9 @@ impl TextField {
     }
 
     fn with_limit(value: &str, max_chars: usize, name_charset: bool) -> Self {
-        let value: Vec<char> = value.chars().take(max_chars).collect();
+        // Load the whole value: the limit governs typing, and the built-in library
+        // already carries names longer than it.
+        let value: Vec<char> = value.chars().collect();
         let cursor = value.len();
         Self {
             value,
@@ -163,6 +165,13 @@ mod tests {
             field.handle_key(key(KeyCode::Esc)),
             TextFieldOutcome::Cancel
         );
+    }
+
+    #[test]
+    fn a_name_field_keeps_a_longer_loaded_value_whole() {
+        let name = "VIm - VIIb - VIb - V - VIm - VIIb - VIb - V";
+        let field = TextField::name(name);
+        assert_eq!(field.value(), name);
     }
 
     #[test]

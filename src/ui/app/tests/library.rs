@@ -263,6 +263,30 @@ fn chords_bars_inline_edit_clamps_and_refuses_a_shrink_without_pruning() {
 }
 
 #[test]
+fn a_long_builtin_chord_name_is_kept_whole_and_survives_the_name_row() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    on_page(&mut app, Page::Chords, 22);
+    let name = song(&app).libraries.chords[22].name.clone();
+    assert!(name.chars().count() > 15, "{name}");
+
+    // Focusing the detail creates the shared editor; it must not shorten the value.
+    app.library.focus = LibraryFocus::Editor;
+    app.library.row = 0;
+    press(&mut app, KeyCode::Right);
+    assert_eq!(
+        app.library.name_field.as_ref().map(|field| field.value()),
+        Some(name.clone())
+    );
+    assert_eq!(song(&app).libraries.chords[22].name, name);
+
+    // Cursor moves arrive as key outcomes but are not edits.
+    press(&mut app, KeyCode::Left);
+    assert_eq!(song(&app).libraries.chords[22].name, name);
+    assert!(!app.dirty, "cursor moves must not dirty the song");
+}
+
+#[test]
 fn a_new_progression_clamps_zero_bars_up_to_one() {
     let (_directory, mut app, _log) = app();
     app.new_song();

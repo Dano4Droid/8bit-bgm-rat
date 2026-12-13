@@ -136,9 +136,13 @@ pub(super) fn name_row_key(app: &mut App, state: &mut LibraryState, key: KeyEven
     };
     match outcome {
         TextFieldOutcome::Edited => {
-            begin_edit(app, state);
-            set_item_name(app, state, &value);
-            app.mark_edited();
+            // Cursor moves arrive as `Edited` too; only a changed value is an edit,
+            // otherwise merely focusing the row would dirty the song and push undo.
+            if value != item_name(app, state) {
+                begin_edit(app, state);
+                set_item_name(app, state, &value);
+                app.mark_edited();
+            }
             true
         }
         TextFieldOutcome::Commit => {
@@ -147,8 +151,10 @@ pub(super) fn name_row_key(app: &mut App, state: &mut LibraryState, key: KeyEven
         }
         TextFieldOutcome::Cancel => {
             let original = state.name_original.clone();
-            begin_edit(app, state);
-            set_item_name(app, state, &original);
+            if original != item_name(app, state) {
+                begin_edit(app, state);
+                set_item_name(app, state, &original);
+            }
             state.name_field = None;
             true
         }
