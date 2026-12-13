@@ -1,11 +1,6 @@
 //! Audio seam. Declarations only; the pyxel and silent implementations arrive in ticket 06.
 
-/// Id of a library tone. Library ids are stable `u32`s (spec: File model); the model
-/// layer owns the item structs from ticket 02.
-pub type ToneId = u32;
-
-/// Id of a library instrument, addressed the same way as [`ToneId`].
-pub type InstrumentId = u32;
+use crate::model::ids::{InstrumentId, ToneId};
 
 /// Compiled song handed to the audio seam. Opaque here: the tracker compiler owns its
 /// contents from ticket 04, so this declaration must not invent a shape to undo.
