@@ -136,8 +136,8 @@ pub(super) fn name_row_key(app: &mut App, state: &mut LibraryState, key: KeyEven
     };
     match outcome {
         TextFieldOutcome::Edited => {
-            set_item_name(app, state, &value);
             begin_edit(app, state);
+            set_item_name(app, state, &value);
             app.mark_edited();
             true
         }
@@ -147,6 +147,7 @@ pub(super) fn name_row_key(app: &mut App, state: &mut LibraryState, key: KeyEven
         }
         TextFieldOutcome::Cancel => {
             let original = state.name_original.clone();
+            begin_edit(app, state);
             set_item_name(app, state, &original);
             state.name_field = None;
             true
@@ -187,6 +188,9 @@ pub(super) fn item_name(app: &App, state: &LibraryState) -> String {
         Page::Drums => library.drums.get(index).map(|item| item.name.clone()),
         Page::Rhythms => library.rhythms.get(index).map(|item| item.name.clone()),
         Page::Tones => library.tones.get(index).map(|item| item.name.clone()),
+        Page::Instruments if state.row == 1 => {
+            library.instruments.get(index).map(|item| item.abbr.clone())
+        }
         Page::Instruments => library.instruments.get(index).map(|item| item.name.clone()),
     }
     .unwrap_or_default()
@@ -235,7 +239,11 @@ pub(super) fn set_item_name(app: &mut App, state: &LibraryState, value: &str) {
         }
         Page::Instruments => {
             if let Some(item) = library.instruments.get_mut(index) {
-                item.name = value.to_owned();
+                if state.row == 1 {
+                    item.abbr = value.to_owned();
+                } else {
+                    item.name = value.to_owned();
+                }
             }
         }
     }

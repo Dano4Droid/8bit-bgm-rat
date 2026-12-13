@@ -199,11 +199,14 @@ fn set_value(app: &mut App, state: &mut LibraryState, value: u8) {
 }
 
 fn write(app: &mut App, state: &mut LibraryState, edit_tone: impl FnOnce(&mut Tone)) {
+    if selected(app, state).is_none() {
+        return;
+    }
+    edit::begin_edit(app, state);
     let Some(tone) = selected_mut(app, state) else {
         return;
     };
     edit_tone(tone);
-    edit::begin_edit(app, state);
     edit::touched(app, state);
 }
 
@@ -225,6 +228,7 @@ pub(super) fn add(app: &mut App, state: &mut LibraryState) {
             edit::next_id(library.tones.iter().map(|tone| tone.id), builtin_len),
         )
     };
+    edit::snapshot(app);
     let Some(library) = edit::library_mut(app) else {
         return;
     };
@@ -239,7 +243,6 @@ pub(super) fn add(app: &mut App, state: &mut LibraryState) {
         vibrato: 0,
     });
     let index = library.tones.len() - 1;
-    edit::snapshot(app);
     app.mark_edited();
     state.item = index;
     state.row = 0;
@@ -257,12 +260,12 @@ pub(super) fn copy(app: &mut App, state: &mut LibraryState) {
     let mut copy = source;
     copy.id = id;
     copy.name = format!("{} copy", copy.name);
+    edit::snapshot(app);
     let Some(library) = edit::library_mut(app) else {
         return;
     };
     library.tones.push(copy);
     let index = library.tones.len() - 1;
-    edit::snapshot(app);
     app.mark_edited();
     state.item = index;
     state.row = 0;

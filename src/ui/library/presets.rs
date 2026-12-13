@@ -187,13 +187,14 @@ fn adjust(app: &mut App, state: &mut LibraryState, delta: i32) {
     let library = app.library().clone();
     let mut form = form_for(&preset);
     form.cycle(row, delta, &library);
+    edit::snapshot(app);
+    edit::begin_edit(app, state);
     let Some(library) = edit::library_mut(app) else {
         return;
     };
     if let Some(target) = library.presets.get_mut(state.item) {
         write_preset(target, &form);
     }
-    edit::begin_edit(app, state);
     edit::touched(app, state);
 }
 
@@ -236,12 +237,12 @@ pub(super) fn add(app: &mut App, state: &mut LibraryState) {
             })
         });
     let preset = preset_from_form(id, format!("Preset {name}"), &form);
+    edit::snapshot(app);
     let Some(library) = edit::library_mut(app) else {
         return;
     };
     library.presets.push(preset);
     let index = library.presets.len() - 1;
-    edit::snapshot(app);
     app.mark_edited();
     state.item = index;
     state.snapshot_taken = false;
@@ -262,12 +263,12 @@ pub(super) fn copy(app: &mut App, state: &mut LibraryState) {
     let mut copy = source;
     copy.id = id;
     copy.name = format!("{} copy", copy.name);
+    edit::snapshot(app);
     let Some(library) = edit::library_mut(app) else {
         return;
     };
     library.presets.push(copy);
     let index = library.presets.len() - 1;
-    edit::snapshot(app);
     app.mark_edited();
     state.item = index;
     state.snapshot_taken = false;

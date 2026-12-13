@@ -79,6 +79,28 @@ pub(crate) fn stop(app: &mut App) {
     app.preview = None;
 }
 
+/// Recompile the running preview after a cell write, so the next loop plays the edit.
+pub(super) fn reload(app: &mut App, state: &LibraryState) {
+    let page = state.page;
+    if app.playing != PlaybackKind::Preview
+        || !app
+            .preview
+            .as_ref()
+            .is_some_and(|preview| preview.matches(page, state.item, state.row))
+    {
+        return;
+    }
+    let built = match page {
+        Page::Drums => drums_preview(app, state),
+        Page::Bass => bass_preview(app, state),
+        Page::Rhythms => rhythm_preview(app, state),
+        _ => return,
+    };
+    if let Ok(pattern) = built {
+        let _ = start(app, page, state, pattern);
+    }
+}
+
 /// The preview playhead step for the focused row, if that row is being previewed.
 pub(super) fn playhead(app: &App, page: Page, item: usize, row: usize) -> Option<usize> {
     if app.playing != PlaybackKind::Preview {

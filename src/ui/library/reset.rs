@@ -11,6 +11,7 @@ use crate::model::library::Library;
 
 /// Delete the selected item after its references were checked.
 pub(super) fn delete(app: &mut App, state: &mut LibraryState) {
+    edit::snapshot(app);
     let Some(library) = edit::library_mut(app) else {
         return;
     };
@@ -23,7 +24,6 @@ pub(super) fn delete(app: &mut App, state: &mut LibraryState) {
         Page::Tones => remove(&mut library.tones, state.item),
         Page::Instruments => remove(&mut library.instruments, state.item),
     }
-    edit::snapshot(app);
     app.mark_edited();
     state.snapshot_taken = false;
     edit::leave_name_row(state);

@@ -148,16 +148,20 @@ fn write_and_advance(app: &mut App, state: &mut LibraryState, value: RhythmCell)
 
 fn write(app: &mut App, state: &mut LibraryState, value: RhythmCell) {
     let column = state.column;
+    let Some(current) = selected(app, state) else {
+        return;
+    };
+    if current.steps[column] == value {
+        return;
+    }
+    edit::snapshot(app);
     let Some(rhythm) = selected_mut(app, state) else {
         return;
     };
-    if rhythm.steps[column] == value {
-        return;
-    }
     rhythm.steps[column] = value;
-    edit::snapshot(app);
     app.mark_edited();
     state.error = None;
+    preview::reload(app, state);
 }
 
 pub(super) fn cycle_cell(app: &mut App, state: &mut LibraryState) {
@@ -188,6 +192,7 @@ pub(super) fn add(app: &mut App, state: &mut LibraryState) {
             edit::next_id(library.rhythms.iter().map(|rhythm| rhythm.id), builtin_len),
         )
     };
+    edit::snapshot(app);
     let Some(library) = edit::library_mut(app) else {
         return;
     };
@@ -197,7 +202,6 @@ pub(super) fn add(app: &mut App, state: &mut LibraryState) {
         steps: [RhythmCell::Hold; RHYTHM_STEPS],
     });
     let index = library.rhythms.len() - 1;
-    edit::snapshot(app);
     app.mark_edited();
     state.item = index;
     state.row = 1;
@@ -219,12 +223,12 @@ pub(super) fn copy(app: &mut App, state: &mut LibraryState) {
     let mut copy = source;
     copy.id = id;
     copy.name = format!("{} copy", copy.name);
+    edit::snapshot(app);
     let Some(library) = edit::library_mut(app) else {
         return;
     };
     library.rhythms.push(copy);
     let index = library.rhythms.len() - 1;
-    edit::snapshot(app);
     app.mark_edited();
     state.item = index;
     state.row = 1;

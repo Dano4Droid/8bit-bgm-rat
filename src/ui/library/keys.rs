@@ -169,14 +169,14 @@ fn list_key(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
 }
 
 fn editor_key(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
+    if state.page.is_name_row(state.row) && edit::name_row_key(app, state, key) {
+        return true;
+    }
     if (key.code == KeyCode::Char('p') || key.code == KeyCode::Char('P'))
         && state.page.has_preview()
     {
         ensure_grid_row(state);
         preview::toggle(app, state);
-        return true;
-    }
-    if state.page.is_name_row(state.row) && edit::name_row_key(app, state, key) {
         return true;
     }
     match state.page {
@@ -311,6 +311,7 @@ fn selected_id(app: &App, state: &LibraryState) -> Option<u32> {
 
 fn reorder(app: &mut App, state: &mut LibraryState, delta: i32) {
     preview::stop(app);
+    edit::snapshot(app);
     let Some(library) = edit::library_mut(app) else {
         return;
     };
@@ -324,7 +325,6 @@ fn reorder(app: &mut App, state: &mut LibraryState, delta: i32) {
         return;
     }
     swap(library, state.page, index, target);
-    edit::snapshot(app);
     app.mark_edited();
     state.item = target;
     state.snapshot_taken = false;

@@ -55,7 +55,9 @@ pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame
         .flatten();
     let library = app.library();
     let mut spans = vec![Span::raw("  instruments ")];
-    for instrument in &library.instruments {
+    let mut instruments: Vec<_> = library.instruments.iter().collect();
+    instruments.sort_by_key(|instrument| instrument.key);
+    for instrument in instruments {
         let label = DrumKey::new(instrument.key).map_or_else(
             || format!("{}?", instrument.abbr),
             |key| format!("{}{}", instrument.abbr, key.label()),
@@ -221,6 +223,13 @@ fn write_and_advance(app: &mut App, state: &mut LibraryState, value: Option<u8>)
 fn write(app: &mut App, state: &mut LibraryState, value: Option<u8>) {
     let row = state.row;
     let column = state.column;
+    let Some(current) = selected(app, state) else {
+        return;
+    };
+    if row_of(current, row)[column] == value {
+        return;
+    }
+    edit::snapshot(app);
     let Some(pattern) = selected_mut(app, state) else {
         return;
     };
@@ -233,22 +242,23 @@ fn write(app: &mut App, state: &mut LibraryState, value: Option<u8>) {
         return;
     }
     target[column] = value;
-    edit::snapshot(app);
     app.mark_edited();
     state.error = None;
+    preview::reload(app, state);
 }
 
 fn copy_basic_to_final(app: &mut App, state: &mut LibraryState) {
     let Some(pattern) = selected_mut(app, state) else {
         return;
-    };
-    if pattern.basic == pattern.final_row {
-        return;
     }
-    pattern.final_row = pattern.basic;
     edit::snapshot(app);
+    let Some(pattern) = selected_mut(app, state) else {
+        return;
+    };
+    pattern.final_row = pattern.basic;
     app.mark_edited();
     state.error = None;
+    preview::reload(app, state);
 }
 
 pub(super) fn cycle_cell(app: &mut App, state: &mut LibraryState) {
@@ -287,6 +297,7 @@ pub(super) fn add(app: &mut App, state: &mut LibraryState) {
             edit::next_id(library.drums.iter().map(|pattern| pattern.id), builtin_len),
         )
     };
+    edit::snapshot(app);
     let Some(library) = edit::library_mut(app) else {
         return;
     };
@@ -297,7 +308,6 @@ pub(super) fn add(app: &mut App, state: &mut LibraryState) {
         final_row: [None; DRUM_CELLS],
     });
     let index = library.drums.len() - 1;
-    edit::snapshot(app);
     app.mark_edited();
     state.item = index;
     state.row = 1;
@@ -319,12 +329,12 @@ pub(super) fn copy(app: &mut App, state: &mut LibraryState) {
     let mut copy = source;
     copy.id = id;
     copy.name = format!("{} copy", copy.name);
+    edit::snapshot(app);
     let Some(library) = edit::library_mut(app) else {
         return;
     };
     library.drums.push(copy);
     let index = library.drums.len() - 1;
-    edit::snapshot(app);
     app.mark_edited();
     state.item = index;
     state.row = 1;

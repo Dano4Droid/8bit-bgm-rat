@@ -156,6 +156,7 @@ pub(super) fn add(app: &mut App, state: &mut LibraryState) {
             ),
         )
     };
+    edit::snapshot(app);
     let Some(library) = edit::library_mut(app) else {
         return;
     };
@@ -171,7 +172,6 @@ pub(super) fn add(app: &mut App, state: &mut LibraryState) {
         velocity: 100,
     });
     let index = library.instruments.len() - 1;
-    edit::snapshot(app);
     app.mark_edited();
     state.item = index;
     state.row = 0;
@@ -201,12 +201,12 @@ pub(super) fn copy(app: &mut App, state: &mut LibraryState) {
     copy.id = id;
     copy.key = key;
     copy.name = format!("{} copy", copy.name);
+    edit::snapshot(app);
     let Some(library) = edit::library_mut(app) else {
         return;
     };
     library.instruments.push(copy);
     let index = library.instruments.len() - 1;
-    edit::snapshot(app);
     app.mark_edited();
     state.item = index;
     state.row = 0;

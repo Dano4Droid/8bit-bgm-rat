@@ -32,7 +32,7 @@ fn draw_inner(app: &mut App, state: &mut LibraryState, frame: &mut Frame, area: 
     .split(area);
     draw_subtabs(app, state, frame, chunks[0]);
     draw_body(app, state, frame, chunks[1]);
-    draw_actions(app, frame, chunks[2]);
+    draw_actions(app, state.page, frame, chunks[2]);
 }
 
 fn draw_subtabs(app: &mut App, state: &LibraryState, frame: &mut Frame, area: Rect) {
@@ -133,8 +133,8 @@ fn draw_list(app: &mut App, state: &mut LibraryState, frame: &mut Frame, area: R
     frame.render_widget(Paragraph::new(lines), inner);
 }
 
-fn draw_actions(app: &mut App, frame: &mut Frame, area: Rect) {
-    let actions = rows::actions(app.library.page);
+fn draw_actions(app: &mut App, page: Page, frame: &mut Frame, area: Rect) {
+    let actions = rows::actions(page);
     let labels: Vec<&str> = actions.iter().map(|action| action.label()).collect();
     let rects = draw_buttons(frame, area, &labels);
     for (index, rect) in rects.into_iter().enumerate() {

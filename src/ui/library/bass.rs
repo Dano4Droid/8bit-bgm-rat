@@ -168,6 +168,13 @@ fn write_and_advance(app: &mut App, state: &mut LibraryState, value: Option<u8>)
 fn write(app: &mut App, state: &mut LibraryState, value: Option<u8>) {
     let row = state.row;
     let column = state.column;
+    let Some(current) = selected(app, state) else {
+        return;
+    };
+    if row_of(current, row)[column] == value {
+        return;
+    }
+    edit::snapshot(app);
     let Some(pattern) = selected_mut(app, state) else {
         return;
     };
@@ -180,21 +187,21 @@ fn write(app: &mut App, state: &mut LibraryState, value: Option<u8>) {
         return;
     }
     target[column] = value;
-    edit::snapshot(app);
     app.mark_edited();
     state.error = None;
     state.snapshot_taken = false;
+    preview::reload(app, state);
 }
 
 fn copy_basic_to_final(app: &mut App, state: &mut LibraryState) {
     let Some(pattern) = selected_mut(app, state) else {
         return;
-    };
-    if pattern.basic == pattern.final_row {
-        return;
     }
-    pattern.final_row = pattern.basic;
     edit::snapshot(app);
+    let Some(pattern) = selected_mut(app, state) else {
+        return;
+    };
+    pattern.final_row = pattern.basic;
     app.mark_edited();
     state.error = None;
 }
@@ -229,6 +236,7 @@ pub(super) fn add(app: &mut App, state: &mut LibraryState) {
             edit::next_id(library.bass.iter().map(|pattern| pattern.id), builtin_len),
         )
     };
+    edit::snapshot(app);
     let Some(library) = edit::library_mut(app) else {
         return;
     };
@@ -239,7 +247,6 @@ pub(super) fn add(app: &mut App, state: &mut LibraryState) {
         final_row: [None; PATTERN_CELLS],
     });
     let index = library.bass.len() - 1;
-    edit::snapshot(app);
     app.mark_edited();
     state.item = index;
     state.row = 1;
@@ -261,12 +268,12 @@ pub(super) fn copy(app: &mut App, state: &mut LibraryState) {
     let mut copy = source;
     copy.id = id;
     copy.name = format!("{} copy", copy.name);
+    edit::snapshot(app);
     let Some(library) = edit::library_mut(app) else {
         return;
     };
     library.bass.push(copy);
     let index = library.bass.len() - 1;
-    edit::snapshot(app);
     app.mark_edited();
     state.item = index;
     state.row = 1;

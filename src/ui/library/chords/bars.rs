@@ -59,10 +59,10 @@ fn commit_bars(app: &mut App, state: &mut LibraryState) {
     let mut changed = chord.clone();
     match change_bars(&mut changed, draft.max(BARS_MIN)) {
         Ok(()) => {
+            edit::snapshot(app);
             if let Some(target) = selected_mut(app, state) {
                 target.bars = changed.bars;
             }
-            edit::snapshot(app);
             app.mark_edited();
             state.error = None;
         }

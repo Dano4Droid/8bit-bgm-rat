@@ -107,11 +107,11 @@ fn next_free_key(app: &App, current: u8, delta: i32) -> Option<u8> {
 }
 
 fn set_key(app: &mut App, state: &mut LibraryState, value: u8) {
+    edit::begin_edit(app, state);
     let Some(instrument) = selected_mut(app, state) else {
         return;
     };
     instrument.key = value;
-    edit::begin_edit(app, state);
     edit::touched(app, state);
 }
 
@@ -159,11 +159,11 @@ fn sweep_row(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
             let old_len = instrument.notes.len();
             let note = instrument.notes[state.column.min(old_len - 1)];
             let column = state.column;
+            edit::begin_edit(app, state);
             if let Some(target) = selected_mut(app, state) {
                 target.notes.insert((column + 1).min(old_len), note);
             }
             state.column = (column + 1).min(old_len);
-            edit::begin_edit(app, state);
             edit::touched(app, state);
             audition(app, state);
             true
@@ -174,11 +174,11 @@ fn sweep_row(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
                 return true;
             }
             let column = state.column;
+            edit::begin_edit(app, state);
             if let Some(target) = selected_mut(app, state) {
                 target.notes.remove(column.min(target.notes.len() - 1));
             }
             state.column = state.column.saturating_sub(1);
-            edit::begin_edit(app, state);
             edit::touched(app, state);
             audition(app, state);
             true
@@ -208,12 +208,12 @@ fn sweep_row(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
 }
 
 fn write_note(app: &mut App, state: &mut LibraryState, column: usize, value: u8) {
+    edit::begin_edit(app, state);
     if let Some(target) = selected_mut(app, state)
         && let Some(note) = target.notes.get_mut(column)
     {
         *note = value;
     }
-    edit::begin_edit(app, state);
     edit::touched(app, state);
     audition(app, state);
 }
@@ -268,11 +268,14 @@ fn set_numeric(app: &mut App, state: &mut LibraryState, value: u8) {
 }
 
 fn write(app: &mut App, state: &mut LibraryState, edit_instrument: impl FnOnce(&mut Instrument)) {
+    if selected(app, state).is_none() {
+        return;
+    }
+    edit::begin_edit(app, state);
     let Some(instrument) = selected_mut(app, state) else {
         return;
     };
     edit_instrument(instrument);
-    edit::begin_edit(app, state);
     edit::touched(app, state);
 }
 

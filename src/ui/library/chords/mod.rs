@@ -204,7 +204,6 @@ pub(super) fn set_repeat_target(app: &mut App, state: &mut LibraryState, target:
     if let Some(selected) = selected_mut(app, state) {
         *selected = changed;
     }
-    edit::snapshot(app);
     app.mark_edited();
     state.error = None;
 }
@@ -226,6 +225,7 @@ pub(super) fn add(app: &mut App, state: &mut LibraryState) {
         )
     };
     let entry = builtin_entry(app);
+    edit::snapshot(app);
     let Some(library) = edit::library_mut(app) else {
         return;
     };
@@ -236,7 +236,6 @@ pub(super) fn add(app: &mut App, state: &mut LibraryState) {
         entries: vec![entry],
     });
     let index = library.chords.len() - 1;
-    edit::snapshot(app);
     app.mark_edited();
     state.item = index;
     state.entry = 0;
@@ -258,12 +257,12 @@ pub(super) fn copy(app: &mut App, state: &mut LibraryState) {
     let mut copy = source;
     copy.id = id;
     copy.name = format!("{} copy", copy.name);
+    edit::snapshot(app);
     let Some(library) = edit::library_mut(app) else {
         return;
     };
     library.chords.push(copy);
     let index = library.chords.len() - 1;
-    edit::snapshot(app);
     app.mark_edited();
     state.item = index;
     state.entry = 0;

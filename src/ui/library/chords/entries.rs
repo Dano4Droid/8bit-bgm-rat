@@ -55,7 +55,18 @@ pub(super) fn entries_key(app: &mut App, state: &mut LibraryState, key: KeyEvent
                 false
             }
         }
-        KeyCode::Char(character) => role_digit(app, state, character),
+        KeyCode::Char(character) => {
+            if state.column == 0
+                && let Some(digit) = character.to_digit(10)
+                && state.loc_draft.is_some()
+            {
+                let draft = state.loc_draft.unwrap_or(0);
+                let value = u32::from(draft) * 10 + digit;
+                state.loc_draft = Some(value.min(u32::from(u16::MAX)) as u16);
+                return true;
+            }
+            role_digit(app, state, character)
+        }
         KeyCode::Backspace => {
             if state.column == 0 {
                 state.loc_draft = Some(0);
@@ -200,6 +211,7 @@ fn set_role(app: &mut App, state: &mut LibraryState, role: Role) {
             base = derived.last().copied();
         }
     }
+    edit::begin_edit(app, state);
     if let Some(target) = selected_mut(app, state)
         && let Some(entry) = target.entries.get_mut(state.entry)
     {
@@ -207,7 +219,6 @@ fn set_role(app: &mut App, state: &mut LibraryState, role: Role) {
         entry.repeat = None;
         entry.base = base;
     }
-    edit::begin_edit(app, state);
     edit::touched(app, state);
 }
 
@@ -249,10 +260,10 @@ fn commit_loc(app: &mut App, state: &mut LibraryState) {
         state.error = Some(format!("step {value} leaves an empty or unordered span"));
         return;
     }
+    edit::snapshot(app);
     if let Some(target) = selected_mut(app, state) {
         *target = changed;
     }
-    edit::snapshot(app);
     app.mark_edited();
     state.error = None;
 }
@@ -282,10 +293,10 @@ fn toggle_kind(app: &mut App, state: &mut LibraryState, chord: &Chord) {
         state.error = Some("that entry kind is not valid here".to_owned());
         return;
     }
+    edit::snapshot(app);
     if let Some(target) = selected_mut(app, state) {
         *target = changed;
     }
-    edit::snapshot(app);
     app.mark_edited();
     state.error = None;
 }
@@ -327,10 +338,10 @@ fn add_entry(app: &mut App, state: &mut LibraryState, chord: &Chord) {
         state.error = Some("the new entry would break a span".to_owned());
         return;
     }
+    edit::snapshot(app);
     if let Some(target) = selected_mut(app, state) {
         *target = changed;
     }
-    edit::snapshot(app);
     app.mark_edited();
     state.entry = insert;
     state.error = None;
@@ -362,10 +373,10 @@ fn delete_entry(app: &mut App, state: &mut LibraryState, chord: &Chord) {
         state.error = Some("deleting that entry would break a span".to_owned());
         return;
     }
+    edit::snapshot(app);
     if let Some(target) = selected_mut(app, state) {
         *target = changed;
     }
-    edit::snapshot(app);
     app.mark_edited();
     state.entry = state.entry.saturating_sub(1);
     state.error = None;
