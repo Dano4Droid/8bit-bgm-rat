@@ -1,19 +1,7 @@
-//! Terminal wiring for the 8bit BGM rat TUI: setup, guard, restore and the module list.
+//! Terminal wiring for the 8bit BGM rat TUI: setup, guard and restore.
 //!
 //! Everything the app does lives behind `ui::run`; this file only prepares the terminal
 //! and the injected audio handle, then hands over.
-
-#[allow(dead_code)] // play/stop arrive with the transport in ticket 08
-mod audio;
-#[allow(dead_code)] // consumed from ticket 09 on
-mod generator;
-#[allow(dead_code)] // consumed from ticket 03 on
-mod model;
-#[allow(dead_code, unused_imports)] // consumed from ticket 07 on
-mod storage;
-#[allow(dead_code)] // consumed from ticket 06 on
-mod tracker;
-mod ui;
 
 use std::io::{self, Stdout, stdout};
 use std::panic;
@@ -27,6 +15,8 @@ use ratatui::crossterm::terminal::{
     EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
 };
 use ratatui::crossterm::{cursor::Show, event::EnableMouseCapture};
+
+use bgmrat::{audio, ui};
 
 type Term = Terminal<CrosstermBackend<Stdout>>;
 

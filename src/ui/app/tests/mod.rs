@@ -2,13 +2,16 @@
 
 mod behaviour;
 mod generator;
+mod generator_transpose;
 mod input;
 mod library;
 mod library_preview;
+mod library_templates;
 mod pages;
 mod shell_render;
 mod song;
 mod tracker;
+mod tracker_transport;
 
 use std::path::Path;
 
@@ -64,6 +67,16 @@ pub fn type_text(app: &mut App, text: &str) {
         press(app, KeyCode::Char(c));
     }
     press(app, KeyCode::Enter);
+}
+
+/// Apply a full preset generation to the open app, as Generate song would.
+pub fn generated(app: &mut App) {
+    app.new_song();
+    let song = app.song.as_ref().expect("a new song is open");
+    let generated =
+        crate::generator::generate_song(&song.generator, &song.libraries).expect("generates");
+    let speed = generated.timing.speed;
+    app.apply_generated_song(generated.patterns, generated.arrangement, speed);
 }
 
 /// Save a fresh built-in song under `name` in `directory`.

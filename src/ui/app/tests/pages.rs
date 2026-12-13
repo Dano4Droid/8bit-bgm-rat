@@ -58,6 +58,30 @@ fn renaming_the_open_song_keeps_the_document_and_its_name_untouched() {
 }
 
 #[test]
+fn opening_an_invalid_song_leaves_the_open_document_untouched() {
+    let (directory, mut app, _log) = app();
+    super::seed_song(directory.path(), "Good");
+    crate::ui::songs::refresh(&mut app);
+    app.open_song_name("Good");
+    let before = app.song.clone();
+
+    std::fs::write(song_path(directory.path(), "Broken"), b"not json").unwrap();
+    crate::ui::songs::refresh(&mut app);
+    app.song_selection = app
+        .songs
+        .iter()
+        .position(|row| row.name == "Broken")
+        .unwrap();
+    press(&mut app, KeyCode::Enter);
+
+    assert_eq!(app.song, before, "a refused load keeps the open document");
+    assert_eq!(app.filename(), Some("Good"));
+    assert!(!app.is_dirty());
+    let message = app.status_message().expect("the failure is shown");
+    assert!(message.contains("Broken.bgmrat"), "{message}");
+}
+
+#[test]
 fn quitting_with_a_dirty_song_offers_save_discard_cancel_and_cancel_aborts() {
     let (directory, mut app, _log) = app();
     super::seed_song(directory.path(), "Dirty");

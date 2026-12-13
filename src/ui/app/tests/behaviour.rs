@@ -57,6 +57,23 @@ fn exporting_with_no_patterns_names_the_error_and_keeps_the_previous_file() {
 }
 
 #[test]
+fn a_failed_export_write_leaves_the_previous_file_byte_identical() {
+    let (directory, mut app, _log) = app();
+    exportable(&mut app);
+    crate::ui::export::export(&mut app);
+    let previous = fs::read(export_path(directory.path())).unwrap();
+
+    // A directory at the temporary path makes the write step fail after the summary.
+    fs::create_dir_all(directory.path().join("export").join("music.json.tmp")).unwrap();
+    app.song.as_mut().unwrap().metadata.title = "Changed".to_owned();
+    crate::ui::export::export(&mut app);
+
+    let message = app.status_message().expect("the failure is shown");
+    assert!(message.starts_with("export failed:"), "{message}");
+    assert_eq!(fs::read(export_path(directory.path())).unwrap(), previous);
+}
+
+#[test]
 fn an_empty_tone_library_uses_the_compile_no_tone_message() {
     let (directory, mut app, _log) = app();
     let previous = sentinel(directory.path());

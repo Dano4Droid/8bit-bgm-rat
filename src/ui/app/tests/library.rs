@@ -96,6 +96,22 @@ fn list_actions_add_copy_reorder_rename_and_delete_an_unreferenced_item() {
     assert_eq!(copy.name, "Tone 1 copy");
     assert_eq!(copy.id, 17);
 
+    // Reordering belongs to the list: the editor keeps Ctrl+Up for its own page.
+    app.library.focus = LibraryFocus::Editor;
+    app.library.item = before + 1;
+    press_with(&mut app, KeyCode::Up, KeyModifiers::CONTROL);
+    assert_eq!(
+        song(&app)
+            .libraries
+            .tones
+            .iter()
+            .skip(before)
+            .map(|tone| tone.id)
+            .collect::<Vec<_>>(),
+        vec![16, 17],
+        "Ctrl+Up outside the list reorders nothing"
+    );
+
     app.library.focus = LibraryFocus::List;
     app.library.item = before + 1;
     press_with(&mut app, KeyCode::Up, KeyModifiers::CONTROL);

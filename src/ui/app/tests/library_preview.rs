@@ -3,15 +3,11 @@
 
 use ratatui::crossterm::event::KeyCode;
 
-use super::{app, press};
+use super::{app, generated, press};
 use crate::audio::AudioState;
-use crate::generator::generate_song;
 use crate::model::defaults::builtin_library;
 use crate::model::layout::Layout;
-use crate::model::note::DrumKey;
 use crate::model::song::{Pattern, Playback};
-use crate::model::template::Template;
-use crate::storage::{load_template, save_template, template_path};
 use crate::ui::library::{self, LibraryFocus, Page};
 use crate::ui::screen::Tab;
 use crate::ui::test_support::{Call, RecordingAudio, draw};
@@ -22,158 +18,6 @@ fn on_page(app: &mut crate::ui::App, page: Page, item: usize) {
     app.library.item = item;
     app.library.focus = LibraryFocus::Editor;
     app.library.row = 1;
-}
-
-fn generated(app: &mut crate::ui::App) {
-    app.new_song();
-    let song = app.song.as_ref().unwrap();
-    let generated = generate_song(&song.generator, &song.libraries).unwrap();
-    let speed = generated.timing.speed;
-    app.apply_generated_song(generated.patterns, generated.arrangement, speed);
-}
-
-#[test]
-fn editing_a_library_item_then_save_writes_only_the_song_and_template_actions_are_independent() {
-    let (directory, mut app, _log) = app();
-    app.new_song();
-    app.prompt_new_template();
-    super::type_text(&mut app, "Kit");
-    let path = template_path(directory.path(), "Kit");
-    let before_template = std::fs::read(&path).unwrap();
-
-    // Edit a library item through the Tones editor.
-    app.set_tab(Tab::Library);
-    library::show_page(&mut app, Page::Tones);
-    let _buffer = draw(&mut app, 100, 30);
-    let name = app.song.as_ref().unwrap().libraries.tones[0].name.clone();
-    library::field_click(&mut app, 0);
-    press(&mut app, KeyCode::Char('z'));
-    assert_eq!(
-        app.song.as_ref().unwrap().libraries.tones[0].name,
-        format!("{name}z")
-    );
-
-    assert!(app.save_to("Song", None));
-    assert_eq!(
-        std::fs::read(&path).unwrap(),
-        before_template,
-        "Save writes only the song"
-    );
-    let song_file = std::fs::read(crate::storage::song_path(directory.path(), "Song")).unwrap();
-    assert!(String::from_utf8_lossy(&song_file).contains(&format!("{name}z")));
-}
-
-#[test]
-fn save_from_song_writes_the_template_and_apply_to_song_is_one_undo_step() {
-    let (directory, mut app, _log) = app();
-    app.new_song();
-    app.prompt_new_template();
-    super::type_text(&mut app, "Kit");
-    app.template_selection = app
-        .templates
-        .iter()
-        .position(|row| row.name == "Kit")
-        .unwrap();
-
-    app.song.as_mut().unwrap().libraries.tones[0].name = "edited".into();
-    app.mark_edited();
-    app.save_template_from_song();
-    let path = template_path(directory.path(), "Kit");
-    assert_eq!(
-        load_template(&path).unwrap().libraries.tones[0].name,
-        "edited"
-    );
-
-    app.song.as_mut().unwrap().libraries.tones[0].name = "other".into();
-    let before = app.song.as_ref().unwrap().libraries.clone();
-    let undo_depth = app.undo.len();
-    app.apply_template_to_song();
-    assert_eq!(app.song.as_ref().unwrap().libraries.tones[0].name, "edited");
-    assert!(app.is_dirty());
-    assert_eq!(app.undo.len(), undo_depth + 1, "one undo step");
-    app.undo();
-    assert_eq!(app.song.as_ref().unwrap().libraries, before);
-}
-
-#[test]
-fn apply_to_song_refuses_a_template_missing_a_used_tone_or_drum_key_and_names_it() {
-    let (directory, mut app, _log) = app();
-    app.new_song();
-    app.prompt_new_template();
-    super::type_text(&mut app, "Kit");
-    app.template_selection = 0;
-
-    // Add a custom tone the template does not have and reference it from the generator.
-    let mut custom = app.builtin.tones[0].clone();
-    custom.id = 20;
-    app.song.as_mut().unwrap().libraries.tones.push(custom);
-    app.song.as_mut().unwrap().generator.melo_tone = 20;
-    app.mark_edited();
-    let before = app.song.as_ref().unwrap().clone();
-    app.apply_template_to_song();
-    assert_eq!(app.song.as_ref().unwrap(), &before, "state unchanged");
-    assert!(
-        app.status_message().unwrap().contains("tone id 20"),
-        "{:?}",
-        app.status_message()
-    );
-
-    // A template without drum key 7, as a valid file, is refused when a lane uses it.
-    let mut library = builtin_library().unwrap();
-    library.instruments.retain(|instrument| instrument.key != 7);
-    for pattern in &mut library.drums {
-        for cell in pattern.basic.iter_mut().chain(pattern.final_row.iter_mut()) {
-            if *cell == Some(7) {
-                *cell = None;
-            }
-        }
-    }
-    let path = template_path(directory.path(), "NoKey");
-    save_template(&path, &Template::new(library)).unwrap();
-    crate::ui::configs::refresh(&mut app);
-    app.template_selection = app
-        .templates
-        .iter()
-        .position(|row| row.name == "NoKey")
-        .unwrap();
-    app.new_song();
-    app.new_empty_pattern();
-    app.song.as_mut().unwrap().patterns[0].steps[0].drums.note =
-        crate::model::note::LaneNote::DrumKey(DrumKey::new(7).unwrap());
-    let before = app.song.as_ref().unwrap().clone();
-    app.apply_template_to_song();
-    assert_eq!(app.song.as_ref().unwrap(), &before);
-    assert!(
-        app.status_message().unwrap().contains("drum key 7"),
-        "{:?}",
-        app.status_message()
-    );
-}
-
-#[test]
-fn a_song_alone_in_an_empty_directory_opens_compiles_plays_and_exports() {
-    let (directory, mut app, log) = app();
-    super::seed_song(directory.path(), "Only");
-    crate::ui::songs::refresh(&mut app);
-    let files_before: Vec<_> = std::fs::read_dir(directory.path())
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name())
-        .collect();
-    assert_eq!(files_before.len(), 1, "only the song file");
-
-    app.open_song_name("Only");
-    assert!(app.song.is_some());
-    generated(&mut app);
-    app.toggle_song_transport();
-    assert!(app.is_playing());
-    app.stop_transport();
-    assert!(
-        log.borrow()
-            .iter()
-            .any(|call| matches!(call, Call::Play { .. }))
-    );
-    crate::ui::export::export(&mut app);
-    assert!(directory.path().join("export").join("music.json").exists());
 }
 
 #[test]
@@ -406,39 +250,6 @@ fn an_instrument_preview_walks_the_sweep_in_tick_order() {
         "sweep in order then the last pitch: {}",
         channel.notes
     );
-}
-
-#[test]
-fn a_zero_tone_library_refuses_save_save_as_and_save_from_song_and_auditions_silently() {
-    let (directory, mut app, log) = app();
-    app.new_song();
-    app.prompt_new_template();
-    super::type_text(&mut app, "Kit");
-    app.template_selection = 0;
-    app.song.as_mut().unwrap().libraries.tones.clear();
-    app.mark_edited();
-    assert!(!app.save_to("Empty", None));
-    assert!(app.status_message().unwrap().contains("tones"));
-    assert!(!crate::storage::song_path(directory.path(), "Empty").exists());
-
-    app.prompt_save_as(None);
-    super::type_text(&mut app, "As");
-    assert!(app.dialog.is_some(), "Save As keeps the prompt open");
-    assert!(app.status_message().unwrap().contains("tones"));
-    assert!(!crate::storage::song_path(directory.path(), "As").exists());
-
-    app.save_template_from_song();
-    assert!(app.status_message().unwrap().contains("tones"));
-    let template = load_template(&template_path(directory.path(), "Kit")).unwrap();
-    assert!(!template.libraries.tones.is_empty(), "template untouched");
-
-    log.borrow_mut().clear();
-    app.selected_tone = Some(0);
-    app.audition(28);
-    assert!(log.borrow().is_empty(), "audition is a silent no-op");
-    let _buffer = draw(&mut app, 100, 30);
-    super::click(&mut app, 2, 28);
-    assert!(log.borrow().is_empty());
 }
 
 #[test]

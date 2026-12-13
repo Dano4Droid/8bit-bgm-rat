@@ -19,7 +19,8 @@ use crate::tracker::CompiledSong;
 
 use player::Player;
 use pyxel_backend::PyxelSink;
-use silent::{Clock, SilentAudio};
+#[cfg(test)]
+use silent::Clock;
 
 /// The four pyxel channels the whole audio module works with.
 pub(super) const CHANNELS: usize = 4;
@@ -130,6 +131,7 @@ impl AudioSystem {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn silent_with_clock(clock: Box<dyn Clock>) -> Self {
         Self {
             backend: Backend::Silent(SilentAudio::with_clock(clock)),

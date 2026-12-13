@@ -24,6 +24,20 @@ fn generated_song(
 }
 
 #[test]
+fn an_empty_song_page_renders_its_two_panes() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    app.tab = Tab::Song;
+    let buffer = crate::ui::test_support::draw(&mut app, 100, 30);
+    let page: String = (0u16..30)
+        .map(|y| crate::ui::test_support::row_text(&buffer, y))
+        .collect();
+    assert!(page.contains("Pattern pool"), "{page}");
+    assert!(page.contains("Arrangement"), "{page}");
+    assert!(page.contains("pattern pool  0 patterns"), "{page}");
+}
+
+#[test]
 fn a_new_song_has_preset_zero_and_an_empty_range() {
     let (_directory, mut app, _log) = app();
     app.new_song();

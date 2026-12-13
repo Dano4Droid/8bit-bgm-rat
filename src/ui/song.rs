@@ -149,7 +149,7 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     let table = Table {
         columns: &ARRANGEMENT_COLUMNS,
         rows: &arrangement,
-        selected: (len > 0).then_some(app.arrangement_selection.min(len - 1)),
+        selected: (len > 0).then(|| app.arrangement_selection.min(len - 1)),
         scroll: app.song_arrangement_scroll,
         focused: app.song_focus == SongPane::Arrangement,
     };

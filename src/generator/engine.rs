@@ -8,7 +8,6 @@ use crate::model::song::GeneratorParams;
 
 use super::chords::{ChordList, make_chord_lists};
 use super::spans::SpanSpec;
-use super::{GeneratorError, Timing};
 
 /// Defensive cap for the source's `while True` candidate loops.
 pub(crate) const CANDIDATE_GUARD: usize = 10_000;
@@ -161,8 +160,4 @@ impl<'a> Engine<'a> {
         }
     }
 
-    /// The timing the rows were generated with.
-    pub(crate) fn timing(&self) -> Timing {
-        Timing::from(&self.params)
-    }
 }

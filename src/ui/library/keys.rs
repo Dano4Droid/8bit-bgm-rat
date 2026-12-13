@@ -221,11 +221,11 @@ fn action_key(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
 
 fn control_key(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
     match key.code {
-        KeyCode::Up => {
+        KeyCode::Up if state.focus == LibraryFocus::List => {
             reorder(app, state, -1);
             true
         }
-        KeyCode::Down => {
+        KeyCode::Down if state.focus == LibraryFocus::List => {
             reorder(app, state, 1);
             true
         }
