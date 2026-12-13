@@ -94,3 +94,10 @@ fn decode(bytes: &[u8]) -> std::io::Result<Vec<u8>> {
     flate2::read::GzDecoder::new(bytes).read_to_end(&mut decoded)?;
     Ok(decoded)
 }
+
+/// Test-only: decode a saved document through the production decoder, so format
+/// tests exercise the same container path the app uses.
+#[cfg(test)]
+pub(crate) fn decode_for_tests(bytes: &[u8]) -> Vec<u8> {
+    decode(bytes).expect("a saved document is one gzip stream")
+}

@@ -2,7 +2,7 @@
 
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
-use super::{app, press, press_with, retype, type_text};
+use super::{app, generated, press, press_with, retype, type_text};
 use crate::storage::{load_song, song_path, template_path};
 use crate::ui::screen::Tab;
 
@@ -98,6 +98,38 @@ fn altered(bytes: &[u8], change: impl FnOnce(&mut serde_json::Value)) -> Vec<u8>
     let mut song: serde_json::Value = serde_json::from_slice(bytes).unwrap();
     change(&mut song);
     serde_json::to_vec(&song).unwrap()
+}
+
+#[test]
+fn song_and_template_rows_are_built_from_the_compressed_files() {
+    let (directory, mut app, _log) = app();
+    generated(&mut app);
+    app.song.as_mut().unwrap().metadata.title = "Tune".into();
+    assert!(app.save_to("Tune", None));
+    let saved = load_song(&song_path(directory.path(), "Tune")).unwrap();
+
+    crate::ui::songs::refresh(&mut app);
+    let row = app
+        .songs
+        .iter()
+        .find(|row| row.name == "Tune")
+        .expect("the saved song is listed");
+    assert_eq!(row.title, "Tune");
+    assert_eq!(row.bpm, Some(28800 / saved.generator.speed.max(1)));
+    assert_eq!(row.bars, saved.arrangement.len());
+    assert_eq!(row.patterns, saved.patterns.len());
+    assert!(row.bars > 0, "{row:?}");
+    assert!(row.patterns > 0, "{row:?}");
+
+    app.prompt_new_template();
+    type_text(&mut app, "Kit");
+    crate::ui::configs::refresh(&mut app);
+    let row = app
+        .templates
+        .iter()
+        .find(|row| row.name == "Kit")
+        .expect("the saved template is listed");
+    assert_eq!(row.counts, "8/24/8/8/63/16/6");
 }
 
 #[test]

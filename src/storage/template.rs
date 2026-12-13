@@ -31,7 +31,7 @@ pub fn save_template(path: &Path, template: &Template) -> Result<(), SaveError> 
 mod tests {
     use super::*;
     use crate::model::defaults::builtin_library;
-    use crate::storage::decoded_for_tests;
+    use crate::storage::decode_for_tests;
     use crate::storage::paths;
 
     fn template() -> Template {
@@ -45,12 +45,12 @@ mod tests {
         let template = template();
 
         save_template(&path, &template).unwrap();
-        let first = decoded_for_tests(&std::fs::read(&path).unwrap());
+        let first = decode_for_tests(&std::fs::read(&path).unwrap());
         assert_eq!(load_template(&path).unwrap(), template);
 
         save_template(&path, &load_template(&path).unwrap()).unwrap();
         assert_eq!(
-            decoded_for_tests(&std::fs::read(&path).unwrap()),
+            decode_for_tests(&std::fs::read(&path).unwrap()),
             first,
             "the decoded payload is stable"
         );
@@ -69,7 +69,7 @@ mod tests {
         assert_eq!(&bytes[..2], &[0x1f, 0x8b]);
         let mut expected = serde_json::to_vec_pretty(&template).unwrap();
         expected.push(b'\n');
-        assert_eq!(decoded_for_tests(&bytes), expected);
+        assert_eq!(decode_for_tests(&bytes), expected);
         assert_eq!(load_template(&path).unwrap(), template);
     }
 

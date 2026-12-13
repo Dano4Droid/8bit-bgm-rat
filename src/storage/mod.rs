@@ -24,14 +24,5 @@ pub use settings::SettingsStore;
 pub use song::{load_song, save_song};
 pub use template::{load_template, save_template};
 
-/// Test-only: the decoded payload of a saved document file.
 #[cfg(test)]
-pub(crate) fn decoded_for_tests(bytes: &[u8]) -> Vec<u8> {
-    use std::io::Read;
-
-    let mut decoded = Vec::new();
-    flate2::read::GzDecoder::new(bytes)
-        .read_to_end(&mut decoded)
-        .expect("a saved document is one gzip stream");
-    decoded
-}
+pub(crate) use document::decode_for_tests;

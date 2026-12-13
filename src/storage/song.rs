@@ -38,7 +38,7 @@ mod tests {
         FORMAT_VERSION, PATTERN_STEPS, Pattern, Playback, SONG_FORMAT, SongGenerator, SongMetadata,
     };
     use crate::model::step::{LaneStep, Meter, Step};
-    use crate::storage::decoded_for_tests;
+    use crate::storage::decode_for_tests;
     use crate::storage::paths;
 
     fn generator() -> SongGenerator {
@@ -117,13 +117,13 @@ mod tests {
         let song = song();
 
         save_song(&path, &song).unwrap();
-        let first = decoded_for_tests(&std::fs::read(&path).unwrap());
+        let first = decode_for_tests(&std::fs::read(&path).unwrap());
         let loaded = load_song(&path).unwrap();
         assert_eq!(loaded, song);
 
         save_song(&path, &loaded).unwrap();
         assert_eq!(
-            decoded_for_tests(&std::fs::read(&path).unwrap()),
+            decode_for_tests(&std::fs::read(&path).unwrap()),
             first,
             "the decoded payload is stable"
         );
@@ -142,7 +142,7 @@ mod tests {
         assert_eq!(&bytes[..2], &[0x1f, 0x8b]);
         let mut expected = serde_json::to_vec_pretty(&song).unwrap();
         expected.push(b'\n');
-        assert_eq!(decoded_for_tests(&bytes), expected);
+        assert_eq!(decode_for_tests(&bytes), expected);
         assert_eq!(load_song(&path).unwrap(), song);
     }
 
@@ -168,7 +168,7 @@ mod tests {
         let path = paths::song_path(directory.path(), "Demo");
         save_song(&path, &song()).unwrap();
 
-        let bytes = decoded_for_tests(&std::fs::read(&path).unwrap());
+        let bytes = decode_for_tests(&std::fs::read(&path).unwrap());
         let text = String::from_utf8(bytes).unwrap();
         assert!(text.contains("\"libraries\": {"));
         let loaded = load_song(&path).unwrap();
