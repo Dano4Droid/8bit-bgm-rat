@@ -13,6 +13,7 @@ use super::super::app::App;
 use super::super::mouse::MouseAction;
 use super::LibraryState;
 use super::edit;
+use super::view;
 use crate::model::instrument::{INSTRUMENT_KEY_MAX, INSTRUMENT_KEY_MIN, Instrument};
 use crate::model::tone::Wave;
 
@@ -39,7 +40,7 @@ pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame
 
     let key = crate::model::note::DrumKey::new(instrument.key)
         .map_or_else(|| "?".to_owned(), |key| key.label().to_string());
-    let mut lines = vec![field_line(state, 0, "key", &key)];
+    let mut lines = vec![view::field_line(state, 0, "key", &key)];
     let abbr = if state.row == 1 {
         state
             .name_field
@@ -48,7 +49,7 @@ pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame
     } else {
         instrument.abbr.clone()
     };
-    lines.push(field_line(state, 1, "abbr", &abbr));
+    lines.push(view::field_line(state, 1, "abbr", &abbr));
     let name = if state.row == 2 {
         state
             .name_field
@@ -57,8 +58,8 @@ pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame
     } else {
         instrument.name.clone()
     };
-    lines.push(field_line(state, 2, "name", &name));
-    lines.push(field_line(state, 3, "wave", instrument.wave.as_str()));
+    lines.push(view::field_line(state, 2, "name", &name));
+    lines.push(view::field_line(state, 3, "wave", instrument.wave.as_str()));
 
     let mut sweep = vec![Span::raw(format!("  {:<9} ", "note sweep"))];
     for (index, note) in instrument.notes.iter().enumerate() {
@@ -71,14 +72,19 @@ pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame
         sweep.push(Span::styled(format!("{} ", edit::note_name(*note)), style));
     }
     lines.push(Line::from(sweep));
-    lines.push(field_line(state, 5, "decay", &instrument.decay.to_string()));
-    lines.push(field_line(
+    lines.push(view::field_line(
+        state,
+        5,
+        "decay",
+        &instrument.decay.to_string(),
+    ));
+    lines.push(view::field_line(
         state,
         6,
         "sustain",
         &instrument.sustain.to_string(),
     ));
-    lines.push(field_line(
+    lines.push(view::field_line(
         state,
         7,
         "velocity",
@@ -116,16 +122,6 @@ pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame
                 );
             }
         }
-    }
-}
-
-fn field_line(state: &LibraryState, row: usize, label: &str, value: &str) -> Line<'static> {
-    let marker = if state.row == row { ">" } else { " " };
-    let line = Line::from(format!("{marker} {label:<9} {value}"));
-    if state.row == row {
-        line.style(Style::default().add_modifier(Modifier::REVERSED))
-    } else {
-        line
     }
 }
 

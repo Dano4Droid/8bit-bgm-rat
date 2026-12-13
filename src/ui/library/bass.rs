@@ -12,6 +12,7 @@ use super::super::mouse::MouseAction;
 use super::edit;
 use super::grid;
 use super::rows::Page;
+use super::view;
 use super::{LibraryState, preview};
 use crate::model::bass::{BASS_DEGREE_MAX, BassPattern, BassRow, PATTERN_CELLS};
 
@@ -41,7 +42,7 @@ pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame
         .as_ref()
         .map_or_else(|| pattern.name.clone(), |field| field.value());
     let lines = vec![
-        field_line(state, 0, "name", &name),
+        view::field_line(state, 0, "name", &name),
         Line::from("  1 = fifth  2 = root+octave  3 = fifth+octave  4 = root+2 octaves"),
     ];
     frame.render_widget(Paragraph::new(lines), area);
@@ -51,7 +52,6 @@ pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame
     );
 
     let playhead = preview::playhead(app, Page::Bass, state.item, state.row);
-    let cursor = (state.row == 1 || state.row == 2).then_some(state.column);
     for (row, label) in [(1usize, "basic"), (2usize, "final")] {
         let cells: Vec<String> = row_of(&pattern, row)
             .iter()
@@ -69,8 +69,6 @@ pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame
             (state.row == row).then_some(state.column),
             (state.row == row).then_some(playhead).flatten(),
         );
-        let _ = cursor;
-        let _ = y;
     }
 
     let hint_y = area.y + 4;
@@ -88,16 +86,6 @@ pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame
             Paragraph::new(Line::from(hint).style(style)),
             Rect::new(area.x, hint_y, area.width, 1),
         );
-    }
-}
-
-fn field_line(state: &LibraryState, row: usize, label: &str, value: &str) -> Line<'static> {
-    let marker = if state.row == row { ">" } else { " " };
-    let line = Line::from(format!("{marker} {label:<9} {value}"));
-    if state.row == row {
-        line.style(Style::default().add_modifier(Modifier::REVERSED))
-    } else {
-        line
     }
 }
 

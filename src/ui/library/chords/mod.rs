@@ -16,10 +16,10 @@ use super::super::app::App;
 use super::super::mouse::MouseAction;
 use super::LibraryState;
 use super::edit;
+use super::view;
 use crate::model::chord::{Chord, Role};
 
 pub(super) use self::entries::cycle_mask;
-pub(crate) use self::model::change_bars;
 
 fn selected<'a>(app: &'a App, state: &LibraryState) -> Option<&'a Chord> {
     app.library().chords.get(state.item)
@@ -39,11 +39,16 @@ pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame
         .name_field
         .as_ref()
         .map_or_else(|| chord.name.clone(), |field| field.value());
-    lines.push(field_line(state, 0, "name", &name));
+    lines.push(view::field_line(state, 0, "name", &name));
     let bars = state
         .bars_draft
         .map_or_else(|| chord.bars.to_string(), |draft| draft.to_string());
-    lines.push(field_line(state, 1, "bars", &format!("{bars} (1..=256)")));
+    lines.push(view::field_line(
+        state,
+        1,
+        "bars",
+        &format!("{bars} (1..=256)"),
+    ));
     let entries_line = if state.row == 2 {
         format!(
             "> entries        {} of {}",
@@ -149,16 +154,6 @@ pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame
                 );
             }
         }
-    }
-}
-
-fn field_line(state: &LibraryState, row: usize, label: &str, value: &str) -> Line<'static> {
-    let marker = if state.row == row { ">" } else { " " };
-    let line = Line::from(format!("{marker} {label:<9} {value}"));
-    if state.row == row {
-        line.style(Style::default().add_modifier(Modifier::REVERSED))
-    } else {
-        line
     }
 }
 

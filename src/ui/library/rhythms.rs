@@ -12,6 +12,7 @@ use super::super::mouse::MouseAction;
 use super::edit;
 use super::grid;
 use super::rows::Page;
+use super::view;
 use super::{LibraryState, preview};
 use crate::model::rhythm::{RHYTHM_STEPS, Rhythm, RhythmCell};
 
@@ -33,7 +34,7 @@ pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame
         .as_ref()
         .map_or_else(|| rhythm.name.clone(), |field| field.value());
     let lines = vec![
-        field_line(state, 0, "name", &name),
+        view::field_line(state, 0, "name", &name),
         Line::from("  0 = onset  · = hold  - = rest"),
     ];
     frame.render_widget(Paragraph::new(lines), area);
@@ -75,16 +76,6 @@ pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame
             Paragraph::new(Line::from(hint).style(style)),
             Rect::new(area.x, hint_y, area.width, 1),
         );
-    }
-}
-
-fn field_line(state: &LibraryState, row: usize, label: &str, value: &str) -> Line<'static> {
-    let marker = if state.row == row { ">" } else { " " };
-    let line = Line::from(format!("{marker} {label:<9} {value}"));
-    if state.row == row {
-        line.style(Style::default().add_modifier(Modifier::REVERSED))
-    } else {
-        line
     }
 }
 

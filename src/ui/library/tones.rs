@@ -11,6 +11,7 @@ use super::super::app::App;
 use super::super::mouse::MouseAction;
 use super::LibraryState;
 use super::edit;
+use super::view;
 use crate::model::tone::{TONE_SUSTAIN_MAX, TONE_TIME_MAX, Tone, Wave};
 
 fn selected<'a>(app: &'a App, state: &LibraryState) -> Option<&'a Tone> {
@@ -33,8 +34,8 @@ pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame
         .name_field
         .as_ref()
         .map_or_else(|| tone.name.clone(), |field| field.value());
-    let mut lines = vec![field_line(state, 0, "name", &name)];
-    lines.push(field_line(state, 1, "wave", tone.wave.as_str()));
+    let mut lines = vec![view::field_line(state, 0, "name", &name)];
+    lines.push(view::field_line(state, 1, "wave", tone.wave.as_str()));
     for (row, label, value) in [
         (2usize, "attack", tone.attack),
         (3, "decay", tone.decay),
@@ -42,7 +43,7 @@ pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame
         (5, "release", tone.release),
         (6, "vibrato", tone.vibrato),
     ] {
-        lines.push(field_line(state, row, label, &value.to_string()));
+        lines.push(view::field_line(state, row, label, &value.to_string()));
     }
     lines.push(Line::from(format!(
         "  graph  A {}  D {}  S {}  R {}",
@@ -72,16 +73,6 @@ fn bar(value: u8, max: u8) -> String {
     let width = 10usize;
     let filled = usize::from(value) * width / usize::from(max.max(1));
     format!("{}{}", "▇".repeat(filled), "·".repeat(width - filled))
-}
-
-fn field_line(state: &LibraryState, row: usize, label: &str, value: &str) -> Line<'static> {
-    let marker = if state.row == row { ">" } else { " " };
-    let line = Line::from(format!("{marker} {label:<9} {value}"));
-    if state.row == row {
-        line.style(Style::default().add_modifier(Modifier::REVERSED))
-    } else {
-        line
-    }
 }
 
 pub(super) fn key(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {

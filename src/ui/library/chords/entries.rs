@@ -92,9 +92,6 @@ fn move_column(app: &mut App, state: &mut LibraryState, chord: &Chord, delta: i3
     }
     let next = state.column as i32 + delta;
     if next < 0 || next > max {
-        if delta > 0 && state.column >= 2 {
-            return false;
-        }
         return false;
     }
     state.column = next as usize;

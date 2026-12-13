@@ -19,19 +19,9 @@ use super::super::playback::PlaybackKind;
 use super::LibraryState;
 use super::rows::Page;
 
-/// Which lane a preview plays.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PreviewKind {
-    Drums,
-    Bass,
-    Rhythm,
-}
-
 /// The running preview's identity and temporary pattern.
 #[derive(Debug, Clone)]
 pub struct PreviewState {
-    #[allow(dead_code)]
-    pub kind: PreviewKind,
     pub page: Page,
     pub item: usize,
     pub row: usize,
@@ -58,19 +48,19 @@ pub(super) fn toggle(app: &mut App, state: &mut LibraryState) {
     }
     stop(app);
     let built = match page {
-        Page::Drums => drums_preview(app, state).map(|pattern| (PreviewKind::Drums, pattern)),
-        Page::Bass => bass_preview(app, state).map(|pattern| (PreviewKind::Bass, pattern)),
-        Page::Rhythms => rhythm_preview(app, state).map(|pattern| (PreviewKind::Rhythm, pattern)),
+        Page::Drums => drums_preview(app, state),
+        Page::Bass => bass_preview(app, state),
+        Page::Rhythms => rhythm_preview(app, state),
         _ => return,
     };
-    let (kind, pattern) = match built {
+    let pattern = match built {
         Ok(preview) => preview,
         Err(message) => {
             state.error = Some(message);
             return;
         }
     };
-    match start(app, kind, page, state, pattern) {
+    match start(app, page, state, pattern) {
         Ok(()) => state.error = None,
         Err(message) => {
             state.error = Some(message);
@@ -252,13 +242,7 @@ fn rhythm_preview(app: &App, state: &LibraryState) -> Result<Pattern, String> {
     })
 }
 
-fn start(
-    app: &mut App,
-    kind: PreviewKind,
-    page: Page,
-    state: &LibraryState,
-    pattern: Pattern,
-) -> Result<(), String> {
+fn start(app: &mut App, page: Page, state: &LibraryState, pattern: Pattern) -> Result<(), String> {
     if app.is_playing() {
         app.audio.stop();
         app.playing = PlaybackKind::Stopped;
@@ -276,7 +260,6 @@ fn start(
     app.playing = PlaybackKind::Preview;
     app.step_view = None;
     app.preview = Some(PreviewState {
-        kind,
         page,
         item: state.item,
         row: state.row,

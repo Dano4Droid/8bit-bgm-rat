@@ -3,7 +3,6 @@
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
-use ratatui::style::{Modifier, Style};
 use ratatui::text::Line;
 use ratatui::widgets::Paragraph;
 
@@ -14,6 +13,7 @@ use super::super::mouse::MouseAction;
 use super::LibraryState;
 use super::edit;
 use super::rows::Page;
+use super::view;
 use crate::model::ids::PresetId;
 use crate::model::preset::Preset;
 use crate::model::song::SongGenerator;
@@ -93,8 +93,7 @@ fn preset_from_form(id: PresetId, name: String, form: &GeneratorForm) -> Preset 
 }
 
 /// The value column for every field row.
-fn values(app: &App, preset: &Preset) -> Vec<String> {
-    let _ = app;
+fn values(preset: &Preset) -> Vec<String> {
     vec![
         format!("{} ({} BPM)", preset.speed, 28800 / preset.speed.max(1)),
         preset.chord.to_string(),
@@ -123,14 +122,9 @@ pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame
                 .as_ref()
                 .map_or_else(|| preset.name.clone(), |field| field.value())
         } else {
-            values(app, &preset)
-                .get(index - 1)
-                .cloned()
-                .unwrap_or_default()
+            values(&preset).get(index - 1).cloned().unwrap_or_default()
         };
-        let focused = state.row == index;
-        let marker = if focused { ">" } else { " " };
-        lines.push(field_line(marker, label, &value, focused));
+        lines.push(view::field_line(state, index, label, &value));
     }
     lines.push(Line::from(error_text(state)));
     frame.render_widget(Paragraph::new(lines), area);
@@ -143,15 +137,6 @@ pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame
                 MouseAction::LibraryField(index),
             );
         }
-    }
-}
-
-fn field_line(marker: &str, label: &str, value: &str, focused: bool) -> Line<'static> {
-    let line = Line::from(format!("{marker} {label:<14} {value}"));
-    if focused {
-        line.style(Style::default().add_modifier(Modifier::REVERSED))
-    } else {
-        line
     }
 }
 

@@ -103,9 +103,6 @@ impl App {
         match key.code {
             KeyCode::Char('[') => self.set_tab(self.tab.previous()),
             KeyCode::Char(']') => self.set_tab(self.tab.next()),
-            KeyCode::Esc => {
-                self.handle_page_key(key);
-            }
             _ => {
                 self.handle_page_key(key);
             }

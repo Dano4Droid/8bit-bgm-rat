@@ -309,19 +309,6 @@ fn selected_id(app: &App, state: &LibraryState) -> Option<u32> {
     state.page.ids(app.library()).get(state.item).copied()
 }
 
-#[allow(dead_code)]
-fn selected_kind(page: Page) -> &'static str {
-    match page {
-        Page::Presets => "preset",
-        Page::Chords => "chord progression",
-        Page::Bass => "bass pattern",
-        Page::Drums => "drum pattern",
-        Page::Rhythms => "rhythm",
-        Page::Tones => "tone",
-        Page::Instruments => "instrument",
-    }
-}
-
 fn reorder(app: &mut App, state: &mut LibraryState, delta: i32) {
     preview::stop(app);
     let Some(library) = edit::library_mut(app) else {
