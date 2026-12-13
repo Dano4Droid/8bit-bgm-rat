@@ -306,4 +306,3 @@ fn paste_moves_the_block_to_the_cursor_lane_and_refuses_overflow_whole() {
     assert_eq!(lane(&app, id, 15, Lane::Melody).note, LaneNote::Pitch(31));
     assert_eq!(app.undo.len(), depth);
 }
-

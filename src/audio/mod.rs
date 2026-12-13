@@ -21,6 +21,7 @@ use player::Player;
 use pyxel_backend::PyxelSink;
 #[cfg(test)]
 use silent::Clock;
+use silent::SilentAudio;
 
 /// The four pyxel channels the whole audio module works with.
 pub(super) const CHANNELS: usize = 4;

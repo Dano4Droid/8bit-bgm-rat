@@ -6,6 +6,7 @@ use rand_xoshiro::Xoshiro256StarStar;
 use crate::model::library::Library;
 use crate::model::song::GeneratorParams;
 
+use super::GeneratorError;
 use super::chords::{ChordList, make_chord_lists};
 use super::spans::SpanSpec;
 
@@ -159,5 +160,4 @@ impl<'a> Engine<'a> {
             }
         }
     }
-
 }

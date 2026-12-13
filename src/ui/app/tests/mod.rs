@@ -95,3 +95,98 @@ pub fn retype(app: &mut App, text: &str) {
     }
     type_text(app, text);
 }
+
+/// Open the tracker on a fresh one-pattern, one-slot song and return the pattern id.
+pub fn open_tracker(app: &mut App) -> u64 {
+    app.new_song();
+    app.new_empty_pattern();
+    let id = app.selected_pool().expect("a pool pattern exists");
+    app.song.as_mut().unwrap().arrangement = vec![id];
+    app.song.as_mut().unwrap().playback.play_start = 0;
+    app.song.as_mut().unwrap().playback.play_end = 0;
+    app.tab = crate::ui::screen::Tab::Song;
+    app.song_focus = crate::ui::song::SongPane::Pool;
+    app.pool_selection = Some(id);
+    press(app, KeyCode::Enter);
+    assert!(app.tracker.is_some(), "tracker opens from the pool");
+    app.undo.clear();
+    app.redo.clear();
+    id
+}
+
+/// Read one lane cell of a pattern.
+pub fn lane(
+    app: &App,
+    id: u64,
+    step: usize,
+    lane: crate::model::step::Lane,
+) -> crate::model::step::LaneStep {
+    app.song.as_ref().unwrap().pattern(id).unwrap().steps[step]
+        .lane(lane)
+        .to_owned()
+}
+
+/// The overlay row's index in the form.
+pub fn row_index(row: crate::ui::generator::Row) -> usize {
+    use crate::ui::generator::Row;
+    Row::FIELDS
+        .iter()
+        .chain(Row::ACTIONS.iter())
+        .position(|candidate| *candidate == row)
+        .expect("row is registered")
+}
+
+/// Move the overlay cursor to a row.
+pub fn select_row(app: &mut App, row: crate::ui::generator::Row) {
+    if let Some(state) = app.generator.as_mut() {
+        state.row = row_index(row);
+    }
+}
+
+/// Open the generator overlay from the Song page (`G`).
+pub fn open_song_target(app: &mut App) {
+    app.tab = crate::ui::screen::Tab::Song;
+    press(app, KeyCode::Char('g'));
+    assert!(app.generator.is_some(), "G opens the generator overlay");
+}
+
+/// Open the generator overlay targeting the selected pattern.
+pub fn open_pattern_target(app: &mut App) {
+    crate::ui::generator::open(app, crate::ui::generator::GeneratorTarget::Pattern);
+}
+
+/// Activate a form or action row.
+pub fn activate(app: &mut App, row: crate::ui::generator::Row) {
+    select_row(app, row);
+    press(app, KeyCode::Enter);
+}
+
+/// The open overlay's form.
+pub fn form(app: &mut App) -> &mut crate::ui::generator::GeneratorForm {
+    &mut app.generator.as_mut().expect("overlay open").form
+}
+
+/// Overwrite one lane cell's note.
+pub fn set_pitch(app: &mut App, id: u64, step: usize, lane: crate::model::step::Lane, pitch: u8) {
+    use crate::model::note::LaneNote;
+    let song = app.song.as_mut().expect("song");
+    let pattern = song
+        .patterns
+        .iter_mut()
+        .find(|pattern| pattern.id == id)
+        .expect("pattern");
+    pattern.steps[step].lane_mut(lane).note = LaneNote::Pitch(pitch);
+}
+
+/// Read one lane cell's note.
+pub fn pitch(
+    app: &App,
+    id: u64,
+    step: usize,
+    lane: crate::model::step::Lane,
+) -> crate::model::note::LaneNote {
+    let song = app.song.as_ref().expect("song");
+    song.pattern(id).expect("pattern").steps[step]
+        .lane(lane)
+        .note
+}

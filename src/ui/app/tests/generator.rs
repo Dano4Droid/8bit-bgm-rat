@@ -2,8 +2,7 @@
 
 use ratatui::crossterm::event::KeyCode;
 
-use super::{app, press, press_with};
-use crate::model::ids::PatternId;
+use super::{activate, app, form, open_pattern_target, open_song_target, press, select_row};
 use crate::model::layout::Layout;
 use crate::model::note::SONG_SPEEDS;
 use crate::ui::generator::{GeneratorTarget, Row};
@@ -193,4 +192,3 @@ fn generate_song_writes_the_whole_form_and_the_whole_play_range() {
         song.arrangement.len().saturating_sub(1)
     );
 }
-
