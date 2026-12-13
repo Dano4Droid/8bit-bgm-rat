@@ -7,7 +7,7 @@
 use ratatui::Frame;
 use ratatui::layout::Rect;
 
-use super::{App, configs, export, help, songs};
+use super::{App, configs, export, help, song, songs, tracker};
 
 /// One of the five mode tabs, in `[`/`]` order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,6 +72,8 @@ pub enum Screen {
     Song,
     Library,
     Export,
+    Tracker,
+    Generator,
     Help,
 }
 
@@ -84,7 +86,7 @@ pub struct ScreenEntry {
 
 /// The registry the shell dispatches and the tests iterate.
 #[allow(dead_code)] // the render dispatch and the whole-shell test both read it
-pub const SCREENS: [ScreenEntry; 6] = [
+pub const SCREENS: [ScreenEntry; 8] = [
     ScreenEntry {
         screen: Screen::Songs,
         title: "Songs",
@@ -106,6 +108,14 @@ pub const SCREENS: [ScreenEntry; 6] = [
         title: "Export",
     },
     ScreenEntry {
+        screen: Screen::Tracker,
+        title: "Tracker",
+    },
+    ScreenEntry {
+        screen: Screen::Generator,
+        title: "Generator",
+    },
+    ScreenEntry {
         screen: Screen::Help,
         title: "Help",
     },
@@ -121,6 +131,7 @@ impl Screen {
             Self::Song => Some(Tab::Song),
             Self::Library => Some(Tab::Library),
             Self::Export => Some(Tab::Export),
+            Self::Tracker | Self::Generator => Some(Tab::Song),
             Self::Help => None,
         }
     }
@@ -139,7 +150,7 @@ impl Screen {
         match self {
             Self::Songs => songs::draw(app, frame, area),
             Self::Configs => configs::draw(app, frame, area),
-            Self::Song => placeholder(app, frame, area, "Song page is not available yet."),
+            Self::Song => song::draw(app, frame, area),
             Self::Library => placeholder(app, frame, area, "Library page is not available yet."),
             Self::Export => export::draw(app, frame, area),
             Self::Help => help::draw(app, frame, area),

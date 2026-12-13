@@ -17,6 +17,19 @@ pub enum SongCommand {
     Refresh,
 }
 
+/// A Song-page pool or arrangement action.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SongPatternCommand {
+    New,
+    Copy,
+    Generate,
+    Delete,
+    Insert,
+    Duplicate,
+    Remove,
+    Open,
+}
+
 /// A command a Configs-page button runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConfigCommand {
@@ -42,6 +55,11 @@ pub enum MouseAction {
     SongCommand(SongCommand),
     ConfigCommand(ConfigCommand),
     Export,
+    SongPatternRow(usize),
+    SongSlotRow(usize),
+    SongPattern(SongPatternCommand),
+    PlayRangeStart,
+    PlayRangeEnd,
     StripKey(u8),
     OctaveDown,
     OctaveUp,

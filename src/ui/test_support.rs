@@ -19,7 +19,13 @@ pub enum Call {
     Note(u8, ToneId),
     Instrument(u8, InstrumentId, ToneId),
     StopPreview,
-    Play,
+    Play {
+        start_slot: usize,
+        end_slot: usize,
+        slice_start_tick: usize,
+        seek_tick: usize,
+        looped: bool,
+    },
     Stop,
     Library(usize),
 }
@@ -85,14 +91,20 @@ impl Audio for RecordingAudio {
     fn play(
         &mut self,
         _compiled: &CompiledSong,
-        _start_slot: usize,
-        _end_slot: usize,
-        _slice_start_tick: usize,
-        _seek_tick: usize,
-        _looped: bool,
+        start_slot: usize,
+        end_slot: usize,
+        slice_start_tick: usize,
+        seek_tick: usize,
+        looped: bool,
     ) {
         self.playing = true;
-        self.calls.borrow_mut().push(Call::Play);
+        self.calls.borrow_mut().push(Call::Play {
+            start_slot,
+            end_slot,
+            slice_start_tick,
+            seek_tick,
+            looped,
+        });
     }
 
     fn stop(&mut self) {

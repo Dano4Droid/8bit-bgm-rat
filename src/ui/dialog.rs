@@ -14,6 +14,7 @@ use ratatui::widgets::{Block, Clear, Paragraph};
 
 use super::App;
 use super::widgets::{Confirm, ConfirmOutcome, TextField, TextFieldOutcome, centered};
+use crate::model::ids::PatternId;
 use crate::model::template::Template;
 use crate::storage::{save_template, song_path, template_path};
 
@@ -26,10 +27,12 @@ pub enum Intent {
 }
 
 /// The destructive file action a confirm dialog protects.
+#[allow(clippy::enum_variant_names)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConfirmAction {
     DeleteSong(String),
     DeleteTemplate(String),
+    DeletePattern(PatternId),
 }
 
 /// The file action a text prompt performs.
@@ -204,6 +207,7 @@ impl App {
                     Err(error) => self.set_status(format!("cannot delete {name}: {error}")),
                 }
             }
+            ConfirmAction::DeletePattern(id) => self.delete_pattern(id),
         }
     }
 

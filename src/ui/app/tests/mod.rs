@@ -4,6 +4,8 @@ mod behaviour;
 mod input;
 mod pages;
 mod shell_render;
+mod song;
+mod tracker;
 
 use std::path::Path;
 

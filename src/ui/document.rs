@@ -23,6 +23,16 @@ impl App {
                 self.cursor = None;
                 self.step_view = None;
                 self.export_summary = None;
+                self.undo.clear();
+                self.redo.clear();
+                self.tracker = None;
+                self.tracker_clipboard = None;
+                self.generator_open = false;
+                self.playing = super::playback::PlaybackKind::Stopped;
+                self.audio.stop();
+                self.arrangement_selection = 0;
+                self.song_focus = super::song::SongPane::Pool;
+                self.pool_selection = None;
                 self.set_status("Loaded");
             }
             Err(error) => self.set_status(error.to_string()),
@@ -92,6 +102,16 @@ impl App {
         self.cursor = None;
         self.step_view = None;
         self.export_summary = None;
+        self.undo.clear();
+        self.redo.clear();
+        self.tracker = None;
+        self.tracker_clipboard = None;
+        self.generator_open = false;
+        self.playing = super::playback::PlaybackKind::Stopped;
+        self.audio.stop();
+        self.arrangement_selection = 0;
+        self.song_focus = super::song::SongPane::Pool;
+        self.pool_selection = None;
     }
 
     /// Quit, prompting first when the song is dirty.

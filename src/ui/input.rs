@@ -10,7 +10,9 @@ use super::export;
 use super::format::move_selection;
 use super::mouse::{ConfigCommand, ListId, MouseAction, SongCommand};
 use super::screen::Tab;
+use super::song;
 use super::songs;
+use super::tracker;
 
 impl App {
     /// Handle one key press.
@@ -39,14 +41,57 @@ impl App {
         }
 
         if key.modifiers.contains(KeyModifiers::CONTROL) {
+            let mut global = false;
             if let KeyCode::Char(c) = key.code {
                 match c.to_ascii_lowercase() {
-                    'q' => self.request_quit(),
-                    's' if key.modifiers.contains(KeyModifiers::SHIFT) => self.prompt_save_as(None),
-                    's' => self.save_song_action(),
-                    'n' => self.request_new(),
+                    'q' => {
+                        global = true;
+                        self.request_quit();
+                    }
+                    's' if key.modifiers.contains(KeyModifiers::SHIFT) => {
+                        global = true;
+                        self.prompt_save_as(None);
+                    }
+                    's' => {
+                        global = true;
+                        self.save_song_action();
+                    }
+                    'n' => {
+                        global = true;
+                        self.request_new();
+                    }
+                    'z' => {
+                        global = true;
+                        self.undo();
+                    }
+                    'y' => {
+                        global = true;
+                        self.redo();
+                    }
                     _ => {}
                 }
+            }
+            if !global {
+                if self.tracker.is_some() {
+                    tracker::key(self, key);
+                } else {
+                    self.handle_page_key(key);
+                }
+            }
+            return self.control();
+        }
+
+        if key.code == KeyCode::Char('?') {
+            self.help_open = true;
+            return self.control();
+        }
+        if self.tracker.is_some() {
+            tracker::key(self, key);
+            return self.control();
+        }
+        if self.generator_open {
+            if key.code == KeyCode::Esc {
+                self.generator_open = false;
             }
             return self.control();
         }
@@ -54,7 +99,6 @@ impl App {
         match key.code {
             KeyCode::Char('[') => self.tab = self.tab.previous(),
             KeyCode::Char(']') => self.tab = self.tab.next(),
-            KeyCode::Char('?') => self.help_open = true,
             KeyCode::Esc => {}
             _ => {
                 self.handle_page_key(key);
@@ -82,7 +126,10 @@ impl App {
             Tab::Export => {
                 export::key(self, key);
             }
-            Tab::Song | Tab::Library => {}
+            Tab::Song => {
+                song::key(self, key);
+            }
+            Tab::Library => {}
         }
     }
 
@@ -97,7 +144,13 @@ impl App {
                     self.run_mouse(action);
                 }
             }
+            MouseEventKind::Drag(MouseButton::Left) => {
+                if let Some(handle) = self.play_drag {
+                    drag_range_handle(self, handle, mouse.column);
+                }
+            }
             MouseEventKind::Up(_) => {
+                self.play_drag = None;
                 self.held_key = None;
                 self.audio.stop_preview();
             }
@@ -164,5 +217,20 @@ impl App {
             ConfigCommand::Delete => self.prompt_delete_template(),
             ConfigCommand::Refresh => configs::refresh(self),
         }
+    }
+}
+
+fn drag_range_handle(app: &mut App, handle: song::RangeHandle, column: u16) {
+    let Some((rect, len)) = app.range_strip else {
+        return;
+    };
+    if rect.width == 0 || len == 0 {
+        return;
+    }
+    let offset = column.saturating_sub(rect.x) as usize;
+    let slot = (offset * len / usize::from(rect.width)).min(len - 1);
+    match handle {
+        song::RangeHandle::Start => app.set_play_start(slot),
+        song::RangeHandle::End => app.set_play_end(slot),
     }
 }

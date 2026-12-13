@@ -9,17 +9,22 @@ mod audition;
 mod configs;
 mod dialog;
 mod document;
+mod drums_grid;
 mod export;
 mod format;
 mod help;
 mod input;
 mod mouse;
+mod playback;
 mod screen;
 mod session;
 mod shell;
+mod song;
 mod songs;
 mod status;
 mod strip;
+mod tracker;
+mod undo;
 
 pub mod widgets;
 

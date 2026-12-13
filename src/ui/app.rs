@@ -30,6 +30,7 @@ use super::shell::{self, ShellLayout};
 use super::songs::{self, SongRow};
 use super::status::{self, StatusLine};
 use super::strip::{self, MarkerCells, StepView, StripInput, StripLayout};
+use super::tracker::TrackerState;
 
 /// Whether the event loop keeps running.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,8 +60,7 @@ pub struct App {
     pub(crate) template_scroll: usize,
     pub(crate) markers: MarkerCells,
     pub(crate) held_key: Option<u8>,
-    /// The last note a strip click auditioned; ticket 08's echo work reads it.
-    #[allow(dead_code)]
+    /// The last note a strip click auditioned; the tone editor's re-audition reads it.
     pub(crate) last_strip_note: Option<u8>,
     pub(crate) status: StatusLine,
     pub(crate) mouse: MouseRegistry,
@@ -69,14 +69,34 @@ pub struct App {
     /// The last computed export summary; `None` means it must be rebuilt.
     pub(crate) export_summary: Option<Summary>,
     pub(crate) quit: bool,
-    /// Ticket 08 fills the playback step view; until then it stays empty.
+    /// The playback step view the strip consumes.
     pub(crate) step_view: Option<StepView>,
-    /// The tracker cursor's echo source; ticket 08 fills it.
+    /// The tracker cursor's echo source.
     pub(crate) cursor: Option<(Lane, Option<u8>)>,
     pub(crate) selected_tone: Option<ToneId>,
     pub(crate) selected_instrument: Option<InstrumentId>,
     pub(crate) tracker_lane_tone: Option<ToneId>,
     pub(crate) pool_selection: Option<PatternId>,
+    /// The open tracker overlay, if any.
+    pub(crate) tracker: Option<TrackerState>,
+    /// Clipboard shared by tracker copies and pastes.
+    pub(crate) tracker_clipboard: Option<super::tracker::Clipboard>,
+    /// Which Song pane has focus.
+    pub(crate) song_focus: super::song::SongPane,
+    pub(crate) arrangement_selection: usize,
+    pub(crate) song_pool_scroll: usize,
+    pub(crate) song_arrangement_scroll: usize,
+    /// The generator overlay; ticket 09 fills its content.
+    pub(crate) generator_open: bool,
+    /// Song-snapshot undo and redo stacks.
+    pub(crate) undo: Vec<Song>,
+    pub(crate) redo: Vec<Song>,
+    /// What the transport is currently playing.
+    pub(crate) playing: super::playback::PlaybackKind,
+    /// The play-range handle being dragged.
+    pub(crate) play_drag: Option<super::song::RangeHandle>,
+    /// The range strip's rectangle and slot count, rebuilt each Song-page frame.
+    pub(crate) range_strip: Option<(Rect, usize)>,
 }
 
 impl App {
@@ -117,6 +137,18 @@ impl App {
             selected_instrument: None,
             tracker_lane_tone: None,
             pool_selection: None,
+            tracker: None,
+            tracker_clipboard: None,
+            song_focus: super::song::SongPane::Pool,
+            arrangement_selection: 0,
+            song_pool_scroll: 0,
+            song_arrangement_scroll: 0,
+            generator_open: false,
+            undo: Vec::new(),
+            redo: Vec::new(),
+            playing: super::playback::PlaybackKind::Stopped,
+            play_drag: None,
+            range_strip: None,
         };
         songs::refresh(&mut app);
         configs::refresh(&mut app);
@@ -139,7 +171,7 @@ impl App {
     }
 
     /// The open song.
-    #[allow(dead_code)] // consumed by the Song page in ticket 08
+    #[allow(dead_code)] // read by the page tests and later tickets
     pub fn song(&self) -> Option<&Song> {
         self.song.as_ref()
     }
@@ -185,7 +217,6 @@ impl App {
     }
 
     /// Clear the transient message; every mutating edit calls this.
-    #[allow(dead_code)] // ticket 08's song edits call this
     pub fn mark_edited(&mut self) {
         self.status.clear();
         self.dirty = true;
@@ -202,10 +233,14 @@ impl App {
             .expect("summary was just computed")
     }
 
-    /// The screen the shell renders: the active tab, or the help overlay.
+    /// The screen the shell renders: help, then the overlays, then the active tab.
     pub fn current_screen(&self) -> Screen {
         if self.help_open {
             Screen::Help
+        } else if self.tracker.is_some() {
+            Screen::Tracker
+        } else if self.generator_open {
+            Screen::Generator
         } else {
             self.tab.screen()
         }
@@ -238,6 +273,7 @@ impl App {
     pub fn draw(&mut self, frame: &mut Frame) {
         let shell = ShellLayout::new(frame.area());
         self.mouse.clear();
+        self.refresh_playback_view();
 
         shell::draw_status(frame, self, shell.status);
         shell::draw_tabs(frame, self, shell.tabs);
@@ -296,6 +332,7 @@ impl App {
             Some(song) => song.libraries.instruments.as_slice(),
             None => self.builtin.instruments.as_slice(),
         };
+        let cursor = self.cursor_note();
         let input = StripInput {
             area: shell.area,
             input_octave: self.input_octave,
@@ -304,9 +341,20 @@ impl App {
             preset_low,
             instruments,
             step: self.step_view.as_ref(),
-            cursor: self.cursor,
+            cursor,
         };
         strip::layout(input, &mut self.markers)
+    }
+
+    /// The tracker cursor's pitched note for the strip echo, if it sits on one.
+    fn cursor_note(&self) -> Option<(Lane, Option<u8>)> {
+        let tracker = self.tracker.as_ref()?;
+        let song = self.song.as_ref()?;
+        let pattern = song.pattern(tracker.pattern_id)?;
+        let lane = tracker.cursor_lane()?;
+        let step = pattern.steps.get(tracker.cursor_step)?;
+        let note = step.lane(lane).note.pitch();
+        Some((lane, note))
     }
 
     fn register_strip_mouse(&mut self, strip_layout: &StripLayout, shell: ShellLayout) {
