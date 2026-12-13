@@ -117,6 +117,14 @@ fn overlay_rows_cycle_toggle_and_type_by_their_kind() {
     assert_eq!(form(&mut app).speed, speed);
     assert_eq!(form(&mut app).bars, bars);
 
+    // A boolean that a preset carries also counts as a manual edit.
+    select_row(&mut app, Row::Preset);
+    press(&mut app, KeyCode::Right);
+    assert!(form(&mut app).preset.is_some());
+    select_row(&mut app, Row::Use16);
+    press(&mut app, KeyCode::Left);
+    assert_eq!(form(&mut app).preset, None);
+
     // With keep notes off, transpose only stages a generation parameter.
     select_row(&mut app, Row::KeepNotes);
     press(&mut app, KeyCode::Left);
@@ -338,6 +346,32 @@ fn a_song_transpose_with_no_patterns_still_stores_the_value() {
 }
 
 #[test]
+fn a_transpose_refused_while_leaving_its_row_keeps_its_message() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    app.new_empty_pattern();
+    let id = app.selected_pool().unwrap();
+    app.song.as_mut().unwrap().arrangement = vec![id];
+    set_pitch(&mut app, id, 0, Lane::Melody, 59);
+
+    open_song_target(&mut app);
+    select_row(&mut app, Row::Transpose);
+    press(&mut app, KeyCode::Right);
+    press(&mut app, KeyCode::Down);
+
+    let state = app.generator.as_ref().unwrap();
+    assert_eq!(state.form.transpose, 0);
+    assert!(
+        state
+            .error
+            .as_deref()
+            .is_some_and(|error| error.contains("0..59")),
+        "{:?}",
+        state.error
+    );
+}
+
+#[test]
 fn the_overlay_ctrl_r_regenerates_the_selected_pattern() {
     let (_directory, mut app, _log) = app();
     app.new_song();
@@ -356,8 +390,10 @@ fn the_overlay_ctrl_r_regenerates_the_selected_pattern() {
         .seed;
 
     open_pattern_target(&mut app);
+    form(&mut app).melo_density = 4;
+    form(&mut app).melo_lowest_note = 30;
     press_with(&mut app, KeyCode::Char('r'), KeyModifiers::CONTROL);
-    let after = app
+    let origin = app
         .song
         .as_ref()
         .unwrap()
@@ -365,7 +401,12 @@ fn the_overlay_ctrl_r_regenerates_the_selected_pattern() {
         .unwrap()
         .origin
         .as_ref()
-        .unwrap()
-        .seed;
-    assert_eq!(after, before.wrapping_add(1), "Ctrl+R rerolls the seed");
+        .unwrap();
+    assert_eq!(
+        origin.seed,
+        before.wrapping_add(1),
+        "Ctrl+R rerolls the seed"
+    );
+    assert_eq!(origin.params.melo_density, 4, "the form overrides density");
+    assert_eq!(origin.params.melo_lowest_note, 30);
 }

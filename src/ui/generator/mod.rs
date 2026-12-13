@@ -148,19 +148,19 @@ fn control_key(app: &mut App, key: KeyEvent) -> bool {
 }
 
 fn move_row(app: &mut App, delta: i32) {
-    if app
+    let leaving_transpose = app
         .generator
         .as_ref()
-        .is_some_and(|state| state.current() == Row::Transpose)
-    {
-        commit_staged_transpose(app);
-    }
+        .is_some_and(|state| state.current() == Row::Transpose);
+    let committed = !leaving_transpose || commit_staged_transpose(app);
     let Some(state) = app.generator.as_mut() else {
         return;
     };
     let count = state.rows().len() as i32;
     state.row = (state.row as i32 + delta).rem_euclid(count) as usize;
-    state.error = None;
+    if committed {
+        state.error = None;
+    }
 }
 
 fn cycle(app: &mut App, delta: i32) {
@@ -179,11 +179,11 @@ fn cycle(app: &mut App, delta: i32) {
 }
 
 /// Confirm a staged transpose against the value the song currently stores.
-fn commit_staged_transpose(app: &mut App) {
+fn commit_staged_transpose(app: &mut App) -> bool {
     let Some(committed) = app.song.as_ref().map(|song| song.generator.transpose) else {
-        return;
+        return true;
     };
-    actions::commit_transpose(app, committed);
+    actions::commit_transpose(app, committed)
 }
 
 fn confirm(app: &mut App) {
@@ -204,7 +204,9 @@ fn confirm(app: &mut App) {
                 state.error = None;
             }
         }
-        Row::Transpose => commit_staged_transpose(app),
+        Row::Transpose => {
+            commit_staged_transpose(app);
+        }
         Row::GenerateSong => actions::request_generate_song(app),
         Row::GeneratePattern => actions::generate_new_pattern(app),
         Row::Rebuild => actions::rebuild(app),

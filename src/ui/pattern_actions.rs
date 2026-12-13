@@ -10,13 +10,36 @@ use crate::model::song::{GeneratorParams, Pattern};
 use super::app::App;
 use super::tracker;
 
+/// The overlay's melody fields that override `origin.params` for a regeneration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct MelodyOverrides {
+    pub melo_density: u8,
+    pub melo_use16: bool,
+    pub melo_lowest_note: u8,
+}
+
 /// Regenerate `pattern_id` from its stored spans and origin settings.
 pub(crate) fn regenerate(app: &mut App, pattern_id: PatternId, keep_seed: bool) {
-    let Some((pattern, params, library, chord, seed, defaults)) =
+    regenerate_with(app, pattern_id, keep_seed, None);
+}
+
+/// Regenerate with the overlay's melody fields layered over the stored settings.
+pub(crate) fn regenerate_with(
+    app: &mut App,
+    pattern_id: PatternId,
+    keep_seed: bool,
+    overrides: Option<MelodyOverrides>,
+) {
+    let Some((pattern, mut params, library, chord, seed, defaults)) =
         prepared(app, pattern_id, keep_seed)
     else {
         return;
     };
+    if let Some(overrides) = overrides {
+        params.melo_density = overrides.melo_density;
+        params.melo_use16 = overrides.melo_use16;
+        params.melo_lowest_note = overrides.melo_lowest_note;
+    }
     match regenerate_pattern(&pattern, &params, &library, &chord, seed, defaults) {
         Ok(mut fresh) => {
             fresh.id = pattern.id;

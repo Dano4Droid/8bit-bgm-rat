@@ -23,7 +23,10 @@ impl GeneratorForm {
                     self.apply_preset(preset);
                 }
             }
-            Row::ShareIdentical => self.share_identical = toggle(self.share_identical),
+            Row::ShareIdentical => {
+                self.share_identical = toggle(self.share_identical);
+                self.edited();
+            }
             Row::Transpose => {
                 let count = i32::from(TRANSPOSE_MAX) - i32::from(TRANSPOSE_MIN) + 1;
                 self.transpose = cycle_index(
@@ -98,7 +101,10 @@ impl GeneratorForm {
                 self.melo_density = cycle_value(self.melo_density, &DENSITIES, delta);
                 self.edited();
             }
-            Row::Use16 => self.melo_use16 = toggle(self.melo_use16),
+            Row::Use16 => {
+                self.melo_use16 = toggle(self.melo_use16);
+                self.edited();
+            }
             Row::Layout => {
                 self.layout = cycle_value(self.layout, &Layout::ALL, delta);
                 self.edited();

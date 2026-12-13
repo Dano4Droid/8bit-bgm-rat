@@ -8,7 +8,7 @@ use crate::model::step::{Lane, Step};
 
 use super::super::app::App;
 use super::super::dialog::{ConfirmAction, Dialog};
-use super::super::pattern_actions;
+use super::super::pattern_actions::{self, MelodyOverrides};
 use super::form::GeneratorTarget;
 use super::{close, set_error};
 
@@ -139,28 +139,33 @@ pub(crate) fn rebuild(app: &mut App) {
     pattern_actions::rebuild(app, id);
 }
 
-/// The selected pool pattern, or an inline error when there is none.
+/// Regenerate the selected pool pattern with the form's melody fields applied.
 pub(crate) fn regenerate(app: &mut App, keep_seed: bool) {
     let Some(id) = app.selected_pool() else {
         set_error(app, "select a pool pattern to regenerate");
         return;
     };
-    pattern_actions::regenerate(app, id, keep_seed);
+    let overrides = form(app).map(|form| MelodyOverrides {
+        melo_density: form.melo_density,
+        melo_use16: form.melo_use16,
+        melo_lowest_note: form.melo_lowest_note,
+    });
+    pattern_actions::regenerate_with(app, id, keep_seed, overrides);
 }
 
 /// Commit the form's transpose. With keep notes it shifts the target's pitches in place.
-pub(crate) fn commit_transpose(app: &mut App, previous: i8) {
+pub(crate) fn commit_transpose(app: &mut App, previous: i8) -> bool {
     let Some(form) = form(app).cloned() else {
-        return;
+        return true;
     };
     if form.transpose == previous {
-        return;
+        return true;
     }
     if !form.keep_notes {
-        return;
+        return true;
     }
     let Some(song) = app.song.as_ref() else {
-        return;
+        return true;
     };
     let song_target = app
         .generator
@@ -178,13 +183,13 @@ pub(crate) fn commit_transpose(app: &mut App, previous: i8) {
             }
             app.mark_edited();
             app.set_status("Transposed");
-            return;
+            return true;
         }
         set_error(app, "select a pool pattern to transpose");
         if let Some(state) = app.generator.as_mut() {
             state.form.transpose = previous;
         }
-        return;
+        return false;
     }
     let delta = form.transpose - previous;
     let shifted: Option<Vec<(PatternId, Vec<Step>)>> = ids
@@ -199,10 +204,10 @@ pub(crate) fn commit_transpose(app: &mut App, previous: i8) {
         if let Some(state) = app.generator.as_mut() {
             state.form.transpose = previous;
         }
-        return;
+        return false;
     };
     let Some(song) = app.song.as_mut() else {
-        return;
+        return true;
     };
     for (id, steps) in shifted {
         if let Some(pattern) = song.patterns.iter_mut().find(|pattern| pattern.id == id) {
@@ -216,6 +221,7 @@ pub(crate) fn commit_transpose(app: &mut App, previous: i8) {
     app.markers.clear();
     app.mark_edited();
     app.set_status("Transposed");
+    true
 }
 
 pub(super) fn distinct_arrangement_ids(app: &App) -> Vec<PatternId> {
