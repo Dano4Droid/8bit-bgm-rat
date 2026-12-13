@@ -1,0 +1,171 @@
+//! Generator-field range and reference checks shared by the song block and
+//! `origin.params` snapshots.
+
+use super::super::layout::Layout;
+use super::super::library::Library;
+use super::super::note::Meter;
+use super::{ValidationError, check_layout, check_meter, check_speed, check_step_denominator};
+
+/// The range-checked generator fields, shared by the song block and `origin.params`.
+pub(crate) struct GeneratorRanges<'a> {
+    pub context: &'a str,
+    pub speed: u16,
+    pub meter: Meter,
+    pub step: u8,
+    pub bass_quantize: u8,
+    pub melo_lowest_note: u8,
+    pub melo_density: u8,
+    pub transpose: i8,
+    pub layout: Layout,
+}
+
+/// Shared range checks for the generator block and an `origin.params` snapshot.
+pub(crate) fn check_generator_ranges(ranges: GeneratorRanges<'_>) -> Result<(), ValidationError> {
+    let GeneratorRanges {
+        context,
+        speed,
+        meter,
+        step,
+        bass_quantize,
+        melo_lowest_note,
+        melo_density,
+        transpose,
+        layout,
+    } = ranges;
+    check_speed(context, speed)?;
+    check_meter(context, meter)?;
+    check_step_denominator(context, step)?;
+    check_bass_quantize(context, bass_quantize)?;
+    check_lowest_note(context, melo_lowest_note)?;
+    check_density(context, melo_density)?;
+    if !(-5..=6).contains(&transpose) {
+        return Err(ValidationError::OutOfRange {
+            context: context.to_owned(),
+            field: "transpose",
+            value: i64::from(transpose),
+            allowed: "-5..=6",
+        });
+    }
+    check_layout(context, layout)
+}
+
+pub(crate) fn check_bass_quantize(context: &str, bass_quantize: u8) -> Result<(), ValidationError> {
+    check_choice(
+        context,
+        "bass_quantize",
+        i64::from(bass_quantize),
+        "12, 13, 14, 15",
+        &[12, 13, 14, 15],
+    )
+}
+
+pub(crate) fn check_lowest_note(
+    context: &str,
+    melo_lowest_note: u8,
+) -> Result<(), ValidationError> {
+    if (28..=33).contains(&melo_lowest_note) {
+        Ok(())
+    } else {
+        Err(ValidationError::OutOfRange {
+            context: context.to_owned(),
+            field: "melo_lowest_note",
+            value: i64::from(melo_lowest_note),
+            allowed: "28..=33",
+        })
+    }
+}
+
+pub(crate) fn check_density(context: &str, melo_density: u8) -> Result<(), ValidationError> {
+    check_choice(
+        context,
+        "melo_density",
+        i64::from(melo_density),
+        "0, 2, 4",
+        &[0, 2, 4],
+    )
+}
+
+fn check_choice(
+    context: &str,
+    field: &'static str,
+    value: i64,
+    allowed: &'static str,
+    choices: &[i64],
+) -> Result<(), ValidationError> {
+    if choices.contains(&value) {
+        Ok(())
+    } else {
+        Err(ValidationError::OutOfRange {
+            context: context.to_owned(),
+            field,
+            value,
+            allowed,
+        })
+    }
+}
+
+/// The id fields shared by the generator block and an `origin.params` snapshot.
+pub(crate) struct GeneratorRefs {
+    pub preset: Option<u32>,
+    pub chord: u32,
+    pub bass: u32,
+    pub drums: u32,
+    pub melo_tone: u32,
+    pub sub_tone: u32,
+}
+
+/// Reference checks shared by the generator block and an `origin.params` snapshot.
+pub(crate) fn check_generator_references(
+    context: &str,
+    library: &Library,
+    refs: GeneratorRefs,
+) -> Result<(), ValidationError> {
+    let GeneratorRefs {
+        preset,
+        chord,
+        bass,
+        drums,
+        melo_tone,
+        sub_tone,
+    } = refs;
+    if let Some(preset) = preset {
+        require(
+            context,
+            "preset",
+            library.presets.iter().any(|p| p.id == preset),
+            preset,
+        )?;
+    }
+    require(context, "chord", library.chord(chord).is_some(), chord)?;
+    require(context, "bass", library.bass(bass).is_some(), bass)?;
+    require(context, "drums", library.drums(drums).is_some(), drums)?;
+    require(
+        context,
+        "melo_tone",
+        library.tone(melo_tone).is_some(),
+        melo_tone,
+    )?;
+    require(
+        context,
+        "sub_tone",
+        library.tone(sub_tone).is_some(),
+        sub_tone,
+    )
+}
+
+fn require(
+    context: &str,
+    kind: &'static str,
+    present: bool,
+    id: u32,
+) -> Result<(), ValidationError> {
+    if present {
+        Ok(())
+    } else {
+        Err(ValidationError::MissingReference {
+            context: context.to_owned(),
+            kind,
+            id,
+        })
+    }
+}
