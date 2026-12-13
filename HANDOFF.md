@@ -3,12 +3,12 @@
 ## Status
 
 - Repo: `C:\development\github\games\8bit-bgm-rat`.
-- Git: all 11 tickets implemented (`873df7d`), marked done (`ed491d0`), then post-completion fixes through `5153cf6`; `origin/main` is level with `main` at `5153cf6`. `AGENTS.md`, `docs/` and `.scratch/8bit-bgm-rat/tmp/` stay untracked.
-- Implementation state: tickets 01–11 done and independently verified. Quality gate green: `343 passed, 0 failed, 1 ignored` (lib), `2 passed` (seam-17 `tests/end_to_end.rs`), no doc tests; `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` clean. The one ignore is `audio::tests::pyxel_initializes_at_most_once_and_never_blocks_startup`, which needs a live audio device.
-- Built: `Cargo.toml`/`Cargo.lock`, `assets/defaults/` (the four source JSONs verbatim), `src/{model,storage,tracker,generator,audio,ui}`, `tests/fixtures/compile_{song,expected}.json` plus the Python regenerator, and `tests/end_to_end.rs` against the `src/lib.rs` target. `src/main.rs` is 86 lines of wiring; app state and the event loop live in `src/ui/`.
-- Design source is still single: `.scratch/8bit-bgm-rat/spec.md` (687 lines, 94 stories, 21 seams). Audit history applied: the three 2026-12-10 parity audits, both 2026-12-11 gap passes, the editor-completeness pass, and the six 2026-12-12 design items. No open design questions.
-- Tickets: `.scratch/8bit-bgm-rat/issues/01`–`11`, published 2026-12-12 from the spec's implementation order (dependency map below).
-- Verification workflow: each executor ran `skill://implement` → commit → `skill://code-review`; the main agent re-ran the gate and checked every acceptance box against the diff. Verification found and fixed: ticket 02 pushing `main.rs` past 100 lines, ticket 05 leaving a stale duplicate `bar_spans` with the invalid derived-base bug, ticket 06's silent backend ignoring `seek_tick` and its suite opening a real audio device, ticket 08's paste lane shift and whole-paste overflow, ticket 09's overlay `Ctrl+R`/`Ctrl+B` never reaching the action, ticket 10's stale action bar and post-mutation undo snapshots, and ticket 11's empty-Song-page arithmetic panic plus the duplicate Drums page reducer.
+- Git: all 11 app tickets implemented (`873df7d`), marked done (`ed491d0`), post-completion fixes through `5153cf6`, then the compressed-file feature through `b5ba723`; `origin/main` is level with `main` at `b5ba723`. `AGENTS.md`, `docs/` and `.scratch/8bit-bgm-rat/tmp/` stay untracked.
+- Implementation state: app tickets 01–11 and compressed-file tickets 01–03 done and independently verified. Quality gate green: `356 passed, 0 failed, 1 ignored` (lib), `2 passed` (seam-17 `tests/end_to_end.rs`), no doc tests; `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` clean. The one ignore is `audio::tests::pyxel_initializes_at_most_once_and_never_blocks_startup`, which needs a live audio device.
+- Built: `Cargo.toml`/`Cargo.lock` (`flate2` added as a direct dependency at the version already resolved in the lock), `assets/defaults/` (the four source JSONs verbatim), `src/{model,storage,tracker,generator,audio,ui}`, `tests/fixtures/compile_{song,expected}.json` plus the Python regenerator, and `tests/end_to_end.rs` against the `src/lib.rs` target. Song/template files are gzip streams written and read in `storage::document`; `storage/container_tests.rs` holds the container failure tests. `src/main.rs` is 86 lines of wiring; app state and the event loop live in `src/ui/`.
+- Design source is still single: `.scratch/8bit-bgm-rat/spec.md` (689 lines, 94 stories, 21 seams), updated 2026-12-13 for the gzip container. Audit history applied: the three 2026-12-10 parity audits, both 2026-12-11 gap passes, the editor-completeness pass, and the six 2026-12-12 design items. The compressed-file feature has its own spec at `.scratch/compressed-documents/spec.md`. No open design questions.
+- Tickets: `.scratch/8bit-bgm-rat/issues/01`–`11` (2026-12-12), and `.scratch/compressed-documents/issues/01`–`03` (2026-12-13).
+- Verification workflow: each executor ran `skill://implement` → commit → `skill://code-review`; the main agent re-ran the gate and checked every acceptance box against the diff. Verification found and fixed: ticket 02 pushing `main.rs` past 100 lines, ticket 05 leaving a stale duplicate `bar_spans` with the invalid derived-base bug, ticket 06's silent backend ignoring `seek_tick` and its suite opening a real audio device, ticket 08's paste lane shift and whole-paste overflow, ticket 09's overlay `Ctrl+R`/`Ctrl+B` never reaching the action, ticket 10's stale action bar and post-mutation undo snapshots, ticket 11's empty-Song-page arithmetic panic plus the duplicate Drums page reducer, and the compressed-file ticket 01 test decoder living in the module index instead of the production decoder.
 
 ## Ticket set (published 2026-12-12)
 
@@ -44,6 +44,15 @@ flowchart TD
 - **11 integration-manual-pass** — end-to-end load→generate→edit→save→export→reload, full quality gate, manual TUI pass from a temp cwd, `code-review` over the whole implementation (seam 17).
 
 - Order was 08, then 09 and 10, then 11 — all done. 10 was gated on 08 rather than 07 because its reference guards and `Apply to song` need the open-song context the Song page provides.
+
+## Compressed file format (2026-12-13)
+
+Songs and templates are now one gzip stream (level 9, mtime 0, no name/comment, single member) of canonical pretty JSON plus a trailing newline, with the same names and extensions. Loading sniffs `1f 8b`; anything else takes the legacy plain-JSON path, so every pre-compression file still opens and the next save compresses it. The schema and its `format`/`version` fields are unchanged — compression is transport. A bad, truncated, trailing-bytes or over-64-MiB stream is refused as `LoadError::Decompress` with `cannot decompress <path>: <reason>` on the status line; a decoded payload that is not JSON or not a valid document keeps the existing parse/validation errors. Decoding stops at 64 MiB + 1 bytes rather than buffering an over-cap payload. Settings and `export/music.json` stay plain. Encoded bytes are not a determinism contract; tests compare decoded JSON.
+
+- Spec: `.scratch/compressed-documents/spec.md` (2026-12-13; 34 stories, two seams — the storage document API and seam 17). The authoritative app spec's file model, loading, saving, story 6 and seam 8 were updated in `bed83ea`.
+- Tickets, all `done`: **01 compressed-round-trip** (gzip write, magic sniff, legacy read, the three raw-byte tests and the two byte-stability tests updated), **02 refuse-bad-streams** (`LoadError::Decompress`, single member + trailing bytes, 64 MiB bounded decode, corrupt-open leaves document/dirty/undo untouched), **03 e2e-and-docs** (seam-17 magic/plain-export/reload assertions, design-spec alignment, manual pass).
+- Commits: `bbf9d0a`, `686621c`, `d641b75`, `d38b372`, `bed83ea`, `b5ba723`.
+- Manual pass (2026-12-13, real debug binary in a ConPTY from a temp cwd): `audio ready`; Ctrl+N → generate 12 bars ("Generated song") → shared pattern tracker edit → Ctrl+S → "Saved" → Export → "Exported" → relaunch/Enter → "Loaded". Saved `Song.bgmrat` was 4,673 B on disk from 129,250 B decoded (27.7:1); `export/music.json` stayed 32,027 B plain JSON with 4 channels × 5 fields.
 
 ## Ticket audit (2026-12-12)
 
@@ -81,7 +90,7 @@ All six were resolved in `spec.md` using the recommendations below. The consiste
 
 - Rust + `ratatui` + `crossterm`. Tabs `Songs`, `Configs`, `Song`, `Library`, `Export`.
 - Tracker, generator, help and all dialogs are **content-area**; status line, tabs, piano strip and hints stay visible.
-- Four file kinds in the cwd: `<name>.bgmrat` (self-contained: embeds its whole library), `<name>.bgmrat-config` (optional template, no reserved name), `.bgmrat-settings`, `export/music.json`. Built-in libraries are compiled in; no `default.bgmrat-config` on disk.
+- Four file kinds in the cwd: `<name>.bgmrat` (self-contained: embeds its whole library), `<name>.bgmrat-config` (optional template, no reserved name), `.bgmrat-settings`, `export/music.json`. Songs and templates are gzip streams of canonical pretty JSON; plain JSON still loads; settings and the export stay plain. Built-in libraries are compiled in; no `default.bgmrat-config` on disk.
 - **No MIDI.** No `midir`, no port, no MIDI state, no MIDI file export. Note entry is the computer keyboard; audition is mouse.
 - Patterns are 16-step definitions; the arrangement stores id references; editing a pattern updates every referencing slot.
 - A pattern has four channel lanes but a step stores five named lane objects (`melody`, `bass`, `sub`, `drums`, `reverb`), so data survives a layout change. Only active lanes play; the tracker shows active lanes first, then inactive ones dimmed.
@@ -104,6 +113,7 @@ Shell-owned, above the hint row, on every screen and overlay: three rows (range 
   - Song page pool replaced the `origin` yes/no column with `chord` (id) and `progression` (resolved name from `origin.params.chord`), and gained an `i` / `Info` read-only provenance popup (`src/ui/song/info.rs`): seed, progression, preset, timing, bass/drums/tones, melody flags, transpose, layout and chord spans.
   - Inserting or duplicating arrangement slots never extended `play_end`, so appended slots were skipped by the transport. Insert at/before `E`, or append while the range covered the whole arrangement, now grows `E` (spec seam 18 updated; three tests).
   - Release builds were fixed by seeding `target/release/build/pyxel-core-*/out/SDL2-2.32.10` from the debug tree (see Environment).
+- Compressed-file manual pass (2026-12-13) drove the real binary under a Python `winpty` ConPTY: send keys with delays, strip ANSI, match squashed screen text (ratatui loses inter-word spaces between spans), and assert on the files on disk after exit.
 - Keep `target/` intact (see the SDL extraction caveat below).
 - Use the gate batch below from the repo root.
 
@@ -128,6 +138,9 @@ Shell-owned, above the hint row, on every screen and overlay: three rows (range 
 - Built-in progressions 0, 2, 4, 5 and 6 start chords mid-bar (steps 56, 104, 120, 124), so a pattern stores `chord_spans` (first item always at `loc 0`), never a single chord. Regeneration and one-bar generation must use the spans, and `check_melody` validates per span.
 - Library deletion is checked only against the open song: tone ids and drum keys in pattern lane steps, ids in generator settings and `origin.params`. No cross-file scan; `.bgmrat-settings` is never scanned.
 - Manual tests run in a temp cwd; the settings path is injectable so automated tests never `chdir`.
+- Compression lives only in `storage::document`: `write` serializes pretty JSON + `\n` and gzips it before the atomic writer; `read` sniffs `1f 8b` and otherwise parses JSON as before. Do not add per-page compression or a second encoder.
+- Decoding is single-member and capped at 64 MiB (`MAX_DECODED`, checked while reading through `take(cap + 1)`, then trailing bytes via `bufread::GzDecoder::into_inner`). Do not switch to `MultiGzDecoder` or decode-then-check-length.
+- Never assert on the encoded bytes of a saved file: the contract is the decoded payload. The byte-stability tests decode before comparing. `flate2` is already in the dependency graph (pure-Rust `zlib-rs`/`miniz_oxide` via feature unification), so no new compiled crate or C toolchain is involved.
 - Model serde is the wire contract: every lane object always writes `note` (`null` hold, `-1` rest, `":1"`…`":f"` drums); `tone`/`volume`/`gate` are omitted while inherited; `.bgmrat-settings` is `{"version":1,"piano_octave":2}` (Rust field `input_octave`); `origin.params` excludes `seed` and `bars`; keywords serialize via rename (`final_row` → `"final"`, `looping` → `"loop"`).
 - Compiler fixture regeneration: `python tests/fixtures/generate_compile_expected.py --source C:/development/github/8bit-bgm-generator/src`; output must stay byte-identical (SHA-256 `9cff4ac6…`). The test suite never runs Python.
 - Audio: one `audio::init()` per process (pyxel asserts on a second); call `AudioSystem::set_library` on open/new; the silent backend includes `seek_tick` in its playhead; the real-init test is `#[ignore]`. A runtime `set`/`play` failure stops all channels and disables audio (`AudioState::Failed`).
@@ -139,7 +152,7 @@ Shell-owned, above the hint row, on every screen and overlay: three rows (range 
 
 - `src/ui/app/tests/library.rs` is 417 lines (over the 400 test target, under the 600 ceiling). Split it by behavior family if it grows further.
 - The pattern-info popup opens from the pool but can only be closed from the keyboard (`Esc`/`Enter`/`i`); `handle_mouse` ignores events while it is open.
-- Everything else is closed: every feature in `spec.md` and every ticket in `.scratch/8bit-bgm-rat/issues/` is implemented, reviewed and gate-green, and the branch is pushed.
+- Everything else is closed: every feature in both specs and every ticket in `.scratch/8bit-bgm-rat/issues/` and `.scratch/compressed-documents/issues/` is implemented, reviewed and gate-green, and `origin/main` matches local `main` at `b5ba723`.
 
 ## Suggested skills
 
@@ -148,4 +161,5 @@ Shell-owned, above the hint row, on every screen and overlay: three rows (range 
 - `diagnosing-bugs` — `pyxel-core` / SDL / audio build failures.
 - `code-review` — before declaring done.
 - `implement` / `implement-spec` — ticket-by-ticket from `.scratch/`.
+- `grilling` / `to-spec` / `to-tickets` — turning a vague format change into the compressed-file spec and tickets.
 - `agent-launcher` — for delegated implementation slices.
