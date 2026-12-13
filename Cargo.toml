@@ -1,0 +1,17 @@
+[package]
+name = "bgmrat"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+ratatui = "0.30.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rand = "0.10"
+rand_xoshiro = "0.8"
+thiserror = "2"
+anyhow = "1"
+pyxel = { git = "https://github.com/kitao/pyxel", rev = "66c3a9f48fa9038f9bde0278f0b44f28bd9af47b", package = "pyxel-core", features = ["sdl2_static"] }
+
+[dev-dependencies]
+tempfile = "3"
