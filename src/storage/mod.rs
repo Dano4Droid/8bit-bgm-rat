@@ -28,4 +28,4 @@ pub use template::{load_template, save_template};
 mod container_tests;
 
 #[cfg(test)]
-pub(crate) use document::{decode_for_tests, encode_for_tests};
+pub(crate) use document::{MAX_DECODED, decode_for_tests, encode_for_tests};

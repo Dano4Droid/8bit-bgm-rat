@@ -4,12 +4,9 @@
 use std::io::Write;
 use std::path::Path;
 
-use super::{LoadError, load_template, save_template, template_path};
+use super::{LoadError, MAX_DECODED, load_template, save_template, template_path};
 use crate::model::defaults::builtin_library;
 use crate::model::template::Template;
-
-/// The decoded payload ceiling the app enforces.
-const CAP: usize = 64 * 1024 * 1024;
 
 fn template() -> Template {
     Template::new(builtin_library().unwrap())
@@ -78,7 +75,7 @@ fn trailing_bytes_after_the_member_are_a_decompression_error() {
 fn a_stream_past_the_cap_is_refused() {
     let directory = tempfile::tempdir().unwrap();
     let path = template_path(directory.path(), "Huge");
-    let mut remaining = CAP + 1;
+    let mut remaining = MAX_DECODED + 1;
     write_gzip(&path, |encoder| {
         let chunk = [0u8; 64 * 1024];
         while remaining > 0 {
@@ -94,8 +91,8 @@ fn a_stream_past_the_cap_is_refused() {
 #[test]
 fn a_stream_at_the_cap_still_loads() {
     let json = serde_json::to_vec_pretty(&template()).unwrap();
-    assert!(json.len() < CAP);
-    let mut remaining = CAP - json.len();
+    assert!(json.len() < MAX_DECODED);
+    let mut remaining = MAX_DECODED - json.len();
     let directory = tempfile::tempdir().unwrap();
     let path = template_path(directory.path(), "Full");
     write_gzip(&path, |encoder| {

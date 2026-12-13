@@ -23,7 +23,7 @@ const GZIP_MAGIC: &[u8] = &[0x1f, 0x8b];
 
 /// Decoded payload ceiling. A stream that would produce more is refused as soon as
 /// one byte past the ceiling appears, so the whole payload is never buffered.
-const MAX_DECODED: usize = 64 * 1024 * 1024;
+pub(crate) const MAX_DECODED: usize = 64 * 1024 * 1024;
 
 /// Read and parse a document. Structural validation belongs to the caller.
 pub(crate) fn read<T: DeserializeOwned>(path: &Path) -> Result<T, LoadError> {

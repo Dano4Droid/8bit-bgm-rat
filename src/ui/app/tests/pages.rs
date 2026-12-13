@@ -65,8 +65,10 @@ fn every_invalid_song_file_leaves_the_open_document_untouched() {
     app.open_song_name("Good");
     let before = app.song.clone();
     let good = serde_json::to_vec(app.song.as_ref().unwrap()).unwrap();
+    // A prior edit: the refused opens below must not discard its undo snapshot.
     app.push_undo();
-    let undo = app.undo.clone();
+    app.song.as_mut().unwrap().metadata.title = "Edited".into();
+    let edited = app.song.clone();
 
     let cases = vec![
         ("Malformed", b"not json".to_vec()),
@@ -89,16 +91,18 @@ fn every_invalid_song_file_leaves_the_open_document_untouched() {
     for (name, _) in &cases {
         app.song_selection = app.songs.iter().position(|row| row.name == *name).unwrap();
         press(&mut app, KeyCode::Enter);
-        assert_eq!(app.song, before, "{name} swapped the open document");
+        assert_eq!(app.song, edited, "{name} swapped the open document");
         assert_eq!(app.filename(), Some("Good"));
         assert!(!app.is_dirty());
-        assert_eq!(app.undo, undo, "{name} changed the undo history");
         let message = app.status_message().expect("the failure is shown");
         assert!(message.contains(name), "{name}: {message}");
         if *name == "Corrupt" {
             assert!(message.starts_with("cannot decompress"), "{message}");
         }
     }
+
+    app.undo();
+    assert_eq!(app.song, before, "the prior edit still reverts");
 }
 
 fn altered(bytes: &[u8], change: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
