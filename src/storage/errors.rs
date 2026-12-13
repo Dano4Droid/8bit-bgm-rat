@@ -51,6 +51,12 @@ pub enum SaveError {
     },
     #[error("refusing to save settings: {0}")]
     Settings(#[from] SettingsError),
+    #[error("cannot serialize {path}: {source}")]
+    Serialize {
+        path: PathBuf,
+        #[source]
+        source: serde_json::Error,
+    },
     #[error("writing {path}: {source}")]
     Io {
         path: PathBuf,

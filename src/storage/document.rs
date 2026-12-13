@@ -43,7 +43,7 @@ pub(crate) fn classify(path: &Path, error: ValidationError) -> LoadError {
     }
 }
 
-/// Serialize pretty and replace `path` atomically. Document values always serialize.
+/// Serialize pretty and replace `path` atomically.
 pub(crate) fn write<T: Serialize>(path: &Path, document: &T) -> Result<(), SaveError> {
     let mut bytes = serde_json::to_vec_pretty(document).expect("document fields always serialize");
     bytes.push(b'\n');

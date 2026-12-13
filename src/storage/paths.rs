@@ -1,4 +1,4 @@
-//! File naming and directory scanning for the four on-disk kinds.
+//! File naming and directory scanning for the on-disk song and template kinds.
 //!
 //! Names are stored without their extension, so a table entry maps back to its file
 //! with [`song_path`] or [`template_path`].
@@ -67,12 +67,8 @@ fn list_by_extension(directory: &Path, extension: &str) -> io::Result<Vec<FileEn
                 .and_then(|metadata| metadata.modified().ok()),
         });
     }
-    entries.sort_by(|left, right| {
-        left.name
-            .to_lowercase()
-            .cmp(&right.name.to_lowercase())
-            .then_with(|| left.name.cmp(&right.name))
-    });
+    // One allocation per entry rather than two per comparison.
+    entries.sort_by_cached_key(|entry| (entry.name.to_lowercase(), entry.name.clone()));
     Ok(entries)
 }
 
