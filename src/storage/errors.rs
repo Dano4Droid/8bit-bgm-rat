@@ -49,8 +49,12 @@ pub enum SaveError {
         #[source]
         source: ValidationError,
     },
-    #[error("refusing to save settings: {0}")]
-    Settings(#[from] SettingsError),
+    #[error("refusing to save {path}: {source}")]
+    Settings {
+        path: PathBuf,
+        #[source]
+        source: SettingsError,
+    },
     #[error("cannot serialize {path}: {source}")]
     Serialize {
         path: PathBuf,

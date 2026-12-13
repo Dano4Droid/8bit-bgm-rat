@@ -39,7 +39,10 @@ impl SettingsStore {
 
     /// Validate and persist settings atomically.
     pub fn save(&self, settings: &Settings) -> Result<(), SaveError> {
-        settings.validate()?;
+        settings.validate().map_err(|source| SaveError::Settings {
+            path: self.path.clone(),
+            source,
+        })?;
         atomic::write(&self.path, settings.to_json().as_bytes()).map_err(|source| SaveError::Io {
             path: self.path.clone(),
             source,
@@ -118,7 +121,10 @@ mod tests {
             version: SETTINGS_VERSION,
             input_octave: INPUT_OCTAVE_MAX + 1,
         };
-        assert!(matches!(store.save(&invalid), Err(SaveError::Settings(_))));
+        assert!(matches!(
+            store.save(&invalid),
+            Err(SaveError::Settings { .. })
+        ));
         assert!(!store.path().exists());
     }
 
