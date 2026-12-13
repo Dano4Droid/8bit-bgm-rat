@@ -187,6 +187,24 @@ impl App {
             MouseAction::SongCommand(command) => self.song_command(command),
             MouseAction::ConfigCommand(command) => self.config_command(command),
             MouseAction::Export => export::export(self),
+            MouseAction::SongPatternRow(index) => {
+                self.song_focus = song::SongPane::Pool;
+                self.pool_selection = self.song.as_ref().and_then(|song| {
+                    let (_, ids) = song::pool_rows(song);
+                    ids.get(index).copied()
+                });
+            }
+            MouseAction::SongSlotRow(index) => {
+                self.song_focus = song::SongPane::Arrangement;
+                self.arrangement_selection = index;
+            }
+            MouseAction::SongPattern(command) => song::command(self, command),
+            MouseAction::PlayRangeStart => {
+                self.play_drag = Some(song::RangeHandle::Start);
+            }
+            MouseAction::PlayRangeEnd => {
+                self.play_drag = Some(song::RangeHandle::End);
+            }
             MouseAction::StripKey(note) => {
                 self.held_key = Some(note);
                 self.last_strip_note = Some(note);

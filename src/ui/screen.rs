@@ -153,6 +153,13 @@ impl Screen {
             Self::Song => song::draw(app, frame, area),
             Self::Library => placeholder(app, frame, area, "Library page is not available yet."),
             Self::Export => export::draw(app, frame, area),
+            Self::Tracker => tracker::draw(app, frame, area),
+            Self::Generator => placeholder(
+                app,
+                frame,
+                area,
+                "The generator overlay arrives with ticket 09.",
+            ),
             Self::Help => help::draw(app, frame, area),
         }
     }
