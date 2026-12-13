@@ -11,6 +11,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::Line;
 use ratatui::widgets::Paragraph;
 
+use super::App;
 use super::format::draw_buttons;
 use super::mouse::MouseAction;
 use crate::model::song::Song;

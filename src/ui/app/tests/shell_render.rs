@@ -2,6 +2,7 @@
 
 use ratatui::style::Modifier;
 
+use super::{app, click, press};
 use crate::ui::screen::{SCREENS, Screen, Tab};
 use crate::ui::strip::KEY_BAND_WIDTH;
 use crate::ui::test_support::{draw, row_text};

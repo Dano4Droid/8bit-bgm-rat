@@ -6,6 +6,7 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
 use super::{app, press, press_with};
 use crate::storage::song_path;
+use crate::ui::screen::Tab;
 use crate::ui::test_support::{draw, row_text};
 
 fn export_path(directory: &std::path::Path) -> std::path::PathBuf {

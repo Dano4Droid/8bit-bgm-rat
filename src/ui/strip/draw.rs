@@ -119,6 +119,21 @@ pub fn draw(
         }
     }
 
+    // The key held under the mouse stays highlighted until release.
+    if let Some(note) = held_key
+        && let Some(rect) = key_rect(note, layout.area.x + ARROW_CELLS)
+    {
+        let y = if rect.sharp { sharp_row.y } else { white_row.y };
+        for x in rect.x..rect.x + rect.width {
+            highlight(
+                buffer,
+                x,
+                y,
+                Style::default().bg(Color::White).fg(Color::Black),
+            );
+        }
+    }
+
     // Playback markers, then the cursor echo on top.
     for (lane, note) in &layout.markers {
         paint_marker(
