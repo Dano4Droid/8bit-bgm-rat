@@ -194,7 +194,8 @@ fn write(app: &mut App, state: &mut LibraryState, value: Option<u8>) {
 }
 
 fn copy_basic_to_final(app: &mut App, state: &mut LibraryState) {
-    let Some(pattern) = selected_mut(app, state) else {
+    let copy = selected(app, state).is_some_and(|pattern| pattern.basic != pattern.final_row);
+    if !copy {
         return;
     }
     edit::snapshot(app);
