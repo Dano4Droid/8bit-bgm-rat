@@ -4,11 +4,11 @@
 
 **Blocked by:** 02, 04.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Headless init works in CI without an audio device; failure or panic is caught at startup and sets `audio unavailable` without blocking launch
-- [ ] A step override changes the compiled tick offset and playhead time (seam 12)
-- [ ] Play range: slot-range play passes `0, 0`; the tracker's slice starts at `<<` and seeks to the cursor; the loop restarts at the slice start (seam 13)
-- [ ] A layout override that disables a previously active lane silences it; a channel remap does not inherit the other lane's tone/volume/note state (seam 12)
-- [ ] With `audio unavailable`, playback and audition requests become silent no-ops while state still advances
-- [ ] Quality gate passes
+- [x] Headless init works in CI without an audio device; failure or panic is caught at startup and sets `audio unavailable` without blocking launch
+- [x] A step override changes the compiled tick offset and playhead time (seam 12)
+- [x] Play range: slot-range play passes `0, 0`; the tracker's slice starts at `<<` and seeks to the cursor; the loop restarts at the slice start (seam 13)
+- [x] A layout override that disables a previously active lane silences it; a channel remap does not inherit the other lane's tone/volume/note state (seam 12)
+- [x] With `audio unavailable`, playback and audition requests become silent no-ops while state still advances
+- [x] Quality gate passes

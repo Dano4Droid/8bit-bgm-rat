@@ -4,11 +4,11 @@
 
 **Blocked by:** 07.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Song transport and defaults seam: new song yields preset-0 generator block and `playback 0/0`; Generate song sets `play_start = 0`, `play_end = arrangement.len() - 1`; `Ctrl+Shift+Backspace` resets the whole range; slot removal/movement clamps handles with `start <= end`; empty arrangement stores `0/0` (seam 18)
-- [ ] Drums grid reducer seam: hex key with matching instrument overwrites and advances, key with no match returns `None` and moves nothing, `0`/`Space`/`Backspace` write `null`, `Ctrl+C` replaces final with basic as one mutation, arrow wrap across steps and rows (seam 20)
-- [ ] Drum entry writes while playback runs but does not audition; audition fires when stopped
-- [ ] A click cycle walks hold → existing keys ascending → hold; a 16-cell row of `null` cells round-trips through save/load
-- [ ] Range operations match the source tracker: range slicing (`slice_start_tick`/`seek_tick` seek), range-mode `Backspace`, wave `Backspace`, inherited-field edit baselines
-- [ ] Quality gate passes
+- [x] Song transport and defaults seam: new song yields preset-0 generator block and `playback 0/0`; Generate song sets `play_start = 0`, `play_end = arrangement.len() - 1`; `Ctrl+Shift+Backspace` resets the whole range; slot removal/movement clamps handles with `start <= end`; empty arrangement stores `0/0` (seam 18)
+- [x] Drums grid reducer seam: hex key with matching instrument overwrites and advances, key with no match returns `None` and moves nothing, `0`/`Space`/`Backspace` write `null`, `Ctrl+C` replaces final with basic as one mutation, arrow wrap across steps and rows (seam 20)
+- [x] Drum entry writes while playback runs but does not audition; audition fires when stopped
+- [x] A click cycle walks hold → existing keys ascending → hold; a 16-cell row of `null` cells round-trips through save/load
+- [x] Range operations match the source tracker: range slicing (`slice_start_tick`/`seek_tick` seek), range-mode `Backspace`, wave `Backspace`, inherited-field edit baselines
+- [x] Quality gate passes

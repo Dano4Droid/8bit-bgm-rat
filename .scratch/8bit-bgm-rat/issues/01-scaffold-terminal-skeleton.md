@@ -4,10 +4,10 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `cargo build` succeeds from a `vcvars64` shell, including the `pyxel-core` SDL2 build (or the `sdl2_dynamic` fallback per the spec's contingency)
-- [ ] Running the binary enters the alternate screen, renders a frame into a `TestBackend` without panic in a test, and restores the terminal on exit
-- [ ] The audio trait compiles as a declaration; no audio implementation exists yet
-- [ ] `src/main.rs` contains wiring only (≤100 lines, no business logic)
-- [ ] Quality gate passes: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` from a `vcvars64` shell
+- [x] `cargo build` succeeds from a `vcvars64` shell, including the `pyxel-core` SDL2 build (or the `sdl2_dynamic` fallback per the spec's contingency)
+- [x] Running the binary enters the alternate screen, renders a frame into a `TestBackend` without panic in a test, and restores the terminal on exit
+- [x] The audio trait compiles as a declaration; no audio implementation exists yet
+- [x] `src/main.rs` contains wiring only (≤100 lines, no business logic)
+- [x] Quality gate passes: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` from a `vcvars64` shell

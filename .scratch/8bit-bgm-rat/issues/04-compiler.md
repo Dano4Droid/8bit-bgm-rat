@@ -4,11 +4,11 @@
 
 **Blocked by:** 02.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Fixture parity: a committed input fixture and `tests/fixtures/compile_expected.json`, generated once from the Python source; the Rust test compares the compiler's output against that file and never invokes Python (seam 7)
-- [ ] The fixture covers two arrangement slots with cumulative lane and timing state across the slot boundary, step-0 lane controls in slot 0, a step `speed` override, and slot 1 omitting its step-0 controls
-- [ ] An all-rest lane compiles as a per-tick `r` run
-- [ ] A zero-tone library yields typed `CompileError::NoTone`
-- [ ] Range slicing matches the source `range_sound` for a shortened tone string (part of seam 13)
-- [ ] Quality gate passes
+- [x] Fixture parity: a committed input fixture and `tests/fixtures/compile_expected.json`, generated once from the Python source; the Rust test compares the compiler's output against that file and never invokes Python (seam 7)
+- [x] The fixture covers two arrangement slots with cumulative lane and timing state across the slot boundary, step-0 lane controls in slot 0, a step `speed` override, and slot 1 omitting its step-0 controls
+- [x] An all-rest lane compiles as a per-tick `r` run
+- [x] A zero-tone library yields typed `CompileError::NoTone`
+- [x] Range slicing matches the source `range_sound` for a shortened tone string (part of seam 13)
+- [x] Quality gate passes

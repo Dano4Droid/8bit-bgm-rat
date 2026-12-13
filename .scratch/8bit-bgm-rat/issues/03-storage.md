@@ -4,11 +4,11 @@
 
 **Blocked by:** 02.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Settings round-trip in a temp directory via the injected path; missing, corrupt, wrong-version and out-of-range files each yield the default without an error (seam 6)
-- [ ] A song saves and reloads byte-stable; the library is embedded in the song file
-- [ ] Templates save as snapshots; nothing reads one file from another (no config reference)
-- [ ] A failed atomic write leaves the previous file byte-identical (story 7)
-- [ ] Every invalid-file load case leaves state untouched
-- [ ] Quality gate passes
+- [x] Settings round-trip in a temp directory via the injected path; missing, corrupt, wrong-version and out-of-range files each yield the default without an error (seam 6)
+- [x] A song saves and reloads byte-stable; the library is embedded in the song file
+- [x] Templates save as snapshots; nothing reads one file from another (no config reference)
+- [x] A failed atomic write leaves the previous file byte-identical (story 7)
+- [x] Every invalid-file load case leaves state untouched
+- [x] Quality gate passes

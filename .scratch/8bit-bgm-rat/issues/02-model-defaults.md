@@ -4,10 +4,10 @@
 
 **Blocked by:** 01.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] A song and a template round-trip through serde, including a pattern with two `chord_spans` and every lane object serialized with an explicit `note` (`null` for a hold); byte-identical JSON after a second round-trip with canonical key order (seam 8)
-- [ ] A drum pattern's `null` hold cell round-trips as `null` (source string `"0"` converts to `null`)
-- [ ] Built-in library counts: 8 presets, 24 chords, 8 bass, 8 drums, 63 rhythms, 16 tones, 6 instruments (seam 9)
-- [ ] Invalid layouts are rejected; settings file validation (version, ranges) is testable before storage exists
-- [ ] Quality gate passes
+- [x] A song and a template round-trip through serde, including a pattern with two `chord_spans` and every lane object serialized with an explicit `note` (`null` for a hold); byte-identical JSON after a second round-trip with canonical key order (seam 8)
+- [x] A drum pattern's `null` hold cell round-trips as `null` (source string `"0"` converts to `null`)
+- [x] Built-in library counts: 8 presets, 24 chords, 8 bass, 8 drums, 63 rhythms, 16 tones, 6 instruments (seam 9)
+- [x] Invalid layouts are rejected; settings file validation (version, ranges) is testable before storage exists
+- [x] Quality gate passes

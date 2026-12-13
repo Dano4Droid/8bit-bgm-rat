@@ -4,14 +4,14 @@
 
 **Blocked by:** 08.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Pattern previews (seam 21): previews belong to the Library Drum/Bass/Rhythm editors, not here. Each preview uses a temporary one-slot one-bar pattern with other lanes all `null` holds and drums tone id 15 when present else the first tone; the compiled channel carries exactly the row's hits; the preview replaces a running arrangement, retargets on row change, stops on row/item/sub-tab/tab change and `Esc`, and leaves song state/dirty/undo untouched; with the recording fake it requests the instrument's wave and sweep at the hit; with audio unavailable the step playhead still advances with no request (seam 21).
-- [ ] Library reference block seam: deleting a tone used by the open song's patterns is blocked and names them; instrument named by a library drum digit is blocked; tone/chord/bass/drum named by a preset is blocked; unreferenced deletion succeeds (seam 15)
-- [ ] Reset library to built-ins restores built-ins at ids `0..n-1`, keeps custom items at `>= n`, never blocks, leaves every reference resolving
-- [ ] Save independence seam: editing a library item in an open song then Save writes only the song file; `Save from song` writes the template; `Apply to song` changes only the song's library, marks dirty, one undo step undoes it; a template lacking a used tone id or drum key is refused with ids/keys named (seam 14)
-- [ ] Self-contained open seam: a song alone in an empty tempdir opens, compiles, plays and exports with no other file present (seam 16)
-- [ ] Chords `bars` editing: clamp `1..=256`; shrink refused when it would cut a mask or repeat/source span or leave an entry at/after `bars * 16`; growth refused when a trailing repeat's span would outgrow its source
-- [ ] Tone audition uses the last strip-clicked note, else `melo_lowest_note` (28 with no song), never the cursor lane's note; ADSR field change emits a preview request; instrument preview walks the sweep in order (seam 5)
-- [ ] Zero-tone library: load rejects empty tone list; Save, Save As and Save from song refuse; audition is a silent no-op
-- [ ] Quality gate passes
+- [x] Pattern previews (seam 21): previews belong to the Library Drum/Bass/Rhythm editors, not here. Each preview uses a temporary one-slot one-bar pattern with other lanes all `null` holds and drums tone id 15 when present else the first tone; the compiled channel carries exactly the row's hits; the preview replaces a running arrangement, retargets on row change, stops on row/item/sub-tab/tab change and `Esc`, and leaves song state/dirty/undo untouched; with the recording fake it requests the instrument's wave and sweep at the hit; with audio unavailable the step playhead still advances with no request (seam 21).
+- [x] Library reference block seam: deleting a tone used by the open song's patterns is blocked and names them; instrument named by a library drum digit is blocked; tone/chord/bass/drum named by a preset is blocked; unreferenced deletion succeeds (seam 15)
+- [x] Reset library to built-ins restores built-ins at ids `0..n-1`, keeps custom items at `>= n`, never blocks, leaves every reference resolving
+- [x] Save independence seam: editing a library item in an open song then Save writes only the song file; `Save from song` writes the template; `Apply to song` changes only the song's library, marks dirty, one undo step undoes it; a template lacking a used tone id or drum key is refused with ids/keys named (seam 14)
+- [x] Self-contained open seam: a song alone in an empty tempdir opens, compiles, plays and exports with no other file present (seam 16)
+- [x] Chords `bars` editing: clamp `1..=256`; shrink refused when it would cut a mask or repeat/source span or leave an entry at/after `bars * 16`; growth refused when a trailing repeat's span would outgrow its source
+- [x] Tone audition uses the last strip-clicked note, else `melo_lowest_note` (28 with no song), never the cursor lane's note; ADSR field change emits a preview request; instrument preview walks the sweep in order (seam 5)
+- [x] Zero-tone library: load rejects empty tone list; Save, Save As and Save from song refuse; audition is a silent no-op
+- [x] Quality gate passes
