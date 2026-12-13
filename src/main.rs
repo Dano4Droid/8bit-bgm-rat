@@ -25,6 +25,8 @@ use ratatui::crossterm::event::{
 use ratatui::crossterm::terminal::{
     EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
 };
+use ratatui::crossterm::{cursor::Show, execute};
+use ratatui::{Terminal, backend::CrosstermBackend};
 type Term = Terminal<CrosstermBackend<Stdout>>;
 /// Top-level failure. Everything the binary can fail at today is terminal I/O.
 #[derive(Debug, thiserror::Error)]
