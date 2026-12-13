@@ -7,16 +7,30 @@ use crate::ui::screen::{SCREENS, Screen, Tab};
 use crate::ui::strip::KEY_BAND_WIDTH;
 use crate::ui::test_support::{draw, row_text};
 
+fn stage_screen(app: &mut crate::ui::App, screen: Screen) {
+    app.help_open = screen == Screen::Help;
+    match screen {
+        Screen::Tracker => {
+            app.new_song();
+            app.new_empty_pattern();
+            let id = app.selected_pool().expect("pattern");
+            crate::ui::tracker::open(app, id, None);
+        }
+        Screen::Generator => app.generator_open = true,
+        _ => {}
+    }
+    if let Some(tab) = screen.tab() {
+        app.tab = tab;
+    } else {
+        app.tab = Tab::Song;
+    }
+}
+
 #[test]
 fn every_registry_screen_draws_the_strip_above_the_hints() {
     for entry in SCREENS {
         let (_directory, mut app, _log) = app();
-        app.help_open = entry.screen == Screen::Help;
-        if let Some(tab) = entry.screen.tab() {
-            app.tab = tab;
-        } else {
-            app.tab = Tab::Song;
-        }
+        stage_screen(&mut app, entry.screen);
         let buffer = draw(&mut app, 100, 30);
 
         let hints = row_text(&buffer, 29);
@@ -41,10 +55,7 @@ fn every_registry_screen_draws_the_strip_above_the_hints() {
 fn exactly_one_strip_is_drawn_on_every_screen() {
     for entry in SCREENS {
         let (_directory, mut app, _log) = app();
-        app.help_open = entry.screen == Screen::Help;
-        if let Some(tab) = entry.screen.tab() {
-            app.tab = tab;
-        }
+        stage_screen(&mut app, entry.screen);
         let buffer = draw(&mut app, 120, 30);
         for row in [26u16, 27, 28] {
             let text = row_text(&buffer, row);
