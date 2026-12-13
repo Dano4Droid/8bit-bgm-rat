@@ -87,6 +87,8 @@ pub struct App {
     pub(crate) arrangement_selection: usize,
     pub(crate) song_pool_scroll: usize,
     pub(crate) song_arrangement_scroll: usize,
+    /// Whether the read-only pattern provenance popup is open.
+    pub(crate) song_info: bool,
     /// The open generator overlay, if any.
     pub(crate) generator: Option<GeneratorState>,
     /// Song-snapshot undo and redo stacks.
@@ -148,6 +150,7 @@ impl App {
             arrangement_selection: 0,
             song_pool_scroll: 0,
             song_arrangement_scroll: 0,
+            song_info: false,
             generator: None,
             undo: Vec::new(),
             redo: Vec::new(),

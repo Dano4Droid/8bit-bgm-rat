@@ -4,6 +4,7 @@
 //! and arrangement edits mutate the open song, push one undo snapshot and set the dirty
 //! flag. Pool labels are derived from pool order, never stored.
 
+mod info;
 mod ops;
 mod range_ops;
 
@@ -38,12 +39,13 @@ pub enum RangeHandle {
     End,
 }
 
-const POOL_COLUMNS: [Column; 5] = [
+const POOL_COLUMNS: [Column; 6] = [
     Column::new("label", 6),
     Column::new("name", 20),
     Column::new("uses", 5),
     Column::new("layout", 16),
-    Column::new("origin", 7),
+    Column::new("chord", 5),
+    Column::new("progression", 24),
 ];
 
 const ARRANGEMENT_COLUMNS: [Column; 5] = [
@@ -175,12 +177,13 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     let actions = Rect::new(area.x, area.bottom().saturating_sub(1), area.width, 1);
     let (labels, commands): (&[&str], &[SongPatternCommand]) = if app.song_focus == SongPane::Pool {
         (
-            &["New", "Copy", "Generate", "Delete", "Open"],
+            &["New", "Copy", "Generate", "Delete", "Info", "Open"],
             &[
                 SongPatternCommand::New,
                 SongPatternCommand::Copy,
                 SongPatternCommand::Generate,
                 SongPatternCommand::Delete,
+                SongPatternCommand::Info,
                 SongPatternCommand::Open,
             ],
         )
@@ -198,6 +201,9 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     let buttons = super::format::draw_buttons(frame, actions, labels);
     for (rect, command) in buttons.into_iter().zip(commands.iter().copied()) {
         app.mouse.push(rect, MouseAction::SongPattern(command));
+    }
+    if app.song_info {
+        info::draw(app, frame, area);
     }
 }
 
@@ -287,6 +293,9 @@ pub fn key(app: &mut App, key: KeyEvent) -> bool {
                 app.copy_pattern(id);
             }
         }
+        KeyCode::Char('i') | KeyCode::Char('I') if app.song_focus == SongPane::Pool => {
+            info::open(app);
+        }
         KeyCode::Char('n') | KeyCode::Char('N') => app.new_empty_pattern(),
         KeyCode::Char('g') | KeyCode::Char('G') => {
             generator::open(app, generator::GeneratorTarget::Song);
@@ -295,6 +304,11 @@ pub fn key(app: &mut App, key: KeyEvent) -> bool {
         _ => return false,
     }
     true
+}
+
+/// Handle a key while the pattern info popup is open; returns whether it consumed it.
+pub(crate) fn info_key(app: &mut App, key: KeyEvent) -> bool {
+    info::key(app, key)
 }
 
 fn request_delete_pattern(app: &mut App) {
@@ -335,6 +349,7 @@ pub(crate) fn command(app: &mut App, command: SongPatternCommand) {
             SongPane::Pool => request_delete_pattern(app),
             SongPane::Arrangement => app.remove_arrangement_slot(),
         },
+        SongPatternCommand::Info => info::open(app),
         SongPatternCommand::Insert => app.insert_arrangement_reference(),
         SongPatternCommand::Duplicate => app.duplicate_arrangement_slot(),
         SongPatternCommand::Remove => app.remove_arrangement_slot(),

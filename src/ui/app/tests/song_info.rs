@@ -1,0 +1,233 @@
+//! Pattern provenance: the pool's chord/progression columns and the `i` info popup.
+
+use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::{KeyCode, KeyModifiers};
+
+use super::{app, click, generated, press, press_with, seed_song};
+use crate::ui::screen::Tab;
+use crate::ui::song::{self, SongPane};
+use crate::ui::test_support::{draw, row_text};
+
+fn page_text(buffer: &Buffer) -> String {
+    let area = buffer.area;
+    (area.y..area.bottom())
+        .map(|y| row_text(buffer, y))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn find_text(buffer: &Buffer, needle: &str) -> Option<(u16, u16)> {
+    let area = buffer.area;
+    (area.y..area.bottom()).find_map(|y| {
+        row_text(buffer, y)
+            .find(needle)
+            .map(|x| (area.x + x as u16, y))
+    })
+}
+
+#[test]
+fn pool_rows_show_the_origin_chord_id_and_progression_name() {
+    let (_directory, mut app, _log) = app();
+    generated(&mut app);
+    let song = app.song.as_ref().expect("song");
+    let chord = song.generator.chord;
+    let name = song
+        .libraries
+        .chord(chord)
+        .expect("progression resolves")
+        .name
+        .clone();
+    let (rows, _ids) = song::pool_rows(song);
+    assert_eq!(rows[0][4], chord.to_string());
+    assert_eq!(rows[0][5], name);
+
+    app.new_empty_pattern();
+    let song = app.song.as_ref().expect("song");
+    let (rows, _ids) = song::pool_rows(song);
+    let hand_made = rows.last().expect("hand-made row");
+    assert_eq!(hand_made[4], "-");
+    assert_eq!(hand_made[5], "-");
+}
+
+#[test]
+fn an_unresolvable_origin_progression_shows_dashes_in_both_cells() {
+    let (_directory, mut app, _log) = app();
+    generated(&mut app);
+    let song = app.song.as_mut().expect("song");
+    song.patterns[0]
+        .origin
+        .as_mut()
+        .expect("generated origin")
+        .params
+        .chord = 999;
+    let (rows, _ids) = song::pool_rows(song);
+    assert_eq!(rows[0][4], "-");
+    assert_eq!(rows[0][5], "-");
+}
+
+#[test]
+fn i_opens_the_info_popup_and_esc_enter_or_i_closes_it_without_editing() {
+    let (_directory, mut app, _log) = app();
+    generated(&mut app);
+    app.dirty = false;
+    app.tab = Tab::Song;
+    let patterns = app.song.as_ref().unwrap().patterns.len();
+    let undo = app.undo.len();
+
+    press(&mut app, KeyCode::Char('i'));
+    assert!(app.song_info, "i opens the popup on the pool");
+    assert!(!app.is_dirty());
+    assert_eq!(app.undo.len(), undo);
+
+    // Every other key is swallowed: no new pattern, no delete prompt, no play range edit.
+    press(&mut app, KeyCode::Char('n'));
+    press(&mut app, KeyCode::Delete);
+    press_with(
+        &mut app,
+        KeyCode::Backspace,
+        KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+    );
+    assert!(app.dialog.is_none(), "the page never sees Delete");
+    assert_eq!(app.song.as_ref().unwrap().patterns.len(), patterns);
+    assert!(!app.is_dirty());
+
+    press(&mut app, KeyCode::Esc);
+    assert!(!app.song_info);
+    press(&mut app, KeyCode::Char('I'));
+    assert!(app.song_info);
+    press(&mut app, KeyCode::Enter);
+    assert!(!app.song_info);
+    press(&mut app, KeyCode::Char('i'));
+    assert!(app.song_info);
+    press(&mut app, KeyCode::Char('i'));
+    assert!(!app.song_info);
+    assert_eq!(app.undo.len(), undo, "no undo snapshot was pushed");
+    assert!(!app.is_dirty());
+}
+
+#[test]
+fn i_opens_only_while_the_pool_has_focus() {
+    let (_directory, mut app, _log) = app();
+    generated(&mut app);
+    app.tab = Tab::Song;
+    app.song_focus = SongPane::Arrangement;
+    press(&mut app, KeyCode::Char('i'));
+    assert!(!app.song_info, "the arrangement pane has no info popup");
+    app.song_focus = SongPane::Pool;
+    press(&mut app, KeyCode::Char('i'));
+    assert!(app.song_info);
+}
+
+#[test]
+fn the_info_button_opens_the_popup_through_the_mouse() {
+    let (_directory, mut app, _log) = app();
+    generated(&mut app);
+    app.tab = Tab::Song;
+    let buffer = draw(&mut app, 100, 30);
+    let (x, y) = find_text(&buffer, "Info").expect("the pool action bar carries Info");
+    click(&mut app, x, y);
+    assert!(app.song_info);
+    press(&mut app, KeyCode::Enter);
+    assert!(!app.song_info);
+}
+
+#[test]
+fn the_popup_shows_the_seed_and_progression_for_a_generated_pattern() {
+    let (_directory, mut app, _log) = app();
+    generated(&mut app);
+    app.tab = Tab::Song;
+    let song = app.song.as_ref().unwrap();
+    let origin = song.patterns[0].origin.as_ref().expect("generated origin");
+    let seed = origin.seed;
+    let chord = origin.params.chord;
+    let name = song.libraries.chord(chord).unwrap().name.clone();
+    let label = song.patterns[0].name.clone();
+
+    press(&mut app, KeyCode::Char('i'));
+    let buffer = draw(&mut app, 100, 30);
+    let text = page_text(&buffer);
+    assert!(text.contains(&format!("Pattern 01 · {label}")), "{text}");
+    assert!(text.contains(&format!("seed {seed}")), "{text}");
+    assert!(
+        text.contains(&format!("progression {chord}  {name}")),
+        "{text}"
+    );
+}
+
+#[test]
+fn the_popup_shows_the_hand_made_message_and_the_chord_spans() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    app.new_empty_pattern();
+    app.song.as_mut().unwrap().patterns[0].chord_spans = vec![
+        crate::model::chord::ChordSpan::new(
+            0,
+            crate::model::chord::ChordMask::parse("209019030909").unwrap(),
+        ),
+        crate::model::chord::ChordSpan {
+            loc: 8,
+            notes: crate::model::chord::ChordMask::parse("901093090920").unwrap(),
+            base: Some(2),
+        },
+    ];
+    app.tab = Tab::Song;
+    press(&mut app, KeyCode::Char('i'));
+    let text = page_text(&draw(&mut app, 100, 30));
+    assert!(
+        text.contains("hand-made pattern - no generator settings"),
+        "{text}"
+    );
+    assert!(text.contains("chord step 0  c  base -"), "{text}");
+    assert!(text.contains("chord step 8  d  base 2"), "{text}");
+}
+
+#[test]
+fn the_pool_and_popup_render_at_both_sizes_and_clip_long_progression_names() {
+    let (_directory, mut app, _log) = app();
+    generated(&mut app);
+    app.tab = Tab::Song;
+    let long = "abcdefghijklmnopqrstuvwxyz0123456789";
+    app.song.as_mut().unwrap().libraries.chords[0].name = long.to_owned();
+    let seed = app.song.as_ref().unwrap().patterns[0]
+        .origin
+        .as_ref()
+        .unwrap()
+        .seed;
+
+    let small = draw(&mut app, 100, 30);
+    let small_text = page_text(&small);
+    assert!(small_text.contains("Pattern pool"), "{small_text}");
+    assert!(
+        small_text.contains("pattern pool  6 patterns"),
+        "{small_text}"
+    );
+
+    let large = draw(&mut app, 180, 45);
+    let large_text = page_text(&large);
+    assert!(large_text.contains("chord"), "{large_text}");
+    assert!(large_text.contains("progression"), "{large_text}");
+    assert!(large_text.contains(&long[..24]), "{large_text}");
+    assert!(
+        !large_text.contains(&long[24..]),
+        "the Table clips the name instead of wrapping it"
+    );
+
+    press(&mut app, KeyCode::Char('i'));
+    for (width, height) in [(100u16, 30u16), (180, 45)] {
+        let text = page_text(&draw(&mut app, width, height));
+        assert!(text.contains(&format!("seed {seed}")), "{text}");
+        assert!(text.contains(&long[..24]), "{text}");
+    }
+}
+
+#[test]
+fn new_and_open_reset_the_info_popup() {
+    let (directory, mut app, _log) = app();
+    seed_song(directory.path(), "song");
+    app.song_info = true;
+    app.new_song();
+    assert!(!app.song_info);
+    app.song_info = true;
+    app.open_song_name("song");
+    assert!(!app.song_info);
+}

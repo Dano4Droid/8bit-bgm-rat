@@ -310,16 +310,33 @@ pub(crate) fn pool_rows(song: &Song) -> (Vec<Vec<String>>, Vec<PatternId>) {
             .iter()
             .filter(|id| **id == pattern.id)
             .count();
+        let (chord, progression) = provenance_cells(song, pattern);
         rows.push(vec![
             format!("{:02}", index + 1),
             pattern.name.clone(),
             uses.to_string(),
             layout_label(pattern.layout, song.generator.layout),
-            if pattern.origin.is_some() { "yes" } else { "-" }.to_owned(),
+            chord,
+            progression,
         ]);
         ids.push(pattern.id);
     }
     (rows, ids)
+}
+
+/// The `chord` and `progression` cells: the origin's progression id and resolved name.
+///
+/// A hand-made pattern, or an origin naming a progression the library no longer holds,
+/// shows `-` in both cells.
+fn provenance_cells(song: &Song, pattern: &Pattern) -> (String, String) {
+    let Some(origin) = pattern.origin.as_ref() else {
+        return ("-".to_owned(), "-".to_owned());
+    };
+    let chord = origin.params.chord;
+    match song.libraries.chord(chord) {
+        Some(progression) => (chord.to_string(), progression.name.clone()),
+        None => ("-".to_owned(), "-".to_owned()),
+    }
 }
 
 pub(crate) fn arrangement_rows(song: &Song) -> Vec<Vec<String>> {

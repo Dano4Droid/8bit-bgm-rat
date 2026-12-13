@@ -26,6 +26,10 @@ impl App {
             self.handle_dialog_key(key);
             return self.control();
         }
+        if self.song_info {
+            song::info_key(self, key);
+            return self.control();
+        }
         if self.help_open {
             if matches!(key.code, KeyCode::Esc) || key.code == KeyCode::Char('?') {
                 self.help_open = false;
@@ -140,7 +144,7 @@ impl App {
 
     /// Handle one mouse event against the latest render's registry.
     pub(crate) fn handle_mouse(&mut self, mouse: MouseEvent) {
-        if self.dialog.is_some() {
+        if self.dialog.is_some() || self.song_info {
             return;
         }
         match mouse.kind {

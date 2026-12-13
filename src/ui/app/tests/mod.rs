@@ -10,6 +10,7 @@ mod library_templates;
 mod pages;
 mod shell_render;
 mod song;
+mod song_info;
 mod tracker;
 mod tracker_transport;
 

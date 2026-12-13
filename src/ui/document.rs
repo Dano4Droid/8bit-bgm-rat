@@ -36,6 +36,7 @@ impl App {
                 self.arrangement_selection = 0;
                 self.song_focus = super::song::SongPane::Pool;
                 self.pool_selection = None;
+                self.song_info = false;
                 self.library = super::library::LibraryState::default();
                 self.preview = None;
                 self.selected_tone = None;
@@ -119,6 +120,7 @@ impl App {
         self.arrangement_selection = 0;
         self.song_focus = super::song::SongPane::Pool;
         self.pool_selection = None;
+        self.song_info = false;
         self.library = super::library::LibraryState::default();
         self.preview = None;
         self.selected_tone = None;
