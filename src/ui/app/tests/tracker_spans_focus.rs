@@ -10,7 +10,7 @@ use super::tracker_spans::{
 use super::{app, open_song_target, open_tracker, press, press_with};
 use crate::model::chord::ChordSpan;
 use crate::ui::test_support::{draw, row_text};
-use crate::ui::tracker::spans::SpanFocus;
+use crate::ui::tracker::SpanFocus;
 
 #[test]
 fn focus_wraps_span_row_arrows_do_nothing_and_fields_leave_the_highlight() {

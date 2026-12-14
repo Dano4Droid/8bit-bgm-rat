@@ -10,7 +10,7 @@ use crate::model::chord::ChordSpan;
 
 use super::super::super::app::App;
 use super::super::{chord_label, dim, popup_area};
-use super::{FOOTER, SpanEditor, SpanFocus, editor, source};
+use super::{FOOTER, SpanEditor, SpanFocus, editor, source, state_mut};
 
 /// The scroll offset keeping a span-row focus in view, minimally moved;
 /// a field focus never moves it for the highlight.

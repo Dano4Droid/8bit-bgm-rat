@@ -3,7 +3,7 @@
 use crate::model::chord::ChordSpan;
 
 use super::super::super::app::App;
-use super::{SpanFocus, editor, ensure_push, pattern_id, source, spans_of, uses_of};
+use super::{SpanFocus, editor, ensure_push, pattern_id, source, spans_of, state_mut, uses_of};
 
 /// Write the chosen source at the chosen step, silently replacing any span
 /// there. An empty pattern first grows only its step-0 span; writing the mask
@@ -85,11 +85,7 @@ pub(super) fn write(app: &mut App) {
             .map_or(editor.focus, SpanFocus::Span),
         None => editor.focus,
     };
-    if let Some(state) = app
-        .tracker
-        .as_mut()
-        .and_then(|tracker| tracker.spans.as_mut())
-    {
+    if let Some(state) = state_mut(app) {
         state.highlight = highlight;
         state.focus = focus;
     }
@@ -146,11 +142,7 @@ pub(super) fn delete(app: &mut App) {
         SpanFocus::Span(i) if index < i => SpanFocus::Span(i - 1),
         other => other,
     };
-    if let Some(state) = app
-        .tracker
-        .as_mut()
-        .and_then(|tracker| tracker.spans.as_mut())
-    {
+    if let Some(state) = state_mut(app) {
         state.highlight = highlight;
         state.focus = focus;
     }

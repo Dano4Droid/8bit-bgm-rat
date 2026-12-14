@@ -9,7 +9,7 @@ mod params;
 mod range;
 mod render;
 mod resolve;
-pub(crate) mod spans;
+mod spans;
 mod tone;
 
 use ratatui::Frame;
@@ -27,6 +27,8 @@ use super::app::App;
 use super::format::layout_text;
 
 pub(crate) use range::Clipboard;
+#[cfg(test)]
+pub(crate) use spans::{SpanEditor, SpanFocus};
 
 /// The 16 editable steps plus the non-editable pad row below step 15.
 pub(crate) const TRACKER_ROWS: usize = PATTERN_STEPS + 1;

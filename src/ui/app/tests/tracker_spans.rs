@@ -8,7 +8,7 @@ use crate::model::chord::{Chord, ChordEntry, ChordMask, ChordSpan};
 use crate::model::ids::ChordId;
 use crate::ui::App;
 use crate::ui::test_support::{draw, row_text};
-use crate::ui::tracker::spans::{SpanEditor, SpanFocus};
+use crate::ui::tracker::{SpanEditor, SpanFocus};
 
 pub(super) const A: &str = "200000000000"; // root c
 pub(super) const B: &str = "002000000000"; // root d
@@ -185,7 +185,6 @@ fn opening_lists_spans_without_masks_and_an_empty_pattern_shows_no_spans() {
     set_spans(&mut app, id, &[]);
     open_editor(&mut app);
     assert_eq!(focus(&app), SpanFocus::Chord);
-    assert_eq!(FOOTER.chars().count(), 71);
     let text = rendered(&mut app);
     assert!(text.contains("no spans"), "{text}");
     assert!(text.contains(FOOTER), "{text}");

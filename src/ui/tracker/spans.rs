@@ -187,11 +187,7 @@ fn move_focus(app: &mut App, delta: i32) {
             editor.highlight,
         )
     };
-    if let Some(state) = app
-        .tracker
-        .as_mut()
-        .and_then(|tracker| tracker.spans.as_mut())
-    {
+    if let Some(state) = state_mut(app) {
         state.focus = focus;
         state.highlight = highlight;
     }
@@ -237,11 +233,7 @@ fn cycle(app: &mut App, delta: i32) {
             (i32::from(editor.step) + delta).rem_euclid(16) as u8,
         ),
     };
-    if let Some(state) = app
-        .tracker
-        .as_mut()
-        .and_then(|tracker| tracker.spans.as_mut())
-    {
+    if let Some(state) = state_mut(app) {
         state.chord_index = chord_index;
         state.entry = entry;
         state.step = step;
@@ -278,12 +270,7 @@ pub(super) fn ensure_push(app: &mut App) {
     if needed {
         app.push_undo();
     }
-    if needed
-        && let Some(state) = app
-            .tracker
-            .as_mut()
-            .and_then(|tracker| tracker.spans.as_mut())
-    {
+    if needed && let Some(state) = state_mut(app) {
         state.pushed = true;
     }
 }
