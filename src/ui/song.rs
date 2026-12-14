@@ -295,6 +295,7 @@ pub fn key(app: &mut App, key: KeyEvent) -> bool {
         KeyCode::End => app.move_song_selection(1000),
         KeyCode::Enter => app.open_tracker_for_selection(),
         KeyCode::Insert => app.insert_arrangement_reference(),
+        KeyCode::Char('p') | KeyCode::Char('P') => app.insert_arrangement_reference(),
         KeyCode::Char('d') | KeyCode::Char('D') if app.song_focus == SongPane::Arrangement => {
             app.duplicate_arrangement_slot()
         }

@@ -9,7 +9,7 @@ use ratatui::widgets::{Block, Paragraph};
 
 use super::App;
 
-const LINES: [&str; 19] = [
+const LINES: [&str; 20] = [
     "Global",
     "  [ / ]            previous / next tab",
     "  ?                toggle this help",
@@ -29,6 +29,7 @@ const LINES: [&str; 19] = [
     "",
     "Song page",
     "  i               pattern info popup",
+    "  p                insert the pool pattern at the arrangement cursor",
 ];
 
 /// Draw the help content.
