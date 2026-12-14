@@ -99,7 +99,7 @@ and stopping playback lifts the restriction.
   new empty pattern.
 - `g` opens the Generator for the whole song; `e` jumps to the Export tab.
 - `i` opens the read-only pattern-info popup for the selected pool pattern.
-- `Ctrl+Home` and `Ctrl+End` set the play-range start and end to the cursor slot.
+- `Ctrl+Left` and `Ctrl+Right` set the play-range start and end to the cursor slot.
 - `Ctrl+Up` / `Ctrl+Down` move the focused pool pattern or arrangement slot up or down.
 - `Ctrl+Shift+Backspace` resets the play range to the whole arrangement.
 - Above the arrangement, drag the `S` and `E` handles to move the range ends. Dragging a
