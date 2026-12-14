@@ -563,8 +563,8 @@ fn appending_a_reference_after_a_partial_range_leaves_the_end() {
 }
 
 #[test]
-fn tab_cannot_enter_the_arrangement_while_the_song_plays() {
-    let (_directory, mut app, _log) = app();
+fn tab_into_the_arrangement_stops_the_song_transport() {
+    let (_directory, mut app, log) = app();
     app.new_song();
     app.new_empty_pattern();
     app.insert_arrangement_reference();
@@ -572,16 +572,27 @@ fn tab_cannot_enter_the_arrangement_while_the_song_plays() {
     app.song_focus = SongPane::Pool;
     press(&mut app, KeyCode::Char(' '));
     assert!(app.is_playing());
-    press(&mut app, KeyCode::Tab);
-    assert_eq!(app.song_focus, SongPane::Pool);
-    assert_eq!(
-        app.status_message(),
-        Some("stop playback to edit the arrangement")
-    );
-    press(&mut app, KeyCode::Char(' '));
-    assert!(!app.is_playing());
+    log.borrow_mut().clear();
     press(&mut app, KeyCode::Tab);
     assert_eq!(app.song_focus, SongPane::Arrangement);
+    assert!(!app.is_playing());
+    assert_eq!(app.playing, crate::ui::playback::PlaybackKind::Stopped);
+    let calls = log.borrow().clone();
+    assert_eq!(
+        calls
+            .iter()
+            .filter(|call| matches!(call, crate::ui::test_support::Call::Stop))
+            .count(),
+        1,
+        "{calls:?}"
+    );
+    assert!(
+        !calls
+            .iter()
+            .any(|call| matches!(call, crate::ui::test_support::Call::Play { .. })),
+        "{calls:?}"
+    );
+    assert_eq!(app.status_message(), None);
 }
 
 #[test]
@@ -598,8 +609,8 @@ fn starting_song_playback_moves_an_arrangement_focus_back_to_the_pool() {
 }
 
 #[test]
-fn a_slot_click_cannot_focus_the_arrangement_while_the_song_plays() {
-    let (_directory, mut app, _log) = app();
+fn clicking_a_slot_row_while_playing_stops_the_song_and_focuses_it() {
+    let (_directory, mut app, log) = app();
     app.new_song();
     app.new_empty_pattern();
     app.insert_arrangement_reference();
@@ -610,12 +621,27 @@ fn a_slot_click_cannot_focus_the_arrangement_while_the_song_plays() {
     app.arrangement_selection = 0;
     press(&mut app, KeyCode::Char(' '));
     assert!(app.is_playing());
+    log.borrow_mut().clear();
     crate::ui::test_support::draw(&mut app, 100, 30);
     click(&mut app, 60, 8);
-    assert_eq!(app.song_focus, SongPane::Pool);
-    assert_eq!(app.arrangement_selection, 0);
+    assert_eq!(app.song_focus, SongPane::Arrangement);
+    assert_eq!(app.arrangement_selection, 1);
+    assert!(!app.is_playing());
+    assert_eq!(app.playing, crate::ui::playback::PlaybackKind::Stopped);
+    let calls = log.borrow().clone();
     assert_eq!(
-        app.status_message(),
-        Some("stop playback to edit the arrangement")
+        calls
+            .iter()
+            .filter(|call| matches!(call, crate::ui::test_support::Call::Stop))
+            .count(),
+        1,
+        "{calls:?}"
     );
+    assert!(
+        !calls
+            .iter()
+            .any(|call| matches!(call, crate::ui::test_support::Call::Play { .. })),
+        "{calls:?}"
+    );
+    assert_eq!(app.status_message(), None);
 }
