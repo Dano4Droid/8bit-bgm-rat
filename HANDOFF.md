@@ -3,10 +3,10 @@
 ## Status
 
 - Repo: `C:\development\github\games\8bit-bgm-rat`.
-- Git: all 11 app tickets implemented (`873df7d`), marked done (`ed491d0`), post-completion fixes through `5153cf6`, then the compressed-file feature through `b5ba723`; `origin/main` is level with `main` at `b5ba723`. `AGENTS.md`, `docs/` and `.scratch/8bit-bgm-rat/tmp/` stay untracked.
-- Implementation state: app tickets 01–11 and compressed-file tickets 01–03 done and independently verified. Quality gate green: `356 passed, 0 failed, 1 ignored` (lib), `2 passed` (seam-17 `tests/end_to_end.rs`), no doc tests; `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` clean. The one ignore is `audio::tests::pyxel_initializes_at_most_once_and_never_blocks_startup`, which needs a live audio device.
+- Git: all 11 app tickets implemented (`873df7d`), marked done (`ed491d0`), post-completion fixes through `5153cf6`, the compressed-file feature through `b5ba723`, the audition-during-playback feature and the Song-page interaction fixes (`ef386dc`…`5834359`), then pattern rename (`08b1915`, `6cdb736`, `29ae3d1`) and the arrangement replace split (`d698b0c`). `origin/main` is level with `main` at `d698b0c`. `AGENTS.md`, `docs/` and `.scratch/8bit-bgm-rat/tmp/` stay untracked.
+- Implementation state: app tickets 01–11, compressed-file 01–03, audition-during-playback 01–03, pattern-rename 01–02 and arrangement-replace 01 all done and independently verified. Quality gate green: `397 passed, 0 failed, 1 ignored` (lib), `2 passed` (seam-17 `tests/end_to_end.rs`), no doc tests; `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` clean. The one ignore is `audio::tests::pyxel_initializes_at_most_once_and_never_blocks_startup`, which needs a live audio device.
 - Built: `Cargo.toml`/`Cargo.lock` (`flate2` added as a direct dependency at the version already resolved in the lock), `assets/defaults/` (the four source JSONs verbatim), `src/{model,storage,tracker,generator,audio,ui}`, `tests/fixtures/compile_{song,expected}.json` plus the Python regenerator, and `tests/end_to_end.rs` against the `src/lib.rs` target. Song/template files are gzip streams written and read in `storage::document`; `storage/container_tests.rs` holds the container failure tests. `src/main.rs` is 86 lines of wiring; app state and the event loop live in `src/ui/`.
-- Design source is still single: `.scratch/8bit-bgm-rat/spec.md` (689 lines, 94 stories, 21 seams), updated 2026-12-13 for the gzip container. Audit history applied: the three 2026-12-10 parity audits, both 2026-12-11 gap passes, the editor-completeness pass, and the six 2026-12-12 design items. The compressed-file feature has its own spec at `.scratch/compressed-documents/spec.md`. No open design questions.
+- Design source is still single: `.scratch/8bit-bgm-rat/spec.md` (689 lines, 94 stories, 21 seams), updated 2026-12-13 for the gzip container. Audit history applied: the three 2026-12-10 parity audits, both 2026-12-11 gap passes, the editor-completeness pass, and the six 2026-12-12 design items. The compressed-file feature has its own spec at `.scratch/compressed-documents/spec.md`, pattern rename at `.scratch/pattern-rename/spec.md`, and arrangement insert-vs-replace at `.scratch/arrangement-replace-references/spec.md`. No open design questions.
 - Tickets: `.scratch/8bit-bgm-rat/issues/01`–`11` (2026-12-12), and `.scratch/compressed-documents/issues/01`–`03` (2026-12-13).
 - Verification workflow: each executor ran `skill://implement` → commit → `skill://code-review`; the main agent re-ran the gate and checked every acceptance box against the diff. Verification found and fixed: ticket 02 pushing `main.rs` past 100 lines, ticket 05 leaving a stale duplicate `bar_spans` with the invalid derived-base bug, ticket 06's silent backend ignoring `seek_tick` and its suite opening a real audio device, ticket 08's paste lane shift and whole-paste overflow, ticket 09's overlay `Ctrl+R`/`Ctrl+B` never reaching the action, ticket 10's stale action bar and post-mutation undo snapshots, ticket 11's empty-Song-page arithmetic panic plus the duplicate Drums page reducer, and the compressed-file ticket 01 test decoder living in the module index instead of the production decoder.
 
@@ -53,6 +53,17 @@ Songs and templates are now one gzip stream (level 9, mtime 0, no name/comment, 
 - Tickets, all `done`: **01 compressed-round-trip** (gzip write, magic sniff, legacy read, the three raw-byte tests and the two byte-stability tests updated), **02 refuse-bad-streams** (`LoadError::Decompress`, single member + trailing bytes, 64 MiB bounded decode, corrupt-open leaves document/dirty/undo untouched), **03 e2e-and-docs** (seam-17 magic/plain-export/reload assertions, design-spec alignment, manual pass).
 - Commits: `bbf9d0a`, `686621c`, `d641b75`, `d38b372`, `bed83ea`, `b5ba723`.
 - Manual pass (2026-12-13, real debug binary in a ConPTY from a temp cwd): `audio ready`; Ctrl+N → generate 12 bars ("Generated song") → shared pattern tracker edit → Ctrl+S → "Saved" → Export → "Exported" → relaunch/Enter → "Loaded". Saved `Song.bgmrat` was 4,673 B on disk from 129,250 B decoded (27.7:1); `export/music.json` stayed 32,027 B plain JSON with 4 channels × 5 fields.
+
+## Pattern rename (2026-12-13)
+
+- Spec: `.scratch/pattern-rename/spec.md` (25 stories, no new seams); tickets 01–02 both `done`.
+- `F2` on the Song page opens a "Rename pattern" dialog for the selected pool pattern, whichever pane has focus. Printable ASCII including `*` (a `Pattern` charset on the shared `TextField`), 64-character typing cap, loaded names kept whole; empty names refused inline via the shared `enter a name` guard; duplicates allowed; one undo snapshot per applied rename; marks the song dirty; playback continues; transient `Renamed`.
+- Two commits built the feature: `08b1915` (charset + shared dialog error clearing) and `6cdb736`/`29ae3d1` (dialog, `F2` arm, help, docs, ten shell tests).
+
+## Arrangement insert vs replace (2026-12-13)
+
+- Spec: `.scratch/arrangement-replace-references/spec.md`; ticket 01 `done` (`d698b0c`).
+- `p` now replaces the reference in the slot at the arrangement cursor; `Shift+P` (and `Insert`) inserts. Replace is one `Vec<PatternId>` write: slot count, play range, cursor, focus and the definitions stay put, a same-id replace is a true no-op, an empty arrangement falls back to insert at slot 0, and the transport keeps running. The arrangement bar gained a `Replace` button. Tests live in `src/ui/app/tests/song_replace.rs`.
 
 ## Ticket audit (2026-12-12)
 
@@ -152,7 +163,7 @@ Shell-owned, above the hint row, on every screen and overlay: three rows (range 
 
 - `src/ui/app/tests/library.rs` is 417 lines (over the 400 test target, under the 600 ceiling). Split it by behavior family if it grows further.
 - The pattern-info popup opens from the pool but can only be closed from the keyboard (`Esc`/`Enter`/`i`); `handle_mouse` ignores events while it is open.
-- Everything else is closed: every feature in both specs and every ticket in `.scratch/8bit-bgm-rat/issues/` and `.scratch/compressed-documents/issues/` is implemented, reviewed and gate-green, and `origin/main` matches local `main` at `b5ba723`.
+- Everything else is closed: every feature in the applied specs and every ticket under `.scratch/*/issues/` is implemented, reviewed and gate-green, and `origin/main` matches local `main` at `d698b0c`.
 
 ## Suggested skills
 
