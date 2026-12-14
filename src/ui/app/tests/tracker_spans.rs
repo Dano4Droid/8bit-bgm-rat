@@ -374,8 +374,8 @@ fn ins_enter_statuses_noop_and_steps_and_export_unchanged() {
     press(&mut app, KeyCode::Right);
     to_field(&mut app, SpanFocus::Step);
     assert_eq!(editor(&app).step, 8);
-    press(&mut app, KeyCode::Enter);
-    assert_eq!(locs(&app, id), vec![0, 8, 12], "replaced in place");
+    press(&mut app, KeyCode::Insert);
+    assert_eq!(locs(&app, id), vec![0, 8, 12], "Ins replaces in place");
     assert_eq!(spans(&app, id)[1].notes, mask(B));
     assert_eq!(spans(&app, id)[1].base, None);
     status_is(&app, "span 8 updated · pattern used 2x");
