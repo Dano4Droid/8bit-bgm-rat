@@ -7,9 +7,14 @@ use crate::model::settings::{INPUT_OCTAVE_MAX, SETTINGS_VERSION, Settings};
 use super::app::App;
 
 impl App {
-    /// Change the input octave, clamped, and persist it. Refused during playback.
+    /// Change the input octave, clamped, and persist it. Refused inside a tracker
+    /// range selection, where a shift would desync the range's note-entry anchor.
     pub(crate) fn shift_octave(&mut self, delta: i8) {
-        if self.audio.position().is_some() {
+        if self
+            .tracker
+            .as_ref()
+            .is_some_and(|tracker| tracker.range_anchor.is_some())
+        {
             return;
         }
         let target = (i16::from(self.input_octave) + i16::from(delta))
@@ -26,10 +31,8 @@ impl App {
     }
 
     /// Audition `note` through the audio seam, honouring the tone precedence.
+    /// Runs on the reserved audition channel, so playback never refuses it.
     pub(crate) fn audition(&mut self, note: u8) {
-        if self.audio.position().is_some() {
-            return;
-        }
         let library = self.library();
         if library.tones.is_empty() {
             return;

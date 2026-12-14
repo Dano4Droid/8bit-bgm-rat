@@ -89,7 +89,7 @@ pub(super) fn audition_note(app: &App) -> u8 {
 
 /// Audition a library tone through the audio seam.
 pub(super) fn audition_tone(app: &mut App, tone: u32) {
-    if app.is_playing() || app.library().tone(tone).is_none() {
+    if app.library().tone(tone).is_none() {
         return;
     }
     let note = audition_note(app);
@@ -98,9 +98,6 @@ pub(super) fn audition_tone(app: &mut App, tone: u32) {
 
 /// Audition a library instrument through the audio seam, with the fallback tone.
 pub(super) fn audition_instrument(app: &mut App, instrument: u32) {
-    if app.is_playing() {
-        return;
-    }
     let library = app.library();
     if library.instrument(instrument).is_none() {
         return;

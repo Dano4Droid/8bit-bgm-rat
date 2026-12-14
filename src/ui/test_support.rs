@@ -61,7 +61,7 @@ impl RecordingAudio {
         (audio, calls)
     }
 
-    /// Pretend the transport is running so audition and shifts are refused.
+    /// Pretend the transport is running: the playhead reports a position.
     pub fn set_playing(&mut self, playing: bool) {
         self.playing = playing;
     }

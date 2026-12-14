@@ -143,16 +143,36 @@ fn audition_is_silent_when_the_library_has_no_tones() {
 }
 
 #[test]
-fn audition_and_octave_shifts_are_refused_during_playback() {
+fn auditions_and_octave_shifts_work_during_playback() {
     let directory = tempfile::tempdir().unwrap();
     let (mut audio, log) = RecordingAudio::new();
     audio.set_playing(true);
     let mut app = App::new(Box::new(audio), directory.path());
     draw(&mut app, 100, 30);
+        !buffer[(STRIP_WIDTH - 1, 28)]
+            .modifier
+            .contains(Modifier::DIM),
     click(&mut app, 2, 28);
-    assert!(log.borrow().is_empty(), "no audition request");
+    assert_eq!(
+        log.borrow().as_slice(),
+        &[Call::Note(0, 0)],
+        "audition reaches the seam during playback, transport calls untouched"
+    );
+    assert!(app.is_playing(), "the click leaves the transport running");
     press_with(&mut app, KeyCode::Right, KeyModifiers::ALT);
-    assert_eq!(app.input_octave(), 2, "octave shift ignored while playing");
+    assert_eq!(app.input_octave(), 3, "octave shifts during playback");
+}
+
+#[test]
+fn octave_shifts_are_refused_inside_a_tracker_range_selection() {
+    let (_directory, mut app, _log) = app();
+    super::open_tracker(&mut app);
+    app.tracker.as_mut().unwrap().range_anchor = Some((1, 0));
+    press_with(&mut app, KeyCode::Right, KeyModifiers::ALT);
+    assert_eq!(app.input_octave(), 2, "refused inside a range selection");
+    app.tracker.as_mut().unwrap().range_anchor = None;
+    press_with(&mut app, KeyCode::Right, KeyModifiers::ALT);
+    assert_eq!(app.input_octave(), 3, "shifts again once the range is gone");
 }
 
 #[test]

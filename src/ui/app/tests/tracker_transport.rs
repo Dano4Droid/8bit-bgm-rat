@@ -1,5 +1,5 @@
 //! Tracker transport and playback: the start-row slice, the cursor seek, the one strip
-//! inside the content area and the no-audition-during-playback rule.
+//! inside the content area and auditions running alongside playback.
 
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
@@ -102,6 +102,14 @@ fn a_mouse_release_on_the_octave_arrows_does_not_stop_the_transport() {
     });
 
     let calls = log.borrow();
+    assert_eq!(
+        calls
+            .iter()
+            .filter(|call| matches!(call, Call::StopPreview))
+            .count(),
+        1,
+        "mouse release stops exactly the audition: {calls:?}"
+    );
     assert!(
         calls.iter().all(|call| !matches!(call, Call::Stop)),
         "mouse release on the octave arrow must not stop the transport: {calls:?}"
