@@ -189,6 +189,10 @@ fn control_key(app: &mut App, key: KeyEvent) -> bool {
             }
             true
         }
+        KeyCode::Char('k') | KeyCode::Char('K') => {
+            super::spans::open(app);
+            true
+        }
         KeyCode::Up | KeyCode::Down => {
             bar_start(app);
             true

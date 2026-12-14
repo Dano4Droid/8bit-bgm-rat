@@ -24,6 +24,9 @@ impl App {
 
     /// Restore the previous song snapshot.
     pub(crate) fn undo(&mut self) {
+        if let Some(tracker) = self.tracker.as_mut() {
+            tracker.spans = None;
+        }
         if self.is_playing() {
             return;
         }
@@ -42,6 +45,9 @@ impl App {
 
     /// Reapply the last undone snapshot.
     pub(crate) fn redo(&mut self) {
+        if let Some(tracker) = self.tracker.as_mut() {
+            tracker.spans = None;
+        }
         if self.is_playing() {
             return;
         }

@@ -9,6 +9,7 @@ mod params;
 mod range;
 mod render;
 mod resolve;
+pub(crate) mod spans;
 mod tone;
 
 use ratatui::Frame;
@@ -49,6 +50,7 @@ pub struct TrackerState {
     pub last_played_row: Option<usize>,
     pub tone: tone::ToneEditor,
     pub params: Option<params::ParamsState>,
+    pub spans: Option<spans::SpanEditor>,
 }
 
 impl TrackerState {
@@ -70,6 +72,10 @@ impl TrackerState {
             && let Some(pattern) = song.patterns.first()
         {
             self.pattern_id = pattern.id;
+            self.spans = None;
+        }
+        if song.pattern(self.pattern_id).is_none() {
+            self.spans = None;
         }
         self.cursor_step = self.cursor_step.min(TRACKER_ROWS - 1);
         self.anchor = self
@@ -101,6 +107,7 @@ pub(crate) fn open(app: &mut App, pattern_id: PatternId, anchor: Option<usize>) 
         last_played_row: None,
         tone: tone::ToneEditor::default(),
         params: None,
+        spans: None,
     };
     let tone = tone::cursor_tone(app, &state).unwrap_or(0);
     state.tone.tone_id = tone;
@@ -146,6 +153,9 @@ pub(crate) fn key(app: &mut App, key: KeyEvent) -> bool {
     }
     if tracker.params.is_some() {
         return params::key(app, key);
+    }
+    if tracker.spans.is_some() {
+        return spans::key(app, key);
     }
     grid::key(app, key)
 }
@@ -214,6 +224,8 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
         tone::draw(app, frame, area);
     } else if tracker.params.is_some() {
         params::draw(app, frame, area);
+    } else if tracker.spans.is_some() {
+        spans::draw(app, frame, area);
     }
 }
 
