@@ -188,6 +188,14 @@ fn opening_lists_spans_without_masks_and_an_empty_pattern_shows_no_spans() {
     let text = rendered(&mut app);
     assert!(text.contains("no spans"), "{text}");
     assert!(text.contains(FOOTER), "{text}");
+    let footer_row = text
+        .lines()
+        .find(|row| row.contains(FOOTER))
+        .expect("footer row");
+    assert!(
+        footer_row.trim_end().ends_with(FOOTER),
+        "the footer row ends with exactly the hint line: {footer_row:?}"
+    );
 }
 
 #[test]
@@ -378,6 +386,19 @@ fn ins_enter_statuses_noop_and_steps_and_export_unchanged() {
     assert_eq!(locs(&app, id), vec![0, 8, 12], "Ins replaces in place");
     assert_eq!(spans(&app, id)[1].notes, mask(B));
     assert_eq!(spans(&app, id)[1].base, None);
+    status_is(&app, "span 8 updated · pattern used 2x");
+
+    to_field(&mut app, SpanFocus::Entry);
+    press(&mut app, KeyCode::Right);
+    to_field(&mut app, SpanFocus::Step);
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(locs(&app, id), vec![0, 8, 12], "Enter replaces in place");
+    assert_eq!(
+        spans(&app, id)[1].notes,
+        mask(BASE),
+        "the repeat entry resolves to entry 0"
+    );
+    assert_eq!(spans(&app, id)[1].base, Some(2));
     status_is(&app, "span 8 updated · pattern used 2x");
     assert_eq!(
         app.song.as_ref().unwrap().pattern(id).unwrap().steps,

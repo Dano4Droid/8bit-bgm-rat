@@ -273,3 +273,33 @@ fn ctrl_k_is_inert_behind_help_tone_params_and_everywhere_off_the_tracker() {
     );
     assert!(app.generator.is_some());
 }
+
+#[test]
+fn a_write_from_a_span_row_keeps_focus_on_that_span_when_inserting_before_it() {
+    let (_directory, mut app, _log) = app();
+    let id = open_tracker(&mut app);
+    two_progressions(&mut app);
+    set_spans(&mut app, id, &[(0, A, None), (12, A, None)]);
+    cursor(&mut app, 8);
+    open_editor(&mut app);
+    to_field(&mut app, SpanFocus::Step);
+    press(&mut app, KeyCode::Insert);
+    assert_eq!(locs(&app, id), vec![0, 8, 12]);
+    repeat(&mut app, KeyCode::Left, 4);
+    assert_eq!(editor(&app).step, 4);
+    repeat(&mut app, KeyCode::Up, 3);
+    assert_eq!(focus(&app), SpanFocus::Span(2), "the step-12 span row");
+    press(&mut app, KeyCode::Insert);
+    assert_eq!(locs(&app, id), vec![0, 4, 8, 12]);
+    assert_eq!(
+        focus(&app),
+        SpanFocus::Span(3),
+        "focus stays on the step-12 span"
+    );
+    assert_eq!(
+        editor(&app).highlight,
+        1,
+        "highlight sits on the written span"
+    );
+    status_is(&app, "span 4 added · pattern used 1x");
+}
