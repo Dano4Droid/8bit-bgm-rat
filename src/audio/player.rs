@@ -2,8 +2,10 @@
 //!
 //! `Sink` is the seam that owns pyxel's `RcSound`/`RcChannel` pair in production and a
 //! recording fake in tests. Playback slices the compiled song once, sets one fresh sound
-//! per channel, and only then starts all four channels, so a failure creates no
-//! playback. Any `set`/`play` error disables playback and audition without panicking.
+//! per transport channel, and only then starts all four channels, so a failure creates no
+//! playback. Audition plays on a reserved channel through dedicated preview methods that
+//! never address a transport channel. A transport `set`/`play` error disables everything;
+//! an audition error disables only further auditions, leaving the transport untouched.
 
 use crate::model::ids::{InstrumentId, ToneId};
 use crate::model::library::Library;
@@ -29,6 +31,10 @@ pub(super) trait Sink {
         looped: bool,
     ) -> Result<(), String>;
     fn stop(&mut self, channel: usize);
+    /// Play a one-note audition on the reserved audition channel.
+    fn play_preview(&mut self, sound: Self::Sound) -> Result<(), String>;
+    /// Stop the reserved audition channel; never touches a transport channel.
+    fn stop_preview(&mut self);
     /// Elapsed seconds of channel 0's current sound, including any start seek.
     fn position(&self) -> Option<f32>;
 }
@@ -38,6 +44,8 @@ pub(super) struct Player<S: Sink> {
     sink: S,
     playhead: Option<Playhead>,
     failure: Option<String>,
+    /// An audition error disables further auditions only; the transport keeps playing.
+    audition_failed: bool,
 }
 
 impl<S: Sink> Player<S> {
@@ -46,6 +54,7 @@ impl<S: Sink> Player<S> {
             sink,
             playhead: None,
             failure: None,
+            audition_failed: false,
         }
     }
 
@@ -111,9 +120,7 @@ impl<S: Sink> Player<S> {
     }
 
     pub(super) fn stop_preview(&mut self) {
-        if self.playhead.is_none() {
-            self.sink.stop(0);
-        }
+        self.sink.stop_preview();
     }
 
     pub(super) fn position(&self) -> Option<StepPosition> {
@@ -142,7 +149,7 @@ impl<S: Sink> Player<S> {
         instrument: Option<InstrumentId>,
         library: &Library,
     ) {
-        if self.failure.is_some() {
+        if self.failure.is_some() || self.audition_failed {
             return;
         }
         let instrument = match instrument {
@@ -156,12 +163,12 @@ impl<S: Sink> Player<S> {
             return;
         };
         let mut sound = self.sink.sound();
-        if let Err(message) = self.sink.set(&mut sound, &channel) {
-            self.fail(message);
+        if self.sink.set(&mut sound, &channel).is_err() {
+            self.fail_audition();
             return;
         }
-        if let Err(message) = self.sink.play(0, sound, 0.0, false) {
-            self.fail(message);
+        if self.sink.play_preview(sound).is_err() {
+            self.fail_audition();
         }
     }
 
@@ -172,6 +179,14 @@ impl<S: Sink> Player<S> {
         for channel in 0..CHANNELS {
             self.sink.stop(channel);
         }
+        self.sink.stop_preview();
+    }
+
+    /// Audition-scoped error: silence the audition channel and allow no new auditions,
+    /// leaving the transport's channels and playhead untouched.
+    fn fail_audition(&mut self) {
+        self.audition_failed = true;
+        self.sink.stop_preview();
     }
 }
 

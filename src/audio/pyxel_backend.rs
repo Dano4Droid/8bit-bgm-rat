@@ -1,4 +1,5 @@
-//! The real backend: our own four `RcSound`s played on pyxel's four `RcChannel`s.
+//! The real backend: our own `RcSound`s played on pyxel's transport `RcChannel`s plus a
+//! reserved fifth channel for auditions.
 //!
 //! The global sound bank is never touched. Every lock is poison-safe, and neither
 //! `Sound::set` nor `Channel::play` is unwrapped: their `Result` travels back to the
@@ -6,7 +7,7 @@
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use pyxel::{RcChannel, RcSound, Sound};
+use pyxel::{Channel, RcChannel, RcSound, Sound};
 
 use crate::tracker::compiled::CompiledChannel;
 
@@ -15,16 +16,23 @@ use super::player::Sink;
 
 pub(super) struct PyxelSink {
     channels: [RcChannel; CHANNELS],
+    /// The reserved audition channel, pushed onto pyxel's global pool at init so the
+    /// mixer renders voices beyond the four transport channels.
+    audition: RcChannel,
 }
 
 impl PyxelSink {
-    /// Grab pyxel's four channels as shared handles. The global guard is released first
-    /// so no channel lock is ever taken while it is held.
+    /// Push one extra channel onto pyxel's global pool and grab shared handles to the
+    /// four transport channels and the reserved audition channel. The push happens
+    /// before any handle is cloned. The global guard is released first so no channel
+    /// lock is ever taken while it is held.
     pub(super) fn new() -> Self {
-        let guard = pyxel::channels();
+        let mut guard = pyxel::channels();
+        guard.push(Channel::new());
+        let audition = guard[CHANNELS].clone();
         let channels = std::array::from_fn(|index| guard[index].clone());
         drop(guard);
-        Self { channels }
+        Self { channels, audition }
     }
 }
 
@@ -61,6 +69,14 @@ impl Sink for PyxelSink {
 
     fn stop(&mut self, channel: usize) {
         lock(&self.channels[channel]).stop();
+    }
+
+    fn play_preview(&mut self, sound: RcSound) -> Result<(), String> {
+        lock(&self.audition).play(vec![sound], Some(0.0), false, false)
+    }
+
+    fn stop_preview(&mut self) {
+        lock(&self.audition).stop();
     }
 
     fn position(&self) -> Option<f32> {

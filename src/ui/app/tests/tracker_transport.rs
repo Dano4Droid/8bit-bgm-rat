@@ -103,9 +103,7 @@ fn a_mouse_release_on_the_octave_arrows_does_not_stop_the_transport() {
 
     let calls = log.borrow();
     assert!(
-        calls
-            .iter()
-            .all(|call| !matches!(call, Call::Stop | Call::StopPreview)),
+        calls.iter().all(|call| !matches!(call, Call::Stop)),
         "mouse release on the octave arrow must not stop the transport: {calls:?}"
     );
     drop(calls);

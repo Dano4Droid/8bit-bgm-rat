@@ -113,9 +113,7 @@ impl Audio for RecordingAudio {
     }
 
     fn stop_preview(&mut self) {
-        if !self.playing {
-            self.calls.borrow_mut().push(Call::StopPreview);
-        }
+        self.calls.borrow_mut().push(Call::StopPreview);
     }
 
     fn position(&self) -> Option<StepPosition> {
@@ -130,15 +128,47 @@ pub fn draw(app: &mut App, width: u16, height: u16) -> Buffer {
     terminal.backend().buffer().clone()
 }
 
-/// One cell's symbol.
-pub fn cell(buffer: &Buffer, x: u16, y: u16) -> char {
-    buffer[(x, y)].symbol().chars().next().unwrap_or(' ')
-}
-
 /// The text of one frame row.
 pub fn row_text(buffer: &Buffer, y: u16) -> String {
     let area = buffer.area;
     (area.x..area.right())
         .map(|x| buffer[(x, y)].symbol())
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn audition_requests_reach_the_fake_during_playback_without_touching_the_transport() {
+        let (mut audio, calls) = RecordingAudio::new();
+        audio.set_playing(true);
+        audio.preview_note(60, 0);
+        audio.preview_instrument(60, 0, 7);
+        audio.stop_preview();
+        assert_eq!(
+            calls.borrow().as_slice(),
+            [
+                Call::Note(60, 0),
+                Call::Instrument(60, 0, 7),
+                Call::StopPreview,
+            ]
+        );
+        assert_eq!(audio.position(), Some(StepPosition { slot: 0, step: 0 }));
+    }
+
+    #[test]
+    fn stop_preview_is_recorded_unconditionally() {
+        let (mut audio, calls) = RecordingAudio::new();
+        audio.set_playing(true);
+        audio.stop_preview();
+        audio.set_playing(false);
+        audio.stop_preview();
+        assert_eq!(
+            calls.borrow().as_slice(),
+            [Call::StopPreview, Call::StopPreview]
+        );
+        assert_eq!(audio.position(), None);
+    }
 }

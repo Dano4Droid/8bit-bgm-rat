@@ -20,10 +20,13 @@ struct RecordingSink {
     sets: Vec<(usize, CompiledChannel)>,
     plays: Vec<(usize, f32, bool)>,
     stops: Vec<usize>,
+    preview_plays: Vec<usize>,
+    preview_stops: usize,
     position: Option<f32>,
     next_sound: usize,
     fail_set: bool,
     fail_play: bool,
+    fail_preview_play: bool,
 }
 
 impl Sink for RecordingSink {
@@ -59,6 +62,18 @@ impl Sink for RecordingSink {
 
     fn stop(&mut self, channel: usize) {
         self.stops.push(channel);
+    }
+
+    fn play_preview(&mut self, sound: usize) -> Result<(), String> {
+        if self.fail_preview_play {
+            return Err("preview play failed".into());
+        }
+        self.preview_plays.push(sound);
+        Ok(())
+    }
+
+    fn stop_preview(&mut self) {
+        self.preview_stops += 1;
     }
 
     fn position(&self) -> Option<f32> {
@@ -190,13 +205,12 @@ fn a_disabled_lane_is_silent_and_a_remap_does_not_inherit_lane_state() {
 }
 
 #[test]
-fn note_preview_sets_the_source_one_note_state_on_channel_zero() {
+fn note_preview_sets_the_source_one_note_state_on_the_audition_channel() {
     let mut player = player();
     player.preview_note(36, 0, &library());
 
     assert_eq!(player.sink.sets.len(), 1);
-    let (channel, preview) = &player.sink.sets[0];
-    assert_eq!(*channel, 0);
+    let (_, preview) = &player.sink.sets[0];
     assert_eq!(preview.notes.matches("c3").count(), 480);
     assert_eq!(preview.notes.matches('r').count(), 480);
     assert_eq!(preview.notes.len(), 480 * 2 + 480);
@@ -204,7 +218,9 @@ fn note_preview_sets_the_source_one_note_state_on_channel_zero() {
     assert_eq!(preview.volume.chars().next(), Some('7'));
     assert_eq!(preview.volume.chars().nth(500), Some('0'));
     assert_eq!(preview.effect, "n");
-    assert_eq!(player.sink.plays, vec![(0, 0.0, false)]);
+    // The audition plays through the dedicated preview path: no transport play.
+    assert!(player.sink.plays.is_empty());
+    assert_eq!(player.sink.preview_plays, vec![0]);
 }
 
 #[test]
@@ -217,7 +233,8 @@ fn instrument_preview_overrides_the_note_and_supplies_wave_and_sweep() {
     assert_eq!(preview.tone, "N");
     // Tone 7 supplies the vibrato (the instrument supplies the noise wave).
     assert!(preview.effect.contains('v'), "{}", preview.effect);
-    assert_eq!(player.sink.plays, vec![(0, 0.0, false)]);
+    assert!(player.sink.plays.is_empty());
+    assert_eq!(player.sink.preview_plays.len(), 1);
 }
 
 #[test]
@@ -234,8 +251,92 @@ fn stop_stops_all_four_channels() {
     let mut player = player();
     player.stop();
     assert_eq!(player.sink.stops, vec![0, 1, 2, 3]);
+    assert_eq!(player.sink.preview_stops, 0);
     player.stop_preview();
-    assert_eq!(player.sink.stops, vec![0, 1, 2, 3, 0]);
+    assert_eq!(player.sink.stops, vec![0, 1, 2, 3]);
+    assert_eq!(player.sink.preview_stops, 1);
+}
+
+#[test]
+fn stop_preview_stops_the_audition_channel_even_while_the_transport_plays() {
+    let compiled = compile(&song()).expect("fixture compiles");
+    let mut player = player();
+    player.play_slots(&compiled, 0, 1, true);
+    player.sink.position = Some(0.0);
+    assert!(player.position().is_some());
+
+    player.stop_preview();
+    assert_eq!(player.sink.preview_stops, 1);
+    assert!(player.sink.stops.is_empty());
+    assert!(
+        player.position().is_some(),
+        "playhead untouched by audition stop"
+    );
+}
+
+#[test]
+fn a_transport_toggle_never_cuts_a_sounding_audition() {
+    let compiled = compile(&song()).expect("fixture compiles");
+    let mut player = player();
+    player.preview_note(36, 0, &library());
+    assert_eq!(player.sink.preview_plays.len(), 1);
+
+    player.play_slots(&compiled, 0, 1, true);
+    assert_eq!(player.sink.preview_stops, 0);
+    player.stop();
+    assert_eq!(player.sink.stops, vec![0, 1, 2, 3]);
+    assert_eq!(player.sink.preview_stops, 0);
+}
+
+#[test]
+fn an_audition_set_failure_disables_auditions_without_touching_the_transport() {
+    let compiled = compile(&song()).expect("fixture compiles");
+    let mut player = player();
+    player.play_slots(&compiled, 0, 1, true);
+    player.sink.position = Some(0.0);
+    assert!(player.position().is_some());
+
+    player.sink.fail_set = true;
+    player.preview_note(36, 0, &library());
+    assert_eq!(player.failure(), None);
+    assert_eq!(player.sink.preview_stops, 1);
+    assert!(player.sink.stops.is_empty());
+    assert!(player.sink.preview_plays.is_empty());
+    assert!(
+        player.position().is_some(),
+        "playhead untouched by audition failure"
+    );
+
+    // Further auditions stay disabled for the session, even once set works again.
+    player.sink.fail_set = false;
+    let sets = player.sink.sets.len();
+    player.preview_note(36, 0, &library());
+    assert_eq!(player.sink.sets.len(), sets);
+    assert!(player.sink.preview_plays.is_empty());
+}
+
+#[test]
+fn an_audition_play_failure_disables_auditions_without_touching_the_transport() {
+    let compiled = compile(&song()).expect("fixture compiles");
+    let mut player = player();
+    player.play_slots(&compiled, 0, 1, true);
+    player.sink.position = Some(0.0);
+    assert!(player.position().is_some());
+
+    player.sink.fail_preview_play = true;
+    player.preview_instrument(48, 0, 7, &library());
+    assert_eq!(player.failure(), None);
+    assert_eq!(player.sink.preview_stops, 1);
+    assert!(player.sink.stops.is_empty());
+    assert!(player.sink.preview_plays.is_empty());
+    assert!(
+        player.position().is_some(),
+        "playhead untouched by audition failure"
+    );
+
+    player.sink.fail_preview_play = false;
+    player.preview_note(36, 0, &library());
+    assert!(player.sink.preview_plays.is_empty());
 }
 
 #[test]
@@ -250,6 +351,7 @@ fn a_set_failure_disables_playback_and_audition_without_panicking() {
 
     assert_eq!(player.failure(), Some("set failed"));
     assert_eq!(player.sink.stops, vec![0, 1, 2, 3]);
+    assert_eq!(player.sink.preview_stops, 1);
     assert!(player.sink.plays.is_empty());
     assert_eq!(player.position(), None);
 
@@ -271,5 +373,6 @@ fn a_play_failure_stops_every_channel_and_keeps_the_error() {
 
     assert_eq!(player.failure(), Some("play failed"));
     assert_eq!(player.sink.stops, vec![0, 1, 2, 3]);
+    assert_eq!(player.sink.preview_stops, 1);
     assert_eq!(player.position(), None);
 }
