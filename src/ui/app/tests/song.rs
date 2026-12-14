@@ -627,20 +627,6 @@ fn starting_song_playback_moves_an_arrangement_focus_back_to_the_pool() {
 }
 
 #[test]
-fn p_inserts_the_pool_pattern_into_the_arrangement() {
-    let (_directory, mut app, _log) = app();
-    app.new_song();
-    app.new_empty_pattern();
-    let id = app.selected_pool().unwrap();
-    assert!(app.song.as_ref().unwrap().arrangement.is_empty());
-    app.tab = Tab::Song;
-    press(&mut app, KeyCode::Char('p'));
-    assert_eq!(app.song.as_ref().unwrap().arrangement, vec![id]);
-    press(&mut app, KeyCode::Insert);
-    assert_eq!(app.song.as_ref().unwrap().arrangement, vec![id, id]);
-}
-
-#[test]
 fn clicking_a_slot_row_while_playing_stops_the_song_and_focuses_it() {
     let (_directory, mut app, log) = app();
     app.new_song();

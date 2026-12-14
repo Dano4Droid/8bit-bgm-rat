@@ -208,9 +208,10 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
         )
     } else {
         (
-            &["Insert ref", "Duplicate", "Remove", "Open"],
+            &["Insert ref", "Replace", "Duplicate", "Remove", "Open"],
             &[
                 SongPatternCommand::Insert,
+                SongPatternCommand::Replace,
                 SongPatternCommand::Duplicate,
                 SongPatternCommand::Remove,
                 SongPatternCommand::Open,
@@ -278,6 +279,11 @@ pub fn key(app: &mut App, key: KeyEvent) -> bool {
         return true;
     }
 
+    // `Shift+P` inserts and plain `p` replaces, whichever pane has focus; the
+    // uppercase arm accepts SHIFT with or without it, but never CONTROL/ALT.
+    let no_ctrl_alt = !key
+        .modifiers
+        .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
     match key.code {
         KeyCode::Tab => {
             if app.song_focus == SongPane::Pool {
@@ -296,7 +302,8 @@ pub fn key(app: &mut App, key: KeyEvent) -> bool {
         KeyCode::End => app.move_song_selection(1000),
         KeyCode::Enter => app.open_tracker_for_selection(),
         KeyCode::Insert => app.insert_arrangement_reference(),
-        KeyCode::Char('p') | KeyCode::Char('P') => app.insert_arrangement_reference(),
+        KeyCode::Char('P') if no_ctrl_alt => app.insert_arrangement_reference(),
+        KeyCode::Char('p') if no_ctrl_alt => app.replace_arrangement_reference(),
         KeyCode::Char('d') | KeyCode::Char('D') if app.song_focus == SongPane::Arrangement => {
             app.duplicate_arrangement_slot()
         }
@@ -375,6 +382,7 @@ pub(crate) fn command(app: &mut App, command: SongPatternCommand) {
         },
         SongPatternCommand::Info => info::open(app),
         SongPatternCommand::Insert => app.insert_arrangement_reference(),
+        SongPatternCommand::Replace => app.replace_arrangement_reference(),
         SongPatternCommand::Duplicate => app.duplicate_arrangement_slot(),
         SongPatternCommand::Remove => app.remove_arrangement_slot(),
         SongPatternCommand::Open => app.open_tracker_for_selection(),

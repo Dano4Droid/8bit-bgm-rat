@@ -202,6 +202,36 @@ impl App {
         self.mark_edited();
     }
 
+    /// Replace the reference in the slot at the arrangement cursor with the
+    /// selected pool pattern.
+    ///
+    /// Only that one entry changes: no slot is added, so the play range, the
+    /// cursor and every pattern definition stay as they are. A slot that
+    /// already holds the selected pattern is a true no-op — no snapshot, no
+    /// dirty flag. An empty arrangement falls back to the insert path.
+    pub(crate) fn replace_arrangement_reference(&mut self) {
+        let Some(id) = self.selected_pool() else {
+            return;
+        };
+        let Some(song) = self.song.as_ref() else {
+            return;
+        };
+        if song.arrangement.is_empty() {
+            self.insert_arrangement_reference();
+            return;
+        }
+        let index = self.arrangement_selection.min(song.arrangement.len() - 1);
+        if song.arrangement[index] == id {
+            return;
+        }
+        self.push_undo();
+        let Some(song) = self.song.as_mut() else {
+            return;
+        };
+        song.arrangement[index] = id;
+        self.mark_edited();
+    }
+
     /// Duplicate the focused arrangement slot as another reference.
     pub(crate) fn duplicate_arrangement_slot(&mut self) {
         let Some(id) = self

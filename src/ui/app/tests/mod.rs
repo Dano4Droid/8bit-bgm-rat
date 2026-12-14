@@ -12,6 +12,7 @@ mod shell_render;
 mod song;
 mod song_info;
 mod song_rename;
+mod song_replace;
 mod tracker;
 mod tracker_transport;
 

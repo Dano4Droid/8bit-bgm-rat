@@ -89,7 +89,8 @@ the pool. `Tab` from the arrangement back to the pool is always allowed.
   pane.
 - `Enter` opens the selected pool pattern, or the pattern in the selected arrangement slot,
   in the Tracker.
-- `p` (or `Insert`) inserts the selected pool pattern into the arrangement at the cursor slot.
+- `p` replaces the reference in the arrangement slot at the cursor with the selected pool
+  pattern; `Shift+P` (or `Insert`) inserts it as a new slot there.
 - In the arrangement, `d` duplicates the focused slot as another reference.
 - `Delete` deletes the selected pool pattern (with a confirmation when the arrangement still
   uses it) or removes the focused arrangement slot.
