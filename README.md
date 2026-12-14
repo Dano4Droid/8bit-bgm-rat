@@ -267,6 +267,8 @@ lane columns, and the transport. Active lanes come first, followed by any inacti
 - `Ctrl+R` regenerates the pattern with a new seed and `Ctrl+Shift+R` regenerates with the
   stored seed; `Ctrl+B` rebuilds the accompaniment while keeping the melody.
 - `Ctrl+Z` / `Ctrl+Y` undo and redo.
+- `Ctrl+K` opens the chord-span editor for the current pattern (see below). Opening it is
+  refused while playback runs.
 - `Tab` opens the tone editor and `;` or `@` opens the params popup.
 - While playback runs, note, drum and rest writes are refused; stop first.
 
@@ -293,6 +295,41 @@ and layout — and on a lane column it has three — tone, volume and gate.
 - `Tab` switches to the tone editor; `Esc`, `Enter`, `;` or `@` closes the popup.
 - The popup writes per-step overrides, never the song defaults, and one undo snapshot
   covers an editing session.
+
+#### Chord-span editor popup
+
+`Ctrl+K` in the tracker opens the chord-span editor for the pattern the tracker is showing;
+opening it is refused, with a status message, while playback runs. The popup lists the
+pattern's spans as `step <n>` plus the resolved root (a pattern with no spans shows one
+`no spans` row), then three source fields — `chord` (the library progression, by id and
+name), `entry` (the entry within it, shown 1-based with its `bar.step` location and
+resolved root; a `repeat` entry resolves to its target's mask and base) and `step` —
+over a footer hint (`Ins write  Del delete  Esc close · spans affect Regenerate/Rebuild
+only`). The source defaults to the pattern's origin progression, or the song's generator
+progression for a hand-made pattern, and the step starts at the tracker cursor (pad row:
+15). The raw mask is never shown.
+
+- `Up` / `Down` move between the span rows and the three fields, wrapping at both ends;
+  `Left` / `Right` cycle the focused field (`step` wraps 0–15) and do nothing on a span
+  row.
+- `Ins` or `Enter` writes a span at the chosen step from the chosen progression entry
+  (mask and explicit base copied), silently replacing any span already there and keeping
+  the spans ascending and unique. On an empty-span pattern a write above step 0 creates
+  only the step-0 span first, so a second write is needed for the mid-bar span.
+- `Del` deletes the highlighted span. The step-0 span is refused while other spans exist;
+  deleting the sole span returns the pattern to the empty-span state.
+- `Esc` or `Tab` closes the popup. One undo snapshot covers a whole editor session, taken
+  on its first mutation; opening and closing without a mutation pushes nothing and does
+  not dirty the song.
+- Span edits are non-destructive: they never rewrite the current steps and never touch
+  playback or export — they only change what the next `Ctrl+R` (regenerate) or `Ctrl+B`
+  (rebuild) reads. A non-empty span list survives both unchanged. With empty spans,
+  `Ctrl+R` stores one step-0 span from the first entry of the song's generator progression,
+  while `Ctrl+B` uses that fallback without storing it.
+- Spans are visible without opening the popup: the tracker header lists the extra span
+  locations after the first chord root (e.g. `chord d +[8,12]`, capped at the first three
+  extras, with an ellipsis when there are more), and the Song page's pool table has a
+  `spans` column (`-` for empty spans, `1` for a single span, otherwise the count).
 
 ### Generator (overlay)
 
