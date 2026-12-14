@@ -260,6 +260,42 @@ fn a_tab_rect_includes_its_padding_and_trailing_character() {
 }
 
 #[test]
+fn an_open_overlay_swallows_tab_clicks_like_a_dialog() {
+    let (_directory, mut app, _log) = app();
+    super::open_tracker(&mut app);
+    draw(&mut app, 100, 30);
+    // " Library " spans 22..31 on the tab row.
+    click(&mut app, 25, 1);
+    assert_eq!(
+        app.tab(),
+        Tab::Song,
+        "tab click is swallowed under the tracker"
+    );
+    assert!(app.tracker.is_some(), "the tracker stays open");
+    press(&mut app, KeyCode::Esc);
+    assert!(app.tracker.is_none());
+
+    press(&mut app, KeyCode::Char('g'));
+    assert!(app.generator.is_some(), "G opens the generator overlay");
+    draw(&mut app, 100, 30);
+    click(&mut app, 25, 1);
+    assert_eq!(
+        app.tab(),
+        Tab::Song,
+        "tab click is swallowed under the generator"
+    );
+    press(&mut app, KeyCode::Esc);
+    assert!(app.generator.is_none());
+
+    press(&mut app, KeyCode::Char('?'));
+    assert!(app.help_open, "? opens help");
+    draw(&mut app, 100, 30);
+    click(&mut app, 25, 1);
+    assert_eq!(app.tab(), Tab::Song, "tab click is swallowed under help");
+    assert!(app.help_open, "help stays open");
+}
+
+#[test]
 fn a_dialog_blocks_wheel_scrolling_too() {
     let (directory, mut app, _log) = app();
     for name in ["A", "B", "C", "D", "E"] {
