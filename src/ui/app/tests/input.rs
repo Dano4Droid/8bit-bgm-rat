@@ -148,10 +148,17 @@ fn auditions_and_octave_shifts_work_during_playback() {
     let (mut audio, log) = RecordingAudio::new();
     audio.set_playing(true);
     let mut app = App::new(Box::new(audio), directory.path());
-    draw(&mut app, 100, 30);
+    let buffer = draw(&mut app, 100, 30);
+    assert!(
+        !buffer[(0, 28)].modifier.contains(Modifier::DIM),
+        "left arrow not dimmed during playback"
+    );
+    assert!(
         !buffer[(STRIP_WIDTH - 1, 28)]
             .modifier
             .contains(Modifier::DIM),
+        "right arrow not dimmed during playback"
+    );
     click(&mut app, 2, 28);
     assert_eq!(
         log.borrow().as_slice(),
