@@ -94,7 +94,7 @@ the pool. `Tab` from the arrangement back to the pool is always allowed.
 - `Delete` deletes the selected pool pattern (with a confirmation when the arrangement still
   uses it) or removes the focused arrangement slot.
 - `Space` starts or stops playback of the play range; `l` toggles looping.
-- `c` copies the selected pool pattern to a new pattern ending in ` copy`; `n` appends a
+- `c` copies the selected pool pattern to a new pattern ending in `*`; `n` appends a
   new empty pattern.
 - `g` opens the Generator for the whole song; `e` jumps to the Export tab.
 - `i` opens the read-only pattern-info popup for the selected pool pattern.
