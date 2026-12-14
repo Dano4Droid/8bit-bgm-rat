@@ -245,13 +245,31 @@ fn copying_a_pattern_adds_an_independent_definition_under_a_new_id() {
     app.new_song();
     app.new_empty_pattern();
     let original = app.selected_pool().unwrap();
+    let original_name = app
+        .song
+        .as_ref()
+        .unwrap()
+        .pattern(original)
+        .unwrap()
+        .name
+        .clone();
     app.copy_pattern(original);
+    let (copy_id, copy_name) = {
+        let song = app.song.as_ref().unwrap();
+        assert_eq!(song.patterns.len(), 2);
+        let copy = song.patterns.last().unwrap();
+        assert_ne!(copy.id, original);
+        assert_eq!(copy.steps.len(), PATTERN_STEPS);
+        (copy.id, copy.name.clone())
+    };
+    assert_eq!(copy_name, format!("{original_name}*"));
+    app.copy_pattern(copy_id);
     let song = app.song.as_ref().unwrap();
-    assert_eq!(song.patterns.len(), 2);
-    let copy = song.patterns.last().unwrap();
-    assert_ne!(copy.id, original);
-    assert!(copy.name.ends_with(" copy"));
-    assert_eq!(copy.steps.len(), PATTERN_STEPS);
+    assert_eq!(song.patterns.len(), 3);
+    let copy_of_copy = song.patterns.last().unwrap();
+    assert_ne!(copy_of_copy.id, copy_id);
+    assert!(copy_of_copy.name.ends_with("**"));
+    assert_eq!(copy_of_copy.name, format!("{original_name}**"));
 }
 
 #[test]

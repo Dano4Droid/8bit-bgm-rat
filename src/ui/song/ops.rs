@@ -75,7 +75,7 @@ impl App {
         self.mark_edited();
     }
 
-    /// Duplicate a pool pattern under a new id with `" copy"` appended to its name.
+    /// Duplicate a pool pattern under a new id with `"*"` appended to its name.
     pub(crate) fn copy_pattern(&mut self, id: PatternId) {
         let Some(source) = self
             .song
@@ -98,7 +98,7 @@ impl App {
             + 1;
         let mut copy = source;
         copy.id = new_id;
-        copy.name = format!("{} copy", copy.name);
+        copy.name = format!("{}*", copy.name);
         song.patterns.push(copy);
         self.pool_selection = Some(new_id);
         self.mark_edited();
