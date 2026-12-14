@@ -303,24 +303,99 @@ fn the_song_transport_plays_the_explicit_slot_range() {
 }
 
 #[test]
-fn changing_the_range_while_the_song_plays_restarts_the_transport() {
+fn moving_a_range_handle_while_playing_stops_without_restarting() {
     let (_directory, mut app, log) = app();
     app.new_song();
     let (patterns, arrangement, speed) = generated_song(&mut app);
     app.apply_generated_song(patterns, arrangement, speed);
-    app.toggle_song_transport();
+    app.tab = Tab::Song;
+    app.song_focus = SongPane::Pool;
+    press(&mut app, KeyCode::Char(' '));
+    assert!(app.is_playing());
+    app.arrangement_selection = 2;
     log.borrow_mut().clear();
-    app.set_play_end(2);
+    press_with(&mut app, KeyCode::End, KeyModifiers::CONTROL);
+    assert!(!app.is_playing());
+    assert_eq!(app.playing, crate::ui::playback::PlaybackKind::Stopped);
+    let calls = log.borrow().clone();
+    assert_eq!(
+        calls
+            .iter()
+            .filter(|call| matches!(call, crate::ui::test_support::Call::Stop))
+            .count(),
+        1,
+        "{calls:?}"
+    );
+    assert!(
+        !calls
+            .iter()
+            .any(|call| matches!(call, crate::ui::test_support::Call::Play { .. })),
+        "{calls:?}"
+    );
+}
+
+#[test]
+fn a_range_change_that_changes_nothing_keeps_playing() {
+    let (_directory, mut app, log) = app();
+    app.new_song();
+    let (patterns, arrangement, speed) = generated_song(&mut app);
+    app.apply_generated_song(patterns, arrangement, speed);
+    app.tab = Tab::Song;
+    app.song_focus = SongPane::Pool;
+    press(&mut app, KeyCode::Char(' '));
+    assert!(app.is_playing());
+    app.arrangement_selection = 0;
+    log.borrow_mut().clear();
+    press_with(&mut app, KeyCode::Home, KeyModifiers::CONTROL);
+    assert!(app.is_playing());
+    assert_eq!(app.playing, crate::ui::playback::PlaybackKind::Song);
+    let calls = log.borrow().clone();
+    assert!(
+        !calls
+            .iter()
+            .any(|call| matches!(call, crate::ui::test_support::Call::Stop)),
+        "{calls:?}"
+    );
+}
+
+#[test]
+fn dragging_a_range_handle_while_playing_stops_the_transport() {
+    let (_directory, mut app, log) = app();
+    app.new_song();
+    let (patterns, arrangement, speed) = generated_song(&mut app);
+    app.apply_generated_song(patterns, arrangement, speed);
+    app.tab = Tab::Song;
+    app.song_focus = SongPane::Pool;
+    press(&mut app, KeyCode::Char(' '));
+    assert!(app.is_playing());
+    crate::ui::test_support::draw(&mut app, 100, 30);
+    let (rect, len) = app.range_strip.expect("range strip");
+    let (end, width) = {
+        let song = app.song.as_ref().unwrap();
+        (song.playback.play_end, usize::from(rect.width - 1))
+    };
+    let cell = |slot: usize| (slot * width / len).min(width);
+    let end_cell = cell(end);
+    let slot_one_cell = cell(1);
+    log.borrow_mut().clear();
+    app.handle_mouse(tie_click(rect.x + end_cell as u16, rect.y));
+    app.handle_mouse(tie_drag(rect.x + slot_one_cell as u16, rect.y));
+    app.handle_mouse(tie_up());
+    assert!(!app.is_playing());
+    assert_eq!(app.playing, crate::ui::playback::PlaybackKind::Stopped);
     let calls = log.borrow().clone();
     assert!(
         calls
             .iter()
-            .any(|call| matches!(call, crate::ui::test_support::Call::Stop))
+            .any(|call| matches!(call, crate::ui::test_support::Call::Stop)),
+        "{calls:?}"
     );
-    assert!(calls.iter().any(|call| matches!(
-        call,
-        crate::ui::test_support::Call::Play { end_slot: 2, .. }
-    )));
+    assert!(
+        !calls
+            .iter()
+            .any(|call| matches!(call, crate::ui::test_support::Call::Play { .. })),
+        "{calls:?}"
+    );
 }
 
 #[test]

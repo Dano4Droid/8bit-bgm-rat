@@ -8,10 +8,14 @@ impl App {
         let Some(song) = self.song.as_mut() else {
             return;
         };
+        let changed = song.playback.play_start != 0
+            || song.playback.play_end != song.arrangement.len().saturating_sub(1);
         song.playback.play_start = 0;
         song.playback.play_end = song.arrangement.len().saturating_sub(1);
         self.mark_edited();
-        self.restart_playback_if_song();
+        if changed {
+            self.stop_playback_if_song();
+        }
     }
 
     /// Set the start handle, clamped against the end handle.
@@ -22,9 +26,13 @@ impl App {
         let Some(last) = song.arrangement.len().checked_sub(1) else {
             return;
         };
-        song.playback.play_start = slot.min(last).min(song.playback.play_end);
+        let next = slot.min(last).min(song.playback.play_end);
+        let changed = next != song.playback.play_start;
+        song.playback.play_start = next;
         self.mark_edited();
-        self.restart_playback_if_song();
+        if changed {
+            self.stop_playback_if_song();
+        }
     }
 
     /// Set the end handle, clamped against the start handle.
@@ -35,16 +43,20 @@ impl App {
         let Some(last) = song.arrangement.len().checked_sub(1) else {
             return;
         };
-        song.playback.play_end = slot.min(last).max(song.playback.play_start);
+        let next = slot.min(last).max(song.playback.play_start);
+        let changed = next != song.playback.play_end;
+        song.playback.play_end = next;
         self.mark_edited();
-        self.restart_playback_if_song();
+        if changed {
+            self.stop_playback_if_song();
+        }
     }
 
-    /// Restart a running song transport so a changed range is heard immediately.
-    pub(crate) fn restart_playback_if_song(&mut self) {
+    /// Stop a running song transport; a changed range is never restarted
+    /// automatically — the user resumes with the transport key.
+    pub(crate) fn stop_playback_if_song(&mut self) {
         if self.playing == super::super::playback::PlaybackKind::Song {
             self.stop_transport();
-            self.toggle_song_transport();
         }
     }
 
