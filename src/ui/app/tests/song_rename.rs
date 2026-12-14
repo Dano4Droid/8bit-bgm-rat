@@ -191,6 +191,12 @@ fn a_rename_updates_pool_and_arrangement_rows_without_touching_slots_or_range() 
         .collect();
     assert_eq!(
         page.matches("Qqq* Lead").count(),
+        2,
+        "both referencing slots show the full name; the 8-wide pool name \
+         column clips the pool row at this size: {page}"
+    );
+    assert_eq!(
+        page.matches("Qqq* Lea").count(),
         3,
         "pool row plus both referencing slots: {page}"
     );

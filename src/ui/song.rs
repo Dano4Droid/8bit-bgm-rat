@@ -16,7 +16,7 @@ use ratatui::text::Line;
 use ratatui::widgets::{Block, Paragraph};
 
 use self::rows::arrangement_rows;
-pub(crate) use self::rows::pool_rows;
+pub(crate) use self::rows::{pool_columns, pool_rows};
 
 use super::app::App;
 use super::dialog::{ConfirmAction, Dialog};
@@ -47,15 +47,6 @@ pub enum RangeHandle {
     Start,
     End,
 }
-
-const POOL_COLUMNS: [Column; 6] = [
-    Column::new("label", 6),
-    Column::new("name", 20),
-    Column::new("uses", 5),
-    Column::new("layout", 16),
-    Column::new("chord", 5),
-    Column::new("progression", 24),
-];
 
 const ARRANGEMENT_COLUMNS: [Column; 5] = [
     Column::new("slot", 5),
@@ -113,15 +104,16 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     if let Some(selected) = pool_selection {
         ensure_visible(selected, &mut app.song_pool_scroll, pool_capacity);
     }
+    let pool_block = Block::bordered().title("Pattern pool");
+    let pool_inner = pool_block.inner(panes[0]);
+    let columns = pool_columns(pool_inner.width);
     let pool = Table {
-        columns: &POOL_COLUMNS,
+        columns: &columns,
         rows: &pool_rows,
         selected: pool_selection,
         scroll: app.song_pool_scroll,
         focused: app.song_focus == SongPane::Pool,
     };
-    let pool_block = Block::bordered().title("Pattern pool");
-    let pool_inner = pool_block.inner(panes[0]);
     frame.render_widget(pool_block, panes[0]);
     pool.render(frame, pool_inner);
 

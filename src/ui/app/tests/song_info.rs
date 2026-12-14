@@ -231,3 +231,80 @@ fn new_and_open_reset_the_info_popup() {
     app.open_song_name("song");
     assert!(!app.song_info);
 }
+
+fn span(loc: u8) -> crate::model::chord::ChordSpan {
+    crate::model::chord::ChordSpan::new(
+        loc,
+        crate::model::chord::ChordMask::parse("200000000000").unwrap(),
+    )
+}
+
+#[test]
+fn pool_rows_show_the_span_count_after_progression() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    app.new_empty_pattern();
+
+    let (rows, _ids) = song::pool_rows(app.song.as_ref().unwrap());
+    assert_eq!(rows[0].len(), 7);
+    assert_eq!(rows[0][6], "-", "empty spans");
+
+    app.song.as_mut().unwrap().patterns[0].chord_spans = vec![span(0)];
+    let (rows, _ids) = song::pool_rows(app.song.as_ref().unwrap());
+    assert_eq!(rows[0][6], "1", "one span");
+
+    app.song.as_mut().unwrap().patterns[0].chord_spans = vec![span(0), span(4), span(8)];
+    let (rows, _ids) = song::pool_rows(app.song.as_ref().unwrap());
+    assert_eq!(rows[0][6], "3", "three spans");
+}
+
+#[test]
+fn pool_column_widths_take_the_deficit_in_order() {
+    let widths = |inner: u16| -> Vec<u16> {
+        song::pool_columns(inner)
+            .iter()
+            .map(|column| column.width)
+            .collect()
+    };
+    assert_eq!(widths(100), vec![6, 20, 5, 16, 5, 24, 6]);
+    assert_eq!(widths(82), vec![6, 20, 5, 16, 5, 24, 6]);
+    assert_eq!(widths(81), vec![6, 20, 5, 16, 5, 23, 6]);
+    assert_eq!(widths(46), vec![6, 8, 5, 10, 5, 6, 6]);
+    assert_eq!(widths(45), vec![6, 8, 5, 9, 5, 6, 6]);
+    assert_eq!(widths(44), vec![5, 8, 5, 9, 5, 6, 6]);
+    assert_eq!(widths(43), vec![4, 8, 5, 9, 5, 6, 6]);
+    assert_eq!(widths(42), vec![3, 8, 5, 9, 5, 6, 6]);
+    assert_eq!(
+        widths(41),
+        vec![3, 8, 5, 9, 5, 6, 6],
+        "widths stay at floors"
+    );
+    assert_eq!(
+        widths(0),
+        vec![3, 8, 5, 9, 5, 6, 6],
+        "widths stay at floors"
+    );
+}
+
+#[test]
+fn the_pool_at_100_by_30_shows_spans_a_value_and_the_truncated_progression() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    app.new_empty_pattern();
+    app.song.as_mut().unwrap().patterns[0].chord_spans = vec![span(0), span(4), span(8)];
+    app.tab = Tab::Song;
+
+    let buffer = draw(&mut app, 100, 30);
+    let rows: Vec<String> = (0..30).map(|y| row_text(&buffer, y)).collect();
+    // The pool pane's inner cells: inside its borders, 46 wide at 100 columns.
+    let pool = |row: &str| -> String { row.chars().skip(1).take(46).collect() };
+    let header_at = rows
+        .iter()
+        .position(|row| pool(row).contains("spans"))
+        .unwrap_or_else(|| panic!("spans header in the pool:\n{}", rows.join("\n")));
+    let header = pool(&rows[header_at]);
+    assert!(header.contains("progrespans"), "{header:?}");
+    assert!(!header.contains("progression"), "{header:?}");
+    let data = pool(&rows[header_at + 1]);
+    assert!(data.trim_end().ends_with('3'), "span value in {data:?}");
+}

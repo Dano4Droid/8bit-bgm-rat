@@ -1,10 +1,41 @@
-//! Song-page table rows: the pool and arrangement cells derived from the song.
+//! Song-page table rows and pool columns: the pool and arrangement cells derived
+//! from the song, and the pool pane's width budget.
 
 use crate::model::ids::PatternId;
 use crate::model::layout::Layout;
 use crate::model::song::{Pattern, Song};
 
 use super::super::format::layout_text;
+use super::super::widgets::Column;
+
+/// The pool columns budgeted to the pool pane's inner width.
+///
+/// Full widths total 82; below that the deficit comes from progression,
+/// then name, layout and label, each down to its floor, so the columns fit
+/// exactly until the floors (42) are reached.
+pub(crate) fn pool_columns(inner_width: u16) -> [Column; 7] {
+    let (mut label, mut name, mut layout, mut progression) = (6, 20, 16, 24);
+    let mut deficit = 82u16.saturating_sub(inner_width);
+    for (width, floor) in [
+        (&mut progression, 6),
+        (&mut name, 8),
+        (&mut layout, 9),
+        (&mut label, 3),
+    ] {
+        let take = deficit.min(*width - floor);
+        *width -= take;
+        deficit -= take;
+    }
+    [
+        Column::new("label", label),
+        Column::new("name", name),
+        Column::new("uses", 5),
+        Column::new("layout", layout),
+        Column::new("chord", 5),
+        Column::new("progression", progression),
+        Column::new("spans", 6),
+    ]
+}
 
 fn layout_label(layout: Option<Layout>, default: Layout) -> String {
     layout_text(layout.unwrap_or(default))
@@ -20,6 +51,10 @@ pub(crate) fn pool_rows(song: &Song) -> (Vec<Vec<String>>, Vec<PatternId>) {
             .filter(|id| **id == pattern.id)
             .count();
         let (chord, progression) = provenance_cells(song, pattern);
+        let spans = match pattern.chord_spans.len() {
+            0 => "-".to_owned(),
+            count => count.to_string(),
+        };
         rows.push(vec![
             format!("{:02}", index + 1),
             pattern.name.clone(),
@@ -27,6 +62,7 @@ pub(crate) fn pool_rows(song: &Song) -> (Vec<Vec<String>>, Vec<PatternId>) {
             layout_label(pattern.layout, song.generator.layout),
             chord,
             progression,
+            spans,
         ]);
         ids.push(pattern.id);
     }

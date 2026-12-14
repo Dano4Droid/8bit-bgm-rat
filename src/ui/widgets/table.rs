@@ -61,19 +61,24 @@ impl Table<'_> {
         let mut spans = Vec::with_capacity(self.columns.len());
         for column in self.columns {
             spans.push(Span::styled(
-                format!("{:<width$}", column.header, width = column.width as usize),
+                Self::cell_text(column.header, column.width),
                 Style::default().add_modifier(Modifier::BOLD),
             ));
         }
         Line::from(spans)
     }
 
+    /// One cell's text clipped to its column width, then padded to it.
+    fn cell_text(text: &str, width: u16) -> String {
+        let width = width as usize;
+        let clipped: String = text.chars().take(width).collect();
+        format!("{clipped:<width$}")
+    }
+
     fn row_line(&self, cells: &[String], selected: bool) -> Line<'static> {
         let mut text = String::new();
         for (column, cell) in self.columns.iter().zip(cells) {
-            let width = column.width as usize;
-            let clipped: String = cell.chars().take(width).collect();
-            text.push_str(&format!("{clipped:<width$}"));
+            text.push_str(&Self::cell_text(cell, column.width));
         }
         let style = if selected && self.focused {
             Style::default().add_modifier(Modifier::REVERSED)
@@ -111,5 +116,25 @@ mod tests {
         assert_eq!(row_at(area(), 9, 0, 10), None, "outside the area");
         assert_eq!(row_at(area(), 6, 3, 10), Some(3));
         assert_eq!(row_at(area(), 6, 10, 10), None, "past the end");
+    }
+
+    #[test]
+    fn header_line_truncates_a_long_header_to_its_column_width() {
+        let columns = [Column::new("progression", 6), Column::new("spans", 6)];
+        let table = Table {
+            columns: &columns,
+            rows: &[],
+            selected: None,
+            scroll: 0,
+            focused: false,
+        };
+        let line = table.header_line();
+        let text: String = line
+            .spans
+            .iter()
+            .map(|span| span.content.as_ref())
+            .collect();
+        assert_eq!(text, "progrespans ");
+        assert_eq!(text.chars().count(), 12, "the sum of the column widths");
     }
 }

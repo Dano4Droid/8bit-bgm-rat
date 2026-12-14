@@ -16,6 +16,7 @@ mod song_replace;
 mod tracker;
 mod tracker_spans;
 mod tracker_spans_focus;
+mod tracker_spans_visibility;
 mod tracker_transport;
 
 use std::path::Path;

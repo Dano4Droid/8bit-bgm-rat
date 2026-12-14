@@ -198,7 +198,17 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
         .map(chord_label)
         .unwrap_or_else(|| "-".to_owned());
     let suffix = if pattern.chord_spans.len() > 1 {
-        format!(" +{}", pattern.chord_spans.len() - 1)
+        let extras: Vec<String> = pattern.chord_spans[1..]
+            .iter()
+            .take(3)
+            .map(|span| span.loc.to_string())
+            .collect();
+        let ellipsis = if pattern.chord_spans.len() - 1 > 3 {
+            ",…"
+        } else {
+            ""
+        };
+        format!(" +[{}{ellipsis}]", extras.join(","))
     } else {
         String::new()
     };
