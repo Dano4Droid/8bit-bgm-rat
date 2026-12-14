@@ -24,12 +24,13 @@ pub(super) struct PyxelSink {
 impl PyxelSink {
     /// Push one extra channel onto pyxel's global pool and grab shared handles to the
     /// four transport channels and the reserved audition channel. The push happens
-    /// before any handle is cloned. The global guard is released first so no channel
-    /// lock is ever taken while it is held.
+    /// before the transport handles are cloned. The global guard is released first so
+    /// no channel lock is ever taken while it is held.
     pub(super) fn new() -> Self {
         let mut guard = pyxel::channels();
-        guard.push(Channel::new());
-        let audition = guard[CHANNELS].clone();
+        let channel = Channel::new();
+        let audition = channel.clone();
+        guard.push(channel);
         let channels = std::array::from_fn(|index| guard[index].clone());
         drop(guard);
         Self { channels, audition }

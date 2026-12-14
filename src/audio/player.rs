@@ -17,7 +17,7 @@ use super::CHANNELS;
 use super::StepPosition;
 use super::position::{Playhead, TICKS_PER_SECOND};
 
-/// The four channels' sound and transport operations.
+/// Transport channel operations plus the reserved audition channel.
 pub(super) trait Sink {
     type Sound;
 
