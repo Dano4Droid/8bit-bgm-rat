@@ -98,7 +98,7 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
             arrangement.len()
         )),
         Line::from(format!(
-            "play {}-{}   loop {}   [Space] play/stop  [L] loop  [Ctrl+Home/End] range  [Ctrl+Shift+Backspace] whole",
+            "play {}-{}   loop {}   [Space] play/stop  [L] loop  [Ctrl+Left/Right] range  [Ctrl+Shift+Backspace] whole",
             playback.play_start,
             playback.play_end,
             if playback.looping { "on" } else { "off" }
@@ -265,8 +265,8 @@ pub fn key(app: &mut App, key: KeyEvent) -> bool {
     }
     if key.modifiers.contains(KeyModifiers::CONTROL) {
         match key.code {
-            KeyCode::Home => app.set_play_start(app.arrangement_selection),
-            KeyCode::End => app.set_play_end(app.arrangement_selection),
+            KeyCode::Left => app.set_play_start(app.arrangement_selection),
+            KeyCode::Right => app.set_play_end(app.arrangement_selection),
             KeyCode::Up => app.move_song_item(-1),
             KeyCode::Down => app.move_song_item(1),
             KeyCode::Backspace if key.modifiers.contains(KeyModifiers::SHIFT) => {

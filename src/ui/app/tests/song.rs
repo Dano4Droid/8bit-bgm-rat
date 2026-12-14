@@ -74,9 +74,9 @@ fn generate_song_sets_the_whole_range_and_ctrl_shift_backspace_resets_it() {
 
     app.tab = Tab::Song;
     app.arrangement_selection = 3;
-    press_with(&mut app, KeyCode::Home, KeyModifiers::CONTROL);
+    press_with(&mut app, KeyCode::Left, KeyModifiers::CONTROL);
     assert_eq!(app.song.as_ref().unwrap().playback.play_start, 3);
-    press_with(&mut app, KeyCode::End, KeyModifiers::CONTROL);
+    press_with(&mut app, KeyCode::Right, KeyModifiers::CONTROL);
     assert_eq!(app.song.as_ref().unwrap().playback.play_end, 3);
 
     press_with(
@@ -87,6 +87,30 @@ fn generate_song_sets_the_whole_range_and_ctrl_shift_backspace_resets_it() {
     let song = app.song.as_ref().unwrap();
     assert_eq!(song.playback.play_start, 0);
     assert_eq!(song.playback.play_end, len - 1);
+}
+
+#[test]
+fn plain_home_and_end_move_the_selection_without_changing_the_range() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    let (patterns, arrangement, speed) = generated_song(&mut app);
+    let len = arrangement.len();
+    app.apply_generated_song(patterns, arrangement, speed);
+    app.tab = Tab::Song;
+    app.song_focus = SongPane::Arrangement;
+    app.arrangement_selection = 2;
+    {
+        let song = app.song.as_mut().unwrap();
+        song.playback.play_start = 1;
+        song.playback.play_end = len - 2;
+    }
+    press(&mut app, KeyCode::End);
+    assert_eq!(app.arrangement_selection, len - 1);
+    press(&mut app, KeyCode::Home);
+    assert_eq!(app.arrangement_selection, 0);
+    let song = app.song.as_ref().unwrap();
+    assert_eq!(song.playback.play_start, 1);
+    assert_eq!(song.playback.play_end, len - 2);
 }
 
 #[test]
@@ -314,7 +338,7 @@ fn moving_a_range_handle_while_playing_stops_without_restarting() {
     assert!(app.is_playing());
     app.arrangement_selection = 2;
     log.borrow_mut().clear();
-    press_with(&mut app, KeyCode::End, KeyModifiers::CONTROL);
+    press_with(&mut app, KeyCode::Right, KeyModifiers::CONTROL);
     assert!(!app.is_playing());
     assert_eq!(app.playing, crate::ui::playback::PlaybackKind::Stopped);
     let calls = log.borrow().clone();
@@ -346,7 +370,7 @@ fn a_range_change_that_changes_nothing_keeps_playing() {
     assert!(app.is_playing());
     app.arrangement_selection = 0;
     log.borrow_mut().clear();
-    press_with(&mut app, KeyCode::Home, KeyModifiers::CONTROL);
+    press_with(&mut app, KeyCode::Left, KeyModifiers::CONTROL);
     assert!(app.is_playing());
     assert_eq!(app.playing, crate::ui::playback::PlaybackKind::Song);
     let calls = log.borrow().clone();
