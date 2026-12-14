@@ -142,6 +142,11 @@ impl App {
         }
     }
 
+    /// Whether a content-area overlay (help, tracker, generator) owns input.
+    fn overlay_owns_input(&self) -> bool {
+        self.help_open || self.tracker.is_some() || self.generator.is_some()
+    }
+
     /// Handle one mouse event against the latest render's registry.
     pub(crate) fn handle_mouse(&mut self, mouse: MouseEvent) {
         if self.dialog.is_some() || self.song_info {
@@ -151,6 +156,11 @@ impl App {
             MouseEventKind::Down(MouseButton::Left) => {
                 let column = mouse.column;
                 if let Some(action) = self.mouse.action_at(column, mouse.row) {
+                    // An overlay fills the content area and owns the tab row with it;
+                    // the strip stays live as the shell's shared instrument.
+                    if self.overlay_owns_input() && matches!(action, MouseAction::Tab(_)) {
+                        return;
+                    }
                     self.run_mouse(action, column);
                 }
             }
