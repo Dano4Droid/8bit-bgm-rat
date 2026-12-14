@@ -54,6 +54,7 @@ impl App {
                 self.audio
                     .play(&compiled, start, end, 0, 0, song.playback.looping);
                 self.playing = PlaybackKind::Song;
+                self.song_focus = super::song::SongPane::Pool;
             }
             Err(error) => self.set_status(error.to_string()),
         }

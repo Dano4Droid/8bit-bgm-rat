@@ -2,7 +2,7 @@
 
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
-use super::{app, press, press_with};
+use super::{app, click, press, press_with};
 use crate::generator::generate_song;
 use crate::model::ids::PatternId;
 use crate::model::note::LaneNote;
@@ -461,4 +461,62 @@ fn appending_a_reference_after_a_partial_range_leaves_the_end() {
     let song = app.song.as_ref().unwrap();
     assert_eq!(song.arrangement.len(), len + 1);
     assert_eq!(song.playback.play_end, 1);
+}
+
+#[test]
+fn tab_cannot_enter_the_arrangement_while_the_song_plays() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    app.new_empty_pattern();
+    app.insert_arrangement_reference();
+    app.tab = Tab::Song;
+    app.song_focus = SongPane::Pool;
+    press(&mut app, KeyCode::Char(' '));
+    assert!(app.is_playing());
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.song_focus, SongPane::Pool);
+    assert_eq!(
+        app.status_message(),
+        Some("stop playback to edit the arrangement")
+    );
+    press(&mut app, KeyCode::Char(' '));
+    assert!(!app.is_playing());
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.song_focus, SongPane::Arrangement);
+}
+
+#[test]
+fn starting_song_playback_moves_an_arrangement_focus_back_to_the_pool() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    app.new_empty_pattern();
+    app.insert_arrangement_reference();
+    app.tab = Tab::Song;
+    app.song_focus = SongPane::Arrangement;
+    press(&mut app, KeyCode::Char(' '));
+    assert!(app.is_playing());
+    assert_eq!(app.song_focus, SongPane::Pool);
+}
+
+#[test]
+fn a_slot_click_cannot_focus_the_arrangement_while_the_song_plays() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    app.new_empty_pattern();
+    app.insert_arrangement_reference();
+    app.insert_arrangement_reference();
+    assert_eq!(app.song.as_ref().unwrap().arrangement.len(), 2);
+    app.tab = Tab::Song;
+    app.song_focus = SongPane::Pool;
+    app.arrangement_selection = 0;
+    press(&mut app, KeyCode::Char(' '));
+    assert!(app.is_playing());
+    crate::ui::test_support::draw(&mut app, 100, 30);
+    click(&mut app, 60, 8);
+    assert_eq!(app.song_focus, SongPane::Pool);
+    assert_eq!(app.arrangement_selection, 0);
+    assert_eq!(
+        app.status_message(),
+        Some("stop playback to edit the arrangement")
+    );
 }

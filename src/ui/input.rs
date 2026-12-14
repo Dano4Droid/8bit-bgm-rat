@@ -222,8 +222,12 @@ impl App {
                 });
             }
             MouseAction::SongSlotRow(index) => {
-                self.song_focus = song::SongPane::Arrangement;
-                self.arrangement_selection = index;
+                if self.is_playing() {
+                    self.set_status("stop playback to edit the arrangement");
+                } else {
+                    self.song_focus = song::SongPane::Arrangement;
+                    self.arrangement_selection = index;
+                }
             }
             MouseAction::SongPattern(command) => song::command(self, command),
             MouseAction::PlayRangeTie => {

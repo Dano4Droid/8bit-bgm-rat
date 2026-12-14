@@ -279,10 +279,14 @@ pub fn key(app: &mut App, key: KeyEvent) -> bool {
 
     match key.code {
         KeyCode::Tab => {
-            app.song_focus = match app.song_focus {
-                SongPane::Pool => SongPane::Arrangement,
-                SongPane::Arrangement => SongPane::Pool,
-            };
+            if app.song_focus == SongPane::Pool && app.is_playing() {
+                app.set_status("stop playback to edit the arrangement");
+            } else {
+                app.song_focus = match app.song_focus {
+                    SongPane::Pool => SongPane::Arrangement,
+                    SongPane::Arrangement => SongPane::Pool,
+                };
+            }
         }
         KeyCode::Up => app.move_song_selection(-1),
         KeyCode::Down => app.move_song_selection(1),
