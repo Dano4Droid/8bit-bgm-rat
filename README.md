@@ -378,8 +378,9 @@ note is echoed. The song title or filename is right-aligned on the sharp row, an
 abbreviations appear on the bar row when the terminal is at least 29 rows tall.
 
 Click a key on the sharp or white row to audition it; the clicks set the note the tone
-editor re-auditions but never write a note into the song. Audition and octave shifts are
-refused while any playback is running.
+editor re-auditions but never write a note into the song. Auditions and octave shifts
+work while playback runs — the note sounds on a dedicated preview channel, so the
+transport keeps playing untouched.
 
 ## Files
 
