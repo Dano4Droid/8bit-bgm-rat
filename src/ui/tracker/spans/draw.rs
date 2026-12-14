@@ -97,10 +97,7 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     let viewport = panel.height.saturating_sub(4) as usize;
     let scroll = adjusted_scroll(&editor, span_count, viewport);
     if scroll != editor.scroll
-        && let Some(state) = app
-            .tracker
-            .as_mut()
-            .and_then(|tracker| tracker.spans.as_mut())
+        && let Some(state) = state_mut(app)
     {
         state.scroll = scroll;
     }

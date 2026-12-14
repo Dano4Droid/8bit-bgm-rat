@@ -128,6 +128,12 @@ pub(super) fn editor(app: &App) -> Option<SpanEditor> {
         .and_then(|tracker| tracker.spans.clone())
 }
 
+pub(super) fn state_mut(app: &mut App) -> Option<&mut SpanEditor> {
+    app.tracker
+        .as_mut()
+        .and_then(|tracker| tracker.spans.as_mut())
+}
+
 pub(super) fn pattern_id(app: &App) -> Option<PatternId> {
     app.tracker.as_ref().map(|tracker| tracker.pattern_id)
 }
