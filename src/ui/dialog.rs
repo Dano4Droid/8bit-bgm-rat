@@ -43,6 +43,7 @@ pub enum TextAction {
     RenameSong(String),
     RenameTemplate(String),
     NewTemplate,
+    RenamePattern(PatternId),
 }
 
 /// An open modal dialog.
@@ -99,6 +100,16 @@ impl Dialog {
         Self::Text {
             title: title.to_owned(),
             field: TextField::name(initial),
+            action,
+            error: None,
+        }
+    }
+
+    /// A pattern-name prompt: printable ASCII, capped at the shared name limit.
+    pub fn text_pattern_name(title: &str, initial: &str, action: TextAction) -> Self {
+        Self::Text {
+            title: title.to_owned(),
+            field: TextField::pattern_name(initial),
             action,
             error: None,
         }
@@ -262,6 +273,7 @@ impl App {
                 super::configs::refresh(self);
                 true
             }
+            TextAction::RenamePattern(id) => self.rename_pattern(id, value),
             TextAction::NewTemplate => {
                 let path = template_path(&self.dir, value);
                 if path.exists() {

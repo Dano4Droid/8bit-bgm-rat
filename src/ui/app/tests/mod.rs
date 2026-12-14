@@ -11,6 +11,7 @@ mod pages;
 mod shell_render;
 mod song;
 mod song_info;
+mod song_rename;
 mod tracker;
 mod tracker_transport;
 

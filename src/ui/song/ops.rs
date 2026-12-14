@@ -1,12 +1,12 @@
 //! Song-page operations: pool/arrangement editing, the play range and Generate hand-off.
 
 use crate::model::ids::PatternId;
-use crate::model::layout::Layout;
-use crate::model::song::{PATTERN_STEPS, Pattern, Song};
+use crate::model::song::{PATTERN_STEPS, Pattern};
 use crate::model::step::Step;
 
 use super::super::app::App;
-use super::super::format::{layout_text, move_selection};
+use super::super::dialog::{Dialog, TextAction};
+use super::super::format::move_selection;
 use super::SongPane;
 
 impl App {
@@ -102,6 +102,51 @@ impl App {
         song.patterns.push(copy);
         self.pool_selection = Some(new_id);
         self.mark_edited();
+    }
+
+    /// Open the rename prompt for the selected pool pattern, whichever pane is focused.
+    pub(crate) fn prompt_rename_pattern(&mut self) {
+        let Some(id) = self.selected_pool() else {
+            return;
+        };
+        let Some(pattern) = self.song.as_ref().and_then(|song| song.pattern(id)) else {
+            return;
+        };
+        let name = pattern.name.clone();
+        self.dialog = Some(Dialog::text_pattern_name(
+            "Rename pattern",
+            &name,
+            TextAction::RenamePattern(id),
+        ));
+    }
+
+    /// Rename a pool pattern: one undo snapshot, then the name write and dirty mark.
+    ///
+    /// An unchanged name, or a pattern that is already gone, closes the prompt with no
+    /// snapshot and no dirty flag.
+    pub(crate) fn rename_pattern(&mut self, id: PatternId, value: &str) -> bool {
+        let Some(current) = self
+            .song
+            .as_ref()
+            .and_then(|song| song.pattern(id))
+            .map(|pattern| pattern.name.clone())
+        else {
+            return true;
+        };
+        if current == value {
+            return true;
+        }
+        self.push_undo();
+        if let Some(pattern) = self
+            .song
+            .as_mut()
+            .and_then(|song| song.patterns.iter_mut().find(|pattern| pattern.id == id))
+        {
+            pattern.name = value.to_owned();
+        }
+        self.mark_edited();
+        self.set_status("Renamed");
+        true
     }
 
     /// Append a new empty pattern to the pool.
@@ -301,73 +346,3 @@ impl App {
     }
 }
 
-fn layout_label(layout: Option<Layout>, default: Layout) -> String {
-    layout_text(layout.unwrap_or(default))
-}
-
-pub(crate) fn pool_rows(song: &Song) -> (Vec<Vec<String>>, Vec<PatternId>) {
-    let mut rows = Vec::new();
-    let mut ids = Vec::new();
-    for (index, pattern) in song.patterns.iter().enumerate() {
-        let uses = song
-            .arrangement
-            .iter()
-            .filter(|id| **id == pattern.id)
-            .count();
-        let (chord, progression) = provenance_cells(song, pattern);
-        rows.push(vec![
-            format!("{:02}", index + 1),
-            pattern.name.clone(),
-            uses.to_string(),
-            layout_label(pattern.layout, song.generator.layout),
-            chord,
-            progression,
-        ]);
-        ids.push(pattern.id);
-    }
-    (rows, ids)
-}
-
-/// The `chord` and `progression` cells: the origin's progression id and resolved name.
-///
-/// A hand-made pattern, or an origin naming a progression the library no longer holds,
-/// shows `-` in both cells.
-fn provenance_cells(song: &Song, pattern: &Pattern) -> (String, String) {
-    let Some(origin) = pattern.origin.as_ref() else {
-        return ("-".to_owned(), "-".to_owned());
-    };
-    let chord = origin.params.chord;
-    match song.libraries.chord(chord) {
-        Some(progression) => (chord.to_string(), progression.name.clone()),
-        None => ("-".to_owned(), "-".to_owned()),
-    }
-}
-
-pub(crate) fn arrangement_rows(song: &Song) -> Vec<Vec<String>> {
-    song.arrangement
-        .iter()
-        .enumerate()
-        .map(|(slot, id)| {
-            let index = song
-                .patterns
-                .iter()
-                .position(|pattern| pattern.id == *id)
-                .unwrap_or(0);
-            let pattern = song.pattern(*id);
-            let uses = song
-                .arrangement
-                .iter()
-                .filter(|candidate| *candidate == id)
-                .count();
-            vec![
-                format!("{slot:02}"),
-                format!("{:02}", index + 1),
-                pattern.map_or("MISSING".to_owned(), |pattern| pattern.name.clone()),
-                uses.to_string(),
-                pattern.map_or("-".to_owned(), |pattern| {
-                    layout_label(pattern.layout, song.generator.layout)
-                }),
-            ]
-        })
-        .collect()
-}

@@ -96,6 +96,11 @@ the pool. `Tab` from the arrangement back to the pool is always allowed.
 - `Space` starts or stops playback of the play range; `l` toggles looping.
 - `c` copies the selected pool pattern to a new pattern ending in `*`; `n` appends a
   new empty pattern.
+- `F2` renames the selected pool pattern, whichever pane has focus, prefilled with its
+  current name. `Enter` commits the trimmed name (printable ASCII, at most 64
+  characters; an empty name is refused inline) and `Esc` cancels. A rename is one undo
+  step, marks the song dirty, and shows in the pool row and every arrangement slot
+  using the pattern. With an empty pool, `F2` does nothing.
 - `g` opens the Generator for the whole song; `e` jumps to the Export tab.
 - `i` opens the read-only pattern-info popup for the selected pool pattern.
 - `Ctrl+Left` and `Ctrl+Right` set the play-range start and end to the cursor slot.
@@ -340,8 +345,9 @@ while one is open.
 - **Confirmations** (delete a song, template or used pattern; replace the pool on Generate
   song): options are Delete / Cancel or Generate / Cancel. Focus starts on the last option;
   the same movement keys apply.
-- **Text prompts** (Save As, Rename song, Rename template, New template): printable
-  characters insert, `Backspace` / `Delete` / `Left` / `Right` / `Home` / `End` edit,
+- **Text prompts** (Save As, Rename song, Rename template, Rename pattern, New
+  template): printable characters insert, `Backspace` / `Delete` / `Left` / `Right` /
+  `Home` / `End` edit,
   `Enter` commits and `Esc` cancels. A failed action keeps the dialog open with an inline
   error.
 

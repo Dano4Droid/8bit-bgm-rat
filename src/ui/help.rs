@@ -9,7 +9,7 @@ use ratatui::widgets::{Block, Paragraph};
 
 use super::App;
 
-const LINES: [&str; 20] = [
+const LINES: [&str; 21] = [
     "Global",
     "  [ / ]            previous / next tab",
     "  ?                toggle this help",
@@ -28,6 +28,7 @@ const LINES: [&str; 20] = [
     "  F5               refresh",
     "",
     "Song page",
+    "  F2               rename the selected pool pattern",
     "  i               pattern info popup",
     "  p                insert the pool pattern at the arrangement cursor",
 ];

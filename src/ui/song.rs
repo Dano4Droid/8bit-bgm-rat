@@ -7,6 +7,7 @@
 mod info;
 mod ops;
 mod range_ops;
+mod rows;
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -14,8 +15,8 @@ use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::Line;
 use ratatui::widgets::{Block, Paragraph};
 
-use self::ops::arrangement_rows;
-pub(crate) use self::ops::pool_rows;
+use self::rows::arrangement_rows;
+pub(crate) use self::rows::pool_rows;
 
 use super::app::App;
 use super::dialog::{ConfirmAction, Dialog};
@@ -315,6 +316,7 @@ pub fn key(app: &mut App, key: KeyEvent) -> bool {
                 app.copy_pattern(id);
             }
         }
+        KeyCode::F(2) => app.prompt_rename_pattern(),
         KeyCode::Char('i') | KeyCode::Char('I') if app.song_focus == SongPane::Pool => {
             info::open(app);
         }
