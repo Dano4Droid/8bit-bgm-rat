@@ -102,7 +102,8 @@ and stopping playback lifts the restriction.
 - `Ctrl+Home` and `Ctrl+End` set the play-range start and end to the cursor slot.
 - `Ctrl+Up` / `Ctrl+Down` move the focused pool pattern or arrangement slot up or down.
 - `Ctrl+Shift+Backspace` resets the play range to the whole arrangement.
-- Above the arrangement, drag the `S` and `E` handles to move the range ends. When the two
+- Above the arrangement, drag the `S` and `E` handles to move the range ends. Dragging a
+  range handle while the song plays stops playback; press `Space` to resume. When the two
   handles overlap on one cell, dragging that cell left moves `S` and right moves `E`, so a
   collapsed range can be dragged back open; click a pool row or arrangement row to
   select and focus that pane. Arrangement-row clicks are refused while the song plays,
