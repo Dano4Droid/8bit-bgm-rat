@@ -179,7 +179,13 @@ impl App {
                 error,
                 ..
             } => match field.handle_key(key) {
-                TextFieldOutcome::Edited | TextFieldOutcome::Ignored => {
+                TextFieldOutcome::Edited => {
+                    if !field.trimmed().is_empty() {
+                        *error = None;
+                    }
+                    self.dialog = Some(dialog);
+                }
+                TextFieldOutcome::Ignored => {
                     self.dialog = Some(dialog);
                 }
                 TextFieldOutcome::Cancel => {}

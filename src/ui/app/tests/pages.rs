@@ -4,6 +4,7 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
 use super::{app, generated, press, press_with, retype, type_text};
 use crate::storage::{load_song, song_path, template_path};
+use crate::ui::dialog::Dialog;
 use crate::ui::screen::Tab;
 
 #[test]
@@ -349,5 +350,39 @@ fn a_rename_to_an_existing_song_is_refused_inline() {
     retype(&mut app, "two");
     assert!(app.dialog.is_some(), "collision keeps the prompt");
     assert!(app.status_message().unwrap().contains("already exists"));
+    assert!(song_path(directory.path(), "One").exists());
+}
+
+#[test]
+fn a_text_dialog_clears_its_error_on_edit_and_reraises_it_on_a_failing_commit() {
+    let (directory, mut app, _log) = app();
+    super::seed_song(directory.path(), "One");
+    super::seed_song(directory.path(), "Two");
+    crate::ui::songs::refresh(&mut app);
+    app.song_selection = 0;
+    press(&mut app, KeyCode::F(2));
+    retype(&mut app, "two");
+
+    let dialog_error = |app: &crate::ui::App| match &app.dialog {
+        Some(Dialog::Text { error, .. }) => error.clone(),
+        _ => None,
+    };
+    let error = dialog_error(&app).expect("collision shows an inline error");
+    assert!(error.contains("already exists"), "error shown: {error}");
+
+    press(&mut app, KeyCode::F(1));
+    assert!(
+        dialog_error(&app).is_some(),
+        "an ignored key leaves the error"
+    );
+
+    press(&mut app, KeyCode::Backspace);
+    assert!(app.dialog.is_some(), "dialog stays open after the edit");
+    assert_eq!(dialog_error(&app), None, "an edit clears the error");
+
+    press(&mut app, KeyCode::Char('o'));
+    press(&mut app, KeyCode::Enter);
+    let error = dialog_error(&app).expect("a still-failing commit re-raises the error");
+    assert!(error.contains("already exists"), "error shown: {error}");
     assert!(song_path(directory.path(), "One").exists());
 }

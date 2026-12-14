@@ -22,28 +22,42 @@ pub enum TextFieldOutcome {
     Ignored,
 }
 
+/// Which characters a field accepts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Charset {
+    Free,
+    Name,
+    Pattern,
+}
+
 /// An editable single-line value with a char-indexed cursor.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextField {
     value: Vec<char>,
     cursor: usize,
     max_chars: usize,
-    name_charset: bool,
+    charset: Charset,
 }
 
 impl TextField {
     /// A field preloaded with `value`.
     pub fn new(value: &str) -> Self {
-        Self::with_limit(value, usize::MAX, false)
+        Self::with_limit(value, usize::MAX, Charset::Free)
     }
 
     /// A name field: ASCII letters in both cases, `0-9`, space, `-` and `_`, and at
     /// most [`NAME_MAX_CHARS`] characters.
     pub fn name(value: &str) -> Self {
-        Self::with_limit(value, NAME_MAX_CHARS, true)
+        Self::with_limit(value, NAME_MAX_CHARS, Charset::Name)
     }
 
-    fn with_limit(value: &str, max_chars: usize, name_charset: bool) -> Self {
+    /// A pattern-name field: printable ASCII (`0x20..=0x7E`), and at most
+    /// [`NAME_MAX_CHARS`] characters.
+    pub fn pattern_name(value: &str) -> Self {
+        Self::with_limit(value, NAME_MAX_CHARS, Charset::Pattern)
+    }
+
+    fn with_limit(value: &str, max_chars: usize, charset: Charset) -> Self {
         // Load the whole value: the limit governs typing, and the built-in library
         // already carries names longer than it.
         let value: Vec<char> = value.chars().collect();
@@ -52,7 +66,7 @@ impl TextField {
             value,
             cursor,
             max_chars,
-            name_charset,
+            charset,
         }
     }
 
@@ -74,7 +88,11 @@ impl TextField {
 
     /// Whether `c` may be appended.
     pub fn accepts(&self, c: char) -> bool {
-        !self.name_charset || (c.is_ascii_alphanumeric() || matches!(c, ' ' | '-' | '_'))
+        match self.charset {
+            Charset::Free => true,
+            Charset::Name => c.is_ascii_alphanumeric() || matches!(c, ' ' | '-' | '_'),
+            Charset::Pattern => c.is_ascii_graphic() || c == ' ',
+        }
     }
 
     /// Apply one key.
@@ -175,6 +193,48 @@ mod tests {
         let name = "VIm - VIIb - VIb - V - VIm - VIIb - VIb - V";
         let field = TextField::name(name);
         assert_eq!(field.value(), name);
+    }
+
+    #[test]
+    fn a_pattern_name_field_takes_printable_ascii_only() {
+        let mut field = TextField::pattern_name("");
+        for c in " *!#~_-.AZaz09".chars() {
+            field.handle_key(key(KeyCode::Char(c)));
+        }
+        assert_eq!(field.value(), " *!#~_-.AZaz09");
+
+        let mut field = TextField::pattern_name("");
+        for c in ['é', '★', '\x01', '\x7f'] {
+            assert_eq!(
+                field.handle_key(key(KeyCode::Char(c))),
+                TextFieldOutcome::Ignored
+            );
+        }
+        assert_eq!(field.value(), "");
+    }
+
+    #[test]
+    fn a_pattern_name_field_caps_typing_at_sixty_four_chars() {
+        let mut field = TextField::pattern_name("");
+        for _ in 0..70 {
+            field.handle_key(key(KeyCode::Char('a')));
+        }
+        assert_eq!(field.value().chars().count(), NAME_MAX_CHARS);
+    }
+
+    #[test]
+    fn a_pattern_name_field_keeps_a_longer_loaded_value_whole() {
+        let mut field = TextField::pattern_name(&"x".repeat(70));
+        assert_eq!(field.value().chars().count(), 70);
+        field.handle_key(key(KeyCode::Char('y')));
+        assert_eq!(field.value().chars().count(), 70);
+        for _ in 0..7 {
+            field.handle_key(key(KeyCode::Backspace));
+        }
+        assert_eq!(field.value().chars().count(), 63);
+        field.handle_key(key(KeyCode::Char('y')));
+        assert_eq!(field.value().chars().count(), 64);
+        assert!(field.value().ends_with('y'));
     }
 
     #[test]
