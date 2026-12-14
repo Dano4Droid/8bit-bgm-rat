@@ -10,6 +10,7 @@ use crate::storage::{
 
 use super::app::App;
 use super::dialog::{Dialog, Intent};
+use super::screen::Tab;
 
 impl App {
     /// Load the song named `name` from the working directory.
@@ -41,6 +42,7 @@ impl App {
                 self.preview = None;
                 self.selected_tone = None;
                 self.selected_instrument = None;
+                self.set_tab(Tab::Song);
                 self.set_status("Loaded");
             }
             Err(error) => self.set_status(error.to_string()),

@@ -14,6 +14,7 @@ fn renaming_and_deleting_a_song_file_updates_the_list_without_touching_state() {
     super::seed_song(directory.path(), "Beta");
     crate::ui::songs::refresh(&mut app);
     app.open_song_name("Beta");
+    app.set_tab(Tab::Songs);
     let before = app.song.clone();
     assert_eq!(app.filename(), Some("Beta"));
 
@@ -47,6 +48,7 @@ fn renaming_the_open_song_keeps_the_document_and_its_name_untouched() {
     super::seed_song(directory.path(), "Open");
     crate::ui::songs::refresh(&mut app);
     app.open_song_name("Open");
+    app.set_tab(Tab::Songs);
     let before = app.song.clone();
 
     press(&mut app, KeyCode::F(2));
@@ -88,12 +90,14 @@ fn every_invalid_song_file_leaves_the_open_document_untouched() {
         std::fs::write(song_path(directory.path(), name), bytes).unwrap();
     }
     crate::ui::songs::refresh(&mut app);
+    app.set_tab(Tab::Songs);
 
     for (name, _) in &cases {
         app.song_selection = app.songs.iter().position(|row| row.name == *name).unwrap();
         press(&mut app, KeyCode::Enter);
         assert_eq!(app.song, edited, "{name} swapped the open document");
         assert_eq!(app.filename(), Some("Good"));
+        assert_eq!(app.tab(), Tab::Songs, "{name} switched the tab");
         assert!(!app.is_dirty());
         let message = app.status_message().expect("the failure is shown");
         assert!(message.contains(name), "{name}: {message}");
@@ -210,6 +214,7 @@ fn opening_another_song_while_dirty_prompts_and_cancel_keeps_the_document() {
     super::seed_song(directory.path(), "Second");
     crate::ui::songs::refresh(&mut app);
     app.open_song_name("First");
+    app.set_tab(Tab::Songs);
     app.mark_edited();
     let before = app.song.clone();
 
@@ -223,6 +228,7 @@ fn opening_another_song_while_dirty_prompts_and_cancel_keeps_the_document() {
     press(&mut app, KeyCode::Esc);
     assert_eq!(app.filename(), Some("First"));
     assert_eq!(app.song, before);
+    assert_eq!(app.tab(), Tab::Songs, "Cancel stays on the Songs tab");
     assert!(app.is_dirty());
 
     app.song_selection = app
@@ -234,7 +240,23 @@ fn opening_another_song_while_dirty_prompts_and_cancel_keeps_the_document() {
     press(&mut app, KeyCode::Left); // Discard
     press(&mut app, KeyCode::Enter);
     assert_eq!(app.filename(), Some("Second"));
+    assert_eq!(app.tab(), Tab::Song);
     assert!(!app.is_dirty());
+}
+
+#[test]
+fn pressing_enter_on_a_song_loads_it_and_switches_to_the_song_tab() {
+    let (directory, mut app, _log) = app();
+    super::seed_song(directory.path(), "Pick");
+    crate::ui::songs::refresh(&mut app);
+    assert_eq!(app.tab(), Tab::Songs);
+
+    app.song_selection = app.songs.iter().position(|row| row.name == "Pick").unwrap();
+    press(&mut app, KeyCode::Enter);
+
+    assert_eq!(app.filename(), Some("Pick"));
+    assert_eq!(app.tab(), Tab::Song);
+    assert_eq!(app.status_message(), Some("Loaded"));
 }
 
 #[test]
