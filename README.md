@@ -80,11 +80,10 @@ no song open it only shows a prompt to open or create one.
 
 The header reports the pool size, the arrangement length, the play range and whether
 looping is on. Focus starts on the pattern pool; `Tab` switches between the pool and the
-arrangement. While the song is playing, focus cannot move into the arrangement: `Tab`
-from the pool and clicks on arrangement rows are refused with the status message
-`stop playback to edit the arrangement`, and starting playback moves an arrangement
-focus back to the pool. `Tab` from the arrangement back to the pool is always allowed,
-and stopping playback lifts the restriction.
+arrangement. Entering the arrangement while the song is playing stops playback and
+focuses the arrangement, whether by `Tab` from the pool or by clicking an arrangement
+row (press `Space` to resume); starting playback moves an arrangement focus back to
+the pool. `Tab` from the arrangement back to the pool is always allowed.
 
 - `Up` / `Down`, `PageUp` / `PageDown`, `Home` / `End` move the selection inside the focused
   pane.
@@ -106,8 +105,7 @@ and stopping playback lifts the restriction.
   range handle while the song plays stops playback; press `Space` to resume. When the two
   handles overlap on one cell, dragging that cell left moves `S` and right moves `E`, so a
   collapsed range can be dragged back open; click a pool row or arrangement row to
-  select and focus that pane. Arrangement-row clicks are refused while the song plays,
-  with the status message `stop playback to edit the arrangement`.
+  select and focus that pane.
 - The action buttons follow the focus: the pool offers `New`, `Copy`, `Generate`, `Delete`,
   `Info` and `Open`; the arrangement offers `Insert ref`, `Duplicate`, `Remove` and `Open`.
   `Generate` opens the Generator targeting one new pattern.
