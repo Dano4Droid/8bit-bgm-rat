@@ -164,9 +164,6 @@ pub(super) fn clear_field(app: &mut App) {
             refresh_lanes(app);
             return;
         }
-        if step == 0 {
-            return;
-        }
         super::ensure_push(app);
         if let Some(cell) = step_mut(app, pattern_id, step) {
             match row {

@@ -30,6 +30,7 @@ mod tracker_spans;
 mod tracker_spans_focus;
 mod tracker_spans_ops;
 mod tracker_spans_visibility;
+mod tracker_step_zero;
 mod tracker_transport;
 
 use std::path::Path;

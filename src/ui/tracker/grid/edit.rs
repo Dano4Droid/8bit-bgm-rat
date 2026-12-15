@@ -62,9 +62,6 @@ pub(super) fn backspace(app: &mut App) {
         return;
     }
     if tracker.column == 0 {
-        if step == 0 {
-            return;
-        }
         if clear_timing(app, step) {
             super::advance(app, -1);
         }
