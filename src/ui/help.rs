@@ -13,6 +13,7 @@ use ratatui::widgets::{Block, Paragraph};
 use super::App;
 use super::help_blocks::{Topic, TopicBlock};
 use super::help_pager::pages;
+use super::mouse::{ListId, MouseAction};
 
 const TOPICS: &[Topic] = &[
     Topic {
@@ -20,7 +21,10 @@ const TOPICS: &[Topic] = &[
         blocks: &[
             TopicBlock::entry("[ / ]", "previous / next tab"),
             TopicBlock::entry("?", "toggle this help"),
-            TopicBlock::entry("Up/Down", "page backward / forward while help is open"),
+            TopicBlock::entry(
+                "Up/Down / wheel",
+                "page backward / forward while help is open",
+            ),
             TopicBlock::entry("Esc", "close an overlay or dialog"),
             TopicBlock::entry("Ctrl+S", "save the song"),
             TopicBlock::entry("Ctrl+Shift+S", "save as"),
@@ -134,4 +138,7 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
         Paragraph::new(lines.join("\n")).block(Block::bordered().title(title)),
         area,
     );
+    // Registered over the content area so the wheel pages help instead of
+    // scrolling any list drawn beneath it; the strip keeps its own targets.
+    app.mouse.push(area, MouseAction::Scroll(ListId::Help));
 }

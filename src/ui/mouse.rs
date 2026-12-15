@@ -43,11 +43,12 @@ pub enum ConfigCommand {
     Refresh,
 }
 
-/// A scrollable list a wheel event may target.
+/// A scrollable area a wheel event may target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ListId {
     Songs,
     Templates,
+    Help,
 }
 
 /// What a click does.

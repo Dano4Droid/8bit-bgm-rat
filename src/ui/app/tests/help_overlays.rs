@@ -82,7 +82,7 @@ fn the_complete_keymap_covers_every_topic_subheading_and_representative_binding(
         "starts on Cancel",
         "starts on the last option",
         "Enter commit the trimmed text",
-        "wheel over the Songs and Configs tables moves the selection by three",
+        "wheel over the Songs and Configs tables moves the selection by three rows; over help, pages backward / forward one page",
     ] {
         assert!(
             normalized.contains(binding),
@@ -132,7 +132,7 @@ fn the_new_topics_wrap_at_narrow_widths_without_clipping() {
         "w write a span at the chosen step from the chosen progression entry",
         "Ctrl+Shift+R regenerate the selected pool pattern keeping its seed",
         "starts on the last option",
-        "wheel over the Songs and Configs tables moves the selection by three",
+        "wheel over the Songs and Configs tables moves the selection by three rows; over help, pages backward / forward one page",
     ] {
         assert!(
             normalized.contains(binding),

@@ -196,6 +196,27 @@ impl App {
     }
 
     fn wheel(&mut self, column: u16, row: u16, delta: i32) {
+        if self.help_open {
+            // Only the help target pages, one page per event; the list delta
+            // magnitude is ignored. Anything else — the strip, or a scroll
+            // target left over from before help's first draw — is inert, so
+            // the wheel never falls through to a list beneath help. The page
+            // count guard mirrors the Up/Down keys, including before the
+            // first draw stores a count.
+            if matches!(
+                self.mouse.wheel_at(column, row),
+                Some(MouseAction::Scroll(ListId::Help))
+            ) {
+                if delta > 0 {
+                    if self.help_page + 1 < self.help_page_count {
+                        self.help_page += 1;
+                    }
+                } else if delta < 0 {
+                    self.help_page = self.help_page.saturating_sub(1);
+                }
+            }
+            return;
+        }
         let Some(action) = self.mouse.wheel_at(column, row) else {
             return;
         };

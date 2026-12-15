@@ -370,8 +370,10 @@ generation.
 `?` opens a content-area keymap overlay listing the complete keymap in topic order:
 Global, Songs, Configs, Song, Library, Export, Tracker, Popups, Generator, Dialogs and
 Mouse. The keymap flows across pages inside the overlay: unmodified `Up` /
-`Down` move between pages, clamped at the first and last page, and the border title shows
-`Help — keymap (n/m) · ↑/↓ pages` only when there is more than one page. `Esc` or `?`
+`Down` move between pages, clamped at the first and last page, and scrolling the wheel
+over the help content pages backward / forward one page per scroll, clamped the same way.
+The border title shows `Help — keymap (n/m) · ↑/↓ pages` only when there is more than one
+page. `Esc` or `?`
 closes it from any page. While it is open, every other key is ignored (modified arrows
 included), tab and content clicks do nothing, the tabs and piano strip stay visible with
 the strip live, and the page underneath receives no keys.
@@ -411,7 +413,8 @@ These bindings apply everywhere; per-page keys are in the sections above.
 
 `Ctrl+Q`, `Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+N` and `Ctrl+Z` / `Ctrl+Y` stay global even while
 the tracker or generator overlay is open. `Up` / `Down` page through help only while the
-help overlay is open; they are not global bindings. A dialog captures every key, then the
+help overlay is open; they are not global bindings, and the wheel over the help content
+pages the same way. A dialog captures every key, then the
 pattern-info popup, then the help overlay, then the tracker or generator, and only then the
 active page.
 
@@ -419,9 +422,10 @@ The mouse registry is rebuilt every frame; the topmost target under the pointer 
 tab labels, buttons (`[Label]`), list rows, pool and arrangement rows, library sub-tabs,
 form rows, grid cells and action buttons. Clicking a Bass, Drums or Rhythms grid cell cycles
 it; right-clicking one clears it. Wheel scrolling moves the Songs and Configs selections by
-three rows. Dialogs and the pattern-info popup block all mouse input, strip clicks
-included; the tracker, generator and help overlays block content and tab clicks while the
-piano strip stays live.
+three rows; over the help overlay it pages backward / forward one page at a time instead of
+scrolling the list beneath. Dialogs and the pattern-info popup block all mouse input, strip
+clicks included; the tracker, generator and help overlays block content and tab clicks while
+the piano strip stays live.
 
 ### Piano strip
 
