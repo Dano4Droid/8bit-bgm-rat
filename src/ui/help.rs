@@ -78,6 +78,14 @@ const TOPICS: &[Topic] = &[
             TopicBlock::entry("Enter", "open the selected pattern or slot in the tracker"),
             TopicBlock::entry("Space", "start or stop playback of the play range"),
             TopicBlock::entry("l", "toggle looping"),
+            TopicBlock::entry(
+                "t / Shift+T",
+                "cycle the song-default BPM up / down through the eight tempos (wraps); stops song playback if playing",
+            ),
+            TopicBlock::entry(
+                "header",
+                "the first line shows BPM <n>, the song-default BPM the shortcut cycles",
+            ),
             TopicBlock::entry("g", "open the generator for the whole song"),
             TopicBlock::entry("Shift+G", "open the generator for one pattern"),
             TopicBlock::entry(

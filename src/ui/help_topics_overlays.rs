@@ -13,6 +13,14 @@ pub const TRACKER_TOPIC: Topic = Topic {
     blocks: &[
         TopicBlock::entry("Esc", "close the tracker"),
         TopicBlock::entry(
+            "header",
+            "tempo <bpm> bpm <meter> 1/<step> is the effective timing at the cursor; (song <bpm>) appears only when the effective speed differs from the song-default speed",
+        ),
+        TopicBlock::entry(
+            "timing",
+            "per-pattern: each arrangement slot starts from the song defaults; a pattern's timing overrides affect only its own steps",
+        ),
+        TopicBlock::entry(
             "Left/Right",
             "move between the control block and the lane columns (wrapping)",
         ),
@@ -41,7 +49,7 @@ pub const TRACKER_TOPIC: Topic = Topic {
         TopicBlock::entry("-/r/R", "write a rest and advance on a lane"),
         TopicBlock::entry(
             "Backspace",
-            "clear the cursor cell, or the step timing on the control block, and move up; deletes the anchored block when a range is set",
+            "clear the cursor cell, or the step timing on the control block including step 0 (wrapping up to the pad row), and move up; deletes the anchored block when a range is set (anchored deletion preserves step-0 timing)",
         ),
         TopicBlock::entry(
             "o / i",
@@ -103,6 +111,10 @@ pub const POPUPS_TOPIC: Topic = Topic {
             "regen row",
             "on the bass/drums lines: basic|final; regenerate applies it",
         ),
+        TopicBlock::entry(
+            "effective tempo",
+            "always shown for step 0 as effective tempo <bpm> bpm <meter> 1/<step>, for generated and hand-made patterns alike; the origin speed, meter and step lines stay as generation provenance",
+        ),
         TopicBlock::entry("Esc/Enter/i", "close the popup"),
         TopicBlock::entry(
             "other input",
@@ -142,7 +154,7 @@ pub const POPUPS_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "Backspace",
-            "clear the focused row's override (control step-0 speed/beat/step cannot be cleared)",
+            "clear the focused row's override to inherit the song default (control-block step-0 speed, beat and step included)",
         ),
         TopicBlock::entry("beat", "can only change on a bar start; refused elsewhere"),
         TopicBlock::entry(

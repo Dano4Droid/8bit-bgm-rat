@@ -169,3 +169,85 @@ fn the_new_topics_wrap_at_narrow_widths_without_clipping() {
         "the Mouse heading survives wrapping"
     );
 }
+
+/// The trimmed lines from one heading up to (excluding) the next heading.
+fn section<'a>(text: &'a [String], start: &str, end: &str) -> &'a [String] {
+    let from = text
+        .iter()
+        .position(|line| line == start)
+        .unwrap_or_else(|| panic!("{start} heading is rendered"));
+    let to = text[from..]
+        .iter()
+        .position(|line| line == end)
+        .map_or(text.len(), |offset| from + offset);
+    &text[from..to]
+}
+
+#[test]
+fn the_song_topic_lists_the_bpm_shortcut_and_header_bpm() {
+    let (_directory, mut app, _log) = app();
+    open_help(&mut app, 100, 30);
+    let flat = flatten(&walk_pages(&mut app, 100, 30));
+    let text = trimmed(&flat);
+    let song = normalized(section(&text, "Song", "Library"));
+    assert!(
+        song.contains("t / Shift+T cycle the song-default BPM up / down"),
+        "Song topic lists the BPM shortcut: {song}"
+    );
+    assert!(
+        song.contains("header the first line shows BPM <n>"),
+        "Song topic lists the header BPM: {song}"
+    );
+}
+
+#[test]
+fn the_tracker_topic_lists_effective_timing_and_step_zero_clearing() {
+    let (_directory, mut app, _log) = app();
+    open_help(&mut app, 100, 30);
+    let flat = flatten(&walk_pages(&mut app, 100, 30));
+    let text = trimmed(&flat);
+    let tracker = normalized(section(&text, "Tracker", "Popups"));
+    assert!(
+        tracker.contains("tempo <bpm> bpm <meter> 1/<step>"),
+        "Tracker topic shows the effective header form: {tracker}"
+    );
+    assert!(
+        tracker.contains("(song <bpm>) appears only when"),
+        "Tracker topic shows the song qualifier: {tracker}"
+    );
+    assert!(
+        tracker.contains("per-pattern: each arrangement slot starts from the song defaults"),
+        "Tracker topic states the per-slot reset: {tracker}"
+    );
+    assert!(
+        tracker.contains("or the step timing on the control block including step 0"),
+        "Tracker topic documents step-0 grid clearing: {tracker}"
+    );
+}
+
+#[test]
+fn the_popups_topic_lists_effective_tempo_and_params_step_zero_clearing() {
+    let (_directory, mut app, _log) = app();
+    open_help(&mut app, 100, 30);
+    let flat = flatten(&walk_pages(&mut app, 100, 30));
+    let text = trimmed(&flat);
+    let info = normalized(section(&text, "Pattern info", "Tone editor"));
+    assert!(
+        info.contains("effective tempo <bpm> bpm <meter> 1/<step>"),
+        "Pattern info documents the effective timing line: {info}"
+    );
+    assert!(
+        info.contains("hand-made"),
+        "Pattern info covers hand-made patterns: {info}"
+    );
+    let popups = normalized(section(&text, "Popups", "Generator"));
+    let params = normalized(section(&text, "Params", "Chord-span editor"));
+    assert!(
+        params.contains("step-0 speed, beat and step included"),
+        "Params documents step-0 clearing: {params}"
+    );
+    assert!(
+        !popups.contains("cannot be cleared"),
+        "no popup still refuses step-0 clearing: {popups}"
+    );
+}

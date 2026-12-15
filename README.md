@@ -32,9 +32,13 @@ Help is a content-area overlay opened from anywhere.
 
 Every screen keeps the status line, tab row and piano strip visible. The status line shows
 the app name, the open file (or `untitled`), a `*` when the song is dirty, BPM, the current
-slot and step, the audio state, and a transient message. Below 30 terminal rows the hint
-row is dropped; below 29 the drum abbreviations go; below 28 the range-bar row goes. The
-two piano key rows never drop.
+slot and step, the audio state, and a transient message. The BPM is the effective tempo at
+the slot and step shown beside it: while playing it matches the playhead in the song, the
+tracker or a library preview; when stopped it is arrangement slot 0 step 0, falling back
+to the song default when the arrangement is empty or that slot's pattern is missing, and
+`-` when no song is open. Below 30 terminal
+rows the hint row is dropped; below 29 the drum abbreviations go; below 28 the
+range-bar row goes. The two piano key rows never drop.
 
 ### Songs
 
@@ -84,12 +88,13 @@ The Song tab is the arrangement view for the open song. It shows the pattern poo
 left and the arrangement on the right, with a play-range strip above the arrangement. With
 no song open it only shows a prompt to open or create one.
 
-The header reports the pool size, the arrangement length, the play range and whether
-looping is on. Focus starts on the pattern pool; `Tab` switches between the pool and the
-arrangement. Entering the arrangement while the song is playing stops playback and
-focuses the arrangement, whether by `Tab` from the pool or by clicking an arrangement
-row (press `Space` to resume); starting playback moves an arrangement focus back to
-the pool. `Tab` from the arrangement back to the pool is always allowed.
+The header reports the pool size, the arrangement length, `BPM <bpm>` (the song-default
+BPM), the play range and whether looping is on. Focus starts on the pattern pool; `Tab`
+switches between the pool and the arrangement. Entering the arrangement while the song is
+playing stops playback and focuses the arrangement, whether by `Tab` from the pool or by
+clicking an arrangement row (press `Space` to resume); starting playback moves an
+arrangement focus back to the pool. `Tab` from the arrangement back to the pool is always
+allowed.
 
 - `Up` / `Down`, `PageUp` / `PageDown`, `Home` / `End` move the selection inside the focused
   pane.
@@ -102,6 +107,12 @@ the pool. `Tab` from the arrangement back to the pool is always allowed.
 - `Delete` deletes the selected pool pattern (with a confirmation when the arrangement still
   uses it) or removes the focused arrangement slot.
 - `Space` starts or stops playback of the play range; `l` toggles looping.
+- `t` cycles the song-default BPM up through 80, 92, 104, 120, 133, 150, 171, 184
+  (wrapping) and `Shift+T` cycles it down, from either pane. The press changes only the
+  song default — patterns inheriting it follow, explicit per-pattern overrides stay put —
+  is one undo step, marks the song dirty, clears the stored generator preset to manual,
+  shows `BPM <n>`, and stops song playback if it was playing (press `Space` to restart at
+  the new tempo).
 - `c` copies the selected pool pattern to a new pattern ending in `*`; `n` appends a
   new empty pattern.
 - `F2` renames the selected pool pattern, whichever pane has focus, prefilled with its
@@ -139,9 +150,13 @@ loop or play range do not.
 With the pool focused, `i` (or the `Info` button) opens a read-only popup describing the
 selected pattern: its generator origin and seed, progression and stored entry, preset,
 speed, meter and step, bass and quantize, drums, tones, melody settings, transpose, layout,
-share-identical setting and every chord span. For a generated pattern the line after
-progression shows the entries stored on its generator provenance when the pattern was
-generated: `entry <n>` for one stored entry and `entries <n>, <m>` for several (1-based,
+share-identical setting and every chord span. It always shows what the pattern actually
+plays at step 0 as `effective tempo <bpm> bpm  <meter> 1/<step>` — for hand-made patterns
+too — resolving the song defaults through any step-0 override, while a generated pattern's
+origin `speed`, `meter` and `step` lines stay as the frozen generation provenance. For a
+generated pattern the line after progression shows the entries stored on its generator
+provenance when the pattern was generated: `entry <n>` for one stored entry and
+`entries <n>, <m>` for several (1-based,
 ascending). Generate pattern stores exactly the entry selected in the Generator form, and
 Regenerate, Regenerate same seed and Rebuild accompaniment carry the stored entries
 forward unchanged. Generate song stores, on each pattern it creates, the distinct
@@ -303,8 +318,16 @@ export leaves any previous `music.json` untouched.
 
 `Enter` on the Song page opens the tracker for the selected pool pattern or arrangement
 slot. It is a content-area overlay with a header (pattern number and name, chord, layout,
-use count, anchor and song timing), a sixteen-step grid over the control block and four
+use count, anchor and timing), a sixteen-step grid over the control block and four
 lane columns, and the transport. Active lanes come first, followed by any inactive ones.
+The header's timing segment is the effective timing at the cursor,
+`tempo <bpm> bpm <meter> 1/<step>`, with `(song <bpm>)` after it only when the effective
+speed differs from the song-default speed (the pad row resolves step 15). Timing is
+per-pattern: every arrangement slot — and a pool-opened pattern — starts from the song
+defaults, and a pattern's own timing overrides apply from their step onward within that
+pattern only, so an earlier slot's tempo never retimes a later slot; the tracker's
+one-pattern audition starts from the song defaults the same way and agrees with the
+pattern's slot in song playback.
 
 - `Esc` closes the tracker.
 - `Left` / `Right` move between the control block and the four lane columns, wrapping;
@@ -319,8 +342,11 @@ lane columns, and the transport. Active lanes come first, followed by any inacti
 - On a lane column, `Space` writes a hold and advances; on the control block it only
   advances.
 - `-`, `r` or `R` writes a rest and advances.
-- `Backspace` clears the cursor cell (or a step's timing on the control block), or deletes
-  the selected block when a range is anchored.
+- `Backspace` clears the cursor cell, or a step's timing on the control block — step 0
+  included: there it clears all three timing fields back to inheriting the song defaults
+  and advances up (wrapping to the pad row), doing nothing when they are already all
+  inherited. With a range anchored it deletes the selected block instead, preserving any
+  step-0 timing.
 - `o` transposes the selection up and `i` transposes it down, clamped to the keyboard.
 - `F8` or `Shift+S` starts or clears a range anchor.
 - `Ctrl+Enter` toggles the `<<` play-start row; tracker playback loops the pattern from
@@ -350,7 +376,8 @@ changes re-audition the tone. `Tab` or `Esc` closes it.
 and layout — and on a lane column it has three — tone, volume and gate.
 
 - `Up` / `Down` choose a row, `Left` / `Right` adjust it, and `Backspace` clears the
-  override.
+  override back to inheriting the song default — on the control block that includes a
+  step-0 speed, beat or step override.
 - On a lane row, digits type a tone id (checked against the library) or a number for the
   volume or gate (clamped to `7` and `16`).
 - Beat can only change on a bar start.
@@ -453,6 +480,13 @@ pattern chord and entry, inserts it after the selected pool pattern and adds an
 arrangement reference, reporting `Generated pattern`. `Rebuild accompaniment` keeps the
 selected pattern's melody and re-rolls the rest, reading the stored regen rows for the
 bass and drums lanes while sub and reverb follow their usual rebuild behaviour.
+`Generate song` stores the form's tempo, meter and step note as the song defaults and
+writes no per-step timing overrides; `Generate pattern` writes a step-0 timing override
+on the new pattern only when its form timing differs from the song defaults. Compilation
+applies timing per-pattern (see Export): each slot starts from the song defaults, so one
+pattern's overrides never retime later slots — a deliberate divergence from the Python
+source's cumulative cross-slot timing, while musical lane state still carries across
+slots.
 
 Leaving the `transpose` row or pressing `Enter` on it commits the value. With `keep notes`
 on, every pitched note in the target is shifted in place; the commit is refused if a note
