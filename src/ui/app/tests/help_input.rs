@@ -2,18 +2,11 @@
 
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 
-use super::{app, click, press, press_with, wheel};
+use super::{app, click, open_help, press, press_with, wheel};
 use crate::ui::screen::{Screen, Tab};
 use crate::ui::song::{PlayDrag, RangeHandle};
 use crate::ui::strip::STRIP_WIDTH;
 use crate::ui::test_support::{Call, draw};
-
-/// Open help with `?` and draw once so the renderer stores the page count.
-fn open_help(app: &mut crate::ui::App, width: u16, height: u16) -> ratatui::buffer::Buffer {
-    press(app, KeyCode::Char('?'));
-    assert!(app.help_open, "? opens help");
-    draw(app, width, height)
-}
 
 #[test]
 fn unmodified_arrows_page_and_modified_arrows_are_swallowed() {

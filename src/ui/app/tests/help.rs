@@ -3,7 +3,7 @@
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 
-use super::{app, press};
+use super::{app, open_help, press};
 use crate::ui::screen::Screen;
 use crate::ui::shell::ShellLayout;
 use crate::ui::test_support::{draw, row_text};
@@ -14,7 +14,6 @@ fn content_rect(width: u16, height: u16) -> Rect {
     ShellLayout::new(Rect::new(0, 0, width, height)).content
 }
 
-/// The bordered body's text rows, trailing padding trimmed.
 fn inner_lines(buffer: &ratatui::buffer::Buffer, width: u16, height: u16) -> Vec<String> {
     let content = content_rect(width, height);
     if content.width < 2 || content.height < 2 {
@@ -40,20 +39,11 @@ fn border_title(buffer: &ratatui::buffer::Buffer, width: u16, height: u16) -> St
         .skip(1)
         .take_while(|c| *c != '┐')
         .collect::<String>()
-        .trim()
-        .trim_end_matches('─')
-        .trim()
+        .trim_start()
+        .trim_end_matches(['─', ' '])
         .to_owned()
 }
 
-/// Open help with `?` and draw once so the renderer stores the page count.
-fn open_help(app: &mut crate::ui::App, width: u16, height: u16) -> ratatui::buffer::Buffer {
-    press(app, KeyCode::Char('?'));
-    assert!(app.help_open, "? opens help");
-    draw(app, width, height)
-}
-
-/// Draw every page by paging Down, returning each page's inner rows.
 fn walk_pages(app: &mut crate::ui::App, width: u16, height: u16) -> Vec<Vec<String>> {
     let mut pages = vec![inner_lines(&draw(app, width, height), width, height)];
     while app.help_page + 1 < app.help_page_count {
@@ -153,12 +143,11 @@ fn topics_flow_continuously_and_continuation_pages_repeat_the_topic_title() {
     open_help(&mut app, 100, 30);
     let pages = walk_pages(&mut app, 100, 30);
 
-    // One page carries the end of Songs and the start of Configs.
     assert!(
         pages.iter().any(|page| {
             page.iter()
-                .any(|line| line.contains("rename the selected song file"))
-                && page.iter().any(|line| line.trim() == "Configs")
+                .any(|line| line.contains("refresh the template list"))
+                && page.iter().any(|line| line.trim() == "Song")
         }),
         "a page carries two topics: {:?}",
         pages
@@ -167,7 +156,6 @@ fn topics_flow_continuously_and_continuation_pages_repeat_the_topic_title() {
             .collect::<Vec<_>>()
     );
 
-    // A short terminal splits a topic; its continuation restates the title.
     let (_directory, mut app, _log) = super::app();
     open_help(&mut app, 80, 26);
     let pages = walk_pages(&mut app, 80, 26);
@@ -180,13 +168,13 @@ fn topics_flow_continuously_and_continuation_pages_repeat_the_topic_title() {
         pages.iter().map(|page| page[0].clone()).collect::<Vec<_>>()
     );
     for page in &pages {
-        let mut content: Vec<String> = trimmed(page);
-        while content.last().is_some_and(|line| line.is_empty()) {
-            content.pop();
-        }
-        let last = content.last().expect("page has content").as_str();
+        let last = trimmed(page)
+            .into_iter()
+            .rev()
+            .find(|line| !line.is_empty())
+            .expect("page has content");
         assert!(
-            !TOPICS.contains(&last) && last != "Pool" && last != "Arrangement",
+            !TOPICS.contains(&last.as_str()) && last != "Pool" && last != "Arrangement",
             "no page ends on a bare heading: {page:?}"
         );
     }
@@ -195,18 +183,18 @@ fn topics_flow_continuously_and_continuation_pages_repeat_the_topic_title() {
 #[test]
 fn a_tall_render_holds_every_topic_on_one_page_with_the_plain_title() {
     let (_directory, mut app, _log) = app();
-    let buffer = open_help(&mut app, 100, 60);
+    let buffer = open_help(&mut app, 100, 70);
     assert_eq!(app.help_page_count, 1);
-    assert_eq!(border_title(&buffer, 100, 60), "Help — keymap");
-    let flat = flatten(&[inner_lines(&buffer, 100, 60)]);
+    assert_eq!(border_title(&buffer, 100, 70), "Help — keymap");
+    let flat = flatten(&[inner_lines(&buffer, 100, 70)]);
     let order = topic_heading_order(&flat);
     assert!(order.windows(2).all(|pair| pair[0] < pair[1]));
 
     press(&mut app, KeyCode::Down);
     press(&mut app, KeyCode::Up);
-    let buffer = draw(&mut app, 100, 60);
+    let buffer = draw(&mut app, 100, 70);
     assert_eq!(app.help_page, 0);
-    assert_eq!(border_title(&buffer, 100, 60), "Help — keymap");
+    assert_eq!(border_title(&buffer, 100, 70), "Help — keymap");
 }
 
 #[test]
@@ -218,10 +206,10 @@ fn long_actions_wrap_on_word_boundaries_aligned_to_the_action_column() {
         .iter()
         .position(|line| line.contains("replace the reference at"))
         .expect("the Song p entry wraps here");
-    // Two-space indent, the longest key label (14) and a two-space gap.
+    // Two-space indent, the longest key label (20) and a two-space gap.
     assert_eq!(
         flat[at + 1],
-        format!("{}arrangement cursor", " ".repeat(18))
+        format!("{}the arrangement cursor", " ".repeat(24))
     );
     assert!(
         !flat
@@ -238,9 +226,9 @@ fn a_word_longer_than_the_action_column_hard_breaks() {
     let flat = trimmed(&flatten(&walk_pages(&mut app, 30, 30)));
     let at = flat
         .iter()
-        .position(|line| line == "arrangemen")
-        .expect("arrangement hard-breaks at the 10-cell action column");
-    assert_eq!(flat[at + 1], "t cursor");
+        .position(|line| line == "arra")
+        .expect("arrangement hard-breaks at the 4-cell action column");
+    assert_eq!(flat[at + 1], "ngem");
 }
 
 #[test]
@@ -269,8 +257,8 @@ fn widths_too_narrow_for_the_key_column_stack_key_above_action() {
 #[test]
 fn an_entry_taller_than_a_page_splits_and_repeats_its_key_with_cont() {
     let (_directory, mut app, _log) = app();
-    open_help(&mut app, 22, 17);
-    let pages = walk_pages(&mut app, 22, 17);
+    open_help(&mut app, 27, 18);
+    let pages = walk_pages(&mut app, 27, 18);
     let flat = trimmed(&flatten(&pages));
     assert!(
         flat.iter().any(|line| line.starts_with("p (cont.)")),
@@ -324,10 +312,10 @@ fn resizing_while_open_repaginates_and_clamps_the_page() {
         )
     );
 
-    let buffer = draw(&mut app, 100, 60);
+    let buffer = draw(&mut app, 100, 70);
     assert_eq!(app.help_page_count, 1);
     assert_eq!(app.help_page, 0);
-    assert_eq!(border_title(&buffer, 100, 60), "Help — keymap");
+    assert_eq!(border_title(&buffer, 100, 70), "Help — keymap");
 }
 
 #[test]
@@ -346,6 +334,16 @@ fn zero_inner_body_renders_no_body_as_one_inert_page() {
         app.help_page_count, 1,
         "zero inner columns are one inert page"
     );
+
+    // At an inner width of two the stacked indent drops away so entry text
+    // stays reachable instead of clipping behind it.
+    let (_directory, mut app, _log) = super::app();
+    open_help(&mut app, 4, 30);
+    let flat = trimmed(&flatten(&walk_pages(&mut app, 4, 30)));
+    assert!(
+        flat.iter().any(|line| line == "pr"),
+        "entry text stays reachable at inner width 2: {flat:?}"
+    );
 }
 
 #[test]
@@ -359,7 +357,7 @@ fn one_and_two_row_bodies_are_plain_slices_of_every_line_in_order() {
     );
     assert_eq!(
         one.iter().filter(|line| !line.trim().is_empty()).count(),
-        31
+        54
     );
 
     let (_directory, mut app, _log) = super::app();
@@ -374,7 +372,7 @@ fn one_and_two_row_bodies_are_plain_slices_of_every_line_in_order() {
     assert!(
         trimmed(&one)
             .last()
-            .is_some_and(|line| line.contains("insert the pool pattern")),
+            .is_some_and(|line| line.contains("remove the focused arrangement slot")),
         "the last binding stays reachable"
     );
 }
@@ -382,8 +380,8 @@ fn one_and_two_row_bodies_are_plain_slices_of_every_line_in_order() {
 #[test]
 fn three_rows_fall_back_to_slices_when_a_heading_chain_cannot_fit() {
     let (_directory, mut app, _log) = app();
-    open_help(&mut app, 29, 9);
-    let pages = walk_pages(&mut app, 29, 9);
+    open_help(&mut app, 34, 9);
+    let pages = walk_pages(&mut app, 34, 9);
     let flat = flatten(&pages);
     assert!(
         flat.iter().all(|line| !line.contains("(cont.)")),
@@ -393,7 +391,7 @@ fn three_rows_fall_back_to_slices_when_a_heading_chain_cannot_fit() {
     let text = trimmed(&flat);
     assert_eq!(text[0], "Global");
     assert!(
-        text.iter().any(|line| line == "arrangeme"),
+        text.iter().any(|line| line == "arrangem"),
         "hard break survives: {text:?}"
     );
     assert_eq!(
@@ -401,6 +399,6 @@ fn three_rows_fall_back_to_slices_when_a_heading_chain_cannot_fit() {
             .rev()
             .find(|line| !line.is_empty())
             .expect("last line"),
-        "nt cursor"
+        "ent slot"
     );
 }

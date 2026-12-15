@@ -1,9 +1,10 @@
 //! The `?` help overlay: a content-area keymap pager.
 //!
-//! The body is the ordered topic data in [`TOPICS`]; [`super::help_pager`]
-//! flows it into pages for the current content rectangle. It is a registry
-//! screen, so the whole-shell render test exercises it like any tab and the
-//! strip stays visible beneath it.
+//! The body is the ordered topic data in [`TOPICS`]; [`super::help_blocks`]
+//! renders it for a width and [`super::help_pager`] flows it into pages for
+//! the current content rectangle. It is a registry screen, so the
+//! whole-shell render test exercises it like any tab and the strip stays
+//! visible beneath it.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -25,6 +26,8 @@ const TOPICS: &[Topic] = &[
             TopicBlock::entry("Ctrl+Shift+S", "save as"),
             TopicBlock::entry("Ctrl+N", "new song"),
             TopicBlock::entry("Ctrl+Q", "quit"),
+            TopicBlock::entry("Ctrl+Z", "undo"),
+            TopicBlock::entry("Ctrl+Y", "redo"),
             TopicBlock::entry("Alt+Left/Right", "input octave"),
         ],
     },
@@ -32,6 +35,8 @@ const TOPICS: &[Topic] = &[
         title: "Songs",
         blocks: &[
             TopicBlock::entry("Up/Down", "move the selection"),
+            TopicBlock::entry("PageUp/PageDown", "move the selection by ten"),
+            TopicBlock::entry("Home/End", "first or last selection"),
             TopicBlock::entry("Enter", "open the selected song"),
             TopicBlock::entry("F2", "rename the selected song file"),
             TopicBlock::entry("Del", "delete the selected song file"),
@@ -42,6 +47,8 @@ const TOPICS: &[Topic] = &[
         title: "Configs",
         blocks: &[
             TopicBlock::entry("Up/Down", "move the selection"),
+            TopicBlock::entry("PageUp/PageDown", "move the selection by ten"),
+            TopicBlock::entry("Home/End", "first or last selection"),
             TopicBlock::entry("n", "create a new template from the built-ins"),
             TopicBlock::entry("s", "save the open song's library to the selected template"),
             TopicBlock::entry(
@@ -56,15 +63,41 @@ const TOPICS: &[Topic] = &[
     Topic {
         title: "Song",
         blocks: &[
+            TopicBlock::entry("Up/Down", "move the selection in the focused pane"),
+            TopicBlock::entry("PageUp/PageDown", "move the selection by ten"),
+            TopicBlock::entry("Home/End", "first or last selection"),
+            TopicBlock::entry("Tab", "switch between the pool and the arrangement"),
+            TopicBlock::entry("Enter", "open the selected pattern or slot in the tracker"),
+            TopicBlock::entry("Space", "start or stop playback of the play range"),
+            TopicBlock::entry("l", "toggle looping"),
+            TopicBlock::entry("g", "open the generator for the whole song"),
+            TopicBlock::entry("e", "go to the Export tab"),
+            TopicBlock::entry(
+                "Ctrl+Left/Right",
+                "set the play-range start or end at the cursor slot",
+            ),
+            TopicBlock::entry(
+                "Ctrl+Up/Down",
+                "move the focused pattern or slot up or down",
+            ),
+            TopicBlock::entry(
+                "Ctrl+Shift+Backspace",
+                "reset the play range to the whole arrangement",
+            ),
             TopicBlock::subheading("Pool"),
             TopicBlock::entry("F2", "rename the selected pool pattern"),
             TopicBlock::entry("i", "pattern info popup"),
+            TopicBlock::entry("c", "copy the selected pool pattern"),
+            TopicBlock::entry("n", "append a new empty pattern"),
+            TopicBlock::entry("Del", "delete the selected pool pattern"),
             TopicBlock::subheading("Arrangement"),
             TopicBlock::entry("p", "replace the reference at the arrangement cursor"),
             TopicBlock::entry(
                 "Shift+P",
                 "insert the pool pattern at the arrangement cursor",
             ),
+            TopicBlock::entry("d", "duplicate the focused arrangement slot"),
+            TopicBlock::entry("Del", "remove the focused arrangement slot"),
         ],
     },
 ];

@@ -30,7 +30,7 @@ use ratatui::crossterm::event::{
 use tempfile::TempDir;
 
 use super::App;
-use crate::ui::test_support::{CallLog, RecordingAudio};
+use crate::ui::test_support::{CallLog, RecordingAudio, draw, row_text};
 
 /// A temp-directory app with a recording backend.
 pub fn app() -> (TempDir, App, CallLog) {
@@ -46,6 +46,26 @@ pub fn press(app: &mut App, code: KeyCode) {
 
 pub fn press_with(app: &mut App, code: KeyCode, modifiers: KeyModifiers) {
     app.handle_key(KeyEvent::new(code, modifiers));
+}
+
+/// Open help with `?` and draw once so the renderer stores the page count.
+pub fn open_help(app: &mut App, width: u16, height: u16) -> ratatui::buffer::Buffer {
+    press(app, KeyCode::Char('?'));
+    assert!(app.help_open, "? opens help");
+    draw(app, width, height)
+}
+
+/// Every shell row of every help page, walking Down to the last page.
+pub fn walked_help_rows(app: &mut App, width: u16, height: u16) -> Vec<String> {
+    let mut rows: Vec<String> = Vec::new();
+    loop {
+        let buffer = draw(app, width, height);
+        rows.extend((0..height).map(|y| row_text(&buffer, y)));
+        if app.help_page + 1 >= app.help_page_count {
+            return rows;
+        }
+        press(app, KeyCode::Down);
+    }
 }
 
 pub fn click(app: &mut App, column: u16, row: u16) {

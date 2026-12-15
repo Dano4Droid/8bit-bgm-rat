@@ -2,7 +2,7 @@
 
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
-use super::{app, generated, press, press_with, retype};
+use super::{app, generated, press, press_with, retype, walked_help_rows};
 use crate::model::ids::PatternId;
 use crate::ui::dialog::Dialog;
 use crate::ui::screen::Tab;
@@ -278,15 +278,7 @@ fn the_help_overlay_lists_the_song_page_f2_binding_and_keeps_the_lists_line() {
     app.help_open = true;
 
     // The Song topic is no longer on the first page: walk every page.
-    let mut rows: Vec<String> = Vec::new();
-    loop {
-        let buffer = crate::ui::test_support::draw(&mut app, 100, 30);
-        rows.extend((0u16..30).map(|y| crate::ui::test_support::row_text(&buffer, y)));
-        if app.help_page + 1 >= app.help_page_count {
-            break;
-        }
-        press(&mut app, KeyCode::Down);
-    }
+    let rows = walked_help_rows(&mut app, 100, 30);
     let page = rows.join("\n");
 
     assert!(

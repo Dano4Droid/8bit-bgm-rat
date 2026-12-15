@@ -44,8 +44,34 @@ pub struct Topic {
 const INDENT: usize = 2;
 /// Spaces between the longest key label and the action column.
 const KEY_GAP: usize = 2;
-const INDENT_SPACES: &str = "  ";
-const KEY_GAP_SPACES: &str = "  ";
+
+/// How entries lay out at one inner width, derived once per keymap.
+struct EntryLayout {
+    inner_width: usize,
+    longest_key: usize,
+    key_column: usize,
+    stacked: bool,
+    /// Stacked indent; dropped at inner widths of two or fewer so the text
+    /// itself stays reachable instead of being clipped behind the indent.
+    indent: &'static str,
+    /// Text width beside the stacked indent.
+    available: usize,
+}
+
+impl EntryLayout {
+    fn new(inner_width: usize, longest_key: usize) -> Self {
+        let key_column = INDENT + longest_key + KEY_GAP;
+        let indent = if inner_width > INDENT { "  " } else { "" };
+        Self {
+            inner_width,
+            longest_key,
+            key_column,
+            stacked: inner_width <= key_column,
+            indent,
+            available: (inner_width - indent.len()).max(1),
+        }
+    }
+}
 
 /// A block rendered for one width, ready to paginate.
 #[derive(Debug, Clone)]
@@ -88,8 +114,7 @@ pub(crate) fn build_blocks(topics: &[Topic], inner_width: usize) -> Vec<Rendered
         })
         .max()
         .unwrap_or(0);
-    let key_column = INDENT + longest_key + KEY_GAP;
-    let stacked = inner_width <= key_column;
+    let layout = EntryLayout::new(inner_width, longest_key);
 
     let mut blocks = Vec::new();
     for (topic_index, topic) in topics.iter().enumerate() {
@@ -116,8 +141,8 @@ pub(crate) fn build_blocks(topics: &[Topic], inner_width: usize) -> Vec<Rendered
                     subheading: active_subheading,
                     blank_before: false,
                     heading: false,
-                    lines: render_entry(key, action, inner_width, longest_key, key_column, stacked),
-                    cont_header: render_cont_header(key, inner_width, longest_key, stacked),
+                    lines: render_entry(key, action, &layout),
+                    cont_header: render_cont_header(key, &layout),
                 }),
             }
         }
@@ -125,61 +150,52 @@ pub(crate) fn build_blocks(topics: &[Topic], inner_width: usize) -> Vec<Rendered
     blocks
 }
 
-fn render_entry(
-    key: &str,
-    action: &str,
-    inner_width: usize,
-    longest_key: usize,
-    key_column: usize,
-    stacked: bool,
-) -> Vec<String> {
-    if stacked {
-        let available = inner_width.saturating_sub(INDENT).max(1);
-        let mut lines: Vec<String> = wrap_text(key, available)
-            .into_iter()
-            .map(|chunk| format!("{INDENT_SPACES}{chunk}"))
-            .collect();
-        lines.extend(
-            wrap_text(action, available)
-                .into_iter()
-                .map(|chunk| format!("{INDENT_SPACES}{chunk}")),
-        );
+fn render_entry(key: &str, action: &str, layout: &EntryLayout) -> Vec<String> {
+    if layout.stacked {
+        let mut lines = wrap_indented(key, layout);
+        lines.extend(wrap_indented(action, layout));
         lines
     } else {
-        let action_width = inner_width - key_column;
+        let action_width = layout.inner_width - layout.key_column;
         let mut lines = Vec::new();
         for (index, chunk) in wrap_text(action, action_width).into_iter().enumerate() {
             if index == 0 {
                 lines.push(format!(
-                    "{INDENT_SPACES}{key:<longest_key$}{KEY_GAP_SPACES}{chunk}"
+                    "{}{key:<longest_key$}{}{chunk}",
+                    " ".repeat(INDENT),
+                    " ".repeat(KEY_GAP),
+                    longest_key = layout.longest_key,
                 ));
             } else {
-                lines.push(format!("{}{chunk}", " ".repeat(key_column)));
+                lines.push(format!("{}{chunk}", " ".repeat(layout.key_column)));
             }
         }
         lines
     }
 }
 
-fn render_cont_header(
-    key: &str,
-    inner_width: usize,
-    longest_key: usize,
-    stacked: bool,
-) -> Vec<String> {
+fn render_cont_header(key: &str, layout: &EntryLayout) -> Vec<String> {
     let label = format!("{key} (cont.)");
-    if !stacked {
-        let candidate = format!("{INDENT_SPACES}{label:<longest_key$}")
-            .trim_end()
-            .to_owned();
-        if candidate.chars().count() <= inner_width {
+    if !layout.stacked {
+        let candidate = format!(
+            "{}{label:<longest_key$}",
+            " ".repeat(INDENT),
+            longest_key = layout.longest_key,
+        )
+        .trim_end()
+        .to_owned();
+        if candidate.chars().count() <= layout.inner_width {
             return vec![candidate];
         }
     }
-    let available = inner_width.saturating_sub(INDENT).max(1);
-    wrap_text(&label, available)
+    wrap_indented(&label, layout)
+}
+
+/// Wrap `text` to the stacked width, prefixing every line with the indent.
+fn wrap_indented(text: &str, layout: &EntryLayout) -> Vec<String> {
+    wrap_text(text, layout.available)
         .into_iter()
-        .map(|chunk| format!("{INDENT_SPACES}{chunk}"))
+        .map(|chunk| format!("{}{chunk}", layout.indent))
         .collect()
 }
 
