@@ -193,3 +193,88 @@ fn generate_song_writes_the_whole_form_and_the_whole_play_range() {
         song.arrangement.len().saturating_sub(1)
     );
 }
+
+#[test]
+fn final_bar_rows_type_clamp_zero_and_render_never() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    open_song_target(&mut app);
+
+    // A new song starts at the defaults, and the rows render after their neighbours.
+    assert_eq!(form(&mut app).bass_final_bar, 8);
+    assert_eq!(form(&mut app).drums_final_bar, 4);
+    assert!(form(&mut app).preset.is_some());
+    let buffer = draw(&mut app, 100, 60);
+    let lines: Vec<String> = (0..60).map(|y| row_text(&buffer, y)).collect();
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("bass final bar") && line.contains('8')),
+        "bass final bar row renders its default"
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("drums final bar") && line.contains('4')),
+        "drums final bar row renders its default"
+    );
+
+    // Typing accumulates like bars, drops the preset shortcut and clamps to 256.
+    select_row(&mut app, Row::BassFinalBar);
+    press(&mut app, KeyCode::Backspace);
+    assert_eq!(
+        form(&mut app).preset,
+        None,
+        "editing drops the preset shortcut"
+    );
+    press(&mut app, KeyCode::Char('1'));
+    press(&mut app, KeyCode::Char('2'));
+    assert_eq!(form(&mut app).bass_final_bar, 12);
+    for _ in 0..3 {
+        press(&mut app, KeyCode::Char('9'));
+    }
+    assert_eq!(
+        form(&mut app).bass_final_bar,
+        256,
+        "digits clamp to the maximum"
+    );
+
+    // Left, Right and Enter are no-ops on a final-bar row.
+    select_row(&mut app, Row::DrumsFinalBar);
+    press(&mut app, KeyCode::Backspace);
+    press(&mut app, KeyCode::Char('6'));
+    assert_eq!(form(&mut app).drums_final_bar, 6);
+    select_row(&mut app, Row::BassFinalBar);
+    press(&mut app, KeyCode::Backspace);
+    press(&mut app, KeyCode::Char('1'));
+    press(&mut app, KeyCode::Char('2'));
+    press(&mut app, KeyCode::Left);
+    press(&mut app, KeyCode::Right);
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(form(&mut app).bass_final_bar, 12);
+    assert_eq!(form(&mut app).drums_final_bar, 6);
+    assert!(
+        app.generator.is_some(),
+        "Enter on a final-bar row runs nothing"
+    );
+
+    // Applying a preset leaves both start bars unchanged.
+    select_row(&mut app, Row::Preset);
+    press(&mut app, KeyCode::Right);
+    assert!(form(&mut app).preset.is_some());
+    assert_eq!(form(&mut app).bass_final_bar, 12);
+    assert_eq!(form(&mut app).drums_final_bar, 6);
+
+    // Zero renders as `never`.
+    select_row(&mut app, Row::BassFinalBar);
+    press(&mut app, KeyCode::Backspace);
+    assert_eq!(form(&mut app).bass_final_bar, 0);
+    let buffer = draw(&mut app, 100, 60);
+    let lines: Vec<String> = (0..60).map(|y| row_text(&buffer, y)).collect();
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("bass final bar") && line.contains("never")),
+        "a zeroed final bar renders as never: {lines:?}"
+    );
+}

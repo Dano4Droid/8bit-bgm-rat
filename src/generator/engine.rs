@@ -69,6 +69,7 @@ impl<'a> Engine<'a> {
             bass: vec![None; total_len],
             drums: vec![None; total_len],
             reverb: vec![None; total_len],
+            row_choices: vec![(RowChoice::Basic, RowChoice::Basic); total_len.div_ceil(16)],
             rng: Xoshiro256StarStar::seed_from_u64(seed),
             cur_chord_idx: -1,
             cur_chord_loc: -1,

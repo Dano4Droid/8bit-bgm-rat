@@ -102,6 +102,19 @@ pub(crate) fn check_bass_quantize(context: &str, bass_quantize: u8) -> Result<()
     )
 }
 
+fn check_final_bar(context: &str, field: &'static str, value: u16) -> Result<(), ValidationError> {
+    if value <= 256 {
+        Ok(())
+    } else {
+        Err(ValidationError::OutOfRange {
+            context: context.to_owned(),
+            field,
+            value: i64::from(value),
+            allowed: "0..=256",
+        })
+    }
+}
+
 pub(crate) fn check_lowest_note(
     context: &str,
     melo_lowest_note: u8,

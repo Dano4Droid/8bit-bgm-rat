@@ -73,7 +73,19 @@ pub fn preview_bass_note(
 
 impl Engine<'_> {
     /// Fill the bass and (when the layout enables them) drum lanes before the melody.
-    pub(crate) fn generate_accompaniment(&mut self) -> Result<(), GeneratorError> {
+    ///
+    /// `row_choices` holds one explicit bass/drums row pair per bar, in bar order;
+    /// missing entries stay `basic`. The choices are kept on the engine so song
+    /// splitting can record them as pattern provenance.
+    pub(crate) fn generate_accompaniment(
+        &mut self,
+        row_choices: &[(RowChoice, RowChoice)],
+    ) -> Result<(), GeneratorError> {
+        self.row_choices = row_choices.to_vec();
+        self.row_choices.resize(
+            self.total_len.div_ceil(16),
+            (RowChoice::Basic, RowChoice::Basic),
+        );
         let bass_pattern = self
             .library
             .bass(self.params.bass)
