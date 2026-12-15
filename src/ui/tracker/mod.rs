@@ -25,6 +25,7 @@ use crate::model::step::Lane;
 
 use super::app::App;
 use super::format::layout_text;
+use super::playback::PlaybackKind;
 
 pub(crate) use range::Clipboard;
 #[cfg(test)]
@@ -113,6 +114,12 @@ pub(crate) fn open(app: &mut App, pattern_id: PatternId, anchor: Option<usize>) 
     };
     let tone = tone::cursor_tone(app, &state).unwrap_or(0);
     state.tone.tone_id = tone;
+    // Only the tracker transport may play while the tracker is open, and
+    // entering it must not start that transport: stop any song or preview
+    // playback instead. A stopped transport emits no stop.
+    if matches!(app.playing, PlaybackKind::Song | PlaybackKind::Preview) {
+        app.stop_transport();
+    }
     app.tracker = Some(state);
     app.tracker_lane_tone = Some(tone);
     app.step_view = None;
