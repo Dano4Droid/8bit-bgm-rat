@@ -3,18 +3,9 @@
 
 use super::help::{
     DIALOGS_SUBHEADINGS, LIBRARY_SUBHEADINGS, POPUPS_SUBHEADINGS, TOPICS,
-    assert_no_page_ends_on_heading, flatten, trimmed, walk_pages,
+    assert_no_page_ends_on_heading, flatten, normalized, trimmed, walk_pages,
 };
 use super::{app, open_help};
-
-/// Every rendered line rejoined with single spaces, across wrapped lines.
-fn normalized(lines: &[String]) -> String {
-    lines
-        .join("\n")
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-}
 
 #[test]
 fn the_complete_keymap_covers_every_topic_subheading_and_representative_binding() {

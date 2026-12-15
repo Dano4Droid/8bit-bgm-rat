@@ -2,18 +2,9 @@
 //! whole-shell render seam.
 
 use super::help::{
-    LIBRARY_SUBHEADINGS, assert_no_page_ends_on_heading, flatten, trimmed, walk_pages,
+    LIBRARY_SUBHEADINGS, assert_no_page_ends_on_heading, flatten, normalized, trimmed, walk_pages,
 };
 use super::{app, open_help};
-
-/// Every rendered line rejoined with single spaces, across wrapped lines.
-fn normalized(lines: &[String]) -> String {
-    lines
-        .join("\n")
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-}
 
 #[test]
 fn library_and_export_topics_cover_every_subheading_and_representative_binding() {

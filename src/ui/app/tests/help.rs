@@ -119,6 +119,15 @@ pub(super) fn flatten(pages: &[Vec<String>]) -> Vec<String> {
     pages.iter().flat_map(|page| page.iter().cloned()).collect()
 }
 
+/// Every rendered line rejoined with single spaces, across wrapped lines.
+pub(super) fn normalized(lines: &[String]) -> String {
+    lines
+        .join("\n")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 pub(super) fn trimmed(lines: &[String]) -> Vec<String> {
     lines.iter().map(|line| line.trim().to_owned()).collect()
 }
@@ -404,7 +413,7 @@ fn one_and_two_row_bodies_are_plain_slices_of_every_line_in_order() {
     );
     assert_eq!(
         one.iter().filter(|line| !line.trim().is_empty()).count(),
-        329
+        333
     );
 
     let (_directory, mut app, _log) = super::app();

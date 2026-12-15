@@ -27,7 +27,7 @@ pub const TRACKER_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "note keys",
-            "on the control block they only audition the note; on the drums lane they write nothing",
+            "on the control block they only audition the note; on the drums lane only b, c and f write (as drum keys)",
         ),
         TopicBlock::entry(
             "1-F",
@@ -132,7 +132,10 @@ pub const POPUPS_TOPIC: Topic = Topic {
             "digits",
             "on lane rows type a tone id (checked against the library) or a volume (max 7) or gate (max 16)",
         ),
-        TopicBlock::entry("Backspace", "clear the focused row's override"),
+        TopicBlock::entry(
+            "Backspace",
+            "clear the focused row's override (control step-0 speed/beat/step cannot be cleared)",
+        ),
         TopicBlock::entry("beat", "can only change on a bar start; refused elsewhere"),
         TopicBlock::entry(
             "layout",
@@ -196,7 +199,10 @@ pub const GENERATOR_TOPIC: Topic = Topic {
             "seed/bars",
             "typed values stay in the form while moving between rows; Esc discards the form and the song defaults keep their seed",
         ),
-        TopicBlock::entry("edit", "any manual edit drops the preset shortcut (manual)"),
+        TopicBlock::entry(
+            "edit",
+            "editing a preset-backed field drops the preset shortcut (manual); toggling keep notes does not",
+        ),
         TopicBlock::entry(
             "transpose",
             "Enter or leaving the row commits it; with keep notes on, target notes shift in place",
@@ -251,7 +257,10 @@ pub const DIALOGS_TOPIC: Topic = Topic {
         TopicBlock::subheading("Dirty prompt"),
         TopicBlock::entry("focus", "Save / Discard / Cancel starts on Cancel"),
         TopicBlock::entry("Left/Right", "move the selection"),
-        TopicBlock::entry("Tab/Shift+Tab", "move the selection (wrapping)"),
+        TopicBlock::entry(
+            "Tab/Shift+Tab",
+            "move the selection (Tab wraps forward; Shift+Tab stops at the first option)",
+        ),
         TopicBlock::entry("Enter", "confirm the focused choice"),
         TopicBlock::entry("Esc", "cancel and stay"),
         TopicBlock::entry(
@@ -262,7 +271,10 @@ pub const DIALOGS_TOPIC: Topic = Topic {
         TopicBlock::entry("options", "Delete / Cancel, or Generate / Cancel"),
         TopicBlock::entry("focus", "starts on the last option (Cancel)"),
         TopicBlock::entry("Left/Right", "move the selection"),
-        TopicBlock::entry("Tab/Shift+Tab", "move the selection (wrapping)"),
+        TopicBlock::entry(
+            "Tab/Shift+Tab",
+            "move the selection (Tab wraps forward; Shift+Tab stops at the first option)",
+        ),
         TopicBlock::entry("Enter", "confirm the focused choice"),
         TopicBlock::entry("Esc", "cancel (the last option)"),
         TopicBlock::subheading("Text prompts"),
