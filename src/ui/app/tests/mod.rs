@@ -2,6 +2,7 @@
 
 mod behaviour;
 mod generator;
+mod generator_target_navigation;
 mod generator_target_rows;
 mod generator_transpose;
 mod help;
