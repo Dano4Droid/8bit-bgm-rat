@@ -75,6 +75,10 @@ const TOPICS: &[Topic] = &[
             TopicBlock::entry("Space", "start or stop playback of the play range"),
             TopicBlock::entry("l", "toggle looping"),
             TopicBlock::entry("g", "open the generator for the whole song"),
+            TopicBlock::entry(
+                "Apply",
+                "a Library preset's Apply opens the generator for the whole song",
+            ),
             TopicBlock::entry("e", "go to the Export tab"),
             TopicBlock::entry(
                 "Ctrl+Left/Right",
@@ -89,6 +93,10 @@ const TOPICS: &[Topic] = &[
                 "reset the play range to the whole arrangement",
             ),
             TopicBlock::subheading("Pool"),
+            TopicBlock::entry(
+                "Generate",
+                "the pool's Generate button opens the generator for one pattern",
+            ),
             TopicBlock::entry("F2", "rename the selected pool pattern"),
             TopicBlock::entry("i", "pattern info popup"),
             TopicBlock::entry("b", "toggle the bass regen row; regenerate applies it"),

@@ -103,7 +103,9 @@ the pool. `Tab` from the arrangement back to the pool is always allowed.
   characters; an empty name is refused inline) and `Esc` cancels. A rename is one undo
   step, marks the song dirty, and shows in the pool row and every arrangement slot
   using the pattern. With an empty pool, `F2` does nothing.
-- `g` opens the Generator for the whole song; `e` jumps to the Export tab.
+- `g` opens the Generator for the whole song; a Library preset's `Apply` action also opens
+  the song form, and the pool's `Generate` button opens the pattern form; `e` jumps to the
+  Export tab.
 - `i` opens the read-only pattern-info popup for the selected pool pattern.
 - With the pool focused, `b`/`B` toggles the selected generated pattern's bass regen
   row and `d`/`D` toggles its drums regen row. Toggling only stores the choice: the
@@ -349,15 +351,21 @@ progression for a hand-made pattern, and the step starts at the tracker cursor (
 
 ### Generator (overlay)
 
-The Generator is opened with `g` on the Song page for a whole song, or from the Song page's
-`Generate` action for one new pattern; the Presets `Apply` action applies a preset to this
-form, opening it for the song when it is closed. It is a content-area form whose title
-names the target, the pattern and slot counts, the bar count and the seed. Rows are, in
-order: `preset`, `seed`, `bars`, `share identical`, `transpose`, `keep notes`,
-`chord progression`, `pattern chord`, `pattern entry`, `tempo`, `meter`,
-`step note`, `bass`, `bass quantize`, `bass final bar`, `drums`, `drums final bar`,
-`melody tone`, `sub tone`, `lowest note`, `density`, `use 16ths`, `default layout`, then
-the actions `Generate song`, `Generate pattern` and `Rebuild accompaniment`.
+The Generator is opened with `g` on the Song page for the whole song, a Library preset's
+`Apply` action also opens the song form, and the pool's `Generate` button opens the pattern
+form. It is a content-area form whose title names the target, the pattern and slot counts,
+the bar count and the seed. The field rows and action rows differ by target. The song form
+shows, in order: `preset`, `seed`, `bars`, `share identical`, `transpose`, `keep notes`,
+`chord progression`, `tempo`, `meter`, `step note`, `bass`, `bass quantize`,
+`bass final bar`, `drums`, `drums final bar`, `melody tone`, `sub tone`, `lowest note`,
+`density`, `use 16ths`, `default layout`, then the single action `Generate song`; it hides
+`pattern chord` and `pattern entry`. The pattern form shows, in order: `preset`, `seed`,
+`transpose`, `keep notes`, `pattern chord`, `pattern entry`, `tempo`, `meter`, `step note`,
+`bass`, `bass quantize`, `drums`, `melody tone`, `sub tone`, `lowest note`, `density`,
+`use 16ths`, `default layout`, then the actions `Generate pattern` and
+`Rebuild accompaniment`; it hides `bars`, `share identical`, `bass final bar`,
+`drums final bar` and `chord progression`. A preset also sets song-level values the pattern
+form does not use.
 
 - `Up` / `Down` move between rows, wrapping.
 - `Left` / `Right` cycle enumerated rows and toggle booleans.

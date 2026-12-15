@@ -2,7 +2,7 @@
 //! coverage across all pages at the whole-shell render seam.
 
 use super::help::{
-    DIALOGS_SUBHEADINGS, LIBRARY_SUBHEADINGS, POPUPS_SUBHEADINGS, TOPICS,
+    DIALOGS_SUBHEADINGS, GENERATOR_SUBHEADINGS, LIBRARY_SUBHEADINGS, POPUPS_SUBHEADINGS, TOPICS,
     assert_no_page_ends_on_heading, flatten, normalized, trimmed, walk_pages,
 };
 use super::{app, open_help};
@@ -58,6 +58,7 @@ fn the_complete_keymap_covers_every_topic_subheading_and_representative_binding(
     };
     inside("Library", &LIBRARY_SUBHEADINGS);
     inside("Popups", &POPUPS_SUBHEADINGS);
+    inside("Generator", &GENERATOR_SUBHEADINGS);
     inside("Dialogs", &DIALOGS_SUBHEADINGS);
 
     // Representative bindings from every topic, plus the Song rename and
@@ -78,7 +79,16 @@ fn the_complete_keymap_covers_every_topic_subheading_and_representative_binding(
         "Esc/Enter/i close the popup",
         "w write a span at the chosen step",
         "Ctrl+Shift+R regenerate the selected pool pattern keeping its seed",
+        "g open the generator for the whole song",
+        "Apply a Library preset's Apply opens the generator for the whole song",
+        "Generate the pool's Generate button opens the generator for one pattern",
+        "target the field rows and actions differ by target",
+        "preset a preset also sets song-level values the pattern form does not use",
+        "rows preset, seed, bars, share identical, transpose, keep notes, chord progression, tempo, meter, step note, bass, bass quantize, bass final bar, drums, drums final bar, melody tone, sub tone, lowest note, density, use 16ths, default layout; action: Generate song",
+        "rows preset, seed, transpose, keep notes, pattern chord, pattern entry, tempo, meter, step note, bass, bass quantize, drums, melody tone, sub tone, lowest note, density, use 16ths, default layout; actions: Generate pattern, Rebuild accompaniment",
         "Generate song replace the pool and arrangement",
+        "Generate pattern generate one bar from the pattern chord and entry",
+        "Rebuild Rebuild accompaniment: keep the selected pattern's melody",
         "starts on Cancel",
         "starts on the last option",
         "Enter commit the trimmed text",
@@ -93,7 +103,7 @@ fn the_complete_keymap_covers_every_topic_subheading_and_representative_binding(
 }
 
 #[test]
-fn popups_and_dialogs_continuations_never_orphan_a_heading() {
+fn popups_dialogs_and_generator_continuations_never_orphan_a_heading() {
     let (_directory, mut app, _log) = app();
     open_help(&mut app, 80, 24);
     let pages = walk_pages(&mut app, 80, 24);
@@ -112,8 +122,21 @@ fn popups_and_dialogs_continuations_never_orphan_a_heading() {
             let head = trimmed(&page[..2.min(page.len())]);
             (head[0] == "Popups (cont.)" && POPUPS_SUBHEADINGS.contains(&head[1].as_str()))
                 || (head[0] == "Dialogs (cont.)" && DIALOGS_SUBHEADINGS.contains(&head[1].as_str()))
+                || (head[0] == "Generator (cont.)"
+                    && GENERATOR_SUBHEADINGS.contains(&head[1].as_str()))
         }),
-        "a Popups or Dialogs continuation restates its subheading: {:?}",
+        "a Popups, Dialogs or Generator continuation restates its subheading: {:?}",
+        pages
+            .iter()
+            .map(|page| trimmed(&page[..2.min(page.len())]).join(" | "))
+            .collect::<Vec<_>>()
+    );
+    assert!(
+        pages.iter().any(|page| {
+            let head = trimmed(&page[..2.min(page.len())]);
+            head[0] == "Generator (cont.)" && GENERATOR_SUBHEADINGS.contains(&head[1].as_str())
+        }),
+        "a Generator continuation restates its subheading: {:?}",
         pages
             .iter()
             .map(|page| trimmed(&page[..2.min(page.len())]).join(" | "))

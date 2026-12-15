@@ -188,6 +188,14 @@ pub const POPUPS_TOPIC: Topic = Topic {
 pub const GENERATOR_TOPIC: Topic = Topic {
     title: "Generator",
     blocks: &[
+        TopicBlock::entry(
+            "target",
+            "the field rows and actions differ by target; each form shows only the rows and actions its generation reads",
+        ),
+        TopicBlock::entry(
+            "preset",
+            "a preset also sets song-level values the pattern form does not use",
+        ),
         TopicBlock::entry("Up/Down", "move between rows (wrapping)"),
         TopicBlock::entry("Left/Right", "cycle enumerated rows and toggle booleans"),
         TopicBlock::entry("Enter", "toggle a boolean row"),
@@ -224,18 +232,6 @@ pub const GENERATOR_TOPIC: Topic = Topic {
             "the transpose is only staged for the next generation",
         ),
         TopicBlock::entry(
-            "Generate song",
-            "replace the pool and arrangement; confirm first when the pool is not empty; the form becomes the song defaults",
-        ),
-        TopicBlock::entry(
-            "Generate pattern",
-            "generate one bar from the pattern chord and entry, inserted after the selected pool pattern with an arrangement reference; records basic regen rows for both lanes",
-        ),
-        TopicBlock::entry(
-            "Rebuild",
-            "Rebuild accompaniment: keep the selected pattern's melody and re-roll the rest, using the stored bass/drums regen rows",
-        ),
-        TopicBlock::entry(
             "Ctrl+R",
             "regenerate the selected pool pattern with a new seed, keeping its stored regen rows",
         ),
@@ -250,6 +246,28 @@ pub const GENERATOR_TOPIC: Topic = Topic {
         TopicBlock::entry(
             "Esc",
             "close the overlay without generating; the form is discarded",
+        ),
+        TopicBlock::subheading("Song form"),
+        TopicBlock::entry(
+            "rows",
+            "preset, seed, bars, share identical, transpose, keep notes, chord progression, tempo, meter, step note, bass, bass quantize, bass final bar, drums, drums final bar, melody tone, sub tone, lowest note, density, use 16ths, default layout; action: Generate song",
+        ),
+        TopicBlock::entry(
+            "Generate song",
+            "replace the pool and arrangement; confirm first when the pool is not empty; the form becomes the song defaults",
+        ),
+        TopicBlock::subheading("Pattern form"),
+        TopicBlock::entry(
+            "rows",
+            "preset, seed, transpose, keep notes, pattern chord, pattern entry, tempo, meter, step note, bass, bass quantize, drums, melody tone, sub tone, lowest note, density, use 16ths, default layout; actions: Generate pattern, Rebuild accompaniment",
+        ),
+        TopicBlock::entry(
+            "Generate pattern",
+            "generate one bar from the pattern chord and entry, inserted after the selected pool pattern with an arrangement reference; records basic regen rows for both lanes",
+        ),
+        TopicBlock::entry(
+            "Rebuild",
+            "Rebuild accompaniment: keep the selected pattern's melody and re-roll the rest, using the stored bass/drums regen rows",
         ),
     ],
 };

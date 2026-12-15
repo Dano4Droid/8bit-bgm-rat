@@ -27,6 +27,8 @@ pub(super) const POPUPS_SUBHEADINGS: [&str; 4] =
 
 pub(super) const DIALOGS_SUBHEADINGS: [&str; 3] = ["Dirty prompt", "Confirmations", "Text prompts"];
 
+pub(super) const GENERATOR_SUBHEADINGS: [&str; 2] = ["Song form", "Pattern form"];
+
 pub(super) const LIBRARY_SUBHEADINGS: [&str; 12] = [
     "Focus",
     "Sub-tabs",
@@ -48,6 +50,7 @@ fn is_heading(line: &str) -> bool {
         || LIBRARY_SUBHEADINGS.contains(&line)
         || POPUPS_SUBHEADINGS.contains(&line)
         || DIALOGS_SUBHEADINGS.contains(&line)
+        || GENERATOR_SUBHEADINGS.contains(&line)
         || line == "Pool"
         || line == "Arrangement"
 }
@@ -413,7 +416,7 @@ fn one_and_two_row_bodies_are_plain_slices_of_every_line_in_order() {
     );
     assert_eq!(
         one.iter().filter(|line| !line.trim().is_empty()).count(),
-        345
+        360
     );
 
     let (_directory, mut app, _log) = super::app();
