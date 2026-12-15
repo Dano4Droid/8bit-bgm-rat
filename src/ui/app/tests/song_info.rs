@@ -179,6 +179,55 @@ fn the_popup_shows_the_hand_made_message_and_the_chord_spans() {
     );
     assert!(text.contains("chord step 0  c  base -"), "{text}");
     assert!(text.contains("chord step 8  d  base 2"), "{text}");
+    assert!(!text.contains("regen row"), "no row marker: {text}");
+}
+
+#[test]
+fn the_popup_shows_the_exact_regen_rows_for_both_choices() {
+    use crate::model::song::RowChoice;
+
+    let (_directory, mut app, _log) = app();
+    generated(&mut app);
+    app.tab = Tab::Song;
+    let song = app.song.as_mut().unwrap();
+    let origin = song.patterns[0].origin.as_mut().expect("generated origin");
+    origin.bass_row = RowChoice::Basic;
+    origin.drums_row = RowChoice::Final;
+    let (bass, quantize, drums) = (
+        origin.params.bass,
+        origin.params.bass_quantize,
+        origin.params.drums,
+    );
+    let song = app.song.as_ref().unwrap();
+    let bass_name = song
+        .libraries
+        .bass(bass)
+        .expect("bass resolves")
+        .name
+        .clone();
+    let drums_name = song
+        .libraries
+        .drums(drums)
+        .expect("drums resolves")
+        .name
+        .clone();
+    let bass_line =
+        |row: &str| format!("bass {bass}  {bass_name}  quantize {quantize} · regen row {row}");
+    let drums_line = |row: &str| format!("drums {drums}  {drums_name} · regen row {row}");
+
+    press(&mut app, KeyCode::Char('i'));
+    let text = page_text(&draw(&mut app, 100, 30));
+    assert!(text.contains(&bass_line("basic")), "{text}");
+    assert!(text.contains(&drums_line("final")), "{text}");
+
+    // Toggling both stored choices swaps both popup markers.
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Char('b'));
+    press(&mut app, KeyCode::Char('d'));
+    press(&mut app, KeyCode::Char('i'));
+    let text = page_text(&draw(&mut app, 100, 30));
+    assert!(text.contains(&bass_line("final")), "{text}");
+    assert!(text.contains(&drums_line("basic")), "{text}");
 }
 
 #[test]

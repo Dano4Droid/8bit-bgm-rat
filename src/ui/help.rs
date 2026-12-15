@@ -91,6 +91,8 @@ const TOPICS: &[Topic] = &[
             TopicBlock::subheading("Pool"),
             TopicBlock::entry("F2", "rename the selected pool pattern"),
             TopicBlock::entry("i", "pattern info popup"),
+            TopicBlock::entry("b", "toggle the bass regen row; regenerate applies it"),
+            TopicBlock::entry("d", "toggle the drums regen row; regenerate applies it"),
             TopicBlock::entry("c", "copy the selected pool pattern"),
             TopicBlock::entry("n", "append a new empty pattern"),
             TopicBlock::entry("Del", "delete the selected pool pattern"),

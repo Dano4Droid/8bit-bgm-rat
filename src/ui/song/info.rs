@@ -17,6 +17,7 @@ use crate::model::song::{Pattern, Song};
 use super::super::app::App;
 use super::super::format::layout_text;
 use super::super::widgets::centered;
+use super::regen_rows::row_label;
 
 /// Open the popup for the selected pool pattern.
 pub(super) fn open(app: &mut App) {
@@ -118,23 +119,25 @@ fn body(song: &Song, pattern: &Pattern) -> Vec<String> {
                 params.meter.num, params.meter.den, params.step
             ));
             lines.push(format!(
-                "bass {}  quantize {}",
+                "bass {}  quantize {} · regen row {}",
                 named(
                     Some(params.bass),
                     song.libraries
                         .bass(params.bass)
                         .map(|bass| bass.name.as_str())
                 ),
-                params.bass_quantize
+                params.bass_quantize,
+                row_label(origin.bass_row)
             ));
             lines.push(format!(
-                "drums {}",
+                "drums {} · regen row {}",
                 named(
                     Some(params.drums),
                     song.libraries
                         .drums(params.drums)
                         .map(|drums| drums.name.as_str())
-                )
+                ),
+                row_label(origin.drums_row)
             ));
             lines.push(format!(
                 "tones melo {} / sub {}",

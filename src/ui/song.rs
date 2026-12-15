@@ -7,6 +7,7 @@
 mod info;
 mod ops;
 mod range_ops;
+mod regen_rows;
 mod rows;
 
 use ratatui::Frame;
@@ -273,6 +274,8 @@ pub fn key(app: &mut App, key: KeyEvent) -> bool {
 
     // `Shift+P` inserts and plain `p` replaces, whichever pane has focus; the
     // uppercase arm accepts SHIFT with or without it, but never CONTROL/ALT.
+    // `b`/`d` toggle regen rows only from pool focus, while `d` duplicates only
+    // from arrangement focus.
     let no_ctrl_alt = !key
         .modifiers
         .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
@@ -295,7 +298,19 @@ pub fn key(app: &mut App, key: KeyEvent) -> bool {
         KeyCode::Enter => app.open_tracker_for_selection(),
         KeyCode::Char('P') if no_ctrl_alt => app.insert_arrangement_reference(),
         KeyCode::Char('p') if no_ctrl_alt => app.replace_arrangement_reference(),
-        KeyCode::Char('d') | KeyCode::Char('D') if app.song_focus == SongPane::Arrangement => {
+        KeyCode::Char('b') | KeyCode::Char('B')
+            if no_ctrl_alt && app.song_focus == SongPane::Pool =>
+        {
+            app.toggle_bass_regen_row()
+        }
+        KeyCode::Char('d') | KeyCode::Char('D')
+            if no_ctrl_alt && app.song_focus == SongPane::Pool =>
+        {
+            app.toggle_drums_regen_row()
+        }
+        KeyCode::Char('d') | KeyCode::Char('D')
+            if no_ctrl_alt && app.song_focus == SongPane::Arrangement =>
+        {
             app.duplicate_arrangement_slot()
         }
         KeyCode::Delete => match app.song_focus {

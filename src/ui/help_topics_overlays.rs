@@ -95,6 +95,10 @@ pub const POPUPS_TOPIC: Topic = Topic {
             "no edits",
             "read-only: origin, seed, progression, preset, timing and every chord span; changes nothing, no dirty flag",
         ),
+        TopicBlock::entry(
+            "regen row",
+            "on the bass/drums lines: basic|final; regenerate applies it",
+        ),
         TopicBlock::entry("Esc/Enter/i", "close the popup"),
         TopicBlock::entry(
             "other input",

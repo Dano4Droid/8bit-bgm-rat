@@ -91,7 +91,8 @@ the pool. `Tab` from the arrangement back to the pool is always allowed.
   in the Tracker.
 - `p` replaces the reference in the arrangement slot at the cursor with the selected pool
   pattern; `Shift+P` inserts it as a new slot there.
-- In the arrangement, `d` duplicates the focused slot as another reference.
+- In the arrangement, `d` duplicates the focused slot as another reference (with the
+  pool focused, `d` toggles the drums regen row instead; see below).
 - `Delete` deletes the selected pool pattern (with a confirmation when the arrangement still
   uses it) or removes the focused arrangement slot.
 - `Space` starts or stops playback of the play range; `l` toggles looping.
@@ -104,6 +105,12 @@ the pool. `Tab` from the arrangement back to the pool is always allowed.
   using the pattern. With an empty pool, `F2` does nothing.
 - `g` opens the Generator for the whole song; `e` jumps to the Export tab.
 - `i` opens the read-only pattern-info popup for the selected pool pattern.
+- With the pool focused, `b`/`B` toggles the selected generated pattern's bass regen
+  row and `d`/`D` toggles its drums regen row. Toggling only stores the choice: the
+  pattern's steps stay unchanged until the next regeneration or rebuild applies it.
+  Each toggle is one undo step, marks the song dirty, and shows a status message
+  naming the lane, the new row and the need to regenerate. Hand-made patterns (no
+  generator origin) ignore both keys.
 - `Ctrl+Left` and `Ctrl+Right` set the play-range start and end to the cursor slot.
 - `Ctrl+Up` / `Ctrl+Down` move the focused pool pattern or arrangement slot up or down.
 - `Ctrl+Shift+Backspace` resets the play range to the whole arrangement.
@@ -124,8 +131,13 @@ loop or play range do not.
 With the pool focused, `i` (or the `Info` button) opens a read-only popup describing the
 selected pattern: its generator origin and seed, progression, preset, speed, meter and
 step, bass and quantize, drums, tones, melody settings, transpose, layout, share-identical
-setting and every chord span. It changes nothing and sets no dirty flag. `Esc`, `Enter` or
-`i` closes it, and no other key or mouse event reaches the page while it is open.
+setting and every chord span. For a generated pattern the bass line reads
+`bass <id>  <name>  quantize <q> · regen row <basic|final>` and the drums line reads
+`drums <id>  <name> · regen row <basic|final>`: the marker names the row the next
+regeneration or rebuild will read, not necessarily the row already in the current steps.
+A hand-made pattern keeps its no-generator-settings line with no regen-row marker. It
+changes nothing and sets no dirty flag. `Esc`, `Enter` or `i` closes it, and no other
+key or mouse event reaches the page while it is open.
 
 ### Library
 
@@ -372,7 +384,10 @@ and **Rebuild accompaniment** read the selected pattern's stored bass and drums 
 rows and carry them into the new origin, so a pattern born from a `final` bar stays
 `final` and a `basic` pattern stays `basic` even when its parameter snapshot's start
 bars would otherwise imply `final`. A pattern with no origin regenerates and rebuilds
-as `basic`/`basic` and gains an origin recording that.
+as `basic`/`basic` and gains an origin recording that. Those stored rows can be changed
+on the Song page with the pool focused (`b`/`B` for bass, `d`/`D` for drums); toggling
+stores the choice without touching the current steps, and the next regeneration or
+rebuild applies it.
 
 `Generate song` replaces the pattern pool and arrangement. When the pool is not empty it
 asks for confirmation first. On success it also makes the form the song's generator
