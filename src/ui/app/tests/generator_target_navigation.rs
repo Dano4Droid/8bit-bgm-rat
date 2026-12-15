@@ -12,7 +12,7 @@ use crate::model::ids::PatternId;
 use crate::model::note::LaneNote;
 use crate::model::step::Lane;
 use crate::ui::App;
-use crate::ui::generator::Row;
+use crate::ui::generator::{GeneratorTarget, Row};
 
 /// The label of the row the cursor is on.
 fn selected_label(lines: &[String]) -> String {
@@ -182,4 +182,45 @@ fn ctrl_shortcuts_still_work_from_the_song_form() {
         "Ctrl+Shift+R regenerates with the same seed"
     );
     assert!(app.generator.is_some(), "the overlay stays open");
+}
+
+#[test]
+fn g_opens_the_song_form_and_shift_g_opens_the_pattern_form() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    app.tab = crate::ui::screen::Tab::Song;
+    let target = |app: &App| app.generator.as_ref().map(|state| state.target);
+
+    press(&mut app, KeyCode::Char('g'));
+    assert_eq!(
+        target(&app),
+        Some(GeneratorTarget::Song),
+        "plain g opens the whole-song form"
+    );
+    press(&mut app, KeyCode::Esc);
+    assert!(app.generator.is_none());
+
+    for (code, modifiers) in [
+        (KeyCode::Char('G'), KeyModifiers::SHIFT),
+        (KeyCode::Char('G'), KeyModifiers::NONE),
+        (KeyCode::Char('g'), KeyModifiers::SHIFT),
+    ] {
+        press_with(&mut app, code, modifiers);
+        assert_eq!(
+            target(&app),
+            Some(GeneratorTarget::Pattern),
+            "Shift+G reports as {code:?} with {modifiers:?} and opens the pattern form"
+        );
+        press(&mut app, KeyCode::Esc);
+        assert!(app.generator.is_none());
+    }
+
+    press_with(&mut app, KeyCode::Char('g'), KeyModifiers::CONTROL);
+    assert!(app.generator.is_none(), "Ctrl+G opens neither form");
+    press_with(
+        &mut app,
+        KeyCode::Char('G'),
+        KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+    );
+    assert!(app.generator.is_none(), "Ctrl+Shift+G opens neither form");
 }

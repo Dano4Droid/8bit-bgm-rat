@@ -1,5 +1,5 @@
-//! The generator overlay: an enumerated form over the Song page, opened with `G` or the
-//! page's Generate action.
+//! The generator overlay: an enumerated form over the Song page, opened with `g` for the
+//! whole song, `Shift+G` for one pattern, or the page's Generate action.
 //!
 //! `↑`/`↓` move, `←`/`→` cycle enumerated rows and toggle booleans, digits type into
 //! `seed`/`bars` and the final-bar rows with the tracker's `numstock` rule,

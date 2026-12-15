@@ -75,6 +75,7 @@ const TOPICS: &[Topic] = &[
             TopicBlock::entry("Space", "start or stop playback of the play range"),
             TopicBlock::entry("l", "toggle looping"),
             TopicBlock::entry("g", "open the generator for the whole song"),
+            TopicBlock::entry("Shift+G", "open the generator for one pattern"),
             TopicBlock::entry(
                 "Apply",
                 "a Library preset's Apply opens the generator for the whole song",

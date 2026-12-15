@@ -80,6 +80,7 @@ fn the_complete_keymap_covers_every_topic_subheading_and_representative_binding(
         "w write a span at the chosen step",
         "Ctrl+Shift+R regenerate the selected pool pattern keeping its seed",
         "g open the generator for the whole song",
+        "Shift+G open the generator for one pattern",
         "Apply a Library preset's Apply opens the generator for the whole song",
         "Generate the pool's Generate button opens the generator for one pattern",
         "target the field rows and actions differ by target",

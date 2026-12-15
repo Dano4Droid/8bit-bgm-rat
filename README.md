@@ -103,9 +103,9 @@ the pool. `Tab` from the arrangement back to the pool is always allowed.
   characters; an empty name is refused inline) and `Esc` cancels. A rename is one undo
   step, marks the song dirty, and shows in the pool row and every arrangement slot
   using the pattern. With an empty pool, `F2` does nothing.
-- `g` opens the Generator for the whole song; a Library preset's `Apply` action also opens
-  the song form, and the pool's `Generate` button opens the pattern form; `e` jumps to the
-  Export tab.
+- `g` opens the Generator for the whole song and `Shift+G` opens it for one pattern; a
+  Library preset's `Apply` action also opens the song form, and the pool's `Generate`
+  button opens the pattern form; `e` jumps to the Export tab.
 - `i` opens the read-only pattern-info popup for the selected pool pattern.
 - With the pool focused, `b`/`B` toggles the selected generated pattern's bass regen
   row and `d`/`D` toggles its drums regen row. Toggling only stores the choice: the
@@ -351,10 +351,11 @@ progression for a hand-made pattern, and the step starts at the tracker cursor (
 
 ### Generator (overlay)
 
-The Generator is opened with `g` on the Song page for the whole song, a Library preset's
-`Apply` action also opens the song form, and the pool's `Generate` button opens the pattern
-form. It is a content-area form whose title names the target, the pattern and slot counts,
-the bar count and the seed. The field rows and action rows differ by target. The song form
+The Generator is opened with `g` on the Song page for the whole song and with `Shift+G`
+for one pattern; a Library preset's `Apply` action also opens the song form, and the pool's
+`Generate` button opens the pattern form. It is a content-area form whose title names the
+target, the pattern and slot counts, the bar count and the seed. The field rows and action
+rows differ by target. The song form
 shows, in order: `preset`, `seed`, `bars`, `share identical`, `transpose`, `keep notes`,
 `chord progression`, `tempo`, `meter`, `step note`, `bass`, `bass quantize`,
 `bass final bar`, `drums`, `drums final bar`, `melody tone`, `sub tone`, `lowest note`,

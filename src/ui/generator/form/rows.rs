@@ -3,9 +3,10 @@
 /// Which Generate action the overlay was opened for; it also picks the transpose target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum GeneratorTarget {
-    /// Opened from the Song page with `G`; transpose shifts the arrangement.
+    /// Opened from the Song page with `g`; transpose shifts the arrangement.
     Song,
-    /// Opened from the Song page's Generate action; transpose shifts the selected pattern.
+    /// Opened with `Shift+G` or the pool's Generate action; transpose shifts the
+    /// selected pattern.
     Pattern,
 }
 
