@@ -356,22 +356,31 @@ the actions `Generate song`, `Generate pattern` and `Rebuild accompaniment`.
   shortcut.
 - `Esc` closes the overlay without generating.
 - `Ctrl+R` regenerates the selected pool pattern (with `Shift`, keeps the seed) and `Ctrl+B`
-  rebuilds its accompaniment.
+  rebuilds its accompaniment. Both read the pattern's stored regen rows (see Generator
+  below), not the whole-song final start bars.
 
 `bass final bar` and `drums final bar` choose where **Generate song** starts using each
 library pattern's `final` row: the bass lane uses `final` from its start bar onward, and
 the drums lane uses `final` from its start bar and every fourth bar after it. `0` renders
 as `never` and disables `final` for that lane, as does a start beyond the song's bar
 count. The defaults (`8` and `4`) reproduce the rows used before these settings existed,
-so default generation sounds unchanged. The two rows govern whole-song generation only;
-one-bar generation does not consume them, and applying a preset leaves them unchanged.
+so default generation sounds unchanged. The two rows govern whole-song generation only,
+and applying a preset leaves them unchanged. The one-bar actions do not consume them:
+they use the pattern's stored regen rows instead. **Generate pattern** has no song-bar
+context, so it records `basic` for both lanes. **Regenerate**, **Regenerate same seed**
+and **Rebuild accompaniment** read the selected pattern's stored bass and drums regen
+rows and carry them into the new origin, so a pattern born from a `final` bar stays
+`final` and a `basic` pattern stays `basic` even when its parameter snapshot's start
+bars would otherwise imply `final`. A pattern with no origin regenerates and rebuilds
+as `basic`/`basic` and gains an origin recording that.
 
 `Generate song` replaces the pattern pool and arrangement. When the pool is not empty it
 asks for confirmation first. On success it also makes the form the song's generator
 defaults and reports `Generated song`. `Generate pattern` generates one bar from the
 pattern chord and entry, inserts it after the selected pool pattern and adds an
 arrangement reference, reporting `Generated pattern`. `Rebuild accompaniment` keeps the
-selected pattern's melody and re-rolls the rest.
+selected pattern's melody and re-rolls the rest, reading the stored regen rows for the
+bass and drums lanes while sub and reverb follow their usual rebuild behaviour.
 
 Leaving the `transpose` row or pressing `Enter` on it commits the value. With `keep notes`
 on, every pitched note in the target is shifted in place; the commit is refused if a note

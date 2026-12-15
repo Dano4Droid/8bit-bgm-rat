@@ -81,6 +81,7 @@ fn lane_pitches(steps: &[Step], lane: Lane) -> Vec<Option<u8>> {
 mod final_rows;
 mod guards;
 mod one_bar;
+mod regen_rows;
 mod song;
 
 fn song_chord(library: &Library) -> &Chord {

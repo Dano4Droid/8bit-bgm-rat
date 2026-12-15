@@ -197,7 +197,7 @@ pub const GENERATOR_TOPIC: Topic = Topic {
         TopicBlock::entry("Backspace", "zero the seed, bars or final-bar row"),
         TopicBlock::entry(
             "bass/drums final bar",
-            "whole-song generation only: first bar on the final row (drums then every 4th bar); 0 = never; defaults 8/4 keep the previous rows",
+            "whole-song generation only: first bar on the final row (drums then every 4th bar); 0 = never; defaults 8/4 keep the previous rows; one-bar actions ignore them and use the pattern's stored regen rows instead",
         ),
         TopicBlock::entry(
             "seed/bars",
@@ -225,23 +225,23 @@ pub const GENERATOR_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "Generate pattern",
-            "generate one bar from the pattern chord and entry, inserted after the selected pool pattern with an arrangement reference",
+            "generate one bar from the pattern chord and entry, inserted after the selected pool pattern with an arrangement reference; records basic regen rows for both lanes",
         ),
         TopicBlock::entry(
             "Rebuild",
-            "Rebuild accompaniment: keep the selected pattern's melody and re-roll the rest",
+            "Rebuild accompaniment: keep the selected pattern's melody and re-roll the rest, using the stored bass/drums regen rows",
         ),
         TopicBlock::entry(
             "Ctrl+R",
-            "regenerate the selected pool pattern with a new seed",
+            "regenerate the selected pool pattern with a new seed, keeping its stored regen rows",
         ),
         TopicBlock::entry(
             "Ctrl+Shift+R",
-            "regenerate the selected pool pattern keeping its seed",
+            "regenerate the selected pool pattern keeping its seed and its stored regen rows",
         ),
         TopicBlock::entry(
             "Ctrl+B",
-            "rebuild the selected pool pattern's accompaniment",
+            "rebuild the selected pool pattern's accompaniment using its stored regen rows",
         ),
         TopicBlock::entry(
             "Esc",

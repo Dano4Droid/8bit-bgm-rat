@@ -14,13 +14,24 @@ use super::{GeneratorError, Timing};
 
 /// One-bar generation has no song-bar context, so both lanes read the `basic` row and
 /// record `Basic` provenance.
-const BASIC_ROWS: [(RowChoice, RowChoice); 1] = [(RowChoice::Basic, RowChoice::Basic)];
+const BASIC_ROWS: (RowChoice, RowChoice) = (RowChoice::Basic, RowChoice::Basic);
+
+/// The bass and drums rows a single-pattern action must read: the pattern's stored
+/// choices, or `Basic`/`Basic` when it has no origin (hand-made or pre-provenance).
+/// The parameter snapshot's whole-song final start bars never decide this.
+fn stored_rows(pattern: &Pattern) -> (RowChoice, RowChoice) {
+    pattern
+        .origin
+        .as_ref()
+        .map_or(BASIC_ROWS, |origin| (origin.bass_row, origin.drums_row))
+}
 
 /// Generate a one-bar pattern from the selected progression entry.
 ///
 /// A `repeat` entry resolves to its target's mask and base first. The pattern stores the
 /// chosen layout and its step-0 timing overrides when the form differs from the song
-/// defaults.
+/// defaults. It records `Basic` for both regen rows and ignores the whole-song final
+/// start bars in `params`: one-bar generation has no song-bar context.
 #[allow(clippy::too_many_arguments)]
 pub fn generate_pattern(
     progression: &Chord,
@@ -44,6 +55,7 @@ pub fn generate_pattern(
         TimingOverrides::between(form, defaults),
         name,
         None,
+        BASIC_ROWS,
     )
 }
 
@@ -51,7 +63,8 @@ pub fn generate_pattern(
 ///
 /// The caller supplies the effective params (origin params plus any overlay overrides),
 /// the current song chord progression for an empty-span fallback, and the new seed
-/// (`origin.seed + 1` for a re-roll, or the same seed for `Ctrl+Shift+R`).
+/// (`origin.seed + 1` for a re-roll, or the same seed for `Ctrl+Shift+R`). The rows read
+/// are the pattern's stored regen rows: see `stored_rows`.
 pub fn regenerate_pattern(
     pattern: &Pattern,
     params: &GeneratorParams,
@@ -73,6 +86,7 @@ pub fn regenerate_pattern(
         TimingOverrides::between(form, defaults),
         &pattern.name,
         None,
+        stored_rows(pattern),
     )?;
     fresh.id = pattern.id;
     fresh.name = pattern.name.clone();
@@ -82,6 +96,9 @@ pub fn regenerate_pattern(
 }
 
 /// Keep every melody step, re-roll bass, drums, sub and reverb from the kept melody.
+///
+/// The rows read are the pattern's stored regen rows (`stored_rows`), carried into the
+/// new origin; melody, sub and reverb follow their existing rebuild behaviour.
 pub fn rebuild_accompaniment(
     pattern: &Pattern,
     params: &GeneratorParams,
@@ -98,6 +115,7 @@ pub fn rebuild_accompaniment(
     let layout = pattern.layout.unwrap_or(params.layout);
     layout.validate()?;
     let form = Timing::from(params);
+    let rows = stored_rows(pattern);
     let generated = run_bar(
         &specs,
         params,
@@ -107,6 +125,7 @@ pub fn rebuild_accompaniment(
         TimingOverrides::between(form, defaults),
         &pattern.name,
         Some(&melody),
+        rows,
     )?;
 
     let mut result = pattern.clone();
@@ -128,8 +147,8 @@ pub fn rebuild_accompaniment(
     result.origin = Some(PatternOrigin {
         seed,
         params: effective,
-        bass_row: RowChoice::Basic,
-        drums_row: RowChoice::Basic,
+        bass_row: rows.0,
+        drums_row: rows.1,
     });
     Ok(result)
 }
@@ -172,6 +191,7 @@ fn run_bar(
     overrides: TimingOverrides,
     name: &str,
     melody_override: Option<&[Option<i16>]>,
+    rows: (RowChoice, RowChoice),
 ) -> Result<Pattern, GeneratorError> {
     let mut effective = params.clone();
     effective.layout = layout;
@@ -188,7 +208,7 @@ fn run_bar(
         .map_or_else(String::new, |spec| spec.notes.as_string());
 
     if let Some(melody) = melody_override {
-        engine.generate_accompaniment(&BASIC_ROWS)?;
+        engine.generate_accompaniment(&[rows])?;
         engine.melody = melody.to_vec();
         engine.sub = vec![Some(-2); PATTERN_STEPS];
         if layout.sub {
@@ -196,7 +216,7 @@ fn run_bar(
         }
         engine.fill_reverb();
     } else {
-        engine.generate_all(&BASIC_ROWS)?;
+        engine.generate_all(&[rows])?;
     }
 
     let steps = build_steps(
@@ -222,8 +242,8 @@ fn run_bar(
         origin: Some(PatternOrigin {
             seed,
             params: effective,
-            bass_row: RowChoice::Basic,
-            drums_row: RowChoice::Basic,
+            bass_row: rows.0,
+            drums_row: rows.1,
         }),
         steps,
     })
