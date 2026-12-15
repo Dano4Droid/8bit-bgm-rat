@@ -9,6 +9,7 @@ mod help_library;
 mod help_overlays;
 mod input;
 mod library;
+mod library_chords;
 mod library_preview;
 mod library_subtabs;
 mod library_templates;

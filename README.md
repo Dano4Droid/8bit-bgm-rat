@@ -170,6 +170,9 @@ generating: it opens the Generator for the song if it is closed and reports
 
 #### Chords
 
+The item list prefixes each progression with its stable id, the number the Generator's
+chord fields show.
+
 Rows: `name`, `bars`, `entries`. `bars` is entered digit by digit: `Enter` starts a draft,
 digits accumulate, `Enter` commits and `Backspace` zeroes the draft; `Esc` cancels. A shrink
 that would cut an entry or a repeat/source span is refused with a message.

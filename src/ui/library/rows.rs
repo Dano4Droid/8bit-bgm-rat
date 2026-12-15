@@ -147,7 +147,7 @@ impl Page {
             Self::Chords => library
                 .chords
                 .get(index)
-                .map(|item| item.name.clone())
+                .map(|item| format!("{:<2} {}", item.id, item.name))
                 .unwrap_or_default(),
             Self::Bass => library
                 .bass
