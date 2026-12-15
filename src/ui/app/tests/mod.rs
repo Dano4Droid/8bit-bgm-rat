@@ -10,6 +10,7 @@ mod help_overlays;
 mod input;
 mod library;
 mod library_preview;
+mod library_subtabs;
 mod library_templates;
 mod pages;
 mod shell_render;

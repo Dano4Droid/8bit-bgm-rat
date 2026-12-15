@@ -18,7 +18,35 @@ pub(crate) fn key(app: &mut App, key: KeyEvent) -> bool {
     handled
 }
 
+/// Direction of a Shift+[ / Shift+] sub-tab switch: -1 previous, +1 next.
+/// Terminals report it either as `{`/`}` (with or without SHIFT) or as
+/// `[`/`]` with SHIFT; both are accepted. Ctrl/Alt combos are left to their
+/// earlier handlers in the shell input layer.
+fn shift_bracket(key: KeyEvent) -> Option<i32> {
+    if key.modifiers.contains(KeyModifiers::CONTROL) || key.modifiers.contains(KeyModifiers::ALT) {
+        return None;
+    }
+    match key.code {
+        KeyCode::Char('{') => Some(-1),
+        KeyCode::Char('}') => Some(1),
+        KeyCode::Char('[') if key.modifiers.contains(KeyModifiers::SHIFT) => Some(-1),
+        KeyCode::Char(']') if key.modifiers.contains(KeyModifiers::SHIFT) => Some(1),
+        _ => None,
+    }
+}
+
 fn key_inner(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
+    // Shift+[ / Shift+] switch sub-tabs from any focus (and in read-only
+    // mode), preserving focus and resetting the new page via switch_page.
+    if let Some(delta) = shift_bracket(key) {
+        let page = if delta < 0 {
+            previous_page(state.page)
+        } else {
+            next_page(state.page)
+        };
+        switch_page(app, state, page);
+        return true;
+    }
     if app.song.is_none() {
         return read_only_key(state, key);
     }
@@ -55,7 +83,7 @@ fn key_inner(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
         _ => {}
     }
     match state.focus {
-        LibraryFocus::Subtabs => subtab_key(app, state, key),
+        LibraryFocus::Subtabs => subtab_key(state, key),
         LibraryFocus::List => list_key(app, state, key),
         LibraryFocus::Editor => editor_key(app, state, key),
         LibraryFocus::Actions => action_key(app, state, key),
@@ -70,14 +98,6 @@ fn read_only_key(state: &mut LibraryState, key: KeyEvent) -> bool {
         }
         KeyCode::BackTab => {
             cycle_focus(state, -1);
-            true
-        }
-        KeyCode::Left if state.focus == LibraryFocus::Subtabs => {
-            state.switch(previous_page(state.page));
-            true
-        }
-        KeyCode::Right if state.focus == LibraryFocus::Subtabs => {
-            state.switch(next_page(state.page));
             true
         }
         _ => false,
@@ -119,16 +139,8 @@ fn cycle_focus(state: &mut LibraryState, delta: i32) {
     }
 }
 
-fn subtab_key(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
+fn subtab_key(state: &mut LibraryState, key: KeyEvent) -> bool {
     match key.code {
-        KeyCode::Left | KeyCode::Char('h') => {
-            let page = previous_page(state.page);
-            switch_page(app, state, page);
-        }
-        KeyCode::Right | KeyCode::Char('l') => {
-            let page = next_page(state.page);
-            switch_page(app, state, page);
-        }
         KeyCode::Down | KeyCode::Enter => state.focus = LibraryFocus::List,
         KeyCode::Up => state.focus = LibraryFocus::Actions,
         _ => return false,

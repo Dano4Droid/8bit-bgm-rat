@@ -139,8 +139,9 @@ editor says to open a song to edit its library.
 Focus cycles through the four surfaces with `Tab` (forward) and `Shift+Tab` (backward):
 sub-tabs, list, editor, actions.
 
-- **Sub-tabs:** `Left` / `Right` (or `h` / `l`) switch pages; `Down` or `Enter` moves to the
-  list; `Up` moves to the actions. Click a sub-tab label to switch.
+- **Sub-tabs:** `Shift+[` / `Shift+]` switch pages from any focus (sub-tabs, list, editor
+  or actions); `Down` or `Enter` moves to the list; `Up` moves to the actions. Click a
+  sub-tab label to switch.
 - **List:** `Up` / `Down`, `PageUp` / `PageDown`, `Home` / `End` move the selection. `Enter`
   moves to the editor. `a` adds an item, `F2` focuses the name row for renaming, and
   `Delete` deletes the item. `Left` returns to the sub-tabs and `Right` moves to the editor.

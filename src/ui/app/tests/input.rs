@@ -32,6 +32,16 @@ fn brackets_wrap_across_all_five_tabs() {
     assert_eq!(app.tab(), Tab::Songs, "next wraps");
     press(&mut app, KeyCode::Char('['));
     assert_eq!(app.tab(), Tab::Export, "previous wraps");
+
+    // Shift+[ / Shift+] never switch main tabs, in either encoding.
+    press_with(&mut app, KeyCode::Char(']'), KeyModifiers::SHIFT);
+    assert_eq!(app.tab(), Tab::Export);
+    press_with(&mut app, KeyCode::Char('['), KeyModifiers::SHIFT);
+    assert_eq!(app.tab(), Tab::Export);
+    press(&mut app, KeyCode::Char('}'));
+    assert_eq!(app.tab(), Tab::Export);
+    press(&mut app, KeyCode::Char('{'));
+    assert_eq!(app.tab(), Tab::Export);
 }
 
 #[test]

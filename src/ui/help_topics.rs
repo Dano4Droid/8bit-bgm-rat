@@ -18,7 +18,10 @@ pub const LIBRARY_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry("no song", "Library is read-only: focus and sub-tabs only"),
         TopicBlock::subheading("Sub-tabs"),
-        TopicBlock::entry("Left/Right", "previous / next sub-tab (also h / l)"),
+        TopicBlock::entry(
+            "Shift+[ / Shift+]",
+            "previous / next sub-tab from any focus",
+        ),
         TopicBlock::entry("Down/Enter", "move focus to the list"),
         TopicBlock::entry("Up", "move focus to the actions"),
         TopicBlock::entry("click", "a sub-tab label switches to that sub-tab"),

@@ -113,8 +113,15 @@ impl App {
         }
 
         match key.code {
-            KeyCode::Char('[') => self.set_tab(self.tab.previous()),
-            KeyCode::Char(']') => self.set_tab(self.tab.next()),
+            // Bare brackets switch main tabs. Shift+[ / Shift+] (reported as
+            // `[`/`]` with SHIFT, or as `{`/`}`) must not: on the Library tab
+            // they fall through to the Library handler, which owns them.
+            KeyCode::Char('[') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
+                self.set_tab(self.tab.previous())
+            }
+            KeyCode::Char(']') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
+                self.set_tab(self.tab.next())
+            }
             _ => {
                 self.handle_page_key(key);
             }

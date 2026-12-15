@@ -42,6 +42,7 @@ fn library_and_export_topics_cover_every_subheading_and_representative_binding()
     let normalized = normalized(&flat);
     for binding in [
         "Tab cycle focus: sub-tabs, list, editor, actions",
+        "Shift+[ / Shift+] previous / next sub-tab from any focus",
         "Space cycle a note role",
         "1-F write that instrument key and advance",
         "p preview the focused row",
