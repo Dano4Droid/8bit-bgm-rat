@@ -78,6 +78,7 @@ fn lane_pitches(steps: &[Step], lane: Lane) -> Vec<Option<u8>> {
         .collect()
 }
 
+mod final_rows;
 mod guards;
 mod one_bar;
 mod song;

@@ -42,16 +42,6 @@ pub enum RowChoice {
     Final,
 }
 
-impl RowChoice {
-    /// Stable lowercase name (`basic` or `final`).
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Basic => "basic",
-            Self::Final => "final",
-        }
-    }
-}
-
 /// Free-form song identification.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SongMetadata {

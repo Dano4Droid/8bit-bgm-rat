@@ -3,7 +3,7 @@
 
 use super::super::layout::Layout;
 use super::super::library::Library;
-use super::super::song::{GeneratorParams, SongGenerator};
+use super::super::song::{BARS_MAX, GeneratorParams, SongGenerator};
 use super::super::step::Meter;
 use super::{ValidationError, check_layout, check_meter, check_speed, check_step_denominator};
 
@@ -103,7 +103,7 @@ pub(crate) fn check_bass_quantize(context: &str, bass_quantize: u8) -> Result<()
 }
 
 fn check_final_bar(context: &str, field: &'static str, value: u16) -> Result<(), ValidationError> {
-    if value <= 256 {
+    if value <= BARS_MAX {
         Ok(())
     } else {
         Err(ValidationError::OutOfRange {

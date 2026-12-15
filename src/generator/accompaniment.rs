@@ -27,9 +27,13 @@ pub(crate) fn song_row_choices(
         .collect()
 }
 
-fn final_from(start: u16, bar: usize) -> RowChoice {
+fn final_reached(start: u16, bar: usize) -> bool {
     let start = usize::from(start);
-    if start > 0 && bar + 1 >= start {
+    start > 0 && bar + 1 >= start
+}
+
+fn final_from(start: u16, bar: usize) -> RowChoice {
+    if final_reached(start, bar) {
         RowChoice::Final
     } else {
         RowChoice::Basic
@@ -37,9 +41,7 @@ fn final_from(start: u16, bar: usize) -> RowChoice {
 }
 
 fn drums_final_from(start: u16, bar: usize) -> RowChoice {
-    let start = usize::from(start);
-    let bar_number = bar + 1;
-    if start > 0 && bar_number >= start && (bar_number - start).is_multiple_of(4) {
+    if final_reached(start, bar) && (bar + 1 - usize::from(start)).is_multiple_of(4) {
         RowChoice::Final
     } else {
         RowChoice::Basic

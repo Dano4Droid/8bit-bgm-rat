@@ -208,3 +208,9 @@ impl GeneratorForm {
         self.preset = None;
     }
 }
+
+/// Accumulate one digit into a typed bar row, clamped to the song maximum.
+fn typed_value(current: u16, digit: u8) -> u16 {
+    let value = u32::from(current) * 10 + u32::from(digit);
+    value.min(u32::from(BARS_MAX)) as u16
+}
