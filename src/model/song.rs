@@ -148,6 +148,11 @@ pub struct PatternOrigin {
     /// The drums row that produced the pattern; missing in old files means `basic`.
     #[serde(default)]
     pub drums_row: RowChoice,
+    /// Zero-based indices of the progression entries that produced the pattern,
+    /// sorted ascending and deduplicated. Empty means unknown: old files have no
+    /// stored list, and it is omitted on disk while empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub entries: Vec<usize>,
 }
 
 /// A pattern in the song's pool. Every pattern is one bar of exactly 16 steps.
@@ -273,6 +278,7 @@ mod tests {
                 params: GeneratorParams::from(&generator()),
                 bass_row: RowChoice::Basic,
                 drums_row: RowChoice::Basic,
+                entries: Vec::new(),
             }),
             steps,
         }

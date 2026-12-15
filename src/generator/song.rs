@@ -162,6 +162,7 @@ pub(crate) fn split(
             params: params.clone(),
             bass_row: data[bar].bass_row,
             drums_row: data[bar].drums_row,
+            entries: Vec::new(),
         };
         patterns.push(Pattern {
             id,

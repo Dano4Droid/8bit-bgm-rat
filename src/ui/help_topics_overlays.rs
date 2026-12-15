@@ -93,7 +93,11 @@ pub const POPUPS_TOPIC: Topic = Topic {
         TopicBlock::entry("i / Info", "open for the selected pool pattern"),
         TopicBlock::entry(
             "no edits",
-            "read-only: origin, seed, progression, inferred entry, preset, timing and every chord span; changes nothing, no dirty flag",
+            "read-only: origin, seed, progression, stored entry, preset, timing and every chord span; changes nothing, no dirty flag",
+        ),
+        TopicBlock::entry(
+            "entry",
+            "after progression: entry <n> for one stored entry, entries <n>, <m> for several (1-based), entry unknown when none stored, the progression is missing, or an index is out of range; stored, never inferred",
         ),
         TopicBlock::entry(
             "regen row",

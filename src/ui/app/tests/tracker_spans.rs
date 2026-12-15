@@ -161,6 +161,7 @@ pub(super) fn set_origin(app: &mut App, id: u64, chord: Option<ChordId>) {
             params,
             bass_row: crate::model::song::RowChoice::Basic,
             drums_row: crate::model::song::RowChoice::Basic,
+            entries: Vec::new(),
         }
     });
     song.patterns

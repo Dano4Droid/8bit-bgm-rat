@@ -191,6 +191,7 @@ fn final_bars_must_be_in_range_for_the_generator_and_origin_snapshots() {
         params: GeneratorParams::from(&song.generator),
         bass_row: crate::model::song::RowChoice::Basic,
         drums_row: crate::model::song::RowChoice::Basic,
+        entries: Vec::new(),
     });
     song.patterns[0]
         .origin
@@ -253,6 +254,7 @@ fn origin_params_references_must_resolve() {
         params: GeneratorParams::from(&song.generator),
         bass_row: crate::model::song::RowChoice::Basic,
         drums_row: crate::model::song::RowChoice::Basic,
+        entries: Vec::new(),
     });
     song.patterns[0].origin.as_mut().unwrap().params.melo_tone = 99;
     assert_eq!(

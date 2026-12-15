@@ -26,11 +26,25 @@ fn stored_rows(pattern: &Pattern) -> (RowChoice, RowChoice) {
         .map_or(BASIC_ROWS, |origin| (origin.bass_row, origin.drums_row))
 }
 
+/// The previous pattern's stored entries, for carrying into a fresh origin:
+/// ascending and deduplicated, and empty (unknown) when it has no origin or
+/// recorded none. Stored provenance is carried forward, never re-derived.
+fn provenance_entries(pattern: &Pattern) -> Vec<usize> {
+    let mut entries = pattern
+        .origin
+        .as_ref()
+        .map_or_else(Vec::new, |origin| origin.entries.clone());
+    entries.sort_unstable();
+    entries.dedup();
+    entries
+}
+
 /// Generate a one-bar pattern from the selected progression entry.
 ///
 /// A `repeat` entry resolves to its target's mask and base first. The pattern stores the
 /// chosen layout and its step-0 timing overrides when the form differs from the song
-/// defaults. It records `Basic` for both regen rows and ignores the whole-song final
+/// defaults. It records `Basic` for both regen rows and the selected entry as the
+/// pattern's sole stored provenance entry, and ignores the whole-song final
 /// start bars in `params`: one-bar generation has no song-bar context.
 #[allow(clippy::too_many_arguments)]
 pub fn generate_pattern(
@@ -56,6 +70,7 @@ pub fn generate_pattern(
         name,
         None,
         BASIC_ROWS,
+        vec![entry],
     )
 }
 
@@ -64,7 +79,8 @@ pub fn generate_pattern(
 /// The caller supplies the effective params (origin params plus any overlay overrides),
 /// the current song chord progression for an empty-span fallback, and the new seed
 /// (`origin.seed + 1` for a re-roll, or the same seed for `Ctrl+Shift+R`). The rows read
-/// are the pattern's stored regen rows: see `stored_rows`.
+/// are the pattern's stored regen rows: see `stored_rows`. The fresh origin carries
+/// the pattern's stored entries forward unchanged: see `provenance_entries`.
 pub fn regenerate_pattern(
     pattern: &Pattern,
     params: &GeneratorParams,
@@ -87,6 +103,7 @@ pub fn regenerate_pattern(
         &pattern.name,
         None,
         stored_rows(pattern),
+        provenance_entries(pattern),
     )?;
     fresh.id = pattern.id;
     fresh.name = pattern.name.clone();
@@ -98,7 +115,8 @@ pub fn regenerate_pattern(
 /// Keep every melody step, re-roll bass, drums, sub and reverb from the kept melody.
 ///
 /// The rows read are the pattern's stored regen rows (`stored_rows`), carried into the
-/// new origin; melody, sub and reverb follow their existing rebuild behaviour.
+/// new origin along with the pattern's stored entries (`provenance_entries`);
+/// melody, sub and reverb follow their existing rebuild behaviour.
 pub fn rebuild_accompaniment(
     pattern: &Pattern,
     params: &GeneratorParams,
@@ -116,6 +134,7 @@ pub fn rebuild_accompaniment(
     layout.validate()?;
     let form = Timing::from(params);
     let rows = stored_rows(pattern);
+    let entries = provenance_entries(pattern);
     let generated = run_bar(
         &specs,
         params,
@@ -126,6 +145,7 @@ pub fn rebuild_accompaniment(
         &pattern.name,
         Some(&melody),
         rows,
+        entries.clone(),
     )?;
 
     let mut result = pattern.clone();
@@ -149,6 +169,7 @@ pub fn rebuild_accompaniment(
         params: effective,
         bass_row: rows.0,
         drums_row: rows.1,
+        entries,
     });
     Ok(result)
 }
@@ -192,6 +213,7 @@ fn run_bar(
     name: &str,
     melody_override: Option<&[Option<i16>]>,
     rows: (RowChoice, RowChoice),
+    entries: Vec<usize>,
 ) -> Result<Pattern, GeneratorError> {
     let mut effective = params.clone();
     effective.layout = layout;
@@ -244,6 +266,7 @@ fn run_bar(
             params: effective,
             bass_row: rows.0,
             drums_row: rows.1,
+            entries,
         }),
         steps,
     })

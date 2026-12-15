@@ -63,6 +63,24 @@ fn set_pattern_spans(app: &mut crate::ui::App, spans: Vec<crate::model::chord::C
     app.song.as_mut().expect("song").patterns[0].chord_spans = spans;
 }
 
+fn set_origin_entries(app: &mut crate::ui::App, entries: Vec<usize>) {
+    app.song.as_mut().expect("song").patterns[0]
+        .origin
+        .as_mut()
+        .expect("generated origin")
+        .entries = entries;
+}
+
+/// The line immediately after the progression line in the popup text.
+fn line_after_progression(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let progression_at = lines
+        .iter()
+        .position(|line| line.contains("progression"))
+        .expect("progression line");
+    lines[progression_at + 1].to_owned()
+}
+
 #[test]
 fn pool_rows_show_the_origin_chord_id_and_progression_name() {
     let (_directory, mut app, _log) = app();
@@ -219,15 +237,31 @@ fn the_popup_shows_the_hand_made_message_and_the_chord_spans() {
     assert!(text.contains("chord step 8  d  base 2"), "{text}");
     assert!(!text.contains("regen row"), "no row marker: {text}");
     assert!(!text.contains("entry unknown"), "no entry line: {text}");
-    assert!(!text.contains("(inferred)"), "no entry line: {text}");
+    assert!(!text.contains("entries "), "no entry line: {text}");
+    assert!(!text.contains("inferred"), "no entry line: {text}");
 }
 
 #[test]
-fn the_popup_infers_a_unique_entry_from_the_single_step_zero_span() {
+fn the_popup_shows_the_single_stored_entry_after_the_progression_line() {
     use crate::model::chord::{ChordEntry, ChordSpan};
 
     let (_directory, mut app, _log) = app();
     generated(&mut app);
+    set_origin_entries(&mut app, vec![0]);
+    app.dirty = false;
+    let undo = app.undo.len();
+
+    let text = popup_text(&mut app);
+    let entry_line = line_after_progression(&text);
+    assert!(entry_line.contains("entry 1"), "stored entry: {entry_line}");
+    assert!(!entry_line.contains("entries"), "singular: {entry_line}");
+    assert!(!entry_line.contains('('), "no suffix: {entry_line}");
+    assert!(!text.contains("inferred"), "never inferred: {text}");
+    assert!(!app.is_dirty(), "the popup stays read-only");
+    assert_eq!(app.undo.len(), undo, "the popup pushes no undo");
+
+    // The stored entry wins even when the spans would uniquely match a
+    // different entry: nothing is inferred from them any more.
     set_progression_entries(
         &mut app,
         vec![
@@ -244,86 +278,71 @@ fn the_popup_infers_a_unique_entry_from_the_single_step_zero_span() {
             base: Some(3),
         }],
     );
-
     let text = popup_text(&mut app);
-    assert!(text.contains("entry 2 (inferred)"), "{text}");
-    assert!(!text.contains("entry unknown"), "{text}");
-    let lines: Vec<&str> = text.lines().collect();
-    let progression_at = lines
-        .iter()
-        .position(|line| line.contains("progression"))
-        .expect("progression line");
+    let entry_line = line_after_progression(&text);
     assert!(
-        lines[progression_at + 1].contains("entry 2 (inferred)"),
-        "the entry line follows the progression line: {}",
-        lines[progression_at + 1]
+        entry_line.contains("entry 1"),
+        "stored entry, not the span match: {entry_line}"
     );
+    assert!(!text.contains("entry 2"), "no inferred entry: {text}");
+    assert!(!text.contains("inferred"), "never inferred: {text}");
 }
 
 #[test]
-fn the_popup_shows_entry_unknown_when_a_match_is_ambiguous_or_absent() {
-    use crate::model::chord::{ChordEntry, ChordSpan};
-
+fn the_popup_shows_several_stored_entries_in_ascending_order() {
     let (_directory, mut app, _log) = app();
     generated(&mut app);
-    let a = mask("209019030909");
-    let b = mask("901093090920");
+    set_origin_entries(&mut app, vec![0, 2]);
 
-    // A `repeat` resolves to its target's mask/base, so both entries match.
-    set_progression_entries(
-        &mut app,
-        vec![ChordEntry::notes(0, a, None), ChordEntry::repeat(4, 0)],
-    );
-    set_pattern_spans(&mut app, vec![ChordSpan::new(0, a)]);
     let text = popup_text(&mut app);
-    assert!(text.contains("entry unknown"), "repeat ambiguity: {text}");
-    assert!(!text.contains("(inferred)"), "repeat ambiguity: {text}");
-
-    // Two entries carrying the same mask/base match equally.
-    set_progression_entries(
-        &mut app,
-        vec![ChordEntry::notes(0, a, None), ChordEntry::notes(4, a, None)],
+    let entry_line = line_after_progression(&text);
+    assert!(
+        entry_line.contains("entries 1, 3"),
+        "stored entries, 1-based: {entry_line}"
     );
-    set_pattern_spans(&mut app, vec![ChordSpan::new(0, a)]);
-    let text = popup_text(&mut app);
-    assert!(text.contains("entry unknown"), "duplicate entries: {text}");
-    assert!(!text.contains("(inferred)"), "duplicate entries: {text}");
+    assert!(!entry_line.contains('('), "no suffix: {entry_line}");
+    assert!(!text.contains("entry unknown"), "{text}");
+    assert!(!text.contains("inferred"), "never inferred: {text}");
+}
 
-    // More than one span: no inference, even when the first span matches.
-    set_progression_entries(
-        &mut app,
-        vec![ChordEntry::notes(0, a, None), ChordEntry::notes(4, b, None)],
+#[test]
+fn the_popup_shows_entry_unknown_for_a_legacy_pattern_with_no_stored_entries() {
+    let (directory, mut app, _log) = app();
+    generated(&mut app);
+    set_origin_entries(&mut app, vec![]);
+    assert!(app.save_to("LegacySong", None));
+
+    // An empty list is omitted on disk, so the reloaded file is exactly the
+    // legacy shape with no stored entries at all.
+    let path = crate::storage::song_path(directory.path(), "LegacySong");
+    let bytes = std::fs::read(path).expect("the song file saves");
+    let decoded = crate::storage::decode_for_tests(&bytes);
+    let saved = String::from_utf8(decoded).expect("the saved JSON is UTF-8");
+    let value: serde_json::Value = serde_json::from_str(&saved).expect("the song parses");
+    for pattern in value["patterns"].as_array().expect("patterns") {
+        assert!(
+            pattern["origin"].get("entries").is_none(),
+            "an empty entries list is omitted: {pattern}"
+        );
+    }
+
+    app.open_song_name("LegacySong");
+    let text = popup_text(&mut app);
+    let entry_line = line_after_progression(&text);
+    assert!(
+        entry_line.contains("entry unknown"),
+        "legacy entries stay unknown: {entry_line}"
     );
-    set_pattern_spans(&mut app, vec![ChordSpan::new(0, a), ChordSpan::new(8, b)]);
-    let text = popup_text(&mut app);
-    assert!(text.contains("entry unknown"), "multi-span: {text}");
-    assert!(!text.contains("(inferred)"), "multi-span: {text}");
+    assert!(!text.contains("inferred"), "never inferred: {text}");
+}
 
-    // The span's base differs from every entry's resolved base.
-    set_progression_entries(
-        &mut app,
-        vec![
-            ChordEntry::notes(0, a, Some(2)),
-            ChordEntry::notes(4, b, None),
-        ],
-    );
-    set_pattern_spans(&mut app, vec![ChordSpan::new(0, a)]);
-    let text = popup_text(&mut app);
-    assert!(text.contains("entry unknown"), "base mismatch: {text}");
-    assert!(!text.contains("(inferred)"), "base mismatch: {text}");
+#[test]
+fn the_popup_shows_entry_unknown_when_the_progression_is_missing_or_an_index_is_out_of_range() {
+    let (_directory, mut app, _log) = app();
+    generated(&mut app);
+    set_origin_entries(&mut app, vec![0]);
 
-    // A sole span away from step 0 never infers.
-    set_progression_entries(
-        &mut app,
-        vec![ChordEntry::notes(0, a, None), ChordEntry::notes(4, b, None)],
-    );
-    set_pattern_spans(&mut app, vec![ChordSpan::new(4, a)]);
-    let text = popup_text(&mut app);
-    assert!(text.contains("entry unknown"), "span off step 0: {text}");
-    assert!(!text.contains("(inferred)"), "span off step 0: {text}");
-
-    // The origin progression no longer resolves.
-    set_pattern_spans(&mut app, vec![ChordSpan::new(0, a)]);
+    // The origin progression can no longer be resolved.
     app.song.as_mut().unwrap().patterns[0]
         .origin
         .as_mut()
@@ -331,15 +350,36 @@ fn the_popup_shows_entry_unknown_when_a_match_is_ambiguous_or_absent() {
         .params
         .chord = 999;
     let text = popup_text(&mut app);
+    assert!(text.contains("progression 999"), "{text}");
     assert!(
-        text.contains("progression 999"),
+        line_after_progression(&text).contains("entry unknown"),
         "missing progression: {text}"
     );
+
+    // Any single out-of-range index makes the whole line unknown.
+    let song = app.song.as_mut().unwrap();
+    let chord = song.patterns[0]
+        .origin
+        .as_ref()
+        .expect("generated origin")
+        .params
+        .chord;
+    assert_eq!(chord, 999, "the progression is still the missing one");
+    let real_chord = song.generator.chord;
+    song.patterns[0]
+        .origin
+        .as_mut()
+        .expect("generated origin")
+        .params
+        .chord = real_chord;
+    set_origin_entries(&mut app, vec![0, 999]);
+    let text = popup_text(&mut app);
+    let entry_line = line_after_progression(&text);
     assert!(
-        text.contains("entry unknown"),
-        "missing progression: {text}"
+        entry_line.contains("entry unknown"),
+        "one out-of-range index: {entry_line}"
     );
-    assert!(!text.contains("(inferred)"), "missing progression: {text}");
+    assert!(!text.contains("inferred"), "never inferred: {text}");
 }
 
 #[test]

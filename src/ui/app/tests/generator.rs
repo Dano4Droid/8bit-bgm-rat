@@ -1,12 +1,64 @@
 //! Seam 19: the generator overlay form, Generate song and Generate pattern wiring.
 
-use ratatui::crossterm::event::KeyCode;
+use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
-use super::{activate, app, form, open_pattern_target, open_song_target, press, select_row};
+use super::{
+    activate, app, form, generated, open_pattern_target, open_song_target, press, press_with,
+    select_row, set_pitch,
+};
+use crate::model::ids::PatternId;
 use crate::model::layout::Layout;
 use crate::model::note::SONG_SPEEDS;
+use crate::model::step::Lane;
 use crate::ui::generator::Row;
 use crate::ui::test_support::{draw, row_text};
+
+/// The stored provenance entries of the song's first pool pattern.
+fn origin_entries(app: &crate::ui::App) -> Vec<usize> {
+    app.song.as_ref().unwrap().patterns[0]
+        .origin
+        .as_ref()
+        .unwrap()
+        .entries
+        .clone()
+}
+
+/// Generate one pattern with `entry` selected in the Pattern-target form.
+fn generated_one_pattern(app: &mut crate::ui::App, entry: usize) -> PatternId {
+    app.new_song();
+    open_pattern_target(app);
+    form(app).pattern_entry = entry;
+    activate(app, Row::GeneratePattern);
+    app.selected_pool().expect("the new pattern is selected")
+}
+
+/// Run Regenerate, Regenerate same seed and Rebuild accompaniment from the
+/// pattern form, asserting each action ran (one undo snapshot each) and left
+/// the stored entries equal to `expected`.
+fn regenerate_rebuild_keep_entries(app: &mut crate::ui::App, id: PatternId, expected: &[usize]) {
+    open_pattern_target(app);
+    let mut undo = app.undo.len();
+    press_with(app, KeyCode::Char('r'), KeyModifiers::CONTROL);
+    undo += 1;
+    assert_eq!(app.undo.len(), undo, "Regenerate ran");
+    assert_eq!(origin_entries(app).as_slice(), expected);
+
+    press_with(
+        app,
+        KeyCode::Char('R'),
+        KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+    );
+    undo += 1;
+    assert_eq!(app.undo.len(), undo, "Regenerate same seed ran");
+    assert_eq!(origin_entries(app).as_slice(), expected);
+
+    set_pitch(app, id, 0, Lane::Melody, 30);
+    press_with(app, KeyCode::Char('b'), KeyModifiers::CONTROL);
+    undo += 1;
+    assert_eq!(app.undo.len(), undo, "Rebuild accompaniment ran");
+    assert_eq!(origin_entries(app).as_slice(), expected);
+}
+
 #[test]
 fn overlay_rows_cycle_toggle_and_type_by_their_kind() {
     let (_directory, mut app, _log) = app();
@@ -160,6 +212,54 @@ fn generate_pattern_writes_only_the_new_definition_and_its_origin() {
     );
     assert!(app.generator.is_none(), "the overlay returns to Song");
     assert_eq!(app.selected_pool(), Some(pattern.id));
+}
+
+#[test]
+fn generate_pattern_stores_the_entry_selected_in_the_form() {
+    let (_directory, mut app, _log) = app();
+    generated_one_pattern(&mut app, 2);
+    assert_eq!(
+        origin_entries(&app),
+        vec![2],
+        "exactly the form-selected entry, zero-based"
+    );
+}
+
+#[test]
+fn regenerate_and_rebuild_preserve_the_stored_entries() {
+    let (_directory, mut app, _log) = app();
+    let id = generated_one_pattern(&mut app, 2);
+    // A multi-entry list cannot come from the one-bar form; storing one
+    // directly proves the actions below carry the whole list forward.
+    app.song.as_mut().unwrap().patterns[0]
+        .origin
+        .as_mut()
+        .unwrap()
+        .entries = vec![0, 2];
+
+    regenerate_rebuild_keep_entries(&mut app, id, &[0, 2]);
+}
+
+#[test]
+fn regenerate_and_rebuild_keep_empty_entries_empty() {
+    let (_directory, mut app, _log) = app();
+    generated(&mut app);
+    assert_eq!(origin_entries(&app), Vec::<usize>::new(), "starts unknown");
+    let id = app.song.as_ref().unwrap().patterns[0].id;
+    app.pool_selection = Some(id);
+
+    regenerate_rebuild_keep_entries(&mut app, id, &[]);
+}
+
+#[test]
+fn stored_entries_survive_save_and_reload() {
+    let (_directory, mut app, _log) = app();
+    generated_one_pattern(&mut app, 2);
+    assert_eq!(origin_entries(&app), vec![2]);
+
+    assert!(app.save_to("EntrySong", None));
+    app.open_song_name("EntrySong");
+    assert_eq!(origin_entries(&app), vec![2], "entries round-trip on disk");
 }
 
 #[test]
