@@ -77,7 +77,7 @@ fn the_tracker_and_song_page_render_inside_the_content_area() {
     let content: String = (2u16..26).map(|y| row_text(&buffer, y)).collect();
     assert!(content.contains("Tracker"), "{content}");
     assert!(content.contains("melody"), "{content}");
-    assert!(content.contains("song"), "{content}");
+    assert!(content.contains("tempo"), "{content}");
     assert!(row_text(&buffer, 26).contains('▄'), "strip stays visible");
 
     press(&mut app, KeyCode::Esc);

@@ -34,11 +34,17 @@ pub enum Call {
 /// A call log shared with the test that owns the audio handle inside the app.
 pub type CallLog = Rc<RefCell<Vec<Call>>>;
 
+/// A playhead position shared between a test and the recording backend owning it.
+///
+/// Tests grab the handle before boxing the backend into the app, then set the
+/// position the fake reports — test support only, never a production seam.
+pub type PositionHandle = Rc<RefCell<Option<StepPosition>>>;
+
 /// An audio backend that records requests instead of making sound.
 pub struct RecordingAudio {
     calls: CallLog,
     state: AudioState,
-    playing: bool,
+    position: PositionHandle,
 }
 
 impl RecordingAudio {
@@ -49,7 +55,7 @@ impl RecordingAudio {
             Self {
                 calls: Rc::clone(&calls),
                 state: AudioState::Ready,
-                playing: false,
+                position: Rc::new(RefCell::new(None)),
             },
             calls,
         )
@@ -62,9 +68,21 @@ impl RecordingAudio {
         (audio, calls)
     }
 
+    /// The shared handle a test sets the reported playhead position through.
+    pub fn position_handle(&self) -> PositionHandle {
+        Rc::clone(&self.position)
+    }
+
     /// Pretend the transport is running: the playhead reports a position.
     pub fn set_playing(&mut self, playing: bool) {
-        self.playing = playing;
+        let mut position = self.position.borrow_mut();
+        if playing {
+            if position.is_none() {
+                *position = Some(StepPosition { slot: 0, step: 0 });
+            }
+        } else {
+            *position = None;
+        }
     }
 }
 
@@ -98,7 +116,12 @@ impl Audio for RecordingAudio {
         seek_tick: usize,
         looped: bool,
     ) {
-        self.playing = true;
+        // A test-set playhead wins; otherwise playback starts at the top.
+        let mut position = self.position.borrow_mut();
+        if position.is_none() {
+            *position = Some(StepPosition { slot: 0, step: 0 });
+        }
+        drop(position);
         self.calls.borrow_mut().push(Call::Play {
             start_slot,
             end_slot,
@@ -113,7 +136,7 @@ impl Audio for RecordingAudio {
     }
 
     fn stop(&mut self) {
-        self.playing = false;
+        *self.position.borrow_mut() = None;
         self.calls.borrow_mut().push(Call::Stop);
     }
 
@@ -122,7 +145,7 @@ impl Audio for RecordingAudio {
     }
 
     fn position(&self) -> Option<StepPosition> {
-        self.playing.then_some(StepPosition { slot: 0, step: 0 })
+        *self.position.borrow()
     }
 }
 
@@ -161,6 +184,26 @@ mod tests {
             ]
         );
         assert_eq!(audio.position(), Some(StepPosition { slot: 0, step: 0 }));
+    }
+
+    #[test]
+    fn a_test_set_playhead_position_is_what_position_reports() {
+        let (mut audio, _calls) = RecordingAudio::new();
+        let position = audio.position_handle();
+        assert_eq!(audio.position(), None);
+
+        *position.borrow_mut() = Some(StepPosition { slot: 2, step: 5 });
+        assert_eq!(audio.position(), Some(StepPosition { slot: 2, step: 5 }));
+
+        audio.stop();
+        assert_eq!(audio.position(), None, "stopping clears the playhead");
+
+        audio.set_playing(true);
+        assert_eq!(
+            audio.position(),
+            Some(StepPosition { slot: 0, step: 0 }),
+            "pretended playback starts at the top"
+        );
     }
 
     #[test]

@@ -33,6 +33,45 @@ impl App {
         self.audio.position().is_some()
     }
 
+    /// The status-line BPM for the active playback context.
+    ///
+    /// Song playback resolves the arrangement pattern at the playhead slot
+    /// through that slot's own steps to the playhead step; tracker playback
+    /// resolves the open tracker pattern and preview playback the stored
+    /// preview pattern, each regardless of the arrangement. Stopped resolves
+    /// arrangement slot 0 step 0, falling back to the song default when the
+    /// arrangement is empty, the slot is out of range, or its pattern is
+    /// missing. No open song shows `-`.
+    pub(crate) fn effective_bpm(&self) -> String {
+        let Some(song) = self.song.as_ref() else {
+            return "-".to_owned();
+        };
+        let position = self
+            .audio
+            .position()
+            .unwrap_or(StepPosition { slot: 0, step: 0 });
+        let pattern = match self.playing {
+            PlaybackKind::Song => song
+                .arrangement
+                .get(position.slot)
+                .and_then(|id| song.pattern(*id)),
+            PlaybackKind::Tracker => self
+                .tracker
+                .as_ref()
+                .and_then(|tracker| song.pattern(tracker.pattern_id)),
+            PlaybackKind::Preview => self.preview.as_ref().map(|preview| &preview.pattern),
+            PlaybackKind::Stopped => song.arrangement.first().and_then(|id| song.pattern(*id)),
+        };
+        let step = match self.playing {
+            PlaybackKind::Stopped => 0,
+            _ => position.step,
+        };
+        let speed = pattern.map_or(song.generator.speed, |pattern| {
+            super::tracker::effective_timing(song, pattern, step).0
+        });
+        super::tracker::bpm(speed).to_string()
+    }
+
     /// Flip the song's loop setting. A running song transport picks the change
     /// up at the next pass boundary — turning loop off lets the current pass
     /// finish and then stop, turning it on loops again — while the tracker and

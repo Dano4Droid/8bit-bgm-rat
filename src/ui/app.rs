@@ -217,13 +217,9 @@ impl App {
 
     /// BPM, slot and step for the status line.
     pub fn transport_summary(&self) -> (String, usize, usize) {
-        let bpm = self.song.as_ref().map_or_else(
-            || "-".to_owned(),
-            |song| (28800 / song.generator.speed.max(1)).to_string(),
-        );
         let position: Option<StepPosition> = self.audio.position();
         (
-            bpm,
+            self.effective_bpm(),
             position.map_or(0, |position| position.slot),
             position.map_or(0, |position| position.step),
         )

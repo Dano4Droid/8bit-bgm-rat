@@ -28,6 +28,7 @@ use super::format::layout_text;
 use super::playback::PlaybackKind;
 
 pub(crate) use range::Clipboard;
+pub(crate) use resolve::{bpm, effective_timing};
 #[cfg(test)]
 pub(crate) use spans::{SpanEditor, SpanFocus};
 
@@ -219,17 +220,27 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     } else {
         String::new()
     };
+    // The header joins the grid and Params popup on cursor-effective timing
+    // (the pad row resolves step 15); the song default is named only when the
+    // effective raw speed differs from it.
+    let (speed, meter, step_den) = resolve::effective_timing(song, pattern, tracker.cursor_step);
+    let bpm = resolve::bpm(speed);
+    let tempo = if speed != song.generator.speed {
+        let song_bpm = resolve::bpm(song.generator.speed);
+        format!(
+            "tempo {bpm} bpm {}/{} 1/{step_den} (song {song_bpm})",
+            meter.num, meter.den
+        )
+    } else {
+        format!("tempo {bpm} bpm {}/{} 1/{step_den}", meter.num, meter.den)
+    };
     let header = format!(
-        "{label:02}:{}  chord {chord}{suffix}  layout {}  uses {uses}  anchor {}  song {} {}/{} 1/{}",
+        "{label:02}:{}  chord {chord}{suffix}  layout {}  uses {uses}  anchor {}  {tempo}",
         pattern.name,
         layout_text(layout),
         tracker
             .anchor
             .map_or_else(|| "pool".to_owned(), |slot| slot.to_string()),
-        song.generator.speed,
-        song.generator.meter.num,
-        song.generator.meter.den,
-        song.generator.step
     );
 
     let lines = render::render_lines(app, tracker, pattern, &header);

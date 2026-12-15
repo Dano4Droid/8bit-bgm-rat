@@ -1,7 +1,9 @@
 //! The read-only pattern provenance popup on the Song page.
 //!
-//! It reports the selected pool pattern's stored generator origin, seed and chord spans
-//! without touching the song: opening it pushes no undo snapshot and sets no dirty flag.
+//! It reports the selected pool pattern's stored generator origin, seed and chord spans,
+//! plus the pattern's effective step-0 timing (song defaults resolved through a step-0
+//! override), without touching the song: opening it pushes no undo snapshot and sets no
+//! dirty flag.
 //! `Esc`, `Enter` or `i` closes it, and no other key reaches the page while it is open.
 
 use ratatui::Frame;
@@ -162,6 +164,14 @@ fn body(song: &Song, pattern: &Pattern) -> Vec<String> {
                 .map_or_else(|| "-".to_owned(), |base| base.to_string())
         ));
     }
+    // Always shown, generated or hand-made: what the pattern plays at step 0,
+    // distinct from the frozen origin snapshot above.
+    let (speed, meter, step_den) = super::super::tracker::effective_timing(song, pattern, 0);
+    let bpm = super::super::tracker::bpm(speed);
+    lines.push(format!(
+        "effective tempo {bpm} bpm  {}/{} 1/{step_den}",
+        meter.num, meter.den
+    ));
     lines
 }
 

@@ -59,6 +59,22 @@ pub fn effective_layout(song: &Song, pattern: &Pattern) -> Layout {
     pattern.layout.unwrap_or(song.generator.layout)
 }
 
+/// The effective timing `(speed, meter, step)` at `step` of `pattern`.
+///
+/// Timing resets to the song defaults at the pattern's start in every context
+/// (song slot, tracker pool or anchor, preview), so this is the one timing
+/// resolution every display and playback path shares; `step` clamps like
+/// [`resolve`], so the pad row resolves step 15.
+pub fn effective_timing(song: &Song, pattern: &Pattern, step: usize) -> (u16, Meter, u8) {
+    let resolved = resolve(song, pattern, None, step);
+    (resolved.speed, resolved.meter, resolved.step)
+}
+
+/// Whole BPM for a raw speed: `28800 / speed`, and `0` for a zero speed.
+pub fn bpm(speed: u16) -> u16 {
+    28800u16.checked_div(speed).unwrap_or(0)
+}
+
 fn default_tone(song: &Song) -> ToneId {
     song.libraries.tones.first().map_or(0, |tone| tone.id)
 }

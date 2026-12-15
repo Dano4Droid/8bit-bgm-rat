@@ -1,6 +1,7 @@
 //! Shell, page and input tests, split by seam.
 
 mod behaviour;
+mod effective_tempo;
 mod generator;
 mod generator_target_navigation;
 mod generator_target_rows;
@@ -39,7 +40,7 @@ use ratatui::crossterm::event::{
 use tempfile::TempDir;
 
 use super::App;
-use crate::ui::test_support::{CallLog, RecordingAudio, draw, row_text};
+use crate::ui::test_support::{CallLog, PositionHandle, RecordingAudio, draw, row_text};
 
 /// A temp-directory app with a recording backend.
 pub fn app() -> (TempDir, App, CallLog) {
@@ -47,6 +48,15 @@ pub fn app() -> (TempDir, App, CallLog) {
     let (audio, log) = RecordingAudio::new();
     let app = App::new(Box::new(audio), directory.path());
     (directory, app, log)
+}
+
+/// A temp-directory app whose fake playhead a test can place at any slot/step.
+pub fn app_with_position() -> (TempDir, App, CallLog, PositionHandle) {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let (audio, log) = RecordingAudio::new();
+    let position = audio.position_handle();
+    let app = App::new(Box::new(audio), directory.path());
+    (directory, app, log, position)
 }
 
 pub fn press(app: &mut App, code: KeyCode) {

@@ -29,7 +29,7 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     if tracker.column == 0 {
         let labels = ["BPM", "Beat", "Tick", "Layout"];
         let values = [
-            format!("{}", 28800u16.checked_div(resolved.speed).unwrap_or(0)),
+            format!("{}", resolve::bpm(resolved.speed)),
             format!("{}/{}", resolved.meter.num, resolved.meter.den),
             format!("1/{}", resolved.step),
             scale_text(pattern.layout.unwrap_or(song.generator.layout)),

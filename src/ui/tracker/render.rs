@@ -49,7 +49,7 @@ pub(crate) fn render_lines(
         spans.push(Span::styled(
             format!(
                 "{:>3} {:>2}/{:<1} 1/{:<2}",
-                28800u16.checked_div(resolved.speed).unwrap_or(0),
+                resolve::bpm(resolved.speed),
                 resolved.meter.num,
                 resolved.meter.den,
                 resolved.step
