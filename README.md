@@ -204,6 +204,18 @@ the kind column toggles the entry between its own notes and a repeat of an earli
 extension, and `2`/`r` root; `Backspace` clears a role (or zeroes the step draft). Clicking
 a role cell cycles it.
 
+While the song's pattern pool is non-empty, chord progressions are locked: adding, copying,
+renaming, deleting and reordering progressions, changing `bars`, and every entry edit
+(adding and deleting entries, toggling an entry's kind, changing a repeat target or a step,
+and mask changes, including any resulting base change) is refused with a message in the
+Library's inline error field telling you to clear the pattern pool first. A refused edit
+changes nothing, pushes no undo snapshot and does not mark the song dirty. Browsing still
+works while locked — selecting progressions and entries, switching sub-tabs and opening
+item and editor views — as do the previews on the Bass, Drums and Rhythms sub-tabs and
+every other Library page. Clearing the pattern pool unlocks chord editing; with an empty
+pool all of the above works as described here, including the reference guards that refuse
+deleting a progression still used by the generator or a preset.
+
 #### Bass
 
 Rows: `name`, `basic`, `final`. The two grid rows are sixteen cells. `Up` / `Down` switch

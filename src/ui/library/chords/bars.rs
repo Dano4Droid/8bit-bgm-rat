@@ -7,7 +7,7 @@ use super::super::super::app::App;
 use super::super::LibraryState;
 use super::super::edit;
 use super::model::change_bars;
-use super::{selected, selected_mut};
+use super::{refuse_if_locked, selected, selected_mut};
 
 pub(super) fn bars_key(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
     if key.code == KeyCode::Esc {
@@ -27,19 +27,24 @@ pub(super) fn bars_key(app: &mut App, state: &mut LibraryState, key: KeyEvent) -
         KeyCode::Enter => {
             if state.bars_draft.is_some() {
                 commit_bars(app, state);
-            } else {
+            } else if !refuse_if_locked(app, state) {
                 state.bars_draft = Some(0);
             }
             true
         }
         KeyCode::Backspace => {
-            state.bars_draft = Some(0);
+            if !refuse_if_locked(app, state) {
+                state.bars_draft = Some(0);
+            }
             true
         }
         KeyCode::Char(character) => {
             let Some(digit) = character.to_digit(10) else {
                 return false;
             };
+            if refuse_if_locked(app, state) {
+                return true;
+            }
             let draft = state.bars_draft.unwrap_or(0);
             let value = u32::from(draft) * 10 + digit;
             state.bars_draft = Some(value.min(u32::from(BARS_MAX)) as u16);
@@ -53,6 +58,9 @@ fn commit_bars(app: &mut App, state: &mut LibraryState) {
     let Some(draft) = state.bars_draft.take() else {
         return;
     };
+    if refuse_if_locked(app, state) {
+        return;
+    }
     let Some(chord) = selected(app, state).cloned() else {
         return;
     };

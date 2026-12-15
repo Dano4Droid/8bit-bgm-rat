@@ -72,6 +72,10 @@ pub const LIBRARY_TOPIC: Topic = Topic {
         ),
         TopicBlock::subheading("Chords"),
         TopicBlock::entry(
+            "patterns exist",
+            "chord edits locked; clear the pattern pool first; browsing still works",
+        ),
+        TopicBlock::entry(
             "Up/Down",
             "move between name, bars and entries; select an entry",
         ),

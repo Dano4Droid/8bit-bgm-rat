@@ -2,6 +2,7 @@
 
 mod bars;
 mod entries;
+mod mask;
 mod model;
 
 use ratatui::Frame;
@@ -16,10 +17,11 @@ use super::super::app::App;
 use super::super::mouse::MouseAction;
 use super::LibraryState;
 use super::edit;
+use super::rows::Page;
 use super::view;
 use crate::model::chord::{Chord, Role};
 
-pub(super) use self::entries::cycle_mask;
+pub(super) use self::mask::cycle_mask;
 
 fn selected<'a>(app: &'a App, state: &LibraryState) -> Option<&'a Chord> {
     app.library().chords.get(state.item)
@@ -27,6 +29,37 @@ fn selected<'a>(app: &'a App, state: &LibraryState) -> Option<&'a Chord> {
 
 fn selected_mut<'a>(app: &'a mut App, state: &LibraryState) -> Option<&'a mut Chord> {
     edit::library_mut(app)?.chords.get_mut(state.item)
+}
+
+/// The message every refused chord-progression edit shows while locked.
+const LOCKED_MESSAGE: &str =
+    "chord progressions are locked while patterns exist: clear the pattern pool first";
+
+/// Whether chord-progression editing is locked: while the song's pattern
+/// pool is non-empty the progressions stay frozen, so recorded entry
+/// indices cannot drift. Clearing the pool is the unlock.
+fn locked(app: &App) -> bool {
+    app.song
+        .as_ref()
+        .is_some_and(|song| !song.patterns.is_empty())
+}
+
+/// Refuse a chord-progression mutation while locked, showing the lock
+/// message in the inline error field. Returns whether the edit was refused;
+/// a refusal pushes no undo snapshot and does not dirty the song.
+pub(super) fn refuse_if_locked(app: &App, state: &mut LibraryState) -> bool {
+    if locked(app) {
+        state.error = Some(LOCKED_MESSAGE.to_owned());
+        true
+    } else {
+        false
+    }
+}
+
+/// Refuse a generic Library mutation routed to the Chords page while
+/// locked; other pages are never refused by the chord lock.
+pub(super) fn refuse_page_edit(app: &App, state: &mut LibraryState) -> bool {
+    state.page == Page::Chords && refuse_if_locked(app, state)
 }
 
 pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame, area: Rect) {
@@ -183,6 +216,9 @@ fn name_row(state: &mut LibraryState, key: KeyEvent) -> bool {
 
 /// A repeat target change, applied to the selected entry.
 pub(super) fn set_repeat_target(app: &mut App, state: &mut LibraryState, target: usize) {
+    if refuse_if_locked(app, state) {
+        return;
+    }
     let Some(chord) = selected(app, state).cloned() else {
         return;
     };
@@ -213,6 +249,9 @@ pub(super) fn control_key(_app: &mut App, _state: &mut LibraryState, _key: KeyEv
 }
 
 pub(super) fn add(app: &mut App, state: &mut LibraryState) {
+    if refuse_if_locked(app, state) {
+        return;
+    }
     let builtin_len = app.builtin.chords.len();
     let (name, id) = {
         let library = app.library();
@@ -246,6 +285,9 @@ pub(super) fn add(app: &mut App, state: &mut LibraryState) {
 }
 
 pub(super) fn copy(app: &mut App, state: &mut LibraryState) {
+    if refuse_if_locked(app, state) {
+        return;
+    }
     let builtin_len = app.builtin.chords.len();
     let Some(source) = app.library().chords.get(state.item).cloned() else {
         return;

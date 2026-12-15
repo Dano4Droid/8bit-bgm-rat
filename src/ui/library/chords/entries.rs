@@ -1,13 +1,15 @@
-//! The Chords entry table and mask strip: loc, kind, repeat target and roles.
+//! The Chords entry table: loc, kind and repeat target. Mask-role writes
+//! live in [`super::mask`].
 
-use crate::model::chord::{Chord, ChordEntry, ChordMask, Role};
+use crate::model::chord::{Chord, ChordEntry, Role};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use super::super::super::app::App;
 use super::super::LibraryState;
 use super::super::edit;
+use super::mask;
 use super::model::{builtin_entry, builtin_mask, end_step, entries_are_valid};
-use super::{selected, selected_mut, set_repeat_target};
+use super::{refuse_if_locked, selected, selected_mut, set_repeat_target};
 
 pub(super) fn entries_key(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
     if key.code == KeyCode::Esc {
@@ -49,7 +51,7 @@ pub(super) fn entries_key(app: &mut App, state: &mut LibraryState, key: KeyEvent
         }
         KeyCode::Char(' ') => {
             if state.column >= 2 {
-                cycle_role(app, state, 1);
+                mask::cycle_role(app, state, 1);
                 true
             } else {
                 false
@@ -60,19 +62,24 @@ pub(super) fn entries_key(app: &mut App, state: &mut LibraryState, key: KeyEvent
                 && let Some(digit) = character.to_digit(10)
                 && state.loc_draft.is_some()
             {
+                if refuse_if_locked(app, state) {
+                    return true;
+                }
                 let draft = state.loc_draft.unwrap_or(0);
                 let value = u32::from(draft) * 10 + digit;
                 state.loc_draft = Some(value.min(u32::from(u16::MAX)) as u16);
                 return true;
             }
-            role_digit(app, state, character)
+            mask::role_digit(app, state, character)
         }
         KeyCode::Backspace => {
             if state.column == 0 {
-                state.loc_draft = Some(0);
+                if !refuse_if_locked(app, state) {
+                    state.loc_draft = Some(0);
+                }
                 true
             } else if state.column >= 2 {
-                set_role(app, state, Role::Unused);
+                mask::set_role(app, state, Role::Unused);
                 true
             } else {
                 true
@@ -128,106 +135,12 @@ fn cycle_repeat(app: &mut App, state: &mut LibraryState, delta: i32) -> bool {
     true
 }
 
-fn cycle_role(app: &mut App, state: &mut LibraryState, delta: i32) {
-    let order = [
-        Role::Unused,
-        Role::Tone,
-        Role::Required,
-        Role::Extension,
-        Role::Root,
-    ];
-    let Some(mask) = selected_mask(app, state) else {
-        return;
-    };
-    let current = mask.role((state.column - 2) as u8).unwrap_or(Role::Unused);
-    let index = order.iter().position(|role| *role == current).unwrap_or(0);
-    let next = order[(index as i32 + delta).rem_euclid(order.len() as i32) as usize];
-    set_role(app, state, next);
-}
-
-fn role_digit(app: &mut App, state: &mut LibraryState, character: char) -> bool {
-    if state.column < 2 {
-        return false;
-    }
-    let role = match character {
-        '0' => Some(Role::Unused),
-        '1' => Some(Role::Required),
-        '3' => Some(Role::Tone),
-        '9' => Some(Role::Extension),
-        '2' | 'r' | 'R' => Some(Role::Root),
-        _ => None,
-    };
-    match role {
-        Some(role) => {
-            set_role(app, state, role);
-            true
-        }
-        None => false,
-    }
-}
-
-fn selected_mask(app: &App, state: &LibraryState) -> Option<ChordMask> {
-    selected(app, state)?.entries.get(state.entry)?.notes
-}
-
-fn set_role(app: &mut App, state: &mut LibraryState, role: Role) {
-    let Some(chord) = selected(app, state).cloned() else {
-        return;
-    };
-    let Some(entry) = chord.entries.get(state.entry).cloned() else {
-        return;
-    };
-    let Some(mask) = entry.notes else {
-        return;
-    };
-    let index = state.column.saturating_sub(2);
-    let mut roles = mask.roles();
-    if index >= roles.len() {
-        return;
-    }
-    roles[index] = role;
-    let text: String = roles
-        .iter()
-        .map(|role| match role {
-            Role::Unused => '0',
-            Role::Required => '1',
-            Role::Root => '2',
-            Role::Tone => '3',
-            Role::Extension => '9',
-        })
-        .collect();
-    let Ok(mask) = ChordMask::parse(&text) else {
-        return;
-    };
-    let mut base = entry.base;
-    if role != Role::Root {
-        let derived: Vec<u8> = roles
-            .iter()
-            .enumerate()
-            .filter(|(_, candidate)| **candidate == Role::Root)
-            .map(|(index, _)| index as u8)
-            .collect();
-        if base.is_some_and(|base| !derived.contains(&base)) {
-            base = derived.last().copied();
-        }
-    }
-    edit::begin_edit(app, state);
-    if let Some(target) = selected_mut(app, state)
-        && let Some(entry) = target.entries.get_mut(state.entry)
-    {
-        entry.notes = Some(mask);
-        entry.repeat = None;
-        entry.base = base;
-    }
-    edit::touched(app, state);
-}
-
 fn activate_entry(app: &mut App, state: &mut LibraryState, chord: &Chord) {
     match state.column {
         0 => {
             if state.loc_draft.is_some() {
                 commit_loc(app, state);
-            } else {
+            } else if !refuse_if_locked(app, state) {
                 state.loc_draft = Some(0);
             }
         }
@@ -240,6 +153,9 @@ fn commit_loc(app: &mut App, state: &mut LibraryState) {
     let Some(value) = state.loc_draft.take() else {
         return;
     };
+    if refuse_if_locked(app, state) {
+        return;
+    }
     let Some(chord) = selected(app, state).cloned() else {
         return;
     };
@@ -269,6 +185,9 @@ fn commit_loc(app: &mut App, state: &mut LibraryState) {
 }
 
 fn toggle_kind(app: &mut App, state: &mut LibraryState, chord: &Chord) {
+    if refuse_if_locked(app, state) {
+        return;
+    }
     let Some(entry) = chord.entries.get(state.entry).cloned() else {
         return;
     };
@@ -302,6 +221,9 @@ fn toggle_kind(app: &mut App, state: &mut LibraryState, chord: &Chord) {
 }
 
 fn add_entry(app: &mut App, state: &mut LibraryState, chord: &Chord) {
+    if refuse_if_locked(app, state) {
+        return;
+    }
     let start_bar = chord
         .entries
         .get(state.entry)
@@ -348,6 +270,9 @@ fn add_entry(app: &mut App, state: &mut LibraryState, chord: &Chord) {
 }
 
 fn delete_entry(app: &mut App, state: &mut LibraryState, chord: &Chord) {
+    if refuse_if_locked(app, state) {
+        return;
+    }
     if chord.entries.len() <= 1 {
         state.error = Some("a progression needs at least one entry".to_owned());
         return;
@@ -380,20 +305,4 @@ fn delete_entry(app: &mut App, state: &mut LibraryState, chord: &Chord) {
     app.mark_edited();
     state.entry = state.entry.saturating_sub(1);
     state.error = None;
-}
-
-pub(crate) fn cycle_mask(app: &mut App, state: &mut LibraryState) {
-    if state.row != 2 || state.column < 2 {
-        return;
-    }
-    let Some(mask) = selected_mask(app, state) else {
-        return;
-    };
-    let current = mask.role((state.column - 2) as u8).unwrap_or(Role::Unused);
-    let next = match current {
-        Role::Unused => Role::Tone,
-        Role::Tone => Role::Required,
-        _ => Role::Unused,
-    };
-    set_role(app, state, next);
 }

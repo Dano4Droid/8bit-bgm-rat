@@ -8,6 +8,7 @@ use crate::model::tone::Wave;
 use super::super::app::App;
 use super::super::widgets::{TextField, TextFieldOutcome};
 use super::LibraryState;
+use super::chords;
 use super::rows::Page;
 
 /// Push one snapshot for a structural edit (Add, Copy, Delete, reorder, Reset, grid write).
@@ -135,10 +136,16 @@ pub(super) fn name_row_key(app: &mut App, state: &mut LibraryState, key: KeyEven
         TextFieldOutcome::Edited => {
             // Cursor moves arrive as `Edited` too; only a changed value is an edit,
             // otherwise merely focusing the row would dirty the song and push undo.
-            if value != item_name(app, state) {
-                begin_edit(app, state);
-                set_item_name(app, state, &value);
-                app.mark_edited();
+            let current = item_name(app, state);
+            if value != current {
+                if chords::refuse_page_edit(app, state) {
+                    // Refused: keep the editor showing the stored name.
+                    state.name_field = Some(TextField::name(&current));
+                } else {
+                    begin_edit(app, state);
+                    set_item_name(app, state, &value);
+                    app.mark_edited();
+                }
             }
             true
         }
@@ -148,7 +155,7 @@ pub(super) fn name_row_key(app: &mut App, state: &mut LibraryState, key: KeyEven
         }
         TextFieldOutcome::Cancel => {
             let original = state.name_original.clone();
-            if original != item_name(app, state) {
+            if original != item_name(app, state) && !chords::refuse_page_edit(app, state) {
                 begin_edit(app, state);
                 set_item_name(app, state, &original);
             }

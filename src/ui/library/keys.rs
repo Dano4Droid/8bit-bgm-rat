@@ -302,6 +302,9 @@ fn copy_item(app: &mut App, state: &mut LibraryState) {
 
 fn delete_item(app: &mut App, state: &mut LibraryState) {
     preview::stop(app);
+    if chords::refuse_page_edit(app, state) {
+        return;
+    }
     let Some(id) = selected_id(app, state) else {
         return;
     };
@@ -323,6 +326,9 @@ fn selected_id(app: &App, state: &LibraryState) -> Option<u32> {
 
 fn reorder(app: &mut App, state: &mut LibraryState, delta: i32) {
     preview::stop(app);
+    if chords::refuse_page_edit(app, state) {
+        return;
+    }
     edit::snapshot(app);
     let Some(library) = edit::library_mut(app) else {
         return;
