@@ -50,6 +50,10 @@ pub struct App {
     pub(crate) input_octave: u8,
     pub(crate) tab: Tab,
     pub(crate) help_open: bool,
+    /// The current help page index; the renderer clamps it to the page count.
+    pub(crate) help_page: usize,
+    /// The page count the renderer last computed; one before the first draw.
+    pub(crate) help_page_count: usize,
     pub(crate) song: Option<Song>,
     pub(crate) filename: Option<String>,
     pub(crate) dirty: bool,
@@ -121,6 +125,8 @@ impl App {
             input_octave,
             tab: Tab::Songs,
             help_open: false,
+            help_page: 0,
+            help_page_count: 1,
             song: None,
             filename: None,
             dirty: false,

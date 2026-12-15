@@ -1,13 +1,17 @@
-//! The `?` help overlay: a content-area keymap list.
+//! The `?` help overlay: a content-area keymap pager.
 //!
-//! It is a registry screen, so the whole-shell render test exercises it like any tab and
-//! the strip stays visible beneath it.
+//! The body is the ordered topic data in [`TOPICS`]; [`super::help_pager`]
+//! flows it into pages for the current content rectangle. It is a registry
+//! screen, so the whole-shell render test exercises it like any tab and the
+//! strip stays visible beneath it.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::widgets::{Block, Paragraph};
 
 use super::App;
+use super::help_blocks::{Topic, TopicBlock};
+use super::help_pager::pages;
 
 const LINES: [&str; 22] = [
     "Global",
@@ -34,11 +38,29 @@ const LINES: [&str; 22] = [
     "  Shift+P          insert the pool pattern at the arrangement cursor",
 ];
 
-/// Draw the help content.
-pub fn draw(_app: &mut App, frame: &mut Frame, area: Rect) {
-    let lines: Vec<&str> = LINES.to_vec();
+/// Draw the help content, recomputing pagination for this frame's rectangle
+/// and clamping the stored page when a resize shrank the page count.
+pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
+    let inner_width = usize::from(area.width.saturating_sub(2));
+    let inner_height = usize::from(area.height.saturating_sub(2));
+    let pages = pages(TOPICS, inner_width, inner_height);
+    let page_count = pages.len().max(1);
+    if app.help_page >= page_count {
+        app.help_page = page_count - 1;
+    }
+    app.help_page_count = page_count;
+    let title = if page_count == 1 {
+        "Help — keymap".to_owned()
+    } else {
+        format!(
+            "Help — keymap ({}/{}) · ↑/↓ pages",
+            app.help_page + 1,
+            page_count
+        )
+    };
+    let lines: &[String] = pages.get(app.help_page).map_or(&[], Vec::as_slice);
     frame.render_widget(
-        Paragraph::new(lines.join("\n")).block(Block::bordered().title("Help — keymap")),
+        Paragraph::new(lines.join("\n")).block(Block::bordered().title(title)),
         area,
     );
 }

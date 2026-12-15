@@ -34,6 +34,12 @@ impl App {
             if matches!(key.code, KeyCode::Esc) || key.code == KeyCode::Char('?') {
                 self.help_open = false;
                 self.last_strip_note = None;
+            } else if key.modifiers.is_empty() && key.code == KeyCode::Down {
+                if self.help_page + 1 < self.help_page_count {
+                    self.help_page += 1;
+                }
+            } else if key.modifiers.is_empty() && key.code == KeyCode::Up {
+                self.help_page = self.help_page.saturating_sub(1);
             }
             return Control::Continue;
         }
@@ -92,6 +98,8 @@ impl App {
 
         if key.code == KeyCode::Char('?') {
             self.help_open = true;
+            self.help_page = 0;
+            self.help_page_count = 1;
             self.last_strip_note = None;
             return self.control();
         }

@@ -14,6 +14,8 @@ mod export;
 mod format;
 mod generator;
 mod help;
+mod help_blocks;
+mod help_pager;
 mod input;
 pub(crate) mod library;
 mod mouse;

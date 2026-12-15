@@ -367,9 +367,13 @@ generation.
 
 ### Help (overlay)
 
-`?` opens a content-area keymap overlay listing the global, list and Song-page bindings.
-`Esc` or `?` closes it. While it is open, other keys are ignored, the tabs and piano strip
-stay visible, and the page underneath receives no keys.
+`?` opens a content-area keymap overlay listing the Global, Songs, Configs and Song-page
+bindings. The keymap flows across pages inside the overlay: unmodified `Up` / `Down` move
+between pages, clamped at the first and last page, and the border title shows
+`Help — keymap (n/m) · ↑/↓ pages` only when there is more than one page. `Esc` or `?`
+closes it from any page. While it is open, every other key is ignored (modified arrows
+included), tab and content clicks do nothing, the tabs and piano strip stay visible with
+the strip live, and the page underneath receives no keys.
 
 ### Dialogs
 
@@ -405,8 +409,10 @@ These bindings apply everywhere; per-page keys are in the sections above.
 | `Ctrl+Z` / `Ctrl+Y` | undo / redo |
 
 `Ctrl+Q`, `Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+N` and `Ctrl+Z` / `Ctrl+Y` stay global even while
-the tracker or generator overlay is open. A dialog captures every key, then the pattern-info
-popup, then the help overlay, then the tracker or generator, and only then the active page.
+the tracker or generator overlay is open. `Up` / `Down` page through help only while the
+help overlay is open; they are not global bindings. A dialog captures every key, then the
+pattern-info popup, then the help overlay, then the tracker or generator, and only then the
+active page.
 
 The mouse registry is rebuilt every frame; the topmost target under the pointer wins. Click
 tab labels, buttons (`[Label]`), list rows, pool and arrangement rows, library sub-tabs,

@@ -277,10 +277,16 @@ fn the_help_overlay_lists_the_song_page_f2_binding_and_keeps_the_lists_line() {
     let (_directory, mut app, _log) = app();
     app.help_open = true;
 
-    let buffer = crate::ui::test_support::draw(&mut app, 100, 30);
-    let rows: Vec<String> = (0u16..30)
-        .map(|y| crate::ui::test_support::row_text(&buffer, y))
-        .collect();
+    // The Song topic is no longer on the first page: walk every page.
+    let mut rows: Vec<String> = Vec::new();
+    loop {
+        let buffer = crate::ui::test_support::draw(&mut app, 100, 30);
+        rows.extend((0u16..30).map(|y| crate::ui::test_support::row_text(&buffer, y)));
+        if app.help_page + 1 >= app.help_page_count {
+            break;
+        }
+        press(&mut app, KeyCode::Down);
+    }
     let page = rows.join("\n");
 
     assert!(
