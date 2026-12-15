@@ -22,6 +22,11 @@ pub(super) const TOPICS: [&str; 11] = [
     "Mouse",
 ];
 
+pub(super) const POPUPS_SUBHEADINGS: [&str; 4] =
+    ["Pattern info", "Tone editor", "Params", "Chord-span editor"];
+
+pub(super) const DIALOGS_SUBHEADINGS: [&str; 3] = ["Dirty prompt", "Confirmations", "Text prompts"];
+
 pub(super) const LIBRARY_SUBHEADINGS: [&str; 12] = [
     "Focus",
     "Sub-tabs",
