@@ -198,16 +198,22 @@ fn the_popup_shows_the_seed_and_progression_for_a_generated_pattern() {
     let chord = origin.params.chord;
     let name = song.libraries.chord(chord).unwrap().name.clone();
     let label = song.patterns[0].name.clone();
+    let preset_line = format!(
+        "preset {}",
+        origin
+            .params
+            .preset
+            .and_then(|id| song.libraries.preset(id))
+            .map_or("-", |preset| preset.name.as_str())
+    );
 
     press(&mut app, KeyCode::Char('i'));
     let buffer = draw(&mut app, 100, 30);
     let text = page_text(&buffer);
     assert!(text.contains(&format!("Pattern 01 · {label}")), "{text}");
     assert!(text.contains(&format!("seed {seed}")), "{text}");
-    assert!(
-        text.contains(&format!("progression {chord}  {name}")),
-        "{text}"
-    );
+    assert!(text.contains(&format!("progression {name}")), "{text}");
+    assert!(text.contains(&preset_line), "{text}");
 }
 
 #[test]
@@ -442,7 +448,8 @@ fn the_popup_shows_entry_unknown_when_the_progression_is_missing_or_an_index_is_
         .params
         .chord = 999;
     let text = popup_text(&mut app);
-    assert!(text.contains("progression 999"), "{text}");
+    assert!(text.contains("progression -"), "{text}");
+    assert!(!text.contains("progression 999"), "{text}");
     assert!(
         line_after_progression(&text).contains("entry unknown"),
         "missing progression: {text}"
@@ -475,6 +482,26 @@ fn the_popup_shows_entry_unknown_when_the_progression_is_missing_or_an_index_is_
 }
 
 #[test]
+fn the_popup_shows_dashes_without_ids_for_unresolvable_preset_bass_and_drums() {
+    let (_directory, mut app, _log) = app();
+    generated(&mut app);
+    let origin = app.song.as_mut().unwrap().patterns[0]
+        .origin
+        .as_mut()
+        .expect("generated origin");
+    origin.params.preset = Some(999);
+    origin.params.bass = 999;
+    origin.params.drums = 999;
+    let text = popup_text(&mut app);
+    assert!(text.contains("preset -"), "{text}");
+    assert!(text.contains("bass -  quantize"), "{text}");
+    assert!(text.contains("drums - · regen row"), "{text}");
+    assert!(!text.contains("preset 999"), "{text}");
+    assert!(!text.contains("bass 999"), "{text}");
+    assert!(!text.contains("drums 999"), "{text}");
+}
+
+#[test]
 fn the_popup_shows_the_exact_regen_rows_for_both_choices() {
     use crate::model::song::RowChoice;
 
@@ -503,9 +530,8 @@ fn the_popup_shows_the_exact_regen_rows_for_both_choices() {
         .expect("drums resolves")
         .name
         .clone();
-    let bass_line =
-        |row: &str| format!("bass {bass}  {bass_name}  quantize {quantize} · regen row {row}");
-    let drums_line = |row: &str| format!("drums {drums}  {drums_name} · regen row {row}");
+    let bass_line = |row: &str| format!("bass {bass_name}  quantize {quantize} · regen row {row}");
+    let drums_line = |row: &str| format!("drums {drums_name} · regen row {row}");
 
     press(&mut app, KeyCode::Char('i'));
     let text = page_text(&draw(&mut app, 100, 30));

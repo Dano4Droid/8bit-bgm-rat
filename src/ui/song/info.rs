@@ -97,8 +97,7 @@ fn body(song: &Song, pattern: &Pattern) -> Vec<String> {
             lines.push("origin generated".to_owned());
             lines.push(format!("seed {}", origin.seed));
             lines.push(format!(
-                "progression {}  {}",
-                params.chord,
+                "progression {}",
                 song.libraries
                     .chord(params.chord)
                     .map_or("-", |chord| chord.name.as_str())
@@ -106,13 +105,10 @@ fn body(song: &Song, pattern: &Pattern) -> Vec<String> {
             lines.push(stored_entry_line(song, origin));
             lines.push(format!(
                 "preset {}",
-                named(
-                    params.preset,
-                    params
-                        .preset
-                        .and_then(|id| song.libraries.preset(id))
-                        .map(|preset| preset.name.as_str())
-                )
+                params
+                    .preset
+                    .and_then(|id| song.libraries.preset(id))
+                    .map_or("-", |preset| preset.name.as_str())
             ));
             lines.push(format!("speed {}", params.speed));
             lines.push(format!(
@@ -121,23 +117,17 @@ fn body(song: &Song, pattern: &Pattern) -> Vec<String> {
             ));
             lines.push(format!(
                 "bass {}  quantize {} · regen row {}",
-                named(
-                    Some(params.bass),
-                    song.libraries
-                        .bass(params.bass)
-                        .map(|bass| bass.name.as_str())
-                ),
+                song.libraries
+                    .bass(params.bass)
+                    .map_or("-", |bass| bass.name.as_str()),
                 params.bass_quantize,
                 row_label(origin.bass_row)
             ));
             lines.push(format!(
                 "drums {} · regen row {}",
-                named(
-                    Some(params.drums),
-                    song.libraries
-                        .drums(params.drums)
-                        .map(|drums| drums.name.as_str())
-                ),
+                song.libraries
+                    .drums(params.drums)
+                    .map_or("-", |drums| drums.name.as_str()),
                 row_label(origin.drums_row)
             ));
             lines.push(format!(
@@ -202,15 +192,6 @@ fn stored_entry_line(song: &Song, origin: &PatternOrigin) -> String {
         .map(|entry| (entry + 1).to_string())
         .collect();
     format!("entries {}", numbers.join(", "))
-}
-
-/// An id with its resolved name, or `-` where either is missing.
-fn named(id: Option<u32>, name: Option<&str>) -> String {
-    match (id, name) {
-        (Some(id), Some(name)) => format!("{id}  {name}"),
-        (Some(id), None) => format!("{id}  -"),
-        _ => "-  -".to_owned(),
-    }
 }
 
 /// The lowercase root note of a span, matching the tracker's chord label.
