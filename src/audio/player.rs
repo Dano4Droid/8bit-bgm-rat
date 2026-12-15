@@ -19,7 +19,7 @@ use super::position::{Playhead, TICKS_PER_SECOND};
 
 /// Transport channel operations plus the reserved audition channel.
 pub(super) trait Sink {
-    type Sound;
+    type Sound: Clone;
 
     fn sound(&mut self) -> Self::Sound;
     fn set(&mut self, sound: &mut Self::Sound, channel: &CompiledChannel) -> Result<(), String>;
@@ -42,6 +42,9 @@ pub(super) trait Sink {
 /// Playback and audition over a `Sink`.
 pub(super) struct Player<S: Sink> {
     sink: S,
+    /// The transport sounds last played, retained so `set_looped` can replay
+    /// the same slice from the current position with the new loop flag.
+    sounds: Vec<S::Sound>,
     playhead: Option<Playhead>,
     failure: Option<String>,
     /// An audition error disables further auditions only; the transport keeps playing.
@@ -52,6 +55,7 @@ impl<S: Sink> Player<S> {
     pub(super) fn new(sink: S) -> Self {
         Self {
             sink,
+            sounds: Vec::new(),
             playhead: None,
             failure: None,
             audition_failed: false,
@@ -97,12 +101,13 @@ impl<S: Sink> Player<S> {
             sounds.push(sound);
         }
         let start_secs = (seek_tick as f64 / TICKS_PER_SECOND) as f32;
-        for (channel, sound) in sounds.into_iter().enumerate() {
-            if let Err(message) = self.sink.play(channel, sound, start_secs, looped) {
+        for (channel, sound) in sounds.iter().enumerate() {
+            if let Err(message) = self.sink.play(channel, sound.clone(), start_secs, looped) {
                 self.fail(message);
                 return;
             }
         }
+        self.sounds = sounds;
         self.playhead = Some(Playhead::new(
             compiled,
             start_slot,
@@ -112,7 +117,38 @@ impl<S: Sink> Player<S> {
         ));
     }
 
+    /// Change looping mid-playback. The backend captured its loop flag when the
+    /// slice started and pyxel offers no setter, so the retained transport
+    /// sounds are replayed from the current position with the new flag; the
+    /// audition channel is never touched. A no-op when nothing is playing, when
+    /// the flag is unchanged, or when the slice already ended.
+    pub(super) fn set_looped(&mut self, looped: bool) {
+        if self.failure.is_some() {
+            return;
+        }
+        let Some(playhead) = self.playhead.as_ref() else {
+            return;
+        };
+        if playhead.looped() == looped || self.sounds.is_empty() {
+            return;
+        }
+        let Some(secs) = self.sink.position() else {
+            return;
+        };
+        for channel in 0..self.sounds.len() {
+            let sound = self.sounds[channel].clone();
+            if let Err(message) = self.sink.play(channel, sound, secs, looped) {
+                self.fail(message);
+                return;
+            }
+        }
+        if let Some(playhead) = self.playhead.as_mut() {
+            playhead.set_looped(looped, f64::from(secs));
+        }
+    }
+
     pub(super) fn stop(&mut self) {
+        self.sounds.clear();
         self.playhead = None;
         for channel in 0..CHANNELS {
             self.sink.stop(channel);
@@ -175,6 +211,7 @@ impl<S: Sink> Player<S> {
     /// Enter the error state: show the message, stop every channel, allow no new audio.
     fn fail(&mut self, message: String) {
         self.failure = Some(message);
+        self.sounds.clear();
         self.playhead = None;
         for channel in 0..CHANNELS {
             self.sink.stop(channel);

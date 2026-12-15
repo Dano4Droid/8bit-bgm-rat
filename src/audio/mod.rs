@@ -55,6 +55,11 @@ pub trait Audio {
         seek_tick: usize,
         looped: bool,
     );
+    /// Change whether the running transport loops at the end of its slice.
+    /// Takes effect at the next pass boundary; the current pass always plays
+    /// out. A no-op when nothing is playing; backends without a transport
+    /// ignore it.
+    fn set_looped(&mut self, _looped: bool) {}
     fn stop(&mut self);
     fn stop_preview(&mut self);
     fn position(&self) -> Option<StepPosition>;
@@ -191,6 +196,13 @@ impl Audio for AudioSystem {
         }
     }
 
+    fn set_looped(&mut self, looped: bool) {
+        match &mut self.backend {
+            Backend::Pyxel(player) => player.set_looped(looped),
+            Backend::Silent(audio) => audio.set_looped(looped),
+        }
+    }
+
     fn stop(&mut self) {
         match &mut self.backend {
             Backend::Pyxel(player) => player.stop(),
@@ -276,6 +288,20 @@ mod tests {
         audio.stop_preview();
         assert_eq!(audio.position(), Some(StepPosition { slot: 0, step: 2 }));
         audio.stop();
+        assert_eq!(audio.position(), None);
+    }
+
+    #[test]
+    fn turning_loop_off_through_the_system_handle_ends_at_the_pass_end() {
+        let clock = FakeClock::default();
+        let mut audio = AudioSystem::silent_with_clock(Box::new(clock.clone()));
+        audio.play_slots(&compiled(), 0, 0, true);
+        // Into the second pass (60 ticks), one step in.
+        clock.advance(0.625);
+        assert_eq!(audio.position(), Some(StepPosition { slot: 0, step: 1 }));
+        audio.set_looped(false);
+        // The current pass finishes and the transport ends instead of looping.
+        clock.advance(0.375);
         assert_eq!(audio.position(), None);
     }
 

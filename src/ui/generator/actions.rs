@@ -130,6 +130,9 @@ fn insert_pattern(app: &mut App, pattern: Pattern, index: usize) {
     app.clamp_play_range();
     app.markers.clear();
     app.mark_edited();
+    // The new slot changes the arrangement a running song transport
+    // compiled; a tracker loop of another pattern is unaffected.
+    app.stop_playback_if_pattern_regenerated(id);
     close(app);
     app.set_status("Generated pattern");
 }

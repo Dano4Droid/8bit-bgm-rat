@@ -28,6 +28,12 @@ impl App {
         arrangement: Vec<PatternId>,
         speed: u16,
     ) {
+        if self.song.is_none() {
+            return;
+        }
+        // The new pool and arrangement replace everything the song or
+        // tracker transport compiled, so the old audio must not keep playing.
+        self.stop_playback_if_song_replaced();
         let Some(song) = self.song.as_mut() else {
             return;
         };

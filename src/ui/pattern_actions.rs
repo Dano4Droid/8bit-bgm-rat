@@ -98,12 +98,20 @@ fn prepared(app: &mut App, pattern_id: PatternId, keep_seed: bool) -> Option<Pre
 fn replace(app: &mut App, fresh: Pattern) {
     app.push_undo();
     let id = fresh.id;
-    if let Some(slot) = app.song.as_mut().and_then(|song| {
+    let replaced = if let Some(slot) = app.song.as_mut().and_then(|song| {
         song.patterns
             .iter_mut()
             .find(|candidate| candidate.id == id)
     }) {
         *slot = fresh;
+        true
+    } else {
+        false
+    };
+    if replaced {
+        // The transport compiled the old steps; sounding them further would
+        // play a pattern that no longer exists.
+        app.stop_playback_if_pattern_regenerated(id);
     }
     app.markers.clear();
     app.mark_edited();

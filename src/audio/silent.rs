@@ -59,6 +59,11 @@ impl SilentAudio {
             playhead: None,
         }
     }
+
+    /// Elapsed playback time including the start seek, as the playhead consumes it.
+    fn elapsed_secs(&self) -> f64 {
+        self.seek_secs + (self.clock.seconds() - self.started).max(0.0)
+    }
 }
 
 impl Audio for SilentAudio {
@@ -86,6 +91,13 @@ impl Audio for SilentAudio {
         ));
     }
 
+    fn set_looped(&mut self, looped: bool) {
+        let elapsed = self.elapsed_secs();
+        if let Some(playhead) = self.playhead.as_mut() {
+            playhead.set_looped(looped, elapsed);
+        }
+    }
+
     fn stop(&mut self) {
         self.playhead = None;
     }
@@ -94,8 +106,7 @@ impl Audio for SilentAudio {
 
     fn position(&self) -> Option<StepPosition> {
         let playhead = self.playhead.as_ref()?;
-        let elapsed = self.seek_secs + (self.clock.seconds() - self.started).max(0.0);
-        playhead.locate(elapsed)
+        playhead.locate(self.elapsed_secs())
     }
 }
 
@@ -145,6 +156,45 @@ mod tests {
         assert_eq!(audio.position(), Some(StepPosition { slot: 0, step: 3 }));
         clock.advance(0.125);
         assert_eq!(audio.position(), None);
+    }
+
+    #[test]
+    fn turning_loop_off_mid_pass_ends_the_slice_at_the_pass_end() {
+        let (mut audio, clock) = silent();
+        audio.play(&compiled(), 0, 0, 0, 0, true);
+        // Into the second pass (60 ticks per pass), one step in.
+        clock.advance(0.625);
+        assert_eq!(audio.position(), Some(StepPosition { slot: 0, step: 1 }));
+        audio.set_looped(false);
+        // The current pass plays out to its end instead of stopping on the spot.
+        clock.advance(0.25);
+        assert_eq!(audio.position(), Some(StepPosition { slot: 0, step: 3 }));
+        clock.advance(0.125);
+        assert_eq!(audio.position(), None);
+    }
+
+    #[test]
+    fn turning_loop_back_on_before_the_end_keeps_looping() {
+        let (mut audio, clock) = silent();
+        audio.play(&compiled(), 0, 0, 0, 0, true);
+        clock.advance(0.625);
+        audio.set_looped(false);
+        clock.advance(0.125);
+        audio.set_looped(true);
+        clock.advance(0.25);
+        assert_eq!(audio.position(), Some(StepPosition { slot: 0, step: 0 }));
+        clock.advance(0.125);
+        assert_eq!(audio.position(), Some(StepPosition { slot: 0, step: 1 }));
+    }
+
+    #[test]
+    fn turning_loop_on_from_a_one_shot_before_its_end_keeps_looping() {
+        let (mut audio, clock) = silent();
+        audio.play(&compiled(), 0, 0, 0, 0, false);
+        clock.advance(0.25);
+        audio.set_looped(true);
+        clock.advance(0.25);
+        assert_eq!(audio.position(), Some(StepPosition { slot: 0, step: 0 }));
     }
 
     #[test]

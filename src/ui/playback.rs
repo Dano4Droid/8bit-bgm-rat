@@ -5,6 +5,7 @@
 //! `slice_start_tick` with the cursor step's offset relative to it as `seek_tick`.
 
 use crate::audio::StepPosition;
+use crate::model::ids::PatternId;
 use crate::model::song::{PATTERN_STEPS, Song};
 use crate::model::step::Lane;
 use crate::tracker::compile::compile;
@@ -30,6 +31,24 @@ impl App {
     /// Whether any playback (song or tracker) is running.
     pub(crate) fn is_playing(&self) -> bool {
         self.audio.position().is_some()
+    }
+
+    /// Flip the song's loop setting. A running song transport picks the change
+    /// up at the next pass boundary — turning loop off lets the current pass
+    /// finish and then stop, turning it on loops again — while the tracker and
+    /// preview transports keep their own always-looping playback untouched.
+    pub(crate) fn toggle_song_looping(&mut self) {
+        let looping = self.song.as_mut().map(|song| {
+            song.playback.looping = !song.playback.looping;
+            song.playback.looping
+        });
+        self.mark_edited();
+        if let Some(looping) = looping
+            && self.playing == PlaybackKind::Song
+            && self.is_playing()
+        {
+            self.audio.set_looped(looping);
+        }
     }
 
     /// Play the song from `play_start` to `play_end`, or stop it if it is playing.
@@ -121,6 +140,38 @@ impl App {
             && let Some(row) = tracker.last_played_row.take()
         {
             tracker.cursor_step = row.min(PATTERN_STEPS - 1);
+        }
+    }
+
+    /// Stop the transport when a regeneration made the audio it already
+    /// compiled stale for `pattern_id`: the tracker loop of that pattern, or
+    /// a song transport whose arrangement references it (a regenerated
+    /// pattern, or a newly generated one inserted into the arrangement). A
+    /// stopped transport, a library preview and playback of any other
+    /// pattern keep their compiled audio, so they are left running.
+    pub(crate) fn stop_playback_if_pattern_regenerated(&mut self, pattern_id: PatternId) {
+        let affected = match self.playing {
+            PlaybackKind::Tracker => self
+                .tracker
+                .as_ref()
+                .is_some_and(|tracker| tracker.pattern_id == pattern_id),
+            PlaybackKind::Song => self
+                .song
+                .as_ref()
+                .is_some_and(|song| song.arrangement.contains(&pattern_id)),
+            PlaybackKind::Stopped | PlaybackKind::Preview => false,
+        };
+        if affected {
+            self.stop_transport();
+        }
+    }
+
+    /// Stop the song or tracker transport when a whole-song generation
+    /// replaces the pool and arrangement it compiled. A library preview
+    /// sounds a temporary pattern of its own, so it is left running.
+    pub(crate) fn stop_playback_if_song_replaced(&mut self) {
+        if matches!(self.playing, PlaybackKind::Song | PlaybackKind::Tracker) {
+            self.stop_transport();
         }
     }
 

@@ -26,6 +26,7 @@ pub enum Call {
         seek_tick: usize,
         looped: bool,
     },
+    SetLooped(bool),
     Stop,
     Library(usize),
 }
@@ -105,6 +106,10 @@ impl Audio for RecordingAudio {
             seek_tick,
             looped,
         });
+    }
+
+    fn set_looped(&mut self, looped: bool) {
+        self.calls.borrow_mut().push(Call::SetLooped(looped));
     }
 
     fn stop(&mut self) {

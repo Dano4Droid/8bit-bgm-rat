@@ -19,6 +19,10 @@ pub(super) struct Playhead {
     /// Slice length in ticks; the compiled sound has exactly this many ticks.
     length_ticks: usize,
     looped: bool,
+    /// Elapsed tick where the current one-shot pass began. Zero for a slice that
+    /// never looped; turning loop off mid-pass sets it to the current pass's
+    /// start so the pass finishes instead of ending at the absolute slice end.
+    pass_start_ticks: usize,
 }
 
 impl Playhead {
@@ -48,7 +52,33 @@ impl Playhead {
             base_tick,
             length_ticks: end_tick.saturating_sub(base_tick),
             looped,
+            pass_start_ticks: 0,
         }
+    }
+
+    /// Whether the slice currently repeats at its end.
+    pub(super) fn looped(&self) -> bool {
+        self.looped
+    }
+
+    /// Change looping mid-pass, as of `elapsed_secs` (the same elapsed value
+    /// [`Self::locate`] consumes). Turning loop off lets the current pass play
+    /// out and then ends; turning it back on before that end loops again.
+    /// Turning loop on after a one-shot slice already finished is ignored, so
+    /// a finished transport is never resurrected.
+    pub(super) fn set_looped(&mut self, looped: bool, elapsed_secs: f64) {
+        if self.looped == looped || self.length_ticks == 0 {
+            return;
+        }
+        let ticks = elapsed_ticks(elapsed_secs);
+        if looped {
+            if ticks.saturating_sub(self.pass_start_ticks) >= self.length_ticks {
+                return;
+            }
+        } else {
+            self.pass_start_ticks = (ticks / self.length_ticks) * self.length_ticks;
+        }
+        self.looped = looped;
     }
 
     /// The slot and step shown after `elapsed_secs` of this play request, if still playing.
@@ -59,10 +89,11 @@ impl Playhead {
         if self.length_ticks == 0 {
             return None;
         }
-        let ticks = (elapsed_secs.max(0.0) * TICKS_PER_SECOND).floor() as usize;
+        let ticks = elapsed_ticks(elapsed_secs);
         let ticks = if self.looped {
             ticks % self.length_ticks
         } else {
+            let ticks = ticks.saturating_sub(self.pass_start_ticks);
             if ticks >= self.length_ticks {
                 return None;
             }
@@ -74,6 +105,11 @@ impl Playhead {
             self.base_tick + ticks,
         )
     }
+}
+
+/// Whole ticks in an elapsed-seconds value, as [`Playhead::locate`] consumes it.
+fn elapsed_ticks(elapsed_secs: f64) -> usize {
+    (elapsed_secs.max(0.0) * TICKS_PER_SECOND).floor() as usize
 }
 
 /// Map an absolute compiled tick to its slot and the step within that slot.
@@ -203,6 +239,68 @@ mod tests {
             overridden_position,
             Some(StepPosition { slot: 0, step: 10 })
         );
+    }
+
+    #[test]
+    fn turning_loop_off_mid_pass_ends_at_the_next_pass_boundary() {
+        let song = compiled(vec![0, 15, 30, 45], vec![0, 60]);
+        let mut playhead = Playhead::new(&song, 0, 0, 0, true);
+        // 0.625 s is 75 ticks: the second pass, one step in.
+        assert_eq!(
+            playhead.locate(0.625),
+            Some(StepPosition { slot: 0, step: 1 })
+        );
+        playhead.set_looped(false, 0.625);
+        // The current pass plays out instead of ending on the spot.
+        assert_eq!(
+            playhead.locate(0.75),
+            Some(StepPosition { slot: 0, step: 2 })
+        );
+        assert_eq!(
+            playhead.locate(0.99),
+            Some(StepPosition { slot: 0, step: 3 })
+        );
+        assert_eq!(playhead.locate(1.0), None);
+    }
+
+    #[test]
+    fn turning_loop_back_on_before_the_end_wraps_again() {
+        let song = compiled(vec![0, 15, 30, 45], vec![0, 60]);
+        let mut playhead = Playhead::new(&song, 0, 0, 0, true);
+        playhead.set_looped(false, 0.625);
+        playhead.set_looped(true, 0.75);
+        assert_eq!(
+            playhead.locate(1.0),
+            Some(StepPosition { slot: 0, step: 0 })
+        );
+        assert_eq!(
+            playhead.locate(1.125),
+            Some(StepPosition { slot: 0, step: 1 })
+        );
+    }
+
+    #[test]
+    fn turning_loop_on_from_a_one_shot_before_its_end_wraps_at_the_end() {
+        let song = compiled(vec![0, 15, 30, 45], vec![0, 60]);
+        let mut playhead = Playhead::new(&song, 0, 0, 0, false);
+        playhead.set_looped(true, 0.25);
+        assert_eq!(
+            playhead.locate(0.5),
+            Some(StepPosition { slot: 0, step: 0 })
+        );
+        assert_eq!(
+            playhead.locate(0.625),
+            Some(StepPosition { slot: 0, step: 1 })
+        );
+    }
+
+    #[test]
+    fn turning_loop_on_after_a_finished_one_shot_does_not_resurrect_it() {
+        let song = compiled(vec![0, 15, 30, 45], vec![0, 60]);
+        let mut playhead = Playhead::new(&song, 0, 0, 0, false);
+        assert_eq!(playhead.locate(0.5), None);
+        playhead.set_looped(true, 0.5);
+        assert_eq!(playhead.locate(0.625), None);
     }
 
     #[test]

@@ -19,6 +19,7 @@ fn library() -> Library {
 struct RecordingSink {
     sets: Vec<(usize, CompiledChannel)>,
     plays: Vec<(usize, f32, bool)>,
+    played_sounds: Vec<usize>,
     stops: Vec<usize>,
     preview_plays: Vec<usize>,
     preview_stops: usize,
@@ -49,7 +50,7 @@ impl Sink for RecordingSink {
     fn play(
         &mut self,
         channel: usize,
-        _sound: usize,
+        sound: usize,
         start_secs: f32,
         looped: bool,
     ) -> Result<(), String> {
@@ -57,6 +58,7 @@ impl Sink for RecordingSink {
             return Err("play failed".into());
         }
         self.plays.push((channel, start_secs, looped));
+        self.played_sounds.push(sound);
         Ok(())
     }
 
@@ -134,6 +136,65 @@ fn tracker_play_slices_from_the_looped_row_and_seeks_to_the_cursor() {
     // report step 15 instead of step 10.
     player.sink.position = Some(seek_secs);
     assert_eq!(player.position(), Some(StepPosition { slot: 0, step: 10 }));
+}
+
+#[test]
+fn turning_loop_off_replays_the_transport_from_the_current_position() {
+    let compiled = compile(&song()).expect("fixture compiles");
+    let mut player = player();
+    player.play_slots(&compiled, 0, 1, true);
+    player.sink.position = Some(0.25);
+
+    player.set_looped(false);
+
+    // The same four transport sounds replay from the current position, now
+    // one-shot; the audition channel is untouched.
+    assert_eq!(player.sink.played_sounds, vec![0, 1, 2, 3, 0, 1, 2, 3]);
+    assert_eq!(player.sink.plays.len(), 2 * CHANNELS);
+    assert!(
+        player
+            .sink
+            .plays
+            .iter()
+            .skip(CHANNELS)
+            .all(|(_, start, looped)| *start == 0.25 && !*looped)
+    );
+    assert_eq!(player.sink.preview_stops, 0);
+    assert!(player.position().is_some());
+
+    // Repeating the same flag replays nothing.
+    player.set_looped(false);
+    assert_eq!(player.sink.plays.len(), 2 * CHANNELS);
+
+    // Turning loop back on replays the slice looped again from here.
+    player.set_looped(true);
+    assert_eq!(player.sink.plays.len(), 3 * CHANNELS);
+    assert!(
+        player
+            .sink
+            .plays
+            .iter()
+            .skip(2 * CHANNELS)
+            .all(|(_, start, looped)| *start == 0.25 && *looped)
+    );
+}
+
+#[test]
+fn turning_loop_when_nothing_is_playing_replays_nothing() {
+    let compiled = compile(&song()).expect("fixture compiles");
+    let mut player = player();
+    player.set_looped(false);
+    assert!(player.sink.plays.is_empty());
+
+    player.play_slots(&compiled, 0, 1, true);
+    // The backend reports no position (the slice already ended): no replay.
+    player.set_looped(false);
+    assert_eq!(player.sink.plays.len(), CHANNELS);
+
+    player.sink.position = Some(0.25);
+    player.stop();
+    player.set_looped(false);
+    assert_eq!(player.sink.plays.len(), CHANNELS);
 }
 
 #[test]

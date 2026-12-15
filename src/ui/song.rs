@@ -319,12 +319,7 @@ pub fn key(app: &mut App, key: KeyEvent) -> bool {
             SongPane::Arrangement => app.remove_arrangement_slot(),
         },
         KeyCode::Char(' ') => app.toggle_song_transport(),
-        KeyCode::Char('l') | KeyCode::Char('L') => {
-            if let Some(song) = app.song.as_mut() {
-                song.playback.looping = !song.playback.looping;
-            }
-            app.mark_edited();
-        }
+        KeyCode::Char('l') | KeyCode::Char('L') => app.toggle_song_looping(),
         KeyCode::Char('c') | KeyCode::Char('C') => {
             if let Some(id) = app.selected_pool() {
                 app.copy_pattern(id);
