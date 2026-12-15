@@ -156,18 +156,9 @@ impl GeneratorForm {
                     .saturating_mul(10)
                     .saturating_add(u64::from(digit));
             }
-            Row::Bars => {
-                let value = u32::from(self.bars) * 10 + u32::from(digit);
-                self.bars = value.min(u32::from(BARS_MAX)) as u16;
-            }
-            Row::BassFinalBar => {
-                let value = u32::from(self.bass_final_bar) * 10 + u32::from(digit);
-                self.bass_final_bar = value.min(u32::from(BARS_MAX)) as u16;
-            }
-            Row::DrumsFinalBar => {
-                let value = u32::from(self.drums_final_bar) * 10 + u32::from(digit);
-                self.drums_final_bar = value.min(u32::from(BARS_MAX)) as u16;
-            }
+            Row::Bars => self.bars = typed_value(self.bars, digit),
+            Row::BassFinalBar => self.bass_final_bar = typed_value(self.bass_final_bar, digit),
+            Row::DrumsFinalBar => self.drums_final_bar = typed_value(self.drums_final_bar, digit),
             _ => return,
         }
         self.edited();
