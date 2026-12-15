@@ -2,6 +2,7 @@
 
 mod behaviour;
 mod generator;
+mod generator_target_rows;
 mod generator_transpose;
 mod help;
 mod help_input;
@@ -160,20 +161,21 @@ pub fn lane(
         .to_owned()
 }
 
-/// The overlay row's index in the form.
-pub fn row_index(row: crate::ui::generator::Row) -> usize {
-    use crate::ui::generator::Row;
-    Row::FIELDS
+/// The overlay row's index in the open form's visible list.
+pub fn row_index(app: &App, row: crate::ui::generator::Row) -> usize {
+    let state = app.generator.as_ref().expect("overlay open");
+    state
+        .rows()
         .iter()
-        .chain(Row::ACTIONS.iter())
         .position(|candidate| *candidate == row)
-        .expect("row is registered")
+        .expect("row is visible in the open form")
 }
 
 /// Move the overlay cursor to a row.
 pub fn select_row(app: &mut App, row: crate::ui::generator::Row) {
+    let row = row_index(app, row);
     if let Some(state) = app.generator.as_mut() {
-        state.row = row_index(row);
+        state.row = row;
     }
 }
 

@@ -31,9 +31,9 @@ pub(crate) struct GeneratorState {
 }
 
 impl GeneratorState {
-    /// Every row the overlay shows, field rows then action rows.
+    /// Every row the overlay shows for its target, field rows then action rows.
     pub fn rows(&self) -> Vec<Row> {
-        Row::FIELDS.into_iter().chain(Row::ACTIONS).collect()
+        self.target.rows()
     }
 
     /// The row under the cursor.
@@ -42,9 +42,15 @@ impl GeneratorState {
         rows[self.row.min(rows.len().saturating_sub(1))]
     }
 
-    /// The display text of every value.
+    /// The display text of every visible field value, aligned with the field
+    /// rows of `rows()`: rendering indexes this list by a row's position in
+    /// the visible list, so it must not be built from the full field list.
     pub fn values(&self) -> Vec<String> {
-        Row::FIELDS.iter().map(|row| self.value(*row)).collect()
+        self.target
+            .fields()
+            .iter()
+            .map(|row| self.value(*row))
+            .collect()
     }
 
     fn value(&self, row: Row) -> String {

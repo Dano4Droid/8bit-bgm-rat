@@ -40,37 +40,81 @@ pub(crate) enum Row {
     Rebuild,
 }
 
-impl Row {
-    /// The field rows, in the order the spec lists them.
-    pub const FIELDS: [Self; 23] = [
-        Self::Preset,
-        Self::Seed,
-        Self::Bars,
-        Self::ShareIdentical,
-        Self::Transpose,
-        Self::KeepNotes,
-        Self::Chord,
-        Self::PatternChord,
-        Self::PatternEntry,
-        Self::Tempo,
-        Self::Meter,
-        Self::StepNote,
-        Self::Bass,
-        Self::BassQuantize,
-        Self::BassFinalBar,
-        Self::Drums,
-        Self::DrumsFinalBar,
-        Self::MeloTone,
-        Self::SubTone,
-        Self::LowestNote,
-        Self::Density,
-        Self::Use16,
-        Self::Layout,
+impl GeneratorTarget {
+    /// The whole-song field rows, in display order.
+    const SONG_FIELDS: [Row; 21] = [
+        Row::Preset,
+        Row::Seed,
+        Row::Bars,
+        Row::ShareIdentical,
+        Row::Transpose,
+        Row::KeepNotes,
+        Row::Chord,
+        Row::Tempo,
+        Row::Meter,
+        Row::StepNote,
+        Row::Bass,
+        Row::BassQuantize,
+        Row::BassFinalBar,
+        Row::Drums,
+        Row::DrumsFinalBar,
+        Row::MeloTone,
+        Row::SubTone,
+        Row::LowestNote,
+        Row::Density,
+        Row::Use16,
+        Row::Layout,
     ];
 
-    /// The action rows, in display order.
-    pub const ACTIONS: [Self; 3] = [Self::GenerateSong, Self::GeneratePattern, Self::Rebuild];
+    /// The one-bar field rows, in display order.
+    const PATTERN_FIELDS: [Row; 18] = [
+        Row::Preset,
+        Row::Seed,
+        Row::Transpose,
+        Row::KeepNotes,
+        Row::PatternChord,
+        Row::PatternEntry,
+        Row::Tempo,
+        Row::Meter,
+        Row::StepNote,
+        Row::Bass,
+        Row::BassQuantize,
+        Row::Drums,
+        Row::MeloTone,
+        Row::SubTone,
+        Row::LowestNote,
+        Row::Density,
+        Row::Use16,
+        Row::Layout,
+    ];
 
+    /// The field rows this target shows.
+    pub fn fields(self) -> &'static [Row] {
+        match self {
+            Self::Song => &Self::SONG_FIELDS,
+            Self::Pattern => &Self::PATTERN_FIELDS,
+        }
+    }
+
+    /// The action rows this target offers.
+    pub fn actions(self) -> &'static [Row] {
+        match self {
+            Self::Song => &[Row::GenerateSong],
+            Self::Pattern => &[Row::GeneratePattern, Row::Rebuild],
+        }
+    }
+
+    /// Every row this target shows, field rows then action rows.
+    pub fn rows(self) -> Vec<Row> {
+        self.fields()
+            .iter()
+            .copied()
+            .chain(self.actions().iter().copied())
+            .collect()
+    }
+}
+
+impl Row {
     /// Whether activating the row runs an action instead of editing a value.
     pub fn is_action(self) -> bool {
         matches!(

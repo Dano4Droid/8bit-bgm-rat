@@ -115,8 +115,8 @@ fn create_generate_edit_share_save_export_and_reload() {
     press(&mut app, KeyCode::Char(']')); // Song
     assert_eq!(app.tab(), bgmrat::ui::Tab::Song);
     set_bars(&mut app, 12);
-    // From bars (row 2) five Ups wrap to Generate song (row 21 of 24 rows).
-    for _ in 0..5 {
+    // From bars (row 2) three Ups wrap to Generate song (row 21 of 22 rows).
+    for _ in 0..3 {
         press(&mut app, KeyCode::Up);
     }
     press(&mut app, KeyCode::Enter);
@@ -264,7 +264,7 @@ fn the_working_directory_stays_untouched_until_save() {
     press(&mut app, KeyCode::Char(']'));
     press(&mut app, KeyCode::Char(']'));
     set_bars(&mut app, 12);
-    for _ in 0..5 {
+    for _ in 0..3 {
         press(&mut app, KeyCode::Up);
     }
     press(&mut app, KeyCode::Enter);

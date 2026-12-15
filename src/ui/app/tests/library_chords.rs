@@ -112,11 +112,13 @@ fn chords_list_shows_stable_ids_that_survive_reorder_and_match_the_generator() {
     let (id, name) = after[0].clone();
     open_song_target(&mut app);
     form(&mut app).chord = id;
-    let chord_at = Row::FIELDS
+    let state = app.generator.as_ref().expect("overlay open");
+    let chord_at = state
+        .rows()
         .iter()
         .position(|row| *row == Row::Chord)
-        .expect("chord field row");
-    let values = app.generator.as_ref().expect("overlay open").values();
+        .expect("chord field row visible on the song form");
+    let values = state.values();
     assert_eq!(values[chord_at], id.to_string());
     assert!(
         screen.contains(&label(id, &name)),

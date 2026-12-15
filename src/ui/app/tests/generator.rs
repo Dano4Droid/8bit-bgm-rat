@@ -5,7 +5,7 @@ use ratatui::crossterm::event::KeyCode;
 use super::{activate, app, form, open_pattern_target, open_song_target, press, select_row};
 use crate::model::layout::Layout;
 use crate::model::note::SONG_SPEEDS;
-use crate::ui::generator::{GeneratorTarget, Row};
+use crate::ui::generator::Row;
 use crate::ui::test_support::{draw, row_text};
 #[test]
 fn overlay_rows_cycle_toggle_and_type_by_their_kind() {
@@ -96,10 +96,9 @@ fn zeroed_bars_blocks_only_generate_song_with_the_named_error() {
     press(&mut app, KeyCode::Backspace);
     assert_eq!(form(&mut app).bars, 0);
 
-    // Generate pattern always makes one bar, so a zeroed bars row never blocks it.
-    if let Some(state) = app.generator.as_mut() {
-        state.target = GeneratorTarget::Pattern;
-    }
+    // Generate pattern always makes one bar, so a zeroed bars never blocks it.
+    open_pattern_target(&mut app);
+    form(&mut app).bars = 0;
     activate(&mut app, Row::GeneratePattern);
     let song = app.song.as_ref().unwrap();
     assert_eq!(song.patterns.len(), 1, "Generate pattern ignored bars");
