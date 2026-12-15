@@ -25,6 +25,44 @@ fn find_text(buffer: &Buffer, needle: &str) -> Option<(u16, u16)> {
     })
 }
 
+fn mask(text: &str) -> crate::model::chord::ChordMask {
+    crate::model::chord::ChordMask::parse(text).unwrap()
+}
+
+/// Open the info popup, read the page, and close it again with `Esc`.
+fn popup_text(app: &mut crate::ui::App) -> String {
+    app.tab = Tab::Song;
+    press(app, KeyCode::Char('i'));
+    assert!(app.song_info, "the popup opens");
+    let text = page_text(&draw(app, 100, 30));
+    press(app, KeyCode::Esc);
+    assert!(!app.song_info, "Esc closes the popup");
+    text
+}
+
+fn set_progression_entries(
+    app: &mut crate::ui::App,
+    entries: Vec<crate::model::chord::ChordEntry>,
+) {
+    let song = app.song.as_mut().expect("song");
+    let chord = song.patterns[0]
+        .origin
+        .as_ref()
+        .expect("generated origin")
+        .params
+        .chord;
+    song.libraries
+        .chords
+        .iter_mut()
+        .find(|progression| progression.id == chord)
+        .expect("progression resolves")
+        .entries = entries;
+}
+
+fn set_pattern_spans(app: &mut crate::ui::App, spans: Vec<crate::model::chord::ChordSpan>) {
+    app.song.as_mut().expect("song").patterns[0].chord_spans = spans;
+}
+
 #[test]
 fn pool_rows_show_the_origin_chord_id_and_progression_name() {
     let (_directory, mut app, _log) = app();
@@ -180,6 +218,128 @@ fn the_popup_shows_the_hand_made_message_and_the_chord_spans() {
     assert!(text.contains("chord step 0  c  base -"), "{text}");
     assert!(text.contains("chord step 8  d  base 2"), "{text}");
     assert!(!text.contains("regen row"), "no row marker: {text}");
+    assert!(!text.contains("entry unknown"), "no entry line: {text}");
+    assert!(!text.contains("(inferred)"), "no entry line: {text}");
+}
+
+#[test]
+fn the_popup_infers_a_unique_entry_from_the_single_step_zero_span() {
+    use crate::model::chord::{ChordEntry, ChordSpan};
+
+    let (_directory, mut app, _log) = app();
+    generated(&mut app);
+    set_progression_entries(
+        &mut app,
+        vec![
+            ChordEntry::notes(0, mask("209019030909"), None),
+            ChordEntry::notes(4, mask("901093090920"), Some(3)),
+            ChordEntry::notes(8, mask("200000000000"), None),
+        ],
+    );
+    set_pattern_spans(
+        &mut app,
+        vec![ChordSpan {
+            loc: 0,
+            notes: mask("901093090920"),
+            base: Some(3),
+        }],
+    );
+
+    let text = popup_text(&mut app);
+    assert!(text.contains("entry 2 (inferred)"), "{text}");
+    assert!(!text.contains("entry unknown"), "{text}");
+    let lines: Vec<&str> = text.lines().collect();
+    let progression_at = lines
+        .iter()
+        .position(|line| line.contains("progression"))
+        .expect("progression line");
+    assert!(
+        lines[progression_at + 1].contains("entry 2 (inferred)"),
+        "the entry line follows the progression line: {}",
+        lines[progression_at + 1]
+    );
+}
+
+#[test]
+fn the_popup_shows_entry_unknown_when_a_match_is_ambiguous_or_absent() {
+    use crate::model::chord::{ChordEntry, ChordSpan};
+
+    let (_directory, mut app, _log) = app();
+    generated(&mut app);
+    let a = mask("209019030909");
+    let b = mask("901093090920");
+
+    // A `repeat` resolves to its target's mask/base, so both entries match.
+    set_progression_entries(
+        &mut app,
+        vec![ChordEntry::notes(0, a, None), ChordEntry::repeat(4, 0)],
+    );
+    set_pattern_spans(&mut app, vec![ChordSpan::new(0, a)]);
+    let text = popup_text(&mut app);
+    assert!(text.contains("entry unknown"), "repeat ambiguity: {text}");
+    assert!(!text.contains("(inferred)"), "repeat ambiguity: {text}");
+
+    // Two entries carrying the same mask/base match equally.
+    set_progression_entries(
+        &mut app,
+        vec![ChordEntry::notes(0, a, None), ChordEntry::notes(4, a, None)],
+    );
+    set_pattern_spans(&mut app, vec![ChordSpan::new(0, a)]);
+    let text = popup_text(&mut app);
+    assert!(text.contains("entry unknown"), "duplicate entries: {text}");
+    assert!(!text.contains("(inferred)"), "duplicate entries: {text}");
+
+    // More than one span: no inference, even when the first span matches.
+    set_progression_entries(
+        &mut app,
+        vec![ChordEntry::notes(0, a, None), ChordEntry::notes(4, b, None)],
+    );
+    set_pattern_spans(&mut app, vec![ChordSpan::new(0, a), ChordSpan::new(8, b)]);
+    let text = popup_text(&mut app);
+    assert!(text.contains("entry unknown"), "multi-span: {text}");
+    assert!(!text.contains("(inferred)"), "multi-span: {text}");
+
+    // The span's base differs from every entry's resolved base.
+    set_progression_entries(
+        &mut app,
+        vec![
+            ChordEntry::notes(0, a, Some(2)),
+            ChordEntry::notes(4, b, None),
+        ],
+    );
+    set_pattern_spans(&mut app, vec![ChordSpan::new(0, a)]);
+    let text = popup_text(&mut app);
+    assert!(text.contains("entry unknown"), "base mismatch: {text}");
+    assert!(!text.contains("(inferred)"), "base mismatch: {text}");
+
+    // A sole span away from step 0 never infers.
+    set_progression_entries(
+        &mut app,
+        vec![ChordEntry::notes(0, a, None), ChordEntry::notes(4, b, None)],
+    );
+    set_pattern_spans(&mut app, vec![ChordSpan::new(4, a)]);
+    let text = popup_text(&mut app);
+    assert!(text.contains("entry unknown"), "span off step 0: {text}");
+    assert!(!text.contains("(inferred)"), "span off step 0: {text}");
+
+    // The origin progression no longer resolves.
+    set_pattern_spans(&mut app, vec![ChordSpan::new(0, a)]);
+    app.song.as_mut().unwrap().patterns[0]
+        .origin
+        .as_mut()
+        .expect("generated origin")
+        .params
+        .chord = 999;
+    let text = popup_text(&mut app);
+    assert!(
+        text.contains("progression 999"),
+        "missing progression: {text}"
+    );
+    assert!(
+        text.contains("entry unknown"),
+        "missing progression: {text}"
+    );
+    assert!(!text.contains("(inferred)"), "missing progression: {text}");
 }
 
 #[test]

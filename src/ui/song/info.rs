@@ -11,7 +11,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::Line;
 use ratatui::widgets::{Block, Clear, Paragraph};
 
-use crate::model::chord::ChordSpan;
+use crate::model::chord::{Chord, ChordMask, ChordSpan};
 use crate::model::song::{Pattern, Song};
 
 use super::super::app::App;
@@ -103,6 +103,10 @@ fn body(song: &Song, pattern: &Pattern) -> Vec<String> {
                     .chord(params.chord)
                     .map_or("-", |chord| chord.name.as_str())
             ));
+            lines.push(match inferred_entry(song, pattern, params.chord) {
+                Some(index) => format!("entry {} (inferred)", index + 1),
+                None => "entry unknown".to_owned(),
+            });
             lines.push(format!(
                 "preset {}",
                 named(
@@ -172,6 +176,53 @@ fn body(song: &Song, pattern: &Pattern) -> Vec<String> {
         ));
     }
     lines
+}
+
+/// The progression entry the pattern's sole span came from, when exactly one
+/// entry resolves to it. Display-only: nothing is stored back on the pattern.
+///
+/// A match requires a single span at step 0 whose mask and base equal the
+/// entry's resolved mask and base. Zero matches, duplicate matches (including
+/// a `repeat` of the matched entry) and an unresolvable progression all yield
+/// `None`, so the caller reports `entry unknown` instead of guessing.
+fn inferred_entry(song: &Song, pattern: &Pattern, chord_id: u32) -> Option<usize> {
+    let [span] = pattern.chord_spans.as_slice() else {
+        return None;
+    };
+    if span.loc != 0 {
+        return None;
+    }
+    let progression = song.libraries.chord(chord_id)?;
+    let mut found = None;
+    for index in 0..progression.entries.len() {
+        if let Some((notes, base)) = resolved_entry(progression, index)
+            && notes == span.notes
+            && base == span.base
+        {
+            if found.is_some() {
+                return None;
+            }
+            found = Some(index);
+        }
+    }
+    found
+}
+
+/// Resolve an entry through its `repeat` chain to mask and explicit base.
+/// Cycles and out-of-range targets resolve to `None`.
+fn resolved_entry(progression: &Chord, mut index: usize) -> Option<(ChordMask, Option<u8>)> {
+    let mut guard = 0usize;
+    loop {
+        let entry = progression.entries.get(index)?;
+        if let Some(mask) = entry.notes {
+            return Some((mask, entry.base));
+        }
+        index = entry.repeat?;
+        guard += 1;
+        if guard > progression.entries.len() {
+            return None;
+        }
+    }
 }
 
 /// An id with its resolved name, or `-` where either is missing.

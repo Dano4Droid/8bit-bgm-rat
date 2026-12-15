@@ -131,9 +131,13 @@ loop or play range do not.
 #### Pattern info popup
 
 With the pool focused, `i` (or the `Info` button) opens a read-only popup describing the
-selected pattern: its generator origin and seed, progression, preset, speed, meter and
-step, bass and quantize, drums, tones, melody settings, transpose, layout, share-identical
-setting and every chord span. For a generated pattern the bass line reads
+selected pattern: its generator origin and seed, progression and inferred entry, preset,
+speed, meter and step, bass and quantize, drums, tones, melody settings, transpose, layout,
+share-identical setting and every chord span. For a generated pattern the line after
+progression reads `entry <n> (inferred)` when the pattern's single step-0 chord span
+matches exactly one resolved progression entry, and `entry unknown` otherwise (an
+ambiguous or missing match, or a pattern with any other spans); it is inferred for
+display only and never stored. For a generated pattern the bass line reads
 `bass <id>  <name>  quantize <q> · regen row <basic|final>` and the drums line reads
 `drums <id>  <name> · regen row <basic|final>`: the marker names the row the next
 regeneration or rebuild will read, not necessarily the row already in the current steps.
