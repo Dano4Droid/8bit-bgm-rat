@@ -118,10 +118,18 @@ fn share_identical_toggle_controls_accidental_duplicates() {
     // content, not choice-inclusive sharing.
     params.bass_final_bar = 0;
     params.drums_final_bar = 0;
+    // Four entries carrying the same mask: every bar resolves to the same
+    // content from a different entry, so sharing depends only on content.
+    let same = mask("209019030909");
     let progression = motif(
         91,
         4,
-        vec![ChordEntry::notes(0, mask("209019030909"), None)],
+        vec![
+            ChordEntry::notes(0, same, None),
+            ChordEntry::notes(16, same, None),
+            ChordEntry::notes(32, same, None),
+            ChordEntry::notes(48, same, None),
+        ],
     );
     let total_len = 4 * 16;
     let specs = song_span_specs(&progression, total_len).unwrap();
@@ -135,6 +143,15 @@ fn share_identical_toggle_controls_accidental_duplicates() {
         crate::generator::song::split(&mut engine, &params, 7, tones).unwrap();
     assert_eq!(patterns.len(), 4);
     assert_eq!(arrangement, (0..4).collect::<Vec<PatternId>>());
+    let unshared_entries: Vec<Vec<usize>> = patterns
+        .iter()
+        .map(|pattern| pattern.origin.as_ref().unwrap().entries.clone())
+        .collect();
+    assert_eq!(
+        unshared_entries,
+        vec![vec![0], vec![1], vec![2], vec![3]],
+        "each created pattern stores its creating bar's entry"
+    );
 
     params.share_identical = true;
     let mut engine = Engine::new(params.clone(), &library, specs, total_len, 7).unwrap();
@@ -145,6 +162,12 @@ fn share_identical_toggle_controls_accidental_duplicates() {
         crate::generator::song::split(&mut engine, &params, 7, tones).unwrap();
     assert_eq!(patterns.len(), 1);
     assert_eq!(arrangement, vec![0, 0, 0, 0]);
+    assert_eq!(
+        patterns[0].origin.as_ref().unwrap().entries,
+        vec![0],
+        "the shared pattern keeps only its creating bar's entry, never a union \
+         of the referencing bars' entries"
+    );
 }
 
 #[test]

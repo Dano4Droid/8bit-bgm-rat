@@ -138,7 +138,10 @@ progression shows the entries stored on its generator provenance when the patter
 generated: `entry <n>` for one stored entry and `entries <n>, <m>` for several (1-based,
 ascending). Generate pattern stores exactly the entry selected in the Generator form, and
 Regenerate, Regenerate same seed and Rebuild accompaniment carry the stored entries
-forward unchanged. The line reads `entry unknown` when no entries are stored (including
+forward unchanged. Generate song stores, on each pattern it creates, the distinct
+entries contributing to the creating bar — every entry when a bar spans an entry
+change — and repeat or identically shared bars leave the creating bar's list on the
+shared pattern unchanged. The line reads `entry unknown` when no entries are stored (including
 patterns from older files), when the origin progression can no longer be resolved, or
 when any stored index falls outside that progression; entries are stored, never inferred
 from the pattern's spans. For a generated pattern the bass line reads

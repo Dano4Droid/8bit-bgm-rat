@@ -138,6 +138,12 @@ pub(crate) fn split(
         });
     }
 
+    // Provenance stays apart from `BarData`: entries differing between bars
+    // must not stop identical content from sharing, and a pattern created
+    // here keeps only its creating bar's entries — repeat and shared bars
+    // `continue` below without ever touching the stored list.
+    let bar_entries: Vec<Vec<usize>> = (0..bars).map(|bar| engine.bar_entries(bar)).collect();
+
     let mut patterns: Vec<Pattern> = Vec::new();
     let mut arrangement: Vec<PatternId> = Vec::with_capacity(bars);
     let mut bar_ids: Vec<Option<PatternId>> = vec![None; bars];
@@ -162,7 +168,7 @@ pub(crate) fn split(
             params: params.clone(),
             bass_row: data[bar].bass_row,
             drums_row: data[bar].drums_row,
-            entries: Vec::new(),
+            entries: bar_entries[bar].clone(),
         };
         patterns.push(Pattern {
             id,
@@ -221,6 +227,30 @@ impl Engine<'_> {
                 self.reverb.copy_within(from..from + 16, to);
             }
         }
+    }
+
+    /// The distinct progression entries whose spans overlap `bar`, ascending.
+    ///
+    /// A span counts for a bar when its interval intersects the bar, so a bar
+    /// spanning an entry change lists both entries.
+    fn bar_entries(&self, bar: usize) -> Vec<usize> {
+        let bar_start = bar * 16;
+        let bar_end = bar_start + 16;
+        let mut entries = Vec::new();
+        for (index, spec) in self.specs.iter().enumerate() {
+            // `specs` and `chord_lists` are parallel (one list per spec), so
+            // `span_end` gives this spec's interval end.
+            let span_end = self.span_end(index);
+            if spec.loc >= bar_end || span_end <= bar_start {
+                continue;
+            }
+            if let Some(entry_index) = spec.entry_index {
+                entries.push(entry_index);
+            }
+        }
+        entries.sort_unstable();
+        entries.dedup();
+        entries
     }
 
     /// The bar's chord contexts: `loc 0` first, then every mid-bar change with a resolved mask.

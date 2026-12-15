@@ -17,15 +17,20 @@ pub(crate) struct SpanSpec {
     /// Explicit root override, `None` when the mask derives it.
     pub base: Option<u8>,
     pub repeat: Option<usize>,
+    /// Zero-based index of the progression entry that produced this spec, for
+    /// whole-song provenance. `None` for specs built from a pattern's stored
+    /// spans, which carry no progression entry of their own.
+    pub entry_index: Option<usize>,
 }
 
 impl SpanSpec {
-    fn notes(loc: usize, mask: ChordMask, base: Option<u8>) -> Self {
+    fn notes(loc: usize, mask: ChordMask, base: Option<u8>, entry_index: Option<usize>) -> Self {
         Self {
             loc,
             notes: mask,
             base,
             repeat: None,
+            entry_index,
         }
     }
 }
@@ -74,12 +79,13 @@ pub(crate) fn song_span_specs(
                     notes: specs[target_index].notes,
                     base: specs[target_index].base,
                     repeat: Some(target_index),
+                    entry_index: Some(entry_index),
                 }
             } else {
                 let mask = entry
                     .notes
                     .ok_or(GeneratorError::NoEntry(progression.id, entry_index))?;
-                SpanSpec::notes(loc, mask, entry.base)
+                SpanSpec::notes(loc, mask, entry.base, Some(entry_index))
             };
             specs.push(spec);
         }
@@ -96,7 +102,7 @@ pub(crate) fn song_span_specs(
 pub(crate) fn pattern_span_specs(spans: &[ChordSpan]) -> Vec<SpanSpec> {
     spans
         .iter()
-        .map(|span| SpanSpec::notes(usize::from(span.loc), span.notes, span.base))
+        .map(|span| SpanSpec::notes(usize::from(span.loc), span.notes, span.base, None))
         .collect()
 }
 
@@ -127,5 +133,5 @@ pub(crate) fn entry_span_specs(
         target = resolved.repeat;
     }
     let mask = mask.ok_or(GeneratorError::NoEntry(progression.id, entry_index))?;
-    Ok(vec![SpanSpec::notes(0, mask, base)])
+    Ok(vec![SpanSpec::notes(0, mask, base, Some(entry_index))])
 }

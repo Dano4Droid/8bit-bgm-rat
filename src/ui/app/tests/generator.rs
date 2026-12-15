@@ -244,6 +244,13 @@ fn regenerate_and_rebuild_preserve_the_stored_entries() {
 fn regenerate_and_rebuild_keep_empty_entries_empty() {
     let (_directory, mut app, _log) = app();
     generated(&mut app);
+    // Whole-song generation records entries now; clear them to model a
+    // legacy pattern whose provenance is unknown.
+    app.song.as_mut().unwrap().patterns[0]
+        .origin
+        .as_mut()
+        .unwrap()
+        .entries = Vec::new();
     assert_eq!(origin_entries(&app), Vec::<usize>::new(), "starts unknown");
     let id = app.song.as_ref().unwrap().patterns[0].id;
     app.pool_selection = Some(id);

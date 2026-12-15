@@ -88,12 +88,14 @@ fn melody_retries_are_capped_instead_of_hanging() {
             notes: mask("110000000000"),
             base: None,
             repeat: None,
+            entry_index: None,
         },
         crate::generator::spans::SpanSpec {
             loc: 1,
             notes: mask("200000000000"),
             base: None,
             repeat: None,
+            entry_index: None,
         },
     ];
     let mut engine = Engine::new(params, &library, specs, 16, 3).unwrap();
