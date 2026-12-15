@@ -367,9 +367,9 @@ generation.
 
 ### Help (overlay)
 
-`?` opens a content-area keymap overlay listing the Global, Songs, Configs and Song-page
-bindings. The keymap flows across pages inside the overlay: unmodified `Up` / `Down` move
-between pages, clamped at the first and last page, and the border title shows
+`?` opens a content-area keymap overlay listing the Global, Songs, Configs, Song, Library
+and Export bindings. The keymap flows across pages inside the overlay: unmodified `Up` /
+`Down` move between pages, clamped at the first and last page, and the border title shows
 `Help — keymap (n/m) · ↑/↓ pages` only when there is more than one page. `Esc` or `?`
 closes it from any page. While it is open, every other key is ignored (modified arrows
 included), tab and content clicks do nothing, the tabs and piano strip stay visible with

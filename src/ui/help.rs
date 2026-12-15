@@ -100,6 +100,8 @@ const TOPICS: &[Topic] = &[
             TopicBlock::entry("Del", "remove the focused arrangement slot"),
         ],
     },
+    super::help_topics::LIBRARY_TOPIC,
+    super::help_topics::EXPORT_TOPIC,
 ];
 
 /// Draw the help content, recomputing pagination for this frame's rectangle
