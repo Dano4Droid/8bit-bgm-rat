@@ -285,6 +285,16 @@ The Export tab compiles the open song and writes the result to `export/music.jso
 shows the output path, duration, channel count, bar count, pattern count and the last
 export result. `Enter` or the `Export music.json` button runs the export.
 
+Compilation timing is per-pattern: every arrangement slot starts from the song-default
+timing (speed, meter and step note), with the compiler's fractional carry and each
+channel's tick phase reset together, while a slot's own speed or step overrides persist
+through its later steps. Musical lane state (tone, volume, gate and the layout-change
+reset) still carries across slots as before, and tracker audition of a single pattern
+agrees with
+its slot in song playback. This deliberately diverges from the Python source's
+cumulative cross-slot timing accumulation; existing song files are unchanged and need
+no migration.
+
 The export is refused with a message when no song is open, when the arrangement or the
 pattern pool is empty, or when the song does not compile. The write is atomic, so a failed
 export leaves any previous `music.json` untouched.

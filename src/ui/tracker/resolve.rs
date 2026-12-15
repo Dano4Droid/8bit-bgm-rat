@@ -1,8 +1,11 @@
 //! Effective lane and timing state at a tracker cursor position.
 //!
-//! Control values are cumulative from the song defaults across the arrangement up to the
-//! anchor slot, then across the pattern's steps up to the cursor. A pool pattern with no
-//! anchor resolves from the song defaults alone, like the compiler's slot 0.
+//! Lane controls replay the arrangement from slot 0 up to the anchor slot, then the
+//! target pattern's steps up to the cursor, so musical channel state carries across
+//! slots. Timing does not: it resets to the song defaults at the anchor slot and then
+//! resolves through the target pattern's own steps up to the cursor, so an earlier
+//! slot's timing overrides never leak in. A pool pattern with no anchor resolves the
+//! same way from the song defaults alone, like the compiler's per-slot reset.
 
 use crate::model::ids::ToneId;
 use crate::model::layout::Layout;
@@ -78,6 +81,16 @@ pub fn resolve(song: &Song, pattern: &Pattern, anchor: Option<usize>, step: usiz
         slot.min(song.arrangement.len().saturating_sub(1)) + 1
     });
     for slot in 0..slot_count {
+        let is_target = anchor.is_none() || slot == target_slot;
+        if is_target {
+            // Timing resets to the song defaults at the target slot boundary
+            // (before the pattern lookup, so a missing slot falls back to the
+            // defaults); only the target pattern's own steps may move it from
+            // there, up to the cursor. Earlier slots replay lanes only.
+            speed = song.generator.speed;
+            meter = song.generator.meter;
+            step_den = song.generator.step;
+        }
         let slot_pattern = if anchor.is_none() {
             pattern
         } else {
@@ -86,7 +99,7 @@ pub fn resolve(song: &Song, pattern: &Pattern, anchor: Option<usize>, step: usiz
                 None => continue,
             }
         };
-        let last_step = if anchor.is_none() || slot == target_slot {
+        let last_step = if is_target {
             step.min(PATTERN_STEPS - 1)
         } else {
             PATTERN_STEPS - 1
@@ -95,13 +108,10 @@ pub fn resolve(song: &Song, pattern: &Pattern, anchor: Option<usize>, step: usiz
             let Some(source) = slot_pattern.steps.get(row) else {
                 continue;
             };
-            apply_step(
-                source,
-                &mut speed,
-                &mut meter,
-                &mut step_den,
-                &mut lane_states,
-            );
+            if is_target {
+                apply_timing(source, &mut speed, &mut meter, &mut step_den);
+            }
+            apply_lane_controls(source, &mut lane_states);
         }
         if anchor.is_none() {
             break;
@@ -148,13 +158,7 @@ fn lane_index(lane: Lane) -> usize {
         .unwrap_or(0)
 }
 
-fn apply_step(
-    source: &Step,
-    speed: &mut u16,
-    meter: &mut Meter,
-    step_den: &mut u8,
-    lanes: &mut [LaneStep; 5],
-) {
+fn apply_timing(source: &Step, speed: &mut u16, meter: &mut Meter, step_den: &mut u8) {
     if let Some(value) = source.speed {
         *speed = value;
     }
@@ -164,6 +168,9 @@ fn apply_step(
     if let Some(value) = source.step {
         *step_den = value;
     }
+}
+
+fn apply_lane_controls(source: &Step, lanes: &mut [LaneStep; 5]) {
     for lane in Lane::ALL {
         let index = lane_index(lane);
         let input = source.lane(lane);

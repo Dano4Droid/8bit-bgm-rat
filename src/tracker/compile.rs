@@ -1,9 +1,15 @@
 //! Faithful port of `sounds.py` `compile`/`putNotes` over the model song.
 //!
-//! One cumulative channel state is carried across the flattened slot timeline. The one
-//! deliberate divergence from the Python source is the layout-change reset: when a
-//! pattern's effective layout differs from the previous pattern's, all four channel
-//! states return to (tone 0, volume 7, gate 16, rest) before its step 0 controls apply.
+//! Musical channel state (tone, volume, gate/quantize, note and instrument pattern) is
+//! carried across the flattened slot timeline, but timing is per-pattern: at each slot
+//! boundary the effective speed, step-note denominator and derived note length reset to
+//! the song generator defaults, together with the compiler fractional carry and every
+//! channel's tick phase, so slot slices stay aligned with the tick total. Within a
+//! slot an explicit timing override persists forward until changed. This deliberately
+//! diverges from the Python source, which accumulates timing across slots and has no
+//! layout-change reset: when a pattern's effective layout differs from the previous
+//! pattern's, all four channel states return to (tone 0, volume 7, gate 16, rest)
+//! before its step 0 controls apply (preserving the just-reset tick phase).
 
 use thiserror::Error;
 
@@ -57,16 +63,21 @@ pub fn compile(song: &Song) -> Result<CompiledSong, CompileError> {
     let mut slot_ticks: Vec<usize> = Vec::with_capacity(slots.len() + 1);
     let mut emitted_ticks = 0usize;
 
-    let mut speed = song.generator.speed;
-    let mut step_den = song.generator.step;
-    let mut note_len = f64::from(speed) * (48.0 / f64::from(step_den));
-    let mut carry = 0.0f64;
     let mut previous_layout: Option<Layout> = None;
     let mut row_index = 0usize;
 
     for slot in &slots {
-        if previous_layout.is_some_and(|previous| previous != slot.layout) {
-            for state in &mut states {
+        // Per-pattern timing reset: every slot starts from the song defaults,
+        // with the fractional carry and each channel's tick phase reset
+        // together so emitted token lengths stay aligned with the tick total.
+        let mut speed = song.generator.speed;
+        let mut step_den = song.generator.step;
+        let mut note_len = f64::from(speed) * (48.0 / f64::from(step_den));
+        let mut carry = 0.0f64;
+        let layout_changed = previous_layout.is_some_and(|previous| previous != slot.layout);
+        for state in &mut states {
+            state.reset_tick_phase();
+            if layout_changed {
                 state.reset(default_tone);
             }
         }

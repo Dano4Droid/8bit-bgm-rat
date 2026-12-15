@@ -5,7 +5,7 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
 use super::{app, lane, open_tracker, press, press_with};
 use crate::model::note::LaneNote;
-use crate::model::step::{Lane, LaneStep};
+use crate::model::step::{Lane, LaneStep, Meter};
 use crate::ui::test_support::Call;
 
 #[test]
@@ -345,4 +345,112 @@ fn paste_moves_the_block_to_the_cursor_lane_and_refuses_overflow_whole() {
     assert_eq!(app.status_message(), Some("Cannot paste"));
     assert_eq!(lane(&app, id, 15, Lane::Melody).note, LaneNote::Pitch(31));
     assert_eq!(app.undo.len(), depth);
+}
+
+#[test]
+fn pool_and_anchored_tracker_timing_agree_while_anchored_lane_state_carries() {
+    use crate::ui::test_support::{draw, row_text};
+
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    app.new_empty_pattern();
+    let first = app.selected_pool().expect("a first pool pattern exists");
+    app.new_empty_pattern();
+    let second = app.selected_pool().expect("a second pool pattern exists");
+    {
+        let song = app.song.as_mut().unwrap();
+        // Song default 240 raw = 120 BPM, 4/4, 1/16.
+        song.generator.speed = 240;
+        song.arrangement = vec![first, second];
+        song.playback.play_start = 0;
+        song.playback.play_end = 1;
+        let earlier = song
+            .patterns
+            .iter_mut()
+            .find(|pattern| pattern.id == first)
+            .unwrap();
+        earlier.steps[0].speed = Some(216);
+        earlier.steps[0].meter = Some(Meter { num: 3, den: 4 });
+        earlier.steps[0].step = Some(8);
+        earlier.steps[0].melody.volume = Some(6);
+        earlier.steps[0].melody.gate = Some(9);
+        let target = song
+            .patterns
+            .iter_mut()
+            .find(|pattern| pattern.id == second)
+            .unwrap();
+        // The target's own override at step 2 (192 raw = 150 BPM) persists
+        // forward through its later steps.
+        target.steps[2].speed = Some(192);
+    }
+
+    let timing_rows = |app: &mut crate::ui::App| -> Vec<String> {
+        let buffer = draw(app, 120, 30);
+        (0..30)
+            .map(|y| row_text(&buffer, y))
+            .filter(|text| {
+                // Step rows carry the four lane separators; the header (which
+                // also mentions the step note) carries none.
+                text.matches('|').count() >= 4
+                    && text
+                        .split('|')
+                        .next()
+                        .is_some_and(|head| head.contains("1/"))
+            })
+            .collect()
+    };
+    let heads = |rows: &[String]| -> Vec<String> {
+        rows.iter()
+            .map(|row| row.split('|').next().unwrap().to_owned())
+            .collect()
+    };
+    let melody_controls = |row: &str| -> Vec<String> {
+        row.split('|')
+            .nth(1)
+            .expect("a melody cell")
+            .split_whitespace()
+            .map(str::to_owned)
+            .collect()
+    };
+
+    // Pool-opened: timing resolves from the song defaults through the target
+    // pattern's own steps; no earlier slot exists to leak from.
+    crate::ui::tracker::open(&mut app, second, None);
+    let pool_rows = timing_rows(&mut app);
+    assert_eq!(
+        pool_rows.len(),
+        16,
+        "one timing row per step: {pool_rows:?}"
+    );
+    let pool_heads = heads(&pool_rows);
+    for head in &pool_heads[..2] {
+        assert!(head.contains("120"), "song default BPM at step: {head}");
+        assert!(head.contains("4/4"), "song default meter at step: {head}");
+        assert!(head.contains("1/16"), "song default step note: {head}");
+    }
+    for head in &pool_heads[2..] {
+        assert!(head.contains("150"), "own step-2 override persists: {head}");
+        assert!(head.contains("1/16"), "step note stays default: {head}");
+    }
+    // Pool lane state starts from the defaults (volume 7, gate 16).
+    let pool_melody = melody_controls(&pool_rows[0]);
+    assert_eq!(pool_melody[1], "7");
+    assert_eq!(pool_melody[2], "16");
+    press(&mut app, KeyCode::Esc);
+    assert!(app.tracker.is_none(), "tracker closes before reopening");
+
+    // Arrangement-anchored at slot 1: the earlier slot's speed/meter/step
+    // overrides (133 BPM, 3/4, 1/8) must not leak in, so timing is identical
+    // to pool mode, while its lane controls (volume 6, gate 9) still carry.
+    crate::ui::tracker::open(&mut app, second, Some(1));
+    let anchored_rows = timing_rows(&mut app);
+    assert_eq!(anchored_rows.len(), 16);
+    assert_eq!(
+        heads(&anchored_rows),
+        pool_heads,
+        "anchored and pool timing agree at every step"
+    );
+    let anchored_melody = melody_controls(&anchored_rows[0]);
+    assert_eq!(anchored_melody[1], "6", "lane volume carries from slot 0");
+    assert_eq!(anchored_melody[2], "9", "lane gate carries from slot 0");
 }

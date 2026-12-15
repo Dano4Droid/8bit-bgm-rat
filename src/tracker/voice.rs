@@ -46,8 +46,15 @@ impl ChannelState<'_> {
         }
     }
 
-    /// Reset the musical state on a layout change, keeping the tick phase so emitted
-    /// rows stay aligned with the global carry.
+    /// Restart the tick phase at zero. `compile` resets every channel's phase at
+    /// each slot boundary together with its fractional carry (`reset` below then
+    /// preserves the just-reset phase).
+    pub(super) fn reset_tick_phase(&mut self) {
+        self.tick = 0.0;
+    }
+
+    /// Reset the musical state on a layout change, keeping the tick phase (just
+    /// reset per slot by `compile`) so emitted rows stay aligned with the carry.
     pub(super) fn reset(&mut self, tone: ToneId) {
         self.note_cnt = 0;
         self.tone = tone;
