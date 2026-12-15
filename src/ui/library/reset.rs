@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use super::super::app::App;
 use super::edit;
 use super::rows::Page;
-use super::{LibraryState, preview};
+use super::{LOCKED_MESSAGE, LibraryState, preview, replacement_edits_progressions};
 use crate::model::instrument::Instrument;
 use crate::model::library::Library;
 
@@ -48,6 +48,10 @@ pub(super) fn reset(app: &mut App, state: &mut LibraryState) {
     };
     let library = song.libraries.clone();
     let merged = merge_library(&library, builtin);
+    if replacement_edits_progressions(app, &merged.chords) {
+        state.error = Some(LOCKED_MESSAGE.to_owned());
+        return;
+    }
     edit::snapshot(app);
     if let Some(song) = app.song.as_mut() {
         song.libraries = merged.clone();

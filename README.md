@@ -69,7 +69,13 @@ it is never opened as a document.
 - `F2` renames the file, `Delete` deletes it after a confirmation, and `F5` rescans.
 - The button row carries `New`, `Save from song`, `Apply to song`, `Rename`, `Delete` and
   `Refresh`. `Save from song` needs an open song; `Apply to song` refuses a template whose
-  ids the open song cannot resolve and reports why on the status line.
+  ids the open song cannot resolve and reports why on the status line. While the song's
+  pattern pool is non-empty, `Apply to song` is also refused — on the status line, telling
+  you to clear the pattern pool first, with no undo step pushed and no dirty flag set —
+  when applying would add, remove or edit a chord progression (the same ids with equal
+  name, bars and entries count as identical, list order aside; a name-only change counts
+  as an edit). When the progressions are identical the template applies and its non-chord
+  changes still take effect, and with an empty pool `Apply to song` works exactly as above.
 - Click a row to select it; click a button to run it. Wheel scrolling moves the selection.
 
 ### Song
@@ -182,7 +188,13 @@ sub-tabs, list, editor, actions.
 - **The buttons** are `Add`, `Copy`, `Delete`, then `Preview` on Bass/Drums/Rhythms, then
   `Apply` on Presets, and always `Reset`. `Add` appends a new item with defaults, `Copy`
   duplicates the selection under a new id, `Preview` toggles the one-bar preview, and
-  `Reset` restores the built-in library entries while keeping custom items.
+  `Reset` restores the built-in library entries while keeping custom items. While the
+  song's pattern pool is non-empty, `Reset` is refused under the same conditions as
+  `Apply to song` — when restoring the built-ins would add, remove or edit a chord
+  progression, including merely restoring a built-in progression's name — with the
+  clear-the-pool-first message in this page's inline error field, no undo step pushed and
+  no dirty flag set; identical progressions (list order aside) let `Reset` proceed with
+  its non-chord changes, and with an empty pool it works exactly as above.
 
 #### Presets
 

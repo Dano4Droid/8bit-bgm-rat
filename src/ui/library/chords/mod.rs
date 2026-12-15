@@ -32,7 +32,7 @@ fn selected_mut<'a>(app: &'a mut App, state: &LibraryState) -> Option<&'a mut Ch
 }
 
 /// The message every refused chord-progression edit shows while locked.
-const LOCKED_MESSAGE: &str =
+pub(crate) const LOCKED_MESSAGE: &str =
     "chord progressions are locked while patterns exist: clear the pattern pool first";
 
 /// Whether chord-progression editing is locked: while the song's pattern
@@ -60,6 +60,25 @@ pub(super) fn refuse_if_locked(app: &App, state: &mut LibraryState) -> bool {
 /// locked; other pages are never refused by the chord lock.
 pub(super) fn refuse_page_edit(app: &App, state: &mut LibraryState) -> bool {
     state.page == Page::Chords && refuse_if_locked(app, state)
+}
+
+/// Whether replacing the song's progressions with `incoming` would add, remove or
+/// edit one while the pattern pool is non-empty, so a whole-library replacement
+/// (Apply to song, Reset) must be refused until the pool is cleared.
+pub(crate) fn replacement_edits_progressions(app: &App, incoming: &[Chord]) -> bool {
+    app.song.as_ref().is_some_and(|song| {
+        !song.patterns.is_empty() && !progressions_identical(&song.libraries.chords, incoming)
+    })
+}
+
+/// Whether two progression lists hold the same ids, each with equal name, bars and
+/// entries, ignoring list order. `Chord` equality covers exactly those fields.
+fn progressions_identical(current: &[Chord], incoming: &[Chord]) -> bool {
+    let mut current_by_id: Vec<&Chord> = current.iter().collect();
+    let mut incoming_by_id: Vec<&Chord> = incoming.iter().collect();
+    current_by_id.sort_by_key(|chord| chord.id);
+    incoming_by_id.sort_by_key(|chord| chord.id);
+    current_by_id == incoming_by_id
 }
 
 pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame, area: Rect) {

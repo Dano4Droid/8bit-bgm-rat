@@ -33,6 +33,7 @@ pub(crate) use self::state::LibraryFocus;
 pub(crate) use self::state::LibraryState;
 use super::app::App;
 
+pub(crate) use self::chords::{LOCKED_MESSAGE, replacement_edits_progressions};
 pub(crate) use self::mouse::{
     action_click, cell_click, cell_right_click, field_click, item_click, subtab_click,
 };

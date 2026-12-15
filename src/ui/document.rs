@@ -282,6 +282,10 @@ impl App {
                 return;
             }
         };
+        if super::library::replacement_edits_progressions(self, &template.libraries.chords) {
+            self.set_status(super::library::LOCKED_MESSAGE);
+            return;
+        }
         if let Err(message) =
             super::library::references::apply_compatible(song, &template.libraries)
         {

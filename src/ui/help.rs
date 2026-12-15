@@ -59,6 +59,10 @@ const TOPICS: &[Topic] = &[
                 "a",
                 "apply the selected template's library to the open song",
             ),
+            TopicBlock::entry(
+                "patterns exist",
+                "Apply refused when progressions would change; clear the pool first (status line)",
+            ),
             TopicBlock::entry("F2", "rename the selected template file"),
             TopicBlock::entry("Del", "delete the selected template file"),
             TopicBlock::entry("F5", "refresh the template list"),

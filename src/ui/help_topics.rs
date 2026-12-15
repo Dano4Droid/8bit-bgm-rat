@@ -62,6 +62,10 @@ pub const LIBRARY_TOPIC: Topic = Topic {
         TopicBlock::entry("Preview", "toggle the one-bar preview (Bass/Drums/Rhythms)"),
         TopicBlock::entry("Apply", "apply the selected preset (Presets page)"),
         TopicBlock::entry("Reset", "restore built-in entries, keeping custom items"),
+        TopicBlock::entry(
+            "patterns exist",
+            "Reset refused when progressions would change; clear the pool first (inline error)",
+        ),
         TopicBlock::subheading("Presets"),
         TopicBlock::entry("Up/Down", "move through the rows (wrapping)"),
         TopicBlock::entry("Left/Right", "cycle a field value, or toggle a boolean"),
