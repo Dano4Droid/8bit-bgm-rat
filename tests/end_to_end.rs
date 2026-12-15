@@ -110,9 +110,7 @@ fn create_generate_edit_share_save_export_and_reload() {
     assert!(app.song().is_some(), "Ctrl+N created a song");
     assert!(app.song().unwrap().arrangement.is_empty());
 
-    // Generate 12 bars from the Song page.
-    press(&mut app, KeyCode::Char(']')); // Configs
-    press(&mut app, KeyCode::Char(']')); // Song
+    // Generate 12 bars from the Song page (startup already lands there).
     assert_eq!(app.tab(), bgmrat::ui::Tab::Song);
     set_bars(&mut app, 12);
     // From bars (row 2) three Ups wrap to Generate song (row 21 of 22 rows).
@@ -250,6 +248,8 @@ fn create_generate_edit_share_save_export_and_reload() {
     let reloaded = load_song(&path).expect("the saved song loads");
     assert_eq!(reloaded, edited, "the reload equals the saved song");
     let mut reopened = App::new(Box::new(SilentAudio), directory.path());
+    press(&mut reopened, KeyCode::Char('[')); // Configs
+    press(&mut reopened, KeyCode::Char('[')); // Songs
     press(&mut reopened, KeyCode::Enter);
     assert_eq!(reopened.filename(), Some("Song"));
     assert_eq!(reopened.song(), Some(&reloaded));
@@ -261,8 +261,6 @@ fn the_working_directory_stays_untouched_until_save() {
     let directory = tempfile::tempdir().expect("temp dir");
     let mut app = App::new(Box::new(SilentAudio), directory.path());
     press_with(&mut app, KeyCode::Char('n'), KeyModifiers::CONTROL);
-    press(&mut app, KeyCode::Char(']'));
-    press(&mut app, KeyCode::Char(']'));
     set_bars(&mut app, 12);
     for _ in 0..3 {
         press(&mut app, KeyCode::Up);

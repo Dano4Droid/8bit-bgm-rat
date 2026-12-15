@@ -113,6 +113,9 @@ pub struct App {
 
 impl App {
     /// Build the app over `directory` with an injected audio handle.
+    ///
+    /// Startup always opens a fresh unsaved song on the Song tab: no file is
+    /// restored or associated, whatever was open in a previous run.
     pub fn new(audio: Box<dyn Audio>, directory: impl Into<PathBuf>) -> Self {
         let dir: PathBuf = directory.into();
         let settings = SettingsStore::new(dir.join(SETTINGS_FILE_NAME));
@@ -123,7 +126,7 @@ impl App {
             audio,
             builtin: builtin_library().unwrap_or_default(),
             input_octave,
-            tab: Tab::Songs,
+            tab: Tab::Song,
             help_open: false,
             help_page: 0,
             help_page_count: 1,
@@ -169,6 +172,7 @@ impl App {
         };
         songs::refresh(&mut app);
         configs::refresh(&mut app);
+        app.new_song();
         app
     }
 

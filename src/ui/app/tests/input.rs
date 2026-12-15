@@ -3,16 +3,35 @@
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 use ratatui::style::Modifier;
 
-use super::{app, click, press, press_with, wheel};
+use super::{app, click, generated, press, press_with, wheel};
 use crate::ui::App;
 use crate::ui::screen::Tab;
 use crate::ui::strip::STRIP_WIDTH;
 use crate::ui::test_support::{Call, RecordingAudio, draw};
 
 #[test]
+fn startup_opens_a_new_unsaved_song_on_the_song_tab() {
+    let (directory, _app, _log) = app();
+    super::seed_song(directory.path(), "Saved");
+
+    let (audio, _log) = RecordingAudio::new();
+    let app = App::new(Box::new(audio), directory.path());
+
+    assert_eq!(app.tab(), Tab::Song, "startup lands on the Song tab");
+    let song = app.song().expect("startup opens a fresh song");
+    assert!(song.patterns.is_empty(), "fresh song, not a restored one");
+    assert!(
+        song.arrangement.is_empty(),
+        "fresh song, not a restored one"
+    );
+    assert_eq!(app.filename(), None, "no file association at startup");
+    assert!(!app.is_dirty(), "new-song semantics: not dirty");
+}
+
+#[test]
 fn brackets_wrap_across_all_five_tabs() {
     let (_directory, mut app, _log) = app();
-    assert_eq!(app.tab(), Tab::Songs);
+    assert_eq!(app.tab(), Tab::Song);
     let mut seen = vec![app.tab()];
     for _ in 0..4 {
         press(&mut app, KeyCode::Char(']'));
@@ -21,27 +40,27 @@ fn brackets_wrap_across_all_five_tabs() {
     assert_eq!(
         seen,
         vec![
-            Tab::Songs,
-            Tab::Configs,
             Tab::Song,
             Tab::Library,
-            Tab::Export
+            Tab::Export,
+            Tab::Songs,
+            Tab::Configs
         ]
     );
     press(&mut app, KeyCode::Char(']'));
-    assert_eq!(app.tab(), Tab::Songs, "next wraps");
+    assert_eq!(app.tab(), Tab::Song, "next wraps");
     press(&mut app, KeyCode::Char('['));
-    assert_eq!(app.tab(), Tab::Export, "previous wraps");
+    assert_eq!(app.tab(), Tab::Configs, "previous wraps");
 
     // Shift+[ / Shift+] never switch main tabs, in either encoding.
     press_with(&mut app, KeyCode::Char(']'), KeyModifiers::SHIFT);
-    assert_eq!(app.tab(), Tab::Export);
+    assert_eq!(app.tab(), Tab::Configs);
     press_with(&mut app, KeyCode::Char('['), KeyModifiers::SHIFT);
-    assert_eq!(app.tab(), Tab::Export);
+    assert_eq!(app.tab(), Tab::Configs);
     press(&mut app, KeyCode::Char('}'));
-    assert_eq!(app.tab(), Tab::Export);
+    assert_eq!(app.tab(), Tab::Configs);
     press(&mut app, KeyCode::Char('{'));
-    assert_eq!(app.tab(), Tab::Export);
+    assert_eq!(app.tab(), Tab::Configs);
 }
 
 #[test]
@@ -126,6 +145,7 @@ fn clicking_a_key_auditions_without_touching_the_song_or_dirty_flag() {
 #[test]
 fn audition_uses_the_selected_tone_then_the_selected_instrument() {
     let (_directory, mut app, log) = app();
+    log.borrow_mut().clear();
     app.selected_tone = Some(5);
     draw(&mut app, 100, 30);
     click(&mut app, 2, 28);
@@ -146,7 +166,8 @@ fn audition_uses_the_selected_tone_then_the_selected_instrument() {
 #[test]
 fn audition_is_silent_when_the_library_has_no_tones() {
     let (_directory, mut app, log) = app();
-    app.builtin.tones.clear();
+    log.borrow_mut().clear();
+    app.song.as_mut().unwrap().libraries.tones.clear();
     draw(&mut app, 100, 30);
     click(&mut app, 2, 28);
     assert!(log.borrow().is_empty());
@@ -154,10 +175,13 @@ fn audition_is_silent_when_the_library_has_no_tones() {
 
 #[test]
 fn auditions_and_octave_shifts_work_during_playback() {
-    let directory = tempfile::tempdir().unwrap();
-    let (mut audio, log) = RecordingAudio::new();
-    audio.set_playing(true);
-    let mut app = App::new(Box::new(audio), directory.path());
+    let (_directory, mut app, log) = app();
+    generated(&mut app);
+    app.tab = Tab::Song;
+    press(&mut app, KeyCode::Char(' '));
+    assert!(app.is_playing(), "playback started");
+    log.borrow_mut().clear();
+    app.selected_tone = Some(0);
     let buffer = draw(&mut app, 100, 30);
     assert!(
         !buffer[(0, 28)].modifier.contains(Modifier::DIM),
@@ -235,6 +259,7 @@ fn the_mouse_registry_selects_rows_and_the_wheel_scrolls_the_list() {
         super::seed_song(directory.path(), name);
     }
     crate::ui::songs::refresh(&mut app);
+    app.set_tab(Tab::Songs);
     let buffer = draw(&mut app, 120, 30);
     assert!(buffer.area.height == 30);
 
@@ -251,6 +276,7 @@ fn the_mouse_registry_selects_rows_and_the_wheel_scrolls_the_list() {
 #[test]
 fn audition_tone_precedence_prefers_the_tracker_lane_over_the_pool() {
     let (_directory, mut app, log) = app();
+    log.borrow_mut().clear();
     app.selected_tone = None;
     app.tracker_lane_tone = Some(7);
     draw(&mut app, 100, 30);

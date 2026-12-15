@@ -113,7 +113,7 @@ fn shift_bracket_plus_shift_and_brace_plus_shift_switch_without_touching_main_ta
 #[test]
 fn shift_brackets_switch_sub_tabs_in_read_only_mode_from_any_focus() {
     let (_directory, mut app, _log) = app();
-    assert!(app.song.is_none(), "no song is open");
+    app.song = None;
     app.set_tab(Tab::Library);
     for focus in [
         LibraryFocus::Subtabs,

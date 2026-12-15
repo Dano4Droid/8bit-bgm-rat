@@ -249,7 +249,7 @@ fn pressing_enter_on_a_song_loads_it_and_switches_to_the_song_tab() {
     let (directory, mut app, _log) = app();
     super::seed_song(directory.path(), "Pick");
     crate::ui::songs::refresh(&mut app);
-    assert_eq!(app.tab(), Tab::Songs);
+    app.set_tab(Tab::Songs);
 
     app.song_selection = app.songs.iter().position(|row| row.name == "Pick").unwrap();
     press(&mut app, KeyCode::Enter);
@@ -367,6 +367,7 @@ fn a_rename_to_an_existing_song_is_refused_inline() {
     super::seed_song(directory.path(), "One");
     super::seed_song(directory.path(), "Two");
     crate::ui::songs::refresh(&mut app);
+    app.set_tab(Tab::Songs);
     app.song_selection = 0;
     press(&mut app, KeyCode::F(2));
     retype(&mut app, "two");
@@ -381,6 +382,7 @@ fn a_text_dialog_clears_its_error_on_edit_and_reraises_it_on_a_failing_commit() 
     super::seed_song(directory.path(), "One");
     super::seed_song(directory.path(), "Two");
     crate::ui::songs::refresh(&mut app);
+    app.set_tab(Tab::Songs);
     app.song_selection = 0;
     press(&mut app, KeyCode::F(2));
     retype(&mut app, "two");

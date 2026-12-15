@@ -140,6 +140,7 @@ fn a_failed_save_keeps_the_dirty_prompt_and_the_document() {
 #[test]
 fn export_page_requires_an_open_song() {
     let (_directory, mut app, _log) = app();
+    app.song = None;
     app.tab = Tab::Export;
     press(&mut app, KeyCode::Enter);
     assert_eq!(app.status_message(), Some("open a song to export"));

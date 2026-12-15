@@ -139,7 +139,12 @@ fn the_tab_row_lists_all_five_tabs_and_highlight_moves() {
     for label in ["Songs", "Configs", "Song", "Library", "Export"] {
         assert!(tabs.contains(label), "{label} missing from {tabs}");
     }
-    assert!(buffer[(1, 1)].modifier.contains(Modifier::REVERSED));
+    let song_x = tabs.find(" Song ").expect("Song tab") as u16 + 1;
+    assert!(buffer[(song_x, 1)].modifier.contains(Modifier::REVERSED));
+    assert!(
+        !buffer[(1, 1)].modifier.contains(Modifier::REVERSED),
+        "Songs is not highlighted at startup"
+    );
 }
 
 #[test]
@@ -162,6 +167,7 @@ fn songs_and_configs_tables_render_their_headers() {
     let (directory, mut app, _log) = app();
     super::seed_song(directory.path(), "Alpha");
     crate::ui::songs::refresh(&mut app);
+    app.set_tab(Tab::Songs);
     let buffer = draw(&mut app, 120, 30);
     let header = row_text(&buffer, 3);
     assert!(header.contains("name"), "{header}");

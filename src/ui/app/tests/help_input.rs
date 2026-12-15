@@ -45,7 +45,7 @@ fn unmodified_arrows_page_and_modified_arrows_are_swallowed() {
     press_with(&mut app, KeyCode::Char('s'), KeyModifiers::CONTROL);
     press_with(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL);
     assert!(app.help_open, "swallowed keys never close help");
-    assert_eq!(app.tab(), Tab::Songs, "swallowed keys never switch tabs");
+    assert_eq!(app.tab(), Tab::Song, "swallowed keys never switch tabs");
     assert!(!app.should_quit());
     assert!(app.dialog.is_none(), "Ctrl+S does not save under help");
     assert_eq!(app.help_page, count - 2);
@@ -85,7 +85,7 @@ fn help_blocks_tab_and_content_clicks_wheel_pages_help_and_the_strip_stays_live(
     let page = app.help_page;
 
     click(&mut app, 25, 1);
-    assert_eq!(app.tab(), Tab::Songs, "tab clicks are blocked");
+    assert_eq!(app.tab(), Tab::Song, "tab clicks are blocked");
     click(&mut app, 4, 5);
     assert_eq!(app.song_selection, 0, "content clicks are blocked");
     wheel(&mut app, 10, 5, true);
