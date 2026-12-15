@@ -1,8 +1,50 @@
 //! The bass and drum loops from the source `generate_music`.
 
+use crate::model::song::RowChoice;
+
 use super::engine::Engine;
 use super::spans::entry_span_specs;
 use super::{BASE_HIGHEST_NOTE, GeneratorError};
+
+/// The bass and drums row choices for whole-song generation, one pair per bar.
+///
+/// Bars are 1-based here: bass uses `final` from its start bar onward, drums use
+/// `final` from their start bar and every fourth bar after it. A start of `0` means
+/// the lane never uses `final`, as does a start beyond the bar count. The defaults
+/// (bass 8, drums 4) reproduce the rows the fixed rules used before these settings.
+pub(crate) fn song_row_choices(
+    bass_final_bar: u16,
+    drums_final_bar: u16,
+    bars: usize,
+) -> Vec<(RowChoice, RowChoice)> {
+    (0..bars)
+        .map(|bar| {
+            (
+                final_from(bass_final_bar, bar),
+                drums_final_from(drums_final_bar, bar),
+            )
+        })
+        .collect()
+}
+
+fn final_from(start: u16, bar: usize) -> RowChoice {
+    let start = usize::from(start);
+    if start > 0 && bar + 1 >= start {
+        RowChoice::Final
+    } else {
+        RowChoice::Basic
+    }
+}
+
+fn drums_final_from(start: u16, bar: usize) -> RowChoice {
+    let start = usize::from(start);
+    let bar_number = bar + 1;
+    if start > 0 && bar_number >= start && (bar_number - start).is_multiple_of(4) {
+        RowChoice::Final
+    } else {
+        RowChoice::Basic
+    }
+}
 
 /// Bass degrees from a bass cell digit.
 const DEGREE_OFFSETS: [(u8, i32); 4] = [(1, 7), (2, 12), (3, 19), (4, 24)];
@@ -64,10 +106,9 @@ impl Engine<'_> {
                     self.chord_lists[source_idx].loc as isize + loc as isize - self.cur_chord_loc;
                 self.bass.get(target as usize).copied().flatten()
             } else {
-                let row = if loc / 16 < 7 {
-                    &bass_pattern.basic
-                } else {
-                    &bass_pattern.final_row
+                let row = match self.row_choices[loc / 16].0 {
+                    RowChoice::Basic => &bass_pattern.basic,
+                    RowChoice::Final => &bass_pattern.final_row,
                 };
                 match row[tick] {
                     None => None,
@@ -78,10 +119,9 @@ impl Engine<'_> {
             self.bass[loc] = bass_note;
 
             if let Some(drum_pattern) = &drum_pattern {
-                let pattern = if (loc / 16) % 4 < 3 {
-                    &drum_pattern.basic
-                } else {
-                    &drum_pattern.final_row
+                let pattern = match self.row_choices[loc / 16].1 {
+                    RowChoice::Basic => &drum_pattern.basic,
+                    RowChoice::Final => &drum_pattern.final_row,
                 };
                 self.drums[loc] = pattern[tick];
             }

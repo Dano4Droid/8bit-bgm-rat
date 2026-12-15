@@ -343,19 +343,28 @@ form, opening it for the song when it is closed. It is a content-area form whose
 names the target, the pattern and slot counts, the bar count and the seed. Rows are, in
 order: `preset`, `seed`, `bars`, `share identical`, `transpose`, `keep notes`,
 `chord progression`, `pattern chord`, `pattern entry`, `tempo`, `meter`,
-`step note`, `bass`, `bass quantize`, `drums`, `melody tone`, `sub tone`, `lowest note`,
-`density`, `use 16ths`, `default layout`, then the actions `Generate song`,
-`Generate pattern` and `Rebuild accompaniment`.
+`step note`, `bass`, `bass quantize`, `bass final bar`, `drums`, `drums final bar`,
+`melody tone`, `sub tone`, `lowest note`, `density`, `use 16ths`, `default layout`, then
+the actions `Generate song`, `Generate pattern` and `Rebuild accompaniment`.
 
 - `Up` / `Down` move between rows, wrapping.
 - `Left` / `Right` cycle enumerated rows and toggle booleans.
 - `Enter` toggles a boolean, rerolls the seed on `seed`, commits the transpose on
   `transpose`, and runs an action row.
-- `Backspace` zeroes `seed` or `bars`; digits type into those two rows (bars are clamped to
-  the song maximum), and typing drops the preset shortcut.
+- `Backspace` zeroes `seed`, `bars` or a final-bar row; digits type into those typed rows
+  (`bars` and the final-bar rows are clamped to 256), and typing drops the preset
+  shortcut.
 - `Esc` closes the overlay without generating.
 - `Ctrl+R` regenerates the selected pool pattern (with `Shift`, keeps the seed) and `Ctrl+B`
   rebuilds its accompaniment.
+
+`bass final bar` and `drums final bar` choose where **Generate song** starts using each
+library pattern's `final` row: the bass lane uses `final` from its start bar onward, and
+the drums lane uses `final` from its start bar and every fourth bar after it. `0` renders
+as `never` and disables `final` for that lane, as does a start beyond the song's bar
+count. The defaults (`8` and `4`) reproduce the rows used before these settings existed,
+so default generation sounds unchanged. The two rows govern whole-song generation only;
+one-bar generation does not consume them, and applying a preset leaves them unchanged.
 
 `Generate song` replaces the pattern pool and arrangement. When the pool is not empty it
 asks for confirmation first. On success it also makes the form the song's generator

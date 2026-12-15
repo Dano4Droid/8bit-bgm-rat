@@ -5,8 +5,10 @@ use crate::model::ids::PatternId;
 use crate::model::layout::Layout;
 use crate::model::library::Library;
 use crate::model::song::{
-    BARS_MAX, BARS_MIN, GeneratorParams, Pattern, PatternOrigin, SongGenerator,
+    BARS_MAX, BARS_MIN, GeneratorParams, Pattern, PatternOrigin, RowChoice, SongGenerator,
 };
+
+use super::accompaniment::song_row_choices;
 use crate::model::step::Step;
 
 use super::chords::mask_from_digits;
@@ -56,7 +58,12 @@ pub fn generate_song(
 
     let mut engine = Engine::new(params.clone(), library, specs, total_len, generator.seed)?;
     engine.chord_label = progression.name.clone();
-    engine.generate_all()?;
+    let row_choices = song_row_choices(
+        params.bass_final_bar,
+        params.drums_final_bar,
+        usize::from(generator.bars),
+    );
+    engine.generate_all(&row_choices)?;
 
     let (patterns, arrangement) = split(&mut engine, &params, generator.seed, tones)?;
     Ok(GeneratedSong {
@@ -67,11 +74,17 @@ pub fn generate_song(
 }
 
 /// One bar's resolved content, used for identical-bar sharing and pattern creation.
+///
+/// The row choices are part of the comparison: identical steps produced by different
+/// rows stay separate patterns, so later regeneration cannot silently change a bar
+/// that merely looks the same.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct BarData {
     steps: Vec<Step>,
     spans: Vec<ChordSpan>,
     layout: Layout,
+    bass_row: RowChoice,
+    drums_row: RowChoice,
 }
 
 pub(crate) fn split(
@@ -84,9 +97,23 @@ pub(crate) fn split(
     let bar_source = engine.bar_sources();
     engine.copy_repeat_bars(&bar_source);
 
+    // A repeat bar reuses its source bar's pattern, so its bar data carries the
+    // source bar's choices rather than the row its own bar number would choose.
+    let mut effective_rows: Vec<(RowChoice, RowChoice)> = Vec::with_capacity(bars);
+    for (source, raw) in bar_source
+        .iter()
+        .take(bars)
+        .zip(engine.row_choices.iter().copied())
+    {
+        effective_rows.push(match source {
+            Some(source) => effective_rows[*source],
+            None => raw,
+        });
+    }
+
     let mut data = Vec::with_capacity(bars);
     let layout = engine.layout;
-    for bar in 0..bars {
+    for (bar, &(bass_row, drums_row)) in effective_rows.iter().enumerate().take(bars) {
         let offset = bar * 16;
         let steps = build_steps(
             LaneRows {
@@ -106,6 +133,8 @@ pub(crate) fn split(
             steps,
             spans: engine.bar_spans(bar),
             layout,
+            bass_row,
+            drums_row,
         });
     }
 
@@ -131,6 +160,8 @@ pub(crate) fn split(
         let origin = PatternOrigin {
             seed: song_seed ^ (bar as u64).wrapping_mul(ORIGIN_SEED_STEP),
             params: params.clone(),
+            bass_row: data[bar].bass_row,
+            drums_row: data[bar].drums_row,
         };
         patterns.push(Pattern {
             id,

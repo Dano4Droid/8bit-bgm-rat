@@ -2,8 +2,9 @@
 //! page's Generate action.
 //!
 //! `↑`/`↓` move, `←`/`→` cycle enumerated rows and toggle booleans, digits type into
-//! `seed`/`bars` with the tracker's `numstock` rule, `Backspace` zeroes a typed row and
-//! `Enter` toggles a boolean, rerolls the seed or runs an action row.
+//! `seed`/`bars` and the final-bar rows with the tracker's `numstock` rule,
+//! `Backspace` zeroes a typed row and `Enter` toggles a boolean, rerolls the seed or
+//! runs an action row (it is a no-op on the final-bar rows).
 
 mod actions;
 mod form;
@@ -65,7 +66,9 @@ impl GeneratorState {
             Row::StepNote => format!("1/{}", self.form.step),
             Row::Bass => self.form.bass.to_string(),
             Row::BassQuantize => self.form.bass_quantize.to_string(),
+            Row::BassFinalBar => final_bar_text(self.form.bass_final_bar),
             Row::Drums => self.form.drums.to_string(),
+            Row::DrumsFinalBar => final_bar_text(self.form.drums_final_bar),
             Row::MeloTone => self.form.melo_tone.to_string(),
             Row::SubTone => self.form.sub_tone.to_string(),
             Row::LowestNote => self.form.melo_lowest_note.to_string(),
@@ -74,6 +77,14 @@ impl GeneratorState {
             Row::Layout => layout_text(self.form.layout),
             Row::GenerateSong | Row::GeneratePattern | Row::Rebuild => String::new(),
         }
+    }
+}
+
+fn final_bar_text(value: u16) -> String {
+    if value == 0 {
+        "never".to_owned()
+    } else {
+        value.to_string()
     }
 }
 

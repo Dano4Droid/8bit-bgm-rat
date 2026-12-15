@@ -22,6 +22,13 @@ fn one_bar_pattern_is_self_contained_even_with_sub_and_drums() {
     .expect("one-bar generation succeeds");
     assert_eq!(pattern.steps.len(), PATTERN_STEPS);
     assert_eq!(pattern.layout, Some(Layout::SUB_DRUMS));
+    // A new one-bar pattern records basic rows, while its parameter snapshot still
+    // carries the whole-song final start bars it was generated under.
+    let origin = pattern.origin.as_ref().unwrap();
+    assert_eq!(origin.bass_row, RowChoice::Basic);
+    assert_eq!(origin.drums_row, RowChoice::Basic);
+    assert_eq!(origin.params.bass_final_bar, 8);
+    assert_eq!(origin.params.drums_final_bar, 4);
     let step = &pattern.steps[0];
     assert_eq!(step.melody.tone, Some(params.melo_tone));
     assert_eq!(step.sub.tone, Some(params.sub_tone));

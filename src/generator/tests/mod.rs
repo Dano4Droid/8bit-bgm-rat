@@ -9,13 +9,15 @@ use crate::model::ids::{ChordId, PatternId};
 use crate::model::layout::Layout;
 use crate::model::library::Library;
 use crate::model::note::LaneNote;
-use crate::model::song::{GeneratorParams, PATTERN_STEPS, SongGenerator};
+use crate::model::song::{GeneratorParams, PATTERN_STEPS, RowChoice, SongGenerator};
 use crate::model::step::{Lane, Meter, Step};
 
 use super::engine::Engine;
 use super::spans::song_span_specs;
 use super::steps::lane_tones;
-use super::{GeneratorError, Timing, generate_pattern, generate_song, regenerate_pattern};
+use super::{
+    GeneratedSong, GeneratorError, Timing, generate_pattern, generate_song, regenerate_pattern,
+};
 
 fn library() -> Library {
     builtin_library().expect("built-in defaults convert")
@@ -34,7 +36,9 @@ fn generator(library: &Library, bars: u16, chord: ChordId) -> SongGenerator {
         chord,
         bass: preset.bass,
         bass_quantize: preset.bass_quantize,
+        bass_final_bar: 8,
         drums: preset.drums,
+        drums_final_bar: 4,
         melo_tone: preset.melo_tone,
         sub_tone: preset.sub_tone,
         melo_lowest_note: preset.melo_lowest_note,

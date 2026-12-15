@@ -14,6 +14,8 @@ pub(crate) struct GeneratorRanges<'a> {
     pub meter: Meter,
     pub step: u8,
     pub bass_quantize: u8,
+    pub bass_final_bar: u16,
+    pub drums_final_bar: u16,
     pub melo_lowest_note: u8,
     pub melo_density: u8,
     pub transpose: i8,
@@ -29,6 +31,8 @@ impl<'a> GeneratorRanges<'a> {
             meter: generator.meter,
             step: generator.step,
             bass_quantize: generator.bass_quantize,
+            bass_final_bar: generator.bass_final_bar,
+            drums_final_bar: generator.drums_final_bar,
             melo_lowest_note: generator.melo_lowest_note,
             melo_density: generator.melo_density,
             transpose: generator.transpose,
@@ -44,6 +48,8 @@ impl<'a> GeneratorRanges<'a> {
             meter: params.meter,
             step: params.step,
             bass_quantize: params.bass_quantize,
+            bass_final_bar: params.bass_final_bar,
+            drums_final_bar: params.drums_final_bar,
             melo_lowest_note: params.melo_lowest_note,
             melo_density: params.melo_density,
             transpose: params.transpose,
@@ -60,6 +66,8 @@ pub(crate) fn check_generator_ranges(ranges: GeneratorRanges<'_>) -> Result<(), 
         meter,
         step,
         bass_quantize,
+        bass_final_bar,
+        drums_final_bar,
         melo_lowest_note,
         melo_density,
         transpose,
@@ -69,6 +77,8 @@ pub(crate) fn check_generator_ranges(ranges: GeneratorRanges<'_>) -> Result<(), 
     check_meter(context, meter)?;
     check_step_denominator(context, step)?;
     check_bass_quantize(context, bass_quantize)?;
+    check_final_bar(context, "bass_final_bar", bass_final_bar)?;
+    check_final_bar(context, "drums_final_bar", drums_final_bar)?;
     check_lowest_note(context, melo_lowest_note)?;
     check_density(context, melo_density)?;
     if !(-5..=6).contains(&transpose) {

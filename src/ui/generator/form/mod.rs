@@ -40,7 +40,9 @@ pub(crate) struct GeneratorForm {
     pub step: u8,
     pub bass: BassId,
     pub bass_quantize: u8,
+    pub bass_final_bar: u16,
     pub drums: DrumId,
+    pub drums_final_bar: u16,
     pub melo_tone: ToneId,
     pub sub_tone: ToneId,
     pub melo_lowest_note: u8,
@@ -67,7 +69,9 @@ impl GeneratorForm {
             step: generator.step,
             bass: generator.bass,
             bass_quantize: generator.bass_quantize,
+            bass_final_bar: generator.bass_final_bar,
             drums: generator.drums,
+            drums_final_bar: generator.drums_final_bar,
             melo_tone: generator.melo_tone,
             sub_tone: generator.sub_tone,
             melo_lowest_note: generator.melo_lowest_note,
@@ -90,7 +94,9 @@ impl GeneratorForm {
             chord: self.chord,
             bass: self.bass,
             bass_quantize: self.bass_quantize,
+            bass_final_bar: self.bass_final_bar,
             drums: self.drums,
+            drums_final_bar: self.drums_final_bar,
             melo_tone: self.melo_tone,
             sub_tone: self.sub_tone,
             melo_lowest_note: self.melo_lowest_note,
@@ -112,7 +118,9 @@ impl GeneratorForm {
             chord: self.pattern_chord,
             bass: self.bass,
             bass_quantize: self.bass_quantize,
+            bass_final_bar: self.bass_final_bar,
             drums: self.drums,
+            drums_final_bar: self.drums_final_bar,
             melo_tone: self.melo_tone,
             sub_tone: self.sub_tone,
             melo_lowest_note: self.melo_lowest_note,
@@ -152,6 +160,14 @@ impl GeneratorForm {
                 let value = u32::from(self.bars) * 10 + u32::from(digit);
                 self.bars = value.min(u32::from(BARS_MAX)) as u16;
             }
+            Row::BassFinalBar => {
+                let value = u32::from(self.bass_final_bar) * 10 + u32::from(digit);
+                self.bass_final_bar = value.min(u32::from(BARS_MAX)) as u16;
+            }
+            Row::DrumsFinalBar => {
+                let value = u32::from(self.drums_final_bar) * 10 + u32::from(digit);
+                self.drums_final_bar = value.min(u32::from(BARS_MAX)) as u16;
+            }
             _ => return,
         }
         self.edited();
@@ -162,6 +178,8 @@ impl GeneratorForm {
         match row {
             Row::Seed => self.seed = 0,
             Row::Bars => self.bars = 0,
+            Row::BassFinalBar => self.bass_final_bar = 0,
+            Row::DrumsFinalBar => self.drums_final_bar = 0,
             _ => return,
         }
         self.edited();

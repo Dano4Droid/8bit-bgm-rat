@@ -114,6 +114,10 @@ fn share_identical_toggle_controls_accidental_duplicates() {
     let library = library();
     let mut params = params(&library, Layout::NONE);
     params.share_identical = false;
+    // Equal row choices for every bar: this fixture tests sharing of identical
+    // content, not choice-inclusive sharing.
+    params.bass_final_bar = 0;
+    params.drums_final_bar = 0;
     let progression = motif(
         91,
         4,

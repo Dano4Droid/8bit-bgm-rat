@@ -4,7 +4,7 @@ use rand::SeedableRng;
 use rand_xoshiro::Xoshiro256StarStar;
 
 use crate::model::library::Library;
-use crate::model::song::GeneratorParams;
+use crate::model::song::{GeneratorParams, RowChoice};
 
 use super::GeneratorError;
 use super::chords::{ChordList, make_chord_lists};
@@ -31,6 +31,9 @@ pub(crate) struct Engine<'a> {
     pub bass: LaneValues,
     pub drums: Vec<Option<u8>>,
     pub reverb: LaneValues,
+    /// The bass and drums row chosen for each bar, indexed by bar; `split` reads these
+    /// back as pattern provenance. Defaults to `basic` for every bar.
+    pub row_choices: Vec<(RowChoice, RowChoice)>,
     pub rng: Xoshiro256StarStar,
     // Source `cur_chord_idx` starts at -1, hence the signed type.
     pub cur_chord_idx: isize,
@@ -82,8 +85,13 @@ impl<'a> Engine<'a> {
     }
 
     /// Run the whole source `generate_music` pipeline: backing track, melody, reverb.
-    pub(crate) fn generate_all(&mut self) -> Result<(), GeneratorError> {
-        self.generate_accompaniment()?;
+    ///
+    /// `row_choices` holds one explicit bass/drums row pair per bar, in bar order.
+    pub(crate) fn generate_all(
+        &mut self,
+        row_choices: &[(RowChoice, RowChoice)],
+    ) -> Result<(), GeneratorError> {
+        self.generate_accompaniment(row_choices)?;
         self.regenerate_melody()?;
         self.fill_reverb();
         Ok(())

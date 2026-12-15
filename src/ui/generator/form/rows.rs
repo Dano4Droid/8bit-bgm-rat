@@ -26,7 +26,9 @@ pub(crate) enum Row {
     StepNote,
     Bass,
     BassQuantize,
+    BassFinalBar,
     Drums,
+    DrumsFinalBar,
     MeloTone,
     SubTone,
     LowestNote,
@@ -40,7 +42,7 @@ pub(crate) enum Row {
 
 impl Row {
     /// The field rows, in the order the spec lists them.
-    pub const FIELDS: [Self; 21] = [
+    pub const FIELDS: [Self; 23] = [
         Self::Preset,
         Self::Seed,
         Self::Bars,
@@ -55,7 +57,9 @@ impl Row {
         Self::StepNote,
         Self::Bass,
         Self::BassQuantize,
+        Self::BassFinalBar,
         Self::Drums,
+        Self::DrumsFinalBar,
         Self::MeloTone,
         Self::SubTone,
         Self::LowestNote,
@@ -92,7 +96,9 @@ impl Row {
             Self::StepNote => "step note",
             Self::Bass => "bass",
             Self::BassQuantize => "bass quantize",
+            Self::BassFinalBar => "bass final bar",
             Self::Drums => "drums",
+            Self::DrumsFinalBar => "drums final bar",
             Self::MeloTone => "melody tone",
             Self::SubTone => "sub tone",
             Self::LowestNote => "lowest note",

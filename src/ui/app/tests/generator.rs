@@ -6,6 +6,7 @@ use super::{activate, app, form, open_pattern_target, open_song_target, press, s
 use crate::model::layout::Layout;
 use crate::model::note::SONG_SPEEDS;
 use crate::ui::generator::{GeneratorTarget, Row};
+use crate::ui::test_support::{draw, row_text};
 #[test]
 fn overlay_rows_cycle_toggle_and_type_by_their_kind() {
     let (_directory, mut app, _log) = app();

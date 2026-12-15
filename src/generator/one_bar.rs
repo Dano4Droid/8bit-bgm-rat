@@ -5,12 +5,16 @@
 use crate::model::chord::{Chord, ChordSpan};
 use crate::model::layout::Layout;
 use crate::model::library::Library;
-use crate::model::song::{GeneratorParams, PATTERN_STEPS, Pattern, PatternOrigin};
+use crate::model::song::{GeneratorParams, PATTERN_STEPS, Pattern, PatternOrigin, RowChoice};
 
 use super::engine::Engine;
 use super::spans::{SpanSpec, entry_span_specs, pattern_span_specs};
 use super::steps::{LaneRows, TimingOverrides, build_steps, lane_tones, melody_values};
 use super::{GeneratorError, Timing};
+
+/// One-bar generation has no song-bar context, so both lanes read the `basic` row and
+/// record `Basic` provenance.
+const BASIC_ROWS: [(RowChoice, RowChoice); 1] = [(RowChoice::Basic, RowChoice::Basic)];
 
 /// Generate a one-bar pattern from the selected progression entry.
 ///
@@ -124,6 +128,8 @@ pub fn rebuild_accompaniment(
     result.origin = Some(PatternOrigin {
         seed,
         params: effective,
+        bass_row: RowChoice::Basic,
+        drums_row: RowChoice::Basic,
     });
     Ok(result)
 }
@@ -182,7 +188,7 @@ fn run_bar(
         .map_or_else(String::new, |spec| spec.notes.as_string());
 
     if let Some(melody) = melody_override {
-        engine.generate_accompaniment()?;
+        engine.generate_accompaniment(&BASIC_ROWS)?;
         engine.melody = melody.to_vec();
         engine.sub = vec![Some(-2); PATTERN_STEPS];
         if layout.sub {
@@ -190,7 +196,7 @@ fn run_bar(
         }
         engine.fill_reverb();
     } else {
-        engine.generate_all()?;
+        engine.generate_all(&BASIC_ROWS)?;
     }
 
     let steps = build_steps(
@@ -216,6 +222,8 @@ fn run_bar(
         origin: Some(PatternOrigin {
             seed,
             params: effective,
+            bass_row: RowChoice::Basic,
+            drums_row: RowChoice::Basic,
         }),
         steps,
     })

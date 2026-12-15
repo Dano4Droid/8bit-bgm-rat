@@ -109,7 +109,13 @@ impl GeneratorForm {
                 self.layout = cycle_value(self.layout, &Layout::ALL, delta);
                 self.edited();
             }
-            Row::Seed | Row::Bars | Row::GenerateSong | Row::GeneratePattern | Row::Rebuild => {}
+            Row::Seed
+            | Row::Bars
+            | Row::BassFinalBar
+            | Row::DrumsFinalBar
+            | Row::GenerateSong
+            | Row::GeneratePattern
+            | Row::Rebuild => {}
         }
     }
 

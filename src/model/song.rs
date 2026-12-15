@@ -18,6 +18,39 @@ pub const PATTERN_STEPS: usize = 16;
 pub const BARS_MIN: u16 = 1;
 /// Highest generation length in bars.
 pub const BARS_MAX: u16 = 256;
+/// Default first bar that uses the final bass row; `0` means never.
+pub const BASS_FINAL_BAR_DEFAULT: u16 = 8;
+/// Default first bar that uses the final drum row; `0` means never.
+pub const DRUMS_FINAL_BAR_DEFAULT: u16 = 4;
+
+fn default_bass_final_bar() -> u16 {
+    BASS_FINAL_BAR_DEFAULT
+}
+
+fn default_drums_final_bar() -> u16 {
+    DRUMS_FINAL_BAR_DEFAULT
+}
+
+/// Which of a library pattern's two rows produced a pattern's bass or drums lane.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RowChoice {
+    /// The `basic` row.
+    #[default]
+    Basic,
+    /// The `final` row.
+    Final,
+}
+
+impl RowChoice {
+    /// Stable lowercase name (`basic` or `final`).
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Basic => "basic",
+            Self::Final => "final",
+        }
+    }
+}
 
 /// Free-form song identification.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -44,7 +77,11 @@ pub struct SongGenerator {
     pub chord: ChordId,
     pub bass: BassId,
     pub bass_quantize: u8,
+    #[serde(default = "default_bass_final_bar")]
+    pub bass_final_bar: u16,
     pub drums: DrumId,
+    #[serde(default = "default_drums_final_bar")]
+    pub drums_final_bar: u16,
     pub melo_tone: ToneId,
     pub sub_tone: ToneId,
     pub melo_lowest_note: u8,
@@ -59,7 +96,8 @@ pub struct SongGenerator {
 /// It is the settings used to generate the pattern, minus the song-level `seed` (the
 /// origin carries its own) and the generation length `bars`, which one-bar regeneration
 /// does not consume. It keeps its own `preset` shortcut because libraries can change
-/// between generations.
+/// between generations. It also records the whole-song final start bars for provenance,
+/// even though one-bar generation does not consume those start bars.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GeneratorParams {
     pub preset: Option<PresetId>,
@@ -70,7 +108,11 @@ pub struct GeneratorParams {
     pub chord: ChordId,
     pub bass: BassId,
     pub bass_quantize: u8,
+    #[serde(default = "default_bass_final_bar")]
+    pub bass_final_bar: u16,
     pub drums: DrumId,
+    #[serde(default = "default_drums_final_bar")]
+    pub drums_final_bar: u16,
     pub melo_tone: ToneId,
     pub sub_tone: ToneId,
     pub melo_lowest_note: u8,
@@ -91,7 +133,9 @@ impl From<&SongGenerator> for GeneratorParams {
             chord: generator.chord,
             bass: generator.bass,
             bass_quantize: generator.bass_quantize,
+            bass_final_bar: generator.bass_final_bar,
             drums: generator.drums,
+            drums_final_bar: generator.drums_final_bar,
             melo_tone: generator.melo_tone,
             sub_tone: generator.sub_tone,
             melo_lowest_note: generator.melo_lowest_note,
@@ -108,6 +152,12 @@ impl From<&SongGenerator> for GeneratorParams {
 pub struct PatternOrigin {
     pub seed: u64,
     pub params: GeneratorParams,
+    /// The bass row that produced the pattern; missing in old files means `basic`.
+    #[serde(default)]
+    pub bass_row: RowChoice,
+    /// The drums row that produced the pattern; missing in old files means `basic`.
+    #[serde(default)]
+    pub drums_row: RowChoice,
 }
 
 /// A pattern in the song's pool. Every pattern is one bar of exactly 16 steps.
@@ -183,7 +233,9 @@ mod tests {
             chord: 0,
             bass: 4,
             bass_quantize: 14,
+            bass_final_bar: 8,
             drums: 4,
+            drums_final_bar: 4,
             melo_tone: 11,
             sub_tone: 11,
             melo_lowest_note: 28,
@@ -229,6 +281,8 @@ mod tests {
             origin: Some(PatternOrigin {
                 seed: 123456789,
                 params: GeneratorParams::from(&generator()),
+                bass_row: RowChoice::Basic,
+                drums_row: RowChoice::Basic,
             }),
             steps,
         }
@@ -293,6 +347,65 @@ mod tests {
         );
         assert!(json.contains("\"playback\":{\"loop\":true,\"play_start\":0,\"play_end\":0}"));
         assert!(json.contains("\"chord_spans\":[{\"loc\":0,\"notes\":\"209019030909\"},{\"loc\":8,\"notes\":\"901093090920\",\"base\":2}]"));
+    }
+
+    #[test]
+    fn missing_final_row_fields_default_on_load() {
+        let mut value = serde_json::to_value(song()).unwrap();
+        let document = value.as_object_mut().unwrap();
+        let generator = document
+            .get_mut("generator")
+            .unwrap()
+            .as_object_mut()
+            .unwrap();
+        generator.remove("bass_final_bar");
+        generator.remove("drums_final_bar");
+        let patterns = document
+            .get_mut("patterns")
+            .unwrap()
+            .as_array_mut()
+            .unwrap();
+        let origin = patterns[0]
+            .as_object_mut()
+            .unwrap()
+            .get_mut("origin")
+            .unwrap()
+            .as_object_mut()
+            .unwrap();
+        origin.remove("bass_row");
+        origin.remove("drums_row");
+        let params = origin.get_mut("params").unwrap().as_object_mut().unwrap();
+        params.remove("bass_final_bar");
+        params.remove("drums_final_bar");
+
+        let parsed: Song = serde_json::from_value(value).unwrap();
+        assert_eq!(parsed.generator.bass_final_bar, 8);
+        assert_eq!(parsed.generator.drums_final_bar, 4);
+        let origin = parsed.patterns[0].origin.as_ref().unwrap();
+        assert_eq!(origin.params.bass_final_bar, 8);
+        assert_eq!(origin.params.drums_final_bar, 4);
+        assert_eq!(origin.bass_row, RowChoice::Basic);
+        assert_eq!(origin.drums_row, RowChoice::Basic);
+    }
+
+    #[test]
+    fn explicit_final_bars_and_rows_round_trip() {
+        let mut document = song();
+        document.generator.bass_final_bar = 12;
+        document.generator.drums_final_bar = 0;
+        let params = GeneratorParams::from(&document.generator);
+        let origin = document.patterns[0].origin.as_mut().unwrap();
+        origin.params = params;
+        origin.bass_row = RowChoice::Final;
+        origin.drums_row = RowChoice::Final;
+
+        let json = serde_json::to_string(&document).unwrap();
+        assert!(json.contains("\"bass_final_bar\":12"));
+        assert!(json.contains("\"drums_final_bar\":0"));
+        assert!(json.contains("\"bass_row\":\"final\""));
+        assert!(json.contains("\"drums_row\":\"final\""));
+        let parsed: Song = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed, document);
     }
 
     #[test]

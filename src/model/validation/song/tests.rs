@@ -20,7 +20,9 @@ fn generator() -> SongGenerator {
         chord: 0,
         bass: 4,
         bass_quantize: 14,
+        bass_final_bar: 8,
         drums: 4,
+        drums_final_bar: 4,
         melo_tone: 11,
         sub_tone: 11,
         melo_lowest_note: 28,
@@ -159,6 +161,55 @@ fn bars_must_be_in_range() {
 }
 
 #[test]
+fn final_bars_must_be_in_range_for_the_generator_and_origin_snapshots() {
+    let mut song = fixture();
+    song.generator.bass_final_bar = 257;
+    assert_eq!(
+        validate_song(&song),
+        Err(ValidationError::OutOfRange {
+            context: "generator".into(),
+            field: "bass_final_bar",
+            value: 257,
+            allowed: "0..=256"
+        })
+    );
+
+    let mut song = fixture();
+    song.generator.drums_final_bar = 257;
+    assert!(matches!(
+        validate_song(&song),
+        Err(ValidationError::OutOfRange {
+            field: "drums_final_bar",
+            value: 257,
+            ..
+        })
+    ));
+
+    let mut song = fixture();
+    song.patterns[0].origin = Some(PatternOrigin {
+        seed: 1,
+        params: GeneratorParams::from(&song.generator),
+        bass_row: crate::model::song::RowChoice::Basic,
+        drums_row: crate::model::song::RowChoice::Basic,
+    });
+    song.patterns[0]
+        .origin
+        .as_mut()
+        .unwrap()
+        .params
+        .drums_final_bar = 257;
+    assert_eq!(
+        validate_song(&song),
+        Err(ValidationError::OutOfRange {
+            context: "pattern 0 origin.params".into(),
+            field: "drums_final_bar",
+            value: 257,
+            allowed: "0..=256"
+        })
+    );
+}
+
+#[test]
 fn song_default_speed_must_come_from_the_source_list() {
     let mut song = fixture();
     song.generator.speed = 100;
@@ -200,6 +251,8 @@ fn origin_params_references_must_resolve() {
     song.patterns[0].origin = Some(PatternOrigin {
         seed: 1,
         params: GeneratorParams::from(&song.generator),
+        bass_row: crate::model::song::RowChoice::Basic,
+        drums_row: crate::model::song::RowChoice::Basic,
     });
     song.patterns[0].origin.as_mut().unwrap().params.melo_tone = 99;
     assert_eq!(

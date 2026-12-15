@@ -12,7 +12,7 @@ pub const BASS_DEGREE_MAX: u8 = 4;
 /// One bass row: `None` = hold, `Some(0)` = rest, `Some(1..=4)` = degree.
 pub type BassRow = [Option<u8>; PATTERN_CELLS];
 
-/// A library bass pattern. `basic` covers bars 1-7, `final` from bar 8 on.
+/// A library bass pattern, with `basic` and `final` rows the generator chooses between.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BassPattern {
     pub id: BassId,

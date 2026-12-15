@@ -156,7 +156,12 @@ pub(super) fn set_origin(app: &mut App, id: u64, chord: Option<ChordId>) {
     let origin = chord.map(|chord| {
         let mut params = crate::model::song::GeneratorParams::from(&song.generator);
         params.chord = chord;
-        crate::model::song::PatternOrigin { seed: 7, params }
+        crate::model::song::PatternOrigin {
+            seed: 7,
+            params,
+            bass_row: crate::model::song::RowChoice::Basic,
+            drums_row: crate::model::song::RowChoice::Basic,
+        }
     });
     song.patterns
         .iter_mut()

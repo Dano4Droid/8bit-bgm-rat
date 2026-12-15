@@ -10,7 +10,7 @@ pub const DRUM_CELLS: usize = 16;
 /// One drum row: `None` = hold, `Some(key)` = instrument key. There is no rest cell.
 pub type DrumRow = [Option<u8>; DRUM_CELLS];
 
-/// A library drum pattern. `basic` covers bars where `bar % 4 < 3`, `final` the rest.
+/// A library drum pattern, with `basic` and `final` rows the generator chooses between.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DrumPattern {
     pub id: DrumId,

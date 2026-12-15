@@ -192,9 +192,13 @@ pub const GENERATOR_TOPIC: Topic = Topic {
         TopicBlock::entry("Enter", "on an action row: run that action"),
         TopicBlock::entry(
             "digits",
-            "type into the seed or bars row (bars clamped to the song maximum)",
+            "type into the seed, bars or final-bar rows (bars and final bars clamped to 256)",
         ),
-        TopicBlock::entry("Backspace", "zero the seed or bars row"),
+        TopicBlock::entry("Backspace", "zero the seed, bars or final-bar row"),
+        TopicBlock::entry(
+            "bass/drums final bar",
+            "whole-song generation only: first bar on the final row (drums then every 4th bar); 0 = never; defaults 8/4 keep the previous rows",
+        ),
         TopicBlock::entry(
             "seed/bars",
             "typed values stay in the form while moving between rows; Esc discards the form and the song defaults keep their seed",
