@@ -411,6 +411,9 @@ form does not use.
   (`bars` and the final-bar rows are clamped to 256), and typing drops the preset
   shortcut.
 - `Esc` closes the overlay without generating.
+- `Ctrl+G` runs the primary action row (`Generate song` on the song form, `Generate pattern`
+  on the pattern form) without moving the cursor to the action row; on the song form it keeps
+  the zeroed-`bars` refusal and the non-empty-pool confirmation.
 - `Ctrl+R` regenerates the selected pool pattern (with `Shift`, keeps the seed) and `Ctrl+B`
   rebuilds its accompaniment. Both read the pattern's stored regen rows (see Generator
   below), not the whole-song final start bars.

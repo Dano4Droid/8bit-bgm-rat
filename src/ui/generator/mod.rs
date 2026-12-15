@@ -4,7 +4,8 @@
 //! `↑`/`↓` move, `←`/`→` cycle enumerated rows and toggle booleans, digits type into
 //! `seed`/`bars` and the final-bar rows with the tracker's `numstock` rule,
 //! `Backspace` zeroes a typed row and `Enter` toggles a boolean, rerolls the seed or
-//! runs an action row (it is a no-op on the final-bar rows).
+//! runs an action row (it is a no-op on the final-bar rows). `Ctrl+G` runs the form's
+//! primary action row (`Generate song` or `Generate pattern`) from any row.
 
 mod actions;
 mod form;
@@ -187,6 +188,14 @@ pub(crate) fn key(app: &mut App, key: KeyEvent) -> bool {
 
 fn control_key(app: &mut App, key: KeyEvent) -> bool {
     match key.code {
+        KeyCode::Char('g') | KeyCode::Char('G') => {
+            match app.generator.as_ref().map(|state| state.target) {
+                Some(GeneratorTarget::Song) => actions::request_generate_song(app),
+                Some(GeneratorTarget::Pattern) => actions::generate_new_pattern(app),
+                None => {}
+            }
+            true
+        }
         KeyCode::Char('r') | KeyCode::Char('R') => {
             actions::regenerate(app, key.modifiers.contains(KeyModifiers::SHIFT));
             true

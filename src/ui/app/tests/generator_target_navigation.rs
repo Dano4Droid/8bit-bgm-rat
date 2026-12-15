@@ -217,10 +217,86 @@ fn g_opens_the_song_form_and_shift_g_opens_the_pattern_form() {
 
     press_with(&mut app, KeyCode::Char('g'), KeyModifiers::CONTROL);
     assert!(app.generator.is_none(), "Ctrl+G opens neither form");
+    assert!(app.dialog.is_none(), "Ctrl+G on the Song page does nothing");
+    assert!(
+        app.song.as_ref().unwrap().patterns.is_empty(),
+        "Ctrl+G on the Song page generates nothing"
+    );
     press_with(
         &mut app,
         KeyCode::Char('G'),
         KeyModifiers::CONTROL | KeyModifiers::SHIFT,
     );
     assert!(app.generator.is_none(), "Ctrl+Shift+G opens neither form");
+    assert!(
+        app.dialog.is_none(),
+        "Ctrl+Shift+G on the Song page does nothing"
+    );
+}
+
+#[test]
+fn ctrl_g_on_the_song_form_runs_generate_song_without_moving_the_cursor() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    open_song_target(&mut app);
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Down);
+    assert_eq!(selected_label(&overlay_lines(&mut app)), "bars");
+    let row_before = app.generator.as_ref().unwrap().row;
+
+    // Zeroed bars: same inline refusal as Enter on Generate song, cursor unmoved.
+    press(&mut app, KeyCode::Backspace);
+    press_with(&mut app, KeyCode::Char('g'), KeyModifiers::CONTROL);
+    let state = app.generator.as_ref().expect("the overlay stays open");
+    assert_eq!(state.row, row_before, "Ctrl+G did not move the cursor");
+    let expected = crate::generator::GeneratorError::Bars(0).to_string();
+    assert_eq!(state.error.as_deref(), Some(expected.as_str()));
+    assert!(app.dialog.is_none());
+    assert!(app.song.as_ref().unwrap().patterns.is_empty());
+
+    // Empty pool: generates immediately and closes, from the bars row.
+    press(&mut app, KeyCode::Char('4'));
+    press_with(&mut app, KeyCode::Char('g'), KeyModifiers::CONTROL);
+    assert!(
+        app.generator.is_none(),
+        "the empty pool generated and closed"
+    );
+    let song = app.song.as_ref().unwrap();
+    assert_eq!(song.arrangement.len(), 4, "four bars generated");
+    assert!(!song.patterns.is_empty());
+
+    // Non-empty pool: same confirmation as Enter, cursor unmoved.
+    open_song_target(&mut app);
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Down);
+    assert_eq!(selected_label(&overlay_lines(&mut app)), "bars");
+    let row_before = app.generator.as_ref().unwrap().row;
+    press_with(&mut app, KeyCode::Char('g'), KeyModifiers::CONTROL);
+    assert!(app.dialog.is_some(), "a non-empty pool confirms first");
+    let state = app.generator.as_ref().expect("the overlay stays open");
+    assert_eq!(state.row, row_before, "Ctrl+G did not move the cursor");
+    assert_eq!(selected_label(&overlay_lines(&mut app)), "bars");
+}
+
+#[test]
+fn ctrl_g_on_the_pattern_form_runs_generate_pattern_without_moving_the_cursor() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    open_pattern_target(&mut app);
+    press(&mut app, KeyCode::Down);
+    assert_eq!(
+        selected_label(&overlay_lines(&mut app)),
+        "seed",
+        "the cursor is on a field row, not the Generate pattern action"
+    );
+
+    press_with(&mut app, KeyCode::Char('g'), KeyModifiers::CONTROL);
+    assert!(
+        app.generator.is_none(),
+        "Generate pattern closes the overlay on success"
+    );
+    let song = app.song.as_ref().unwrap();
+    assert_eq!(song.patterns.len(), 1, "one pattern was generated");
+    assert_eq!(song.arrangement.len(), 1, "the pattern is referenced");
+    assert!(song.patterns[0].origin.is_some());
 }

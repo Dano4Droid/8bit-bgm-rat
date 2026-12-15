@@ -248,6 +248,10 @@ pub const GENERATOR_TOPIC: Topic = Topic {
             "rebuild the selected pool pattern's accompaniment using its stored regen rows",
         ),
         TopicBlock::entry(
+            "Ctrl+G",
+            "run the primary action row (Generate song on the song form, Generate pattern on the pattern form)",
+        ),
+        TopicBlock::entry(
             "Esc",
             "close the overlay without generating; the form is discarded",
         ),

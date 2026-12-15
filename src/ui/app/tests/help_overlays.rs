@@ -87,6 +87,7 @@ fn the_complete_keymap_covers_every_topic_subheading_and_representative_binding(
         "preset a preset also sets song-level values the pattern form does not use",
         "rows preset, seed, bars, share identical, transpose, keep notes, chord progression, tempo, meter, step note, bass, bass quantize, bass final bar, drums, drums final bar, melody tone, sub tone, lowest note, density, use 16ths, default layout; action: Generate song",
         "rows preset, seed, transpose, keep notes, pattern chord, pattern entry, tempo, meter, step note, bass, bass quantize, drums, melody tone, sub tone, lowest note, density, use 16ths, default layout; actions: Generate pattern, Rebuild accompaniment",
+        "Ctrl+G run the primary action row (Generate song on the song form, Generate pattern on the pattern form)",
         "Generate song replace the pool and arrangement",
         "Generate pattern generate one bar from the pattern chord and entry",
         "Rebuild Rebuild accompaniment: keep the selected pattern's melody",
