@@ -115,7 +115,11 @@ const TOPICS: &[Topic] = &[
                 "Shift+P",
                 "insert the pool pattern at the arrangement cursor",
             ),
-            TopicBlock::entry("d", "duplicate the focused arrangement slot"),
+            TopicBlock::entry("d", "duplicate the focused arrangement slot (reference)"),
+            TopicBlock::entry(
+                "Shift+D",
+                "duplicate the focused arrangement slot as a new pool pattern",
+            ),
             TopicBlock::entry("Del", "remove the focused arrangement slot"),
         ],
     },

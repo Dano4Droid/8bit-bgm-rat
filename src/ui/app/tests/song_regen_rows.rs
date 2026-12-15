@@ -194,17 +194,28 @@ fn d_duplicates_only_with_arrangement_focus_and_b_is_inert_there() {
     clean_baseline(&mut app);
     app.set_status("keep me");
 
+    let pool_len = app.song.as_ref().unwrap().patterns.len();
     press(&mut app, KeyCode::Char('b'));
     press_with(&mut app, KeyCode::Char('d'), KeyModifiers::CONTROL);
     press_with(&mut app, KeyCode::Char('d'), KeyModifiers::ALT);
+    press_with(&mut app, KeyCode::Char('D'), KeyModifiers::CONTROL);
+    press_with(&mut app, KeyCode::Char('D'), KeyModifiers::ALT);
     assert_eq!(rows(&app, id), (RowChoice::Basic, RowChoice::Basic));
     assert_eq!(app.song.as_ref().unwrap().arrangement, vec![id]);
+    assert_eq!(app.song.as_ref().unwrap().patterns.len(), pool_len);
     assert!(app.undo.is_empty(), "no snapshot pushed");
     assert!(!app.is_dirty());
     assert_eq!(app.status_message(), Some("keep me"));
 
     press(&mut app, KeyCode::Char('d'));
     assert_eq!(app.song.as_ref().unwrap().arrangement, vec![id, id]);
+    assert_eq!(
+        app.song.as_ref().unwrap().patterns.len(),
+        pool_len,
+        "plain `d` adds a reference, not a pool pattern"
+    );
+    assert_eq!(app.arrangement_selection, 1);
+    assert_eq!(app.pool_selection, Some(id));
     assert_eq!(
         rows(&app, id),
         (RowChoice::Basic, RowChoice::Basic),
@@ -213,9 +224,195 @@ fn d_duplicates_only_with_arrangement_focus_and_b_is_inert_there() {
     assert_eq!(app.undo.len(), 1);
     assert!(app.is_dirty());
 
+    let source = app.song.as_ref().unwrap().pattern(id).unwrap().clone();
+    let new_id = app
+        .song
+        .as_ref()
+        .unwrap()
+        .patterns
+        .iter()
+        .map(|pattern| pattern.id)
+        .max()
+        .unwrap()
+        + 1;
     press_with(&mut app, KeyCode::Char('D'), KeyModifiers::SHIFT);
-    assert_eq!(app.song.as_ref().unwrap().arrangement, vec![id, id, id]);
+    assert_eq!(app.song.as_ref().unwrap().arrangement, vec![id, id, new_id]);
+    assert_eq!(app.song.as_ref().unwrap().patterns.len(), pool_len + 1);
+    let mut expected = source.clone();
+    expected.id = new_id;
+    expected.name = format!("{}*", source.name);
+    assert_eq!(
+        app.song.as_ref().unwrap().pattern(new_id),
+        Some(&expected),
+        "Shift+D clones every field but id and name"
+    );
+    assert_eq!(
+        app.song.as_ref().unwrap().pattern(id),
+        Some(&source),
+        "the original pattern is untouched"
+    );
     assert_eq!(rows(&app, id), (RowChoice::Basic, RowChoice::Basic));
+    assert_eq!(app.arrangement_selection, 2);
+    assert_eq!(app.pool_selection, Some(new_id));
+    assert_eq!(app.selected_pool(), Some(new_id));
+    assert_eq!(app.undo.len(), 2, "one snapshot per duplicate");
+    assert!(app.is_dirty());
+}
+
+#[test]
+fn shift_d_variants_clone_the_focused_slot_pattern_into_the_pool() {
+    let (_directory, mut app, _log) = app();
+    let id = generated_pattern(&mut app);
+    let other = app
+        .song
+        .as_ref()
+        .unwrap()
+        .patterns
+        .iter()
+        .find(|pattern| pattern.id != id)
+        .unwrap()
+        .id;
+    {
+        let song = app.song.as_mut().unwrap();
+        song.arrangement = vec![other, id, other];
+        song.playback.play_start = 0;
+        song.playback.play_end = 2;
+    }
+    app.song_focus = SongPane::Arrangement;
+    app.arrangement_selection = 1;
+    clean_baseline(&mut app);
+    let source = app.song.as_ref().unwrap().pattern(id).unwrap().clone();
+    let other_source = app.song.as_ref().unwrap().pattern(other).unwrap().clone();
+    let pool_len = app.song.as_ref().unwrap().patterns.len();
+    let first_new = app
+        .song
+        .as_ref()
+        .unwrap()
+        .patterns
+        .iter()
+        .map(|pattern| pattern.id)
+        .max()
+        .unwrap()
+        + 1;
+
+    // An uppercase `D` clones even when the terminal reports no SHIFT.
+    press(&mut app, KeyCode::Char('D'));
+    let mut expected = source.clone();
+    expected.id = first_new;
+    expected.name = format!("{}*", source.name);
+    assert_eq!(
+        app.song.as_ref().unwrap().pattern(first_new),
+        Some(&expected)
+    );
+    assert_eq!(app.song.as_ref().unwrap().pattern(id), Some(&source));
+    assert_eq!(
+        app.song.as_ref().unwrap().pattern(other),
+        Some(&other_source)
+    );
+    assert_eq!(
+        app.song.as_ref().unwrap().arrangement,
+        vec![other, id, first_new, other]
+    );
+    assert_eq!(app.song.as_ref().unwrap().patterns.len(), pool_len + 1);
+    assert_eq!(app.arrangement_selection, 2);
+    assert_eq!(app.pool_selection, Some(first_new));
+    assert_eq!(app.selected_pool(), Some(first_new));
+    assert_eq!(
+        app.song.as_ref().unwrap().playback.play_end,
+        3,
+        "the play range grows over the inserted slot"
+    );
+    assert_eq!(app.undo.len(), 1, "exactly one snapshot");
+    assert!(app.is_dirty());
+
+    // A lowercase `d` carrying SHIFT clones the focused (new) slot again.
+    press_with(&mut app, KeyCode::Char('d'), KeyModifiers::SHIFT);
+    let second_new = first_new + 1;
+    let mut expected = expected;
+    expected.id = second_new;
+    expected.name = format!("{}*", expected.name);
+    assert_eq!(
+        app.song.as_ref().unwrap().pattern(second_new),
+        Some(&expected),
+        "the second clone carries the second `*`"
+    );
+    assert_eq!(
+        app.song.as_ref().unwrap().arrangement,
+        vec![other, id, first_new, second_new, other]
+    );
+    assert_eq!(app.arrangement_selection, 3);
+    assert_eq!(app.pool_selection, Some(second_new));
+    assert_eq!(app.song.as_ref().unwrap().playback.play_end, 4);
+    assert_eq!(app.undo.len(), 2);
+    assert!(app.is_dirty());
+}
+
+#[test]
+fn one_undo_after_shift_d_restores_pool_arrangement_and_range() {
+    let (_directory, mut app, _log) = app();
+    let id = generated_pattern(&mut app);
+    {
+        let song = app.song.as_mut().unwrap();
+        song.arrangement = vec![id];
+        song.playback.play_start = 0;
+        song.playback.play_end = 0;
+    }
+    app.song_focus = SongPane::Arrangement;
+    app.arrangement_selection = 0;
+    clean_baseline(&mut app);
+    let before = app.song.clone();
+    let pool_len = app.song.as_ref().unwrap().patterns.len();
+
+    press_with(&mut app, KeyCode::Char('D'), KeyModifiers::SHIFT);
+    assert_eq!(app.song.as_ref().unwrap().arrangement.len(), 2);
+    assert_eq!(app.song.as_ref().unwrap().patterns.len(), pool_len + 1);
+    assert_eq!(app.song.as_ref().unwrap().playback.play_end, 1);
+    assert_eq!(app.undo.len(), 1);
+
+    press_with(&mut app, KeyCode::Char('z'), KeyModifiers::CONTROL);
+    assert_eq!(
+        app.song, before,
+        "pool, arrangement and play range are restored"
+    );
+    assert_eq!(app.selected_pool(), Some(id));
+    assert!(app.undo.is_empty());
+}
+
+#[test]
+fn shift_d_without_a_pool_source_is_a_noop() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    app.new_empty_pattern();
+    let id = app.selected_pool().unwrap();
+    app.tab = Tab::Song;
+    app.song_focus = SongPane::Arrangement;
+    app.arrangement_selection = 0;
+    clean_baseline(&mut app);
+    app.set_status("keep me");
+
+    // Empty arrangement: nothing focused, nothing copied.
+    press(&mut app, KeyCode::Char('D'));
+    press_with(&mut app, KeyCode::Char('d'), KeyModifiers::SHIFT);
+    press(&mut app, KeyCode::Char('d'));
+    assert_eq!(app.song.as_ref().unwrap().patterns.len(), 1);
+    assert!(app.song.as_ref().unwrap().arrangement.is_empty());
+    assert!(app.undo.is_empty(), "no snapshot pushed");
+    assert!(!app.is_dirty());
+    assert_eq!(app.status_message(), Some("keep me"));
+    assert_eq!(app.pool_selection, Some(id));
+
+    // Focused slot referencing a pattern missing from the pool: no half-copy.
+    let missing = id + 1000;
+    app.song.as_mut().unwrap().arrangement = vec![missing];
+    press(&mut app, KeyCode::Char('D'));
+    press_with(&mut app, KeyCode::Char('d'), KeyModifiers::SHIFT);
+    assert_eq!(app.song.as_ref().unwrap().arrangement, vec![missing]);
+    assert_eq!(app.song.as_ref().unwrap().patterns.len(), 1);
+    assert_eq!(app.song.as_ref().unwrap().pattern(id).unwrap().id, id);
+    assert!(app.undo.is_empty(), "no snapshot pushed");
+    assert!(!app.is_dirty());
+    assert_eq!(app.status_message(), Some("keep me"));
+    assert_eq!(app.pool_selection, Some(id));
 }
 
 #[test]
@@ -343,6 +540,17 @@ fn the_help_overlay_lists_the_regen_row_toggles_and_popup_marker() {
         rows.iter()
             .any(|row| row.contains("toggle the drums regen row")),
         "Song-page d line listed: {page}"
+    );
+    assert!(
+        rows.iter()
+            .any(|row| { row.contains("duplicate the focused arrangement slot (reference)") }),
+        "arrangement plain-d line listed: {page}"
+    );
+    assert!(
+        rows.iter().any(|row| {
+            row.contains("duplicate the focused arrangement slot as a new pool pattern")
+        }),
+        "arrangement Shift+D line listed: {page}"
     );
     assert!(
         rows.iter()
