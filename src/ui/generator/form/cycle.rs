@@ -5,6 +5,7 @@ use crate::model::layout::Layout;
 use crate::model::library::Library;
 use crate::model::note::{SONG_SPEEDS, STEP_DENOMINATORS};
 use crate::model::step::Meter;
+use crate::ui::format::cycle_value;
 
 use super::*;
 
@@ -127,18 +128,6 @@ impl GeneratorForm {
 
 fn toggle(value: bool) -> bool {
     !value
-}
-
-fn cycle_value<T: Copy + PartialEq>(current: T, values: &[T], delta: i32) -> T {
-    if values.is_empty() {
-        return current;
-    }
-    let index = values
-        .iter()
-        .position(|value| *value == current)
-        .unwrap_or(0);
-    let next = (index as i32 + delta).rem_euclid(values.len() as i32) as usize;
-    values[next]
 }
 
 fn cycle_index(current: i32, min: i32, count: i32, delta: i32) -> i32 {

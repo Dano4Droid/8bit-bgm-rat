@@ -20,6 +20,7 @@ mod pages;
 mod regen_playback;
 mod shell_render;
 mod song;
+mod song_bpm;
 mod song_info;
 mod song_loop;
 mod song_regen_rows;

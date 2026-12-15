@@ -1,6 +1,7 @@
 //! Song-page pool operations: pattern editing, pane selection and Generate hand-off.
 
 use crate::model::ids::PatternId;
+use crate::model::note::SONG_SPEEDS;
 use crate::model::song::{PATTERN_STEPS, Pattern};
 use crate::model::step::Step;
 
@@ -153,6 +154,35 @@ impl App {
         self.mark_edited();
         self.set_status("Renamed");
         true
+    }
+
+    /// Cycle the song-default tempo by one allowed value (`t` forward,
+    /// `Shift+T` backward), wrapping at both ends of `SONG_SPEEDS`.
+    ///
+    /// Only the generator speed changes: one undo snapshot, the stored
+    /// preset cleared to manual, the song marked edited, a transient
+    /// `BPM <bpm>` status set after the mark, and a running song transport
+    /// stopped and left stopped. Patterns, origins, overrides, the
+    /// arrangement and the play range are never rewritten, so inherited
+    /// patterns follow the new default while explicit overrides keep their
+    /// tempo. A current speed outside `SONG_SPEEDS` follows the generator
+    /// tempo row's index-0 fallback.
+    pub(crate) fn cycle_song_bpm(&mut self, delta: i32) {
+        let Some(song) = self.song.as_ref() else {
+            return;
+        };
+        let next_speed =
+            super::super::format::cycle_value(song.generator.speed, &SONG_SPEEDS, delta);
+        let bpm = super::super::tracker::bpm(next_speed);
+        self.push_undo();
+        let Some(song) = self.song.as_mut() else {
+            return;
+        };
+        song.generator.speed = next_speed;
+        song.generator.preset = None;
+        self.mark_edited();
+        self.stop_playback_if_song();
+        self.set_status(format!("BPM {bpm}"));
     }
 
     /// Append a new empty pattern to the pool.

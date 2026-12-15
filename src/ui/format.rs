@@ -1,4 +1,5 @@
-//! Small shared page helpers: relative modified times and a clickable button row.
+//! Small shared page helpers: relative modified times, a clickable button
+//! row, and enumerated-value cycling.
 
 use std::time::SystemTime;
 
@@ -91,6 +92,23 @@ pub fn move_selection(selection: &mut usize, len: usize, delta: i32) {
     }
     let last = len - 1;
     *selection = (*selection as i32 + delta).clamp(0, last as i32) as usize;
+}
+
+/// Cycle `current` by `delta` within `values`, wrapping at both ends.
+///
+/// A `current` not in `values` resolves as index 0 before the step, so a
+/// forward step lands on the second value and a backward step on the last.
+/// An empty `values` returns `current` unchanged.
+pub fn cycle_value<T: Copy + PartialEq>(current: T, values: &[T], delta: i32) -> T {
+    if values.is_empty() {
+        return current;
+    }
+    let index = values
+        .iter()
+        .position(|value| *value == current)
+        .unwrap_or(0);
+    let next = (index as i32 + delta).rem_euclid(values.len() as i32) as usize;
+    values[next]
 }
 
 #[cfg(test)]

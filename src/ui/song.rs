@@ -68,7 +68,7 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
         return;
     }
 
-    let (pool_rows, arrangement, playback, pool_selection) = {
+    let (pool_rows, arrangement, playback, pool_selection, bpm) = {
         let song = app.song.as_ref().expect("song checked above");
         let (pool_rows, ids) = pool_rows(song);
         let selected = app
@@ -80,15 +80,17 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
             arrangement_rows(song),
             song.playback.clone(),
             selected,
+            super::tracker::bpm(song.generator.speed),
         )
     };
 
     let ranges = Layout::vertical([Constraint::Length(2), Constraint::Min(3)]).split(area);
     let header = vec![
         Line::from(format!(
-            "pattern pool  {} patterns   arrangement  {} slots",
+            "pattern pool  {} patterns   arrangement  {} slots   BPM {}",
             pool_rows.len(),
-            arrangement.len()
+            arrangement.len(),
+            bpm
         )),
         Line::from(format!(
             "play {}-{}   loop {}   [Space] play/stop  [L] loop  [Ctrl+Left/Right] range  [Ctrl+Shift+Backspace] whole",

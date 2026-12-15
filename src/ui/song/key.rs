@@ -33,6 +33,8 @@ pub fn key(app: &mut App, key: KeyEvent) -> bool {
     // `Shift+P` inserts and plain `p` replaces, whichever pane has focus; the
     // uppercase arm accepts SHIFT with or without it, but never CONTROL/ALT.
     // `Shift+G` opens the pattern generator and plain `g` the song generator.
+    // `t`/`Shift+T` cycle the song-default BPM from either pane, accepting
+    // the same Shift event forms as `Shift+G`.
     // `b`/`d` toggle regen rows only from pool focus, while from arrangement
     // focus plain `d` duplicates the slot as a reference and `Shift+D`
     // duplicates it as a new pool pattern.
@@ -97,6 +99,11 @@ pub fn key(app: &mut App, key: KeyEvent) -> bool {
             info::open(app);
         }
         KeyCode::Char('n') | KeyCode::Char('N') => app.new_empty_pattern(),
+        KeyCode::Char('T') if no_ctrl_alt => app.cycle_song_bpm(-1),
+        KeyCode::Char('t') if no_ctrl_alt && key.modifiers.contains(KeyModifiers::SHIFT) => {
+            app.cycle_song_bpm(-1)
+        }
+        KeyCode::Char('t') if no_ctrl_alt => app.cycle_song_bpm(1),
         KeyCode::Char('G') if no_ctrl_alt => {
             generator::open(app, generator::GeneratorTarget::Pattern);
         }
