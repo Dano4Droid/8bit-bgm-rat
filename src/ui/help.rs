@@ -13,29 +13,60 @@ use super::App;
 use super::help_blocks::{Topic, TopicBlock};
 use super::help_pager::pages;
 
-const LINES: [&str; 22] = [
-    "Global",
-    "  [ / ]            previous / next tab",
-    "  ?                toggle this help",
-    "  Esc              close an overlay or dialog",
-    "  Ctrl+S           save the song",
-    "  Ctrl+Shift+S     save as",
-    "  Ctrl+N           new song",
-    "  Ctrl+Q           quit",
-    "  Alt+Left/Right   input octave",
-    "",
-    "Lists",
-    "  Up/Down          move the selection",
-    "  Enter            open / confirm",
-    "  F2               rename",
-    "  Del              delete",
-    "  F5               refresh",
-    "",
-    "Song page",
-    "  F2               rename the selected pool pattern",
-    "  i               pattern info popup",
-    "  p                replace the reference at the arrangement cursor",
-    "  Shift+P          insert the pool pattern at the arrangement cursor",
+const TOPICS: &[Topic] = &[
+    Topic {
+        title: "Global",
+        blocks: &[
+            TopicBlock::entry("[ / ]", "previous / next tab"),
+            TopicBlock::entry("?", "toggle this help"),
+            TopicBlock::entry("Up/Down", "page backward / forward while help is open"),
+            TopicBlock::entry("Esc", "close an overlay or dialog"),
+            TopicBlock::entry("Ctrl+S", "save the song"),
+            TopicBlock::entry("Ctrl+Shift+S", "save as"),
+            TopicBlock::entry("Ctrl+N", "new song"),
+            TopicBlock::entry("Ctrl+Q", "quit"),
+            TopicBlock::entry("Alt+Left/Right", "input octave"),
+        ],
+    },
+    Topic {
+        title: "Songs",
+        blocks: &[
+            TopicBlock::entry("Up/Down", "move the selection"),
+            TopicBlock::entry("Enter", "open the selected song"),
+            TopicBlock::entry("F2", "rename the selected song file"),
+            TopicBlock::entry("Del", "delete the selected song file"),
+            TopicBlock::entry("F5", "refresh the song list"),
+        ],
+    },
+    Topic {
+        title: "Configs",
+        blocks: &[
+            TopicBlock::entry("Up/Down", "move the selection"),
+            TopicBlock::entry("n", "create a new template from the built-ins"),
+            TopicBlock::entry("s", "save the open song's library to the selected template"),
+            TopicBlock::entry(
+                "a",
+                "apply the selected template's library to the open song",
+            ),
+            TopicBlock::entry("F2", "rename the selected template file"),
+            TopicBlock::entry("Del", "delete the selected template file"),
+            TopicBlock::entry("F5", "refresh the template list"),
+        ],
+    },
+    Topic {
+        title: "Song",
+        blocks: &[
+            TopicBlock::subheading("Pool"),
+            TopicBlock::entry("F2", "rename the selected pool pattern"),
+            TopicBlock::entry("i", "pattern info popup"),
+            TopicBlock::subheading("Arrangement"),
+            TopicBlock::entry("p", "replace the reference at the arrangement cursor"),
+            TopicBlock::entry(
+                "Shift+P",
+                "insert the pool pattern at the arrangement cursor",
+            ),
+        ],
+    },
 ];
 
 /// Draw the help content, recomputing pagination for this frame's rectangle
