@@ -112,7 +112,7 @@ pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame
         lines.push(Line::from(spans));
     }
     lines.push(Line::from(state.error.clone().unwrap_or_else(|| {
-        "Ins add  Del delete  Enter loc/kind  Space role  R root".to_owned()
+        "a add  Del delete  Enter loc/kind  Space role  R root".to_owned()
     })));
     frame.render_widget(Paragraph::new(lines), area);
 

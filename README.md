@@ -63,7 +63,7 @@ seven library lists and their modified time. A template is a snapshot of a song'
 it is never opened as a document.
 
 - `Up` / `Down`, `PageUp` / `PageDown`, `Home` / `End` move the selection.
-- `Insert` creates a new template from the built-in library. `s` writes the open song's
+- `n` creates a new template from the built-in library. `s` writes the open song's
   current library over the selected template, and `a` applies the selected template's
   library to the open song.
 - `F2` renames the file, `Delete` deletes it after a confirmation, and `F5` rescans.
@@ -90,7 +90,7 @@ the pool. `Tab` from the arrangement back to the pool is always allowed.
 - `Enter` opens the selected pool pattern, or the pattern in the selected arrangement slot,
   in the Tracker.
 - `p` replaces the reference in the arrangement slot at the cursor with the selected pool
-  pattern; `Shift+P` (or `Insert`) inserts it as a new slot there.
+  pattern; `Shift+P` inserts it as a new slot there.
 - In the arrangement, `d` duplicates the focused slot as another reference.
 - `Delete` deletes the selected pool pattern (with a confirmation when the arrangement still
   uses it) or removes the focused arrangement slot.
@@ -142,7 +142,7 @@ sub-tabs, list, editor, actions.
 - **Sub-tabs:** `Left` / `Right` (or `h` / `l`) switch pages; `Down` or `Enter` moves to the
   list; `Up` moves to the actions. Click a sub-tab label to switch.
 - **List:** `Up` / `Down`, `PageUp` / `PageDown`, `Home` / `End` move the selection. `Enter`
-  moves to the editor. `Insert` adds an item, `F2` focuses the name row for renaming, and
+  moves to the editor. `a` adds an item, `F2` focuses the name row for renaming, and
   `Delete` deletes the item. `Left` returns to the sub-tabs and `Right` moves to the editor.
   `Ctrl+Up` / `Ctrl+Down` reorder the selected item. Click a row to select it.
 - **Editor:** the row scheme belongs to the sub-page (below). A click focuses a form row.
@@ -175,7 +175,7 @@ that would cut an entry or a repeat/source span is refused with a message.
 
 The `entries` row is a small grid: the entry's start step, its kind, and twelve note-role
 cells. `Up` / `Down` select an entry; `Left` / `Right` move across the columns (on the kind
-column of a repeat entry they choose the repeat target). `Insert` adds an entry and
+column of a repeat entry they choose the repeat target). `a` adds an entry and
 `Delete` removes one. `Enter` on the step column starts or commits a step draft; `Enter` on
 the kind column toggles the entry between its own notes and a repeat of an earlier entry;
 `Space` cycles a note role. Role shortcuts are `0` unused, `1` required, `3` tone, `9`
@@ -222,7 +222,7 @@ Rows: `key`, `abbr`, `name`, `wave`, `note sweep`, `decay`, `sustain`, `velocity
 `Down` wrap through the rows. On `key`, `Left` / `Right` move to the next free key and a hex
 digit `1`–`F` sets it; a key still referenced by the open song or already taken is refused.
 `abbr` and `name` are name rows. `wave` cycles with `Left` / `Right`. On `note sweep`,
-`Left` / `Right` select a pitch, `Insert` duplicates it after the cursor, `Delete` removes it
+`Left` / `Right` select a pitch, `+` duplicates it after the cursor, `Delete` removes it
 (one pitch always remains), and digits type a pitch in `0..59`. `decay`, `sustain` and
 `velocity` are numeric rows. `Space` auditions on the wave, sweep and numeric rows.
 
@@ -304,7 +304,7 @@ pattern's spans as `step <n>` plus the resolved root (a pattern with no spans sh
 `no spans` row), then three source fields — `chord` (the library progression, by id and
 name), `entry` (the entry within it, shown 1-based with its `bar.step` location and
 resolved root; a `repeat` entry resolves to its target's mask and base) and `step` —
-over a footer hint (`Ins write  Del delete  Esc close · spans affect Regenerate/Rebuild
+over a footer hint (`w write  Del delete  Esc close · spans affect Regenerate/Rebuild
 only`). The source defaults to the pattern's origin progression, or the song's generator
 progression for a hand-made pattern, and the step starts at the tracker cursor (pad row:
 15). The raw mask is never shown.
@@ -312,7 +312,7 @@ progression for a hand-made pattern, and the step starts at the tracker cursor (
 - `Up` / `Down` move between the span rows and the three fields, wrapping at both ends;
   `Left` / `Right` cycle the focused field (`step` wraps 0–15) and do nothing on a span
   row.
-- `Ins` or `Enter` writes a span at the chosen step from the chosen progression entry
+- `w` writes a span at the chosen step from the chosen progression entry
   (mask and explicit base copied), silently replacing any span already there and keeping
   the spans ascending and unique. On an empty-span pattern a write above step 0 creates
   only the step-0 span first, so a second write is needed for the mid-bar span.

@@ -3,6 +3,7 @@
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
 use super::{app, click, press, press_with};
+use crate::model::chord::{ChordEntry, ChordMask};
 use crate::model::song::Song;
 use crate::ui::library::{self, LibraryFocus, Page};
 use crate::ui::screen::Tab;
@@ -448,4 +449,182 @@ fn instrument_keys_are_uppercase_hex_and_a_referenced_key_cannot_change() {
     let buffer = draw(&mut app, 100, 30);
     let content: String = (2u16..26).map(|y| row_text(&buffer, y)).collect();
     assert!(content.contains("A DR"), "uppercase hex key: {content}");
+}
+
+#[test]
+fn list_focus_a_adds_an_item_and_insert_is_inert() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    on_page(&mut app, Page::Tones, 0);
+    let before = song(&app).libraries.tones.len();
+
+    press(&mut app, KeyCode::Insert);
+    assert_eq!(
+        song(&app).libraries.tones.len(),
+        before,
+        "Insert adds nothing"
+    );
+    assert_eq!(app.library.item, 0, "Insert leaves the selection alone");
+
+    press(&mut app, KeyCode::Char('a'));
+    assert_eq!(
+        song(&app).libraries.tones.len(),
+        before + 1,
+        "a appends an item"
+    );
+    assert_eq!(app.library.item, before, "the new item is selected");
+
+    press(&mut app, KeyCode::Char('A'));
+    assert_eq!(
+        song(&app).libraries.tones.len(),
+        before + 2,
+        "A appends another item"
+    );
+    assert_eq!(
+        app.library.item,
+        before + 1,
+        "the second new item is selected"
+    );
+}
+
+#[test]
+fn chords_entries_a_adds_an_entry_not_a_progression_and_insert_is_inert() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    on_page(&mut app, Page::Chords, 0);
+    app.library.focus = LibraryFocus::Editor;
+    app.library.row = 2;
+    app.library.entry = 0;
+    app.library.column = 0;
+    // A one-entry progression with free bar boundaries for the add to land in.
+    {
+        let chord = &mut app.song.as_mut().unwrap().libraries.chords[0];
+        chord.bars = 4;
+        chord.entries = vec![ChordEntry::notes(
+            0,
+            ChordMask::parse("210000000000").unwrap(),
+            None,
+        )];
+    }
+    let progressions_before = song(&app).libraries.chords.len();
+    let locs_before: Vec<u16> = song(&app).libraries.chords[0]
+        .entries
+        .iter()
+        .map(|entry| entry.loc)
+        .collect();
+
+    press(&mut app, KeyCode::Insert);
+    let locs_after_insert: Vec<u16> = song(&app).libraries.chords[0]
+        .entries
+        .iter()
+        .map(|entry| entry.loc)
+        .collect();
+    assert_eq!(locs_after_insert, locs_before, "Insert adds no entry");
+
+    press(&mut app, KeyCode::Char('a'));
+    let chord = &song(&app).libraries.chords[0];
+    assert_eq!(
+        song(&app).libraries.chords.len(),
+        progressions_before,
+        "a adds an entry, not a progression"
+    );
+    assert_eq!(chord.entries.len(), locs_before.len() + 1);
+    let locs_after: Vec<u16> = chord.entries.iter().map(|entry| entry.loc).collect();
+    let mut sorted = locs_after.clone();
+    sorted.sort_unstable();
+    assert_eq!(locs_after, sorted, "entries stay sorted by loc");
+    for loc in &locs_before {
+        assert!(locs_after.contains(loc), "existing entry at {loc} kept");
+    }
+    let inserted = &chord.entries[app.library.entry];
+    assert_eq!(inserted.loc % 16, 0, "new entry sits on a bar boundary");
+    assert!(inserted.repeat.is_none(), "new entry holds its own notes");
+    assert!(!locs_before.contains(&inserted.loc), "new loc is free");
+
+    press(&mut app, KeyCode::Char('A'));
+    let chord = &song(&app).libraries.chords[0];
+    assert_eq!(
+        song(&app).libraries.chords.len(),
+        progressions_before,
+        "A adds an entry, not a progression"
+    );
+    assert_eq!(chord.entries.len(), locs_before.len() + 2);
+    let locs_after_a: Vec<u16> = chord.entries.iter().map(|entry| entry.loc).collect();
+    let mut sorted = locs_after_a.clone();
+    sorted.sort_unstable();
+    assert_eq!(locs_after_a, sorted, "entries stay sorted by loc after A");
+    let inserted_a = &chord.entries[app.library.entry];
+    assert!(!locs_after.contains(&inserted_a.loc), "A's new loc is free");
+}
+
+#[test]
+fn instruments_sweep_plus_duplicates_the_pitch_and_insert_is_inert() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    on_page(&mut app, Page::Instruments, 0);
+    app.library.focus = LibraryFocus::Editor;
+    app.library.row = 4;
+    app.library.column = 0;
+    let notes_before = song(&app).libraries.instruments[0].notes.clone();
+
+    press(&mut app, KeyCode::Insert);
+    assert_eq!(
+        song(&app).libraries.instruments[0].notes,
+        notes_before,
+        "Insert duplicates nothing"
+    );
+    assert_eq!(app.library.column, 0);
+
+    press(&mut app, KeyCode::Char('+'));
+    let notes_after = &song(&app).libraries.instruments[0].notes;
+    assert_eq!(
+        notes_after.len(),
+        notes_before.len() + 1,
+        "length grows by one"
+    );
+    assert_eq!(app.library.column, 1, "cursor moves onto the copy");
+    assert_eq!(notes_after[0], notes_before[0]);
+    assert_eq!(
+        notes_after[1], notes_before[0],
+        "copied pitch follows the cursor"
+    );
+    assert_eq!(
+        notes_after[2..],
+        notes_before[1..],
+        "the remaining pitches keep their order"
+    );
+    assert!(app.library.error.is_none(), "{:?}", app.library.error);
+
+    // A `+` arriving with SHIFT (as on many layouts) duplicates too.
+    press_with(&mut app, KeyCode::Char('+'), KeyModifiers::SHIFT);
+    let notes_after_shift = &song(&app).libraries.instruments[0].notes;
+    assert_eq!(
+        notes_after_shift.len(),
+        notes_before.len() + 2,
+        "SHIFT-+ grows the sweep by one more"
+    );
+    assert_eq!(app.library.column, 2, "cursor moves onto the second copy");
+    assert_eq!(
+        notes_after_shift[2], notes_after_shift[1],
+        "the second copy duplicates the pitch under the cursor"
+    );
+    assert!(app.library.error.is_none(), "{:?}", app.library.error);
+
+    // The key row still reads hex digits: a and d are keys, not add-keys.
+    library::action_click(&mut app, 0);
+    let index = song(&app).libraries.instruments.len() - 1;
+    app.library.focus = LibraryFocus::Editor;
+    app.library.row = 0;
+    press(&mut app, KeyCode::Char('a'));
+    assert_eq!(
+        song(&app).libraries.instruments[index].key,
+        10,
+        "a is hex A"
+    );
+    press(&mut app, KeyCode::Char('d'));
+    assert_eq!(
+        song(&app).libraries.instruments[index].key,
+        13,
+        "d is hex D"
+    );
 }

@@ -35,7 +35,7 @@ pub(super) fn entries_key(app: &mut App, state: &mut LibraryState, key: KeyEvent
         }
         KeyCode::Left => move_column(app, state, &chord, -1),
         KeyCode::Right => move_column(app, state, &chord, 1),
-        KeyCode::Insert => {
+        KeyCode::Char('a') | KeyCode::Char('A') => {
             add_entry(app, state, &chord);
             true
         }

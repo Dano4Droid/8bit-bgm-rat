@@ -293,7 +293,6 @@ pub fn key(app: &mut App, key: KeyEvent) -> bool {
         KeyCode::Home => app.move_song_selection(-1000),
         KeyCode::End => app.move_song_selection(1000),
         KeyCode::Enter => app.open_tracker_for_selection(),
-        KeyCode::Insert => app.insert_arrangement_reference(),
         KeyCode::Char('P') if no_ctrl_alt => app.insert_arrangement_reference(),
         KeyCode::Char('p') if no_ctrl_alt => app.replace_arrangement_reference(),
         KeyCode::Char('d') | KeyCode::Char('D') if app.song_focus == SongPane::Arrangement => {

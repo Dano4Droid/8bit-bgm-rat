@@ -15,7 +15,7 @@ pub(super) const B: &str = "002000000000"; // root d
 pub(super) const C: &str = "000020000000"; // root e
 pub(super) const BASE: &str = "203000000000"; // derived root c, explicit base 2 -> root d
 pub(super) const FOOTER: &str =
-    "Ins write  Del delete  Esc close · spans affect Regenerate/Rebuild only";
+    "w write  Del delete  Esc close · spans affect Regenerate/Rebuild only";
 
 pub(super) fn mask(text: &str) -> ChordMask {
     ChordMask::parse(text).unwrap()
@@ -267,7 +267,7 @@ fn the_source_defaults_to_the_origin_else_the_generator_and_resets_on_reopen() {
 }
 
 #[test]
-fn a_pad_row_cursor_starts_the_step_at_15_it_wraps_and_ins_writes_there() {
+fn a_pad_row_cursor_starts_the_step_at_15_it_wraps_and_w_writes_there() {
     let (_directory, mut app, _log) = app();
     let id = open_tracker(&mut app);
     two_progressions(&mut app);
@@ -281,7 +281,7 @@ fn a_pad_row_cursor_starts_the_step_at_15_it_wraps_and_ins_writes_there() {
     press(&mut app, KeyCode::Left);
     assert_eq!(editor(&app).step, 15, "0 wraps to 15");
     assert!(rendered(&mut app).contains("step 15"));
-    press(&mut app, KeyCode::Insert);
+    press(&mut app, KeyCode::Char('w'));
     assert_eq!(locs(&app, id), vec![0, 15]);
 }
 
@@ -313,7 +313,7 @@ fn cycling_chord_to_a_shorter_progression_clamps_the_entry_to_its_last() {
     to_field(&mut app, SpanFocus::Step);
     press(&mut app, KeyCode::Left);
     assert_eq!(editor(&app).step, 15);
-    press(&mut app, KeyCode::Insert);
+    press(&mut app, KeyCode::Char('w'));
     let written = spans(&app, id);
     assert_eq!(written.len(), 2);
     assert_eq!(written[1].loc, 15);
@@ -333,7 +333,7 @@ fn a_repeat_entry_writes_its_targets_mask_and_base_and_a_plain_entry_its_own() {
     let text = rendered(&mut app);
     assert!(text.contains("entry 3 2.8 d"), "{text}");
     to_field(&mut app, SpanFocus::Step);
-    press(&mut app, KeyCode::Insert);
+    press(&mut app, KeyCode::Char('w'));
     let written = spans(&app, id);
     assert_eq!(written.len(), 1);
     assert_eq!(written[0].notes, mask(BASE), "target entry 0's mask");
@@ -346,7 +346,7 @@ fn a_repeat_entry_writes_its_targets_mask_and_base_and_a_plain_entry_its_own() {
     assert!(text.contains("entry 2 2.0 d"), "{text}");
     to_field(&mut app, SpanFocus::Step);
     repeat(&mut app, KeyCode::Right, 8);
-    press(&mut app, KeyCode::Insert);
+    press(&mut app, KeyCode::Char('w'));
     let written = spans(&app, id);
     assert_eq!(locs(&app, id), vec![0, 8]);
     assert_eq!(written[1].notes, mask(B));
@@ -354,7 +354,7 @@ fn a_repeat_entry_writes_its_targets_mask_and_base_and_a_plain_entry_its_own() {
 }
 
 #[test]
-fn ins_enter_statuses_noop_and_steps_and_export_unchanged() {
+fn w_statuses_noop_and_steps_and_export_unchanged() {
     let (_directory, mut app, _log) = app();
     let id = open_tracker(&mut app);
     press(&mut app, KeyCode::Char('c'));
@@ -372,7 +372,7 @@ fn ins_enter_statuses_noop_and_steps_and_export_unchanged() {
     let compiled_before = crate::tracker::compile::compile(app.song.as_ref().unwrap()).unwrap();
     cursor(&mut app, 8);
     open_editor(&mut app);
-    press(&mut app, KeyCode::Insert);
+    press(&mut app, KeyCode::Char('w'));
     assert_eq!(locs(&app, id), vec![0, 8, 12]);
     assert_eq!(spans(&app, id)[1].notes, mask(BASE));
     status_is(&app, "span 8 added · pattern used 2x");
@@ -382,8 +382,8 @@ fn ins_enter_statuses_noop_and_steps_and_export_unchanged() {
     press(&mut app, KeyCode::Right);
     to_field(&mut app, SpanFocus::Step);
     assert_eq!(editor(&app).step, 8);
-    press(&mut app, KeyCode::Insert);
-    assert_eq!(locs(&app, id), vec![0, 8, 12], "Ins replaces in place");
+    press(&mut app, KeyCode::Char('w'));
+    assert_eq!(locs(&app, id), vec![0, 8, 12], "w replaces in place");
     assert_eq!(spans(&app, id)[1].notes, mask(B));
     assert_eq!(spans(&app, id)[1].base, None);
     status_is(&app, "span 8 updated · pattern used 2x");
@@ -391,8 +391,8 @@ fn ins_enter_statuses_noop_and_steps_and_export_unchanged() {
     to_field(&mut app, SpanFocus::Entry);
     press(&mut app, KeyCode::Right);
     to_field(&mut app, SpanFocus::Step);
-    press(&mut app, KeyCode::Enter);
-    assert_eq!(locs(&app, id), vec![0, 8, 12], "Enter replaces in place");
+    press(&mut app, KeyCode::Char('w'));
+    assert_eq!(locs(&app, id), vec![0, 8, 12], "w replaces in place again");
     assert_eq!(
         spans(&app, id)[1].notes,
         mask(BASE),
@@ -410,7 +410,7 @@ fn ins_enter_statuses_noop_and_steps_and_export_unchanged() {
     app.set_status("keep me");
     let state_before = editor(&app);
     let (dirty, undo_len, before) = (app.is_dirty(), app.undo.len(), spans(&app, id));
-    press(&mut app, KeyCode::Insert);
+    press(&mut app, KeyCode::Char('w'));
     assert_eq!(spans(&app, id), before, "same-value write is a no-op");
     assert_eq!(app.is_dirty(), dirty);
     assert_eq!(app.undo.len(), undo_len);
@@ -427,7 +427,7 @@ fn a_bootstrap_write_above_step_0_creates_only_step_0_then_the_chosen_step() {
     cursor(&mut app, 8);
     open_editor(&mut app);
     assert_eq!(focus(&app), SpanFocus::Chord);
-    press(&mut app, KeyCode::Insert);
+    press(&mut app, KeyCode::Char('w'));
     assert_eq!(locs(&app, id), vec![0]);
     assert_eq!(spans(&app, id)[0].notes, mask(BASE));
     status_is(&app, "span 0 added · pattern used 1x");
@@ -437,7 +437,7 @@ fn a_bootstrap_write_above_step_0_creates_only_step_0_then_the_chosen_step() {
         "highlight on the bootstrapped span"
     );
     assert_eq!(focus(&app), SpanFocus::Chord, "focus does not move");
-    press(&mut app, KeyCode::Insert);
+    press(&mut app, KeyCode::Char('w'));
     assert_eq!(
         locs(&app, id),
         vec![0, 8],
@@ -451,11 +451,63 @@ fn a_bootstrap_write_above_step_0_creates_only_step_0_then_the_chosen_step() {
     two_progressions(&mut app2);
     open_editor(&mut app2);
     assert_eq!(editor(&app2).step, 0);
-    press(&mut app2, KeyCode::Insert);
+    press(&mut app2, KeyCode::Char('w'));
     assert_eq!(
         locs(&app2, id2),
         vec![0],
         "a step-0 write creates the first span"
     );
     status_is(&app2, "span 0 added · pattern used 1x");
+}
+
+#[test]
+fn insert_and_enter_are_noops_in_the_span_popup_but_w_still_writes() {
+    let (_directory, mut app, _log) = app();
+    let id = open_tracker(&mut app);
+    two_progressions(&mut app);
+    set_spans(&mut app, id, &[(0, A, None)]);
+    cursor(&mut app, 8);
+    open_editor(&mut app);
+    app.set_status("keep me");
+    let state_before = editor(&app);
+    let (dirty, undo_len, before) = (app.is_dirty(), app.undo.len(), spans(&app, id));
+
+    press(&mut app, KeyCode::Insert);
+    assert!(
+        app.tracker.as_ref().unwrap().spans.is_some(),
+        "popup stays open"
+    );
+    assert_eq!(spans(&app, id), before, "Insert writes nothing");
+    assert_eq!(app.is_dirty(), dirty);
+    assert_eq!(app.undo.len(), undo_len);
+    status_is(&app, "keep me");
+    assert_eq!(focus(&app), state_before.focus);
+    assert_eq!(editor(&app).highlight, state_before.highlight);
+
+    press(&mut app, KeyCode::Enter);
+    assert!(
+        app.tracker.as_ref().unwrap().spans.is_some(),
+        "popup stays open"
+    );
+    assert_eq!(spans(&app, id), before, "Enter writes nothing");
+    assert_eq!(app.is_dirty(), dirty);
+    assert_eq!(app.undo.len(), undo_len);
+    status_is(&app, "keep me");
+    assert_eq!(focus(&app), state_before.focus);
+    assert_eq!(editor(&app).highlight, state_before.highlight);
+
+    press(&mut app, KeyCode::Char('W'));
+    assert!(
+        app.tracker.as_ref().unwrap().spans.is_some(),
+        "popup stays open"
+    );
+    assert_eq!(spans(&app, id), before, "uppercase W writes nothing");
+    assert_eq!(app.is_dirty(), dirty);
+    assert_eq!(app.undo.len(), undo_len);
+    status_is(&app, "keep me");
+    assert_eq!(focus(&app), state_before.focus);
+    assert_eq!(editor(&app).highlight, state_before.highlight);
+
+    press(&mut app, KeyCode::Char('w'));
+    assert_eq!(locs(&app, id), vec![0, 8], "w still writes the span");
 }

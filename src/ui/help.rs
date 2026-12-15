@@ -31,7 +31,7 @@ const LINES: [&str; 22] = [
     "  F2               rename the selected pool pattern",
     "  i               pattern info popup",
     "  p                replace the reference at the arrangement cursor",
-    "  Shift+P / Ins    insert the pool pattern at the arrangement cursor",
+    "  Shift+P          insert the pool pattern at the arrangement cursor",
 ];
 
 /// Draw the help content.

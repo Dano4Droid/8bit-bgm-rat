@@ -155,7 +155,7 @@ fn sweep_row(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
             state.numstock = 0;
             true
         }
-        KeyCode::Insert => {
+        KeyCode::Char('+') => {
             let old_len = instrument.notes.len();
             let note = instrument.notes[state.column.min(old_len - 1)];
             let column = state.column;

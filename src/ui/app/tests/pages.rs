@@ -4,7 +4,7 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
 use super::{app, generated, press, press_with, retype, type_text};
 use crate::storage::{load_song, song_path, template_path};
-use crate::ui::dialog::Dialog;
+use crate::ui::dialog::{Dialog, TextAction};
 use crate::ui::screen::Tab;
 
 #[test]
@@ -407,4 +407,32 @@ fn a_text_dialog_clears_its_error_on_edit_and_reraises_it_on_a_failing_commit() 
     let error = dialog_error(&app).expect("a still-failing commit re-raises the error");
     assert!(error.contains("already exists"), "error shown: {error}");
     assert!(song_path(directory.path(), "One").exists());
+}
+
+#[test]
+fn n_opens_the_new_template_dialog_and_insert_is_inert_on_configs() {
+    let (_directory, mut app, _log) = app();
+    app.tab = Tab::Configs;
+
+    press(&mut app, KeyCode::Insert);
+    assert!(app.dialog.is_none(), "Insert opens nothing on Configs");
+
+    press(&mut app, KeyCode::Char('n'));
+    match app
+        .dialog
+        .as_ref()
+        .expect("n opens the New-template dialog")
+    {
+        Dialog::Text { title, action, .. } => {
+            assert_eq!(title, "New template name");
+            assert_eq!(*action, TextAction::NewTemplate);
+        }
+        other => panic!("expected a text dialog, got {other:?}"),
+    }
+    press(&mut app, KeyCode::Esc);
+    assert!(app.dialog.is_none(), "Esc closes the dialog");
+
+    press(&mut app, KeyCode::Char('N'));
+    assert!(app.dialog.is_some(), "uppercase N opens it too");
+    press(&mut app, KeyCode::Esc);
 }

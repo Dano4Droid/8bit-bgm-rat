@@ -150,7 +150,7 @@ pub fn key(app: &mut App, key: ratatui::crossterm::event::KeyEvent) -> bool {
         KeyCode::PageDown => move_selection(&mut app.template_selection, app.templates.len(), 10),
         KeyCode::Home => app.template_selection = 0,
         KeyCode::End => app.template_selection = app.templates.len().saturating_sub(1),
-        KeyCode::Insert => app.prompt_new_template(),
+        KeyCode::Char('n') | KeyCode::Char('N') => app.prompt_new_template(),
         KeyCode::Char('s') | KeyCode::Char('S') => app.save_template_from_song(),
         KeyCode::Char('a') | KeyCode::Char('A') => app.apply_template_to_song(),
         KeyCode::F(2) => app.prompt_rename_template(),

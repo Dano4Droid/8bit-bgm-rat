@@ -19,7 +19,7 @@ pub(crate) use draw::draw;
 
 /// The popup's one footer hint line.
 pub(crate) const FOOTER: &str =
-    "Ins write  Del delete  Esc close · spans affect Regenerate/Rebuild only";
+    "w write  Del delete  Esc close · spans affect Regenerate/Rebuild only";
 
 /// The focused row: a span row, or one of the three source fields.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -115,7 +115,7 @@ pub(crate) fn key(app: &mut App, key: KeyEvent) -> bool {
             let delta = if key.code == KeyCode::Left { -1 } else { 1 };
             cycle(app, delta);
         }
-        KeyCode::Insert | KeyCode::Enter => edit::write(app),
+        KeyCode::Char('w') => edit::write(app),
         KeyCode::Delete => edit::delete(app),
         _ => {}
     }

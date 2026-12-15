@@ -152,7 +152,7 @@ fn list_key(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
             state.focus = LibraryFocus::Editor;
             edit::leave_name_row(state);
         }
-        KeyCode::Insert => add_item(app, state),
+        KeyCode::Char('a') | KeyCode::Char('A') => add_item(app, state),
         KeyCode::F(2) => {
             state.focus = LibraryFocus::Editor;
             state.row = state.page.name_row();

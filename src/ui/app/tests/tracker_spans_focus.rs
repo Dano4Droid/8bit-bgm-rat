@@ -112,7 +112,7 @@ fn delete_from_a_field_focus_deletes_the_highlight_left_by_a_write() {
     cursor(&mut app, 8);
     open_editor(&mut app);
     to_field(&mut app, SpanFocus::Step);
-    press(&mut app, KeyCode::Insert);
+    press(&mut app, KeyCode::Char('w'));
     assert_eq!(locs(&app, id), vec![0, 8, 12]);
     assert_eq!(
         focus(&app),
@@ -175,10 +175,10 @@ fn undo_sessions_and_external_restores_close_revert_and_reapply() {
     let baseline = app.undo.len();
     cursor(&mut app, 8);
     open_editor(&mut app);
-    press(&mut app, KeyCode::Insert);
+    press(&mut app, KeyCode::Char('w'));
     to_field(&mut app, SpanFocus::Step);
     repeat(&mut app, KeyCode::Right, 4);
-    press(&mut app, KeyCode::Insert);
+    press(&mut app, KeyCode::Char('w'));
     assert_eq!(locs(&app, id), vec![0, 8, 12]);
     assert_eq!(app.undo.len(), baseline + 1, "one snapshot for the session");
     press(&mut app, KeyCode::Esc);
@@ -192,7 +192,7 @@ fn undo_sessions_and_external_restores_close_revert_and_reapply() {
     open_editor(&mut app);
     to_field(&mut app, SpanFocus::Step);
     repeat(&mut app, KeyCode::Left, 4);
-    press(&mut app, KeyCode::Insert);
+    press(&mut app, KeyCode::Char('w'));
     assert_eq!(locs(&app, id), vec![0, 4]);
     press_with(&mut app, KeyCode::Char('z'), KeyModifiers::CONTROL);
     assert!(
@@ -283,13 +283,13 @@ fn a_write_from_a_span_row_keeps_focus_on_that_span_when_inserting_before_it() {
     cursor(&mut app, 8);
     open_editor(&mut app);
     to_field(&mut app, SpanFocus::Step);
-    press(&mut app, KeyCode::Insert);
+    press(&mut app, KeyCode::Char('w'));
     assert_eq!(locs(&app, id), vec![0, 8, 12]);
     repeat(&mut app, KeyCode::Left, 4);
     assert_eq!(editor(&app).step, 4);
     repeat(&mut app, KeyCode::Up, 3);
     assert_eq!(focus(&app), SpanFocus::Span(2), "the step-12 span row");
-    press(&mut app, KeyCode::Insert);
+    press(&mut app, KeyCode::Char('w'));
     assert_eq!(locs(&app, id), vec![0, 4, 8, 12]);
     assert_eq!(
         focus(&app),

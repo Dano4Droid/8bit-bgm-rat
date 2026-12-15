@@ -238,7 +238,7 @@ fn a_span_edit_leaves_steps_and_compiled_output_unchanged() {
 
     cursor(&mut app, 8);
     open_editor(&mut app);
-    press(&mut app, KeyCode::Insert);
+    press(&mut app, KeyCode::Char('w'));
     press(&mut app, KeyCode::Esc);
 
     assert_eq!(locs(&app, id), vec![0, 8], "the span edit landed");
@@ -259,18 +259,18 @@ fn the_song_validates_after_bootstrap_replace_and_delete_to_empty() {
 
     cursor(&mut app, 8);
     open_editor(&mut app);
-    press(&mut app, KeyCode::Insert);
+    press(&mut app, KeyCode::Char('w'));
     assert_eq!(locs(&app, id), vec![0], "bootstrap writes only step 0");
     assert_valid(&app);
 
-    press(&mut app, KeyCode::Insert);
+    press(&mut app, KeyCode::Char('w'));
     assert_eq!(locs(&app, id), vec![0, 8], "a second write adds step 8");
     assert_valid(&app);
 
     to_field(&mut app, SpanFocus::Entry);
     press(&mut app, KeyCode::Right);
     to_field(&mut app, SpanFocus::Step);
-    press(&mut app, KeyCode::Insert);
+    press(&mut app, KeyCode::Char('w'));
     assert_eq!(locs(&app, id), vec![0, 8], "the write replaces step 8");
     assert_valid(&app);
 

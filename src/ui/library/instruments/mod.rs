@@ -92,7 +92,7 @@ pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame
     ));
     lines.push(
         Line::from(state.error.clone().unwrap_or_else(|| {
-            "Space audition  Ins/Del sweep pitch  digits type  left/right adjust".to_owned()
+            "Space audition  + duplicate pitch  Del remove sweep pitch  digits type  left/right adjust".to_owned()
         }))
         .style(Style::default().add_modifier(Modifier::DIM)),
     );

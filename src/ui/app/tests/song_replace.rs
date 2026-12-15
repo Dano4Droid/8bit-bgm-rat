@@ -1,5 +1,5 @@
 //! Seam 18: `p` replaces the arrangement cursor slot's pattern reference with the
-//! selected pool pattern, while `Shift+P` and `Insert` insert a new slot there.
+//! selected pool pattern, while `Shift+P` inserts a new slot there.
 
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
@@ -30,7 +30,7 @@ fn set_arrangement(app: &mut crate::ui::App, slots: Vec<PatternId>, range: (usiz
 }
 
 #[test]
-fn shift_p_and_insert_insert_the_pool_pattern_into_the_arrangement() {
+fn shift_p_inserts_the_pool_pattern_into_the_arrangement() {
     let (_directory, mut app, _log) = app();
     app.new_song();
     app.new_empty_pattern();
@@ -44,14 +44,18 @@ fn shift_p_and_insert_insert_the_pool_pattern_into_the_arrangement() {
     assert_eq!(app.song.as_ref().unwrap().playback.play_end, 0);
 
     press(&mut app, KeyCode::Insert);
-    assert_eq!(app.song.as_ref().unwrap().arrangement, vec![id, id]);
+    assert_eq!(
+        app.song.as_ref().unwrap().arrangement,
+        vec![id],
+        "Insert is inert on the Song page"
+    );
 
     // An uppercase `P` inserts even when the terminal reports no SHIFT.
     press_with(&mut app, KeyCode::Char('P'), KeyModifiers::NONE);
-    assert_eq!(app.song.as_ref().unwrap().arrangement, vec![id, id, id]);
+    assert_eq!(app.song.as_ref().unwrap().arrangement, vec![id, id]);
     assert_eq!(
         app.song.as_ref().unwrap().playback.play_end,
-        2,
+        1,
         "inserting inside the whole range extends its end"
     );
     assert_eq!(app.status_message(), None);
@@ -273,8 +277,7 @@ fn the_help_overlay_lists_both_p_and_shift_p_on_the_song_page() {
     );
     assert!(
         rows.iter().any(|row| row.contains("Shift+P")
-            && row.contains("Ins")
             && row.contains("insert the pool pattern at the arrangement cursor")),
-        "Song-page Shift+P/Ins insert line listed: {page}"
+        "Song-page Shift+P insert line listed: {page}"
     );
 }
