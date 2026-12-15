@@ -127,10 +127,7 @@ pub const LIBRARY_TOPIC: Topic = Topic {
         TopicBlock::entry("right-click", "clear the cell to a hold"),
         TopicBlock::entry("p", "preview the focused row (one bar, looping)"),
         TopicBlock::subheading("Rhythms"),
-        TopicBlock::entry(
-            "Up/Down",
-            "name row: Down/Enter to the grid; grid Up returns",
-        ),
+        TopicBlock::entry("Down", "from the name row to the grid; grid Up returns"),
         TopicBlock::entry(
             "Left/Right/Home/End",
             "move the column; Home/End jump to the ends",

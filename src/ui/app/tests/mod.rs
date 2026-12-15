@@ -5,6 +5,7 @@ mod generator;
 mod generator_transpose;
 mod help;
 mod help_input;
+mod help_library;
 mod input;
 mod library;
 mod library_preview;

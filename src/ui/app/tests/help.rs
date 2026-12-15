@@ -10,7 +10,7 @@ use crate::ui::test_support::{draw, row_text};
 
 const TOPICS: [&str; 6] = ["Global", "Songs", "Configs", "Song", "Library", "Export"];
 
-const LIBRARY_SUBHEADINGS: [&str; 12] = [
+pub(super) const LIBRARY_SUBHEADINGS: [&str; 12] = [
     "Focus",
     "Sub-tabs",
     "Lists",
@@ -25,29 +25,28 @@ const LIBRARY_SUBHEADINGS: [&str; 12] = [
     "Instruments",
 ];
 
-/// Every heading or subheading a page must never end on.
-const ALL_HEADINGS: [&str; 20] = [
-    "Global",
-    "Songs",
-    "Configs",
-    "Song",
-    "Library",
-    "Export",
-    "Pool",
-    "Arrangement",
-    "Focus",
-    "Sub-tabs",
-    "Lists",
-    "Editor",
-    "Actions",
-    "Presets",
-    "Chords",
-    "Bass",
-    "Drums",
-    "Rhythms",
-    "Tones",
-    "Instruments",
-];
+/// Whether a line is any topic heading or subheading.
+fn is_heading(line: &str) -> bool {
+    TOPICS.contains(&line)
+        || LIBRARY_SUBHEADINGS.contains(&line)
+        || line == "Pool"
+        || line == "Arrangement"
+}
+
+/// Assert no page ends on a bare heading or subheading.
+pub(super) fn assert_no_page_ends_on_heading(pages: &[Vec<String>]) {
+    for page in pages {
+        let last = trimmed(page)
+            .into_iter()
+            .rev()
+            .find(|line| !line.is_empty())
+            .expect("page has content");
+        assert!(
+            !is_heading(&last),
+            "no page ends on a bare heading: {page:?}"
+        );
+    }
+}
 
 fn content_rect(width: u16, height: u16) -> Rect {
     ShellLayout::new(Rect::new(0, 0, width, height)).content
@@ -83,7 +82,7 @@ fn border_title(buffer: &ratatui::buffer::Buffer, width: u16, height: u16) -> St
         .to_owned()
 }
 
-fn walk_pages(app: &mut crate::ui::App, width: u16, height: u16) -> Vec<Vec<String>> {
+pub(super) fn walk_pages(app: &mut crate::ui::App, width: u16, height: u16) -> Vec<Vec<String>> {
     let mut pages = vec![inner_lines(&draw(app, width, height), width, height)];
     while app.help_page + 1 < app.help_page_count {
         press(app, KeyCode::Down);
@@ -97,11 +96,11 @@ fn walk_pages(app: &mut crate::ui::App, width: u16, height: u16) -> Vec<Vec<Stri
     pages
 }
 
-fn flatten(pages: &[Vec<String>]) -> Vec<String> {
+pub(super) fn flatten(pages: &[Vec<String>]) -> Vec<String> {
     pages.iter().flat_map(|page| page.iter().cloned()).collect()
 }
 
-fn trimmed(lines: &[String]) -> Vec<String> {
+pub(super) fn trimmed(lines: &[String]) -> Vec<String> {
     lines.iter().map(|line| line.trim().to_owned()).collect()
 }
 
@@ -206,17 +205,7 @@ fn topics_flow_continuously_and_continuation_pages_repeat_the_topic_title() {
         "a continuation page repeats its topic: {:?}",
         pages.iter().map(|page| page[0].clone()).collect::<Vec<_>>()
     );
-    for page in &pages {
-        let last = trimmed(page)
-            .into_iter()
-            .rev()
-            .find(|line| !line.is_empty())
-            .expect("page has content");
-        assert!(
-            !ALL_HEADINGS.contains(&last.as_str()),
-            "no page ends on a bare heading: {page:?}"
-        );
-    }
+    assert_no_page_ends_on_heading(&pages);
 }
 
 #[test]
@@ -439,134 +428,5 @@ fn three_rows_fall_back_to_slices_when_a_heading_chain_cannot_fit() {
             .find(|line| !line.is_empty())
             .expect("last line"),
         "kept"
-    );
-}
-
-#[test]
-fn library_and_export_topics_cover_every_subheading_and_representative_binding() {
-    let (_directory, mut app, _log) = app();
-    open_help(&mut app, 80, 24);
-    let pages = walk_pages(&mut app, 80, 24);
-    assert!(pages.len() > 1, "80x24 forces multiple pages");
-
-    let flat = flatten(&pages);
-    let text = trimmed(&flat);
-    // Library sits between Song and Export, with every subheading in order.
-    let library_at = text
-        .iter()
-        .position(|line| line == "Library")
-        .expect("Library heading is rendered");
-    let export_at = text
-        .iter()
-        .position(|line| line == "Export")
-        .expect("Export heading is rendered");
-    assert!(library_at < export_at, "Library precedes Export");
-    let mut previous = library_at;
-    for subheading in LIBRARY_SUBHEADINGS {
-        let at = text
-            .iter()
-            .position(|line| line == subheading)
-            .unwrap_or_else(|| panic!("Library subheading {subheading} is rendered"));
-        assert!(
-            previous < at && at < export_at,
-            "subheading {subheading} sits inside Library at {at}"
-        );
-        previous = at;
-    }
-
-    // Representative bindings, rejoined across wrapped lines.
-    let joined = flat.join("\n");
-    let normalized = joined.split_whitespace().collect::<Vec<_>>().join(" ");
-    for binding in [
-        "Tab cycle focus: sub-tabs, list, editor, actions",
-        "Space cycle a note role",
-        "1-F write that instrument key and advance",
-        "p preview the focused row",
-        "Enter/Space run the selected button",
-        "Enter run the export",
-        "Export music.json button runs the export",
-    ] {
-        assert!(
-            normalized.contains(binding),
-            "rendered keymap contains {binding:?}"
-        );
-    }
-    for refusal in [
-        "no song refused: open a song to export",
-        "empty arrangement refused: arrangement has no slots",
-        "empty pool refused: pool has no patterns",
-        "compile failure refused: the song does not compile",
-    ] {
-        assert!(
-            normalized.contains(refusal),
-            "rendered keymap contains refusal {refusal:?}"
-        );
-    }
-    assert!(
-        normalized.contains("export/music.json the output path"),
-        "the export output path is documented"
-    );
-}
-
-#[test]
-fn library_continuation_pages_repeat_the_title_and_active_subheading() {
-    let (_directory, mut app, _log) = app();
-    open_help(&mut app, 80, 24);
-    let pages = walk_pages(&mut app, 80, 24);
-
-    assert!(
-        pages.iter().any(|page| {
-            let head = trimmed(&page[..3.min(page.len())]);
-            head.len() == 3
-                && head[0] == "Library (cont.)"
-                && LIBRARY_SUBHEADINGS.contains(&head[1].as_str())
-                && !head[2].is_empty()
-        }),
-        "a continuation page restates Library and its subheading: {:?}",
-        pages
-            .iter()
-            .map(|page| trimmed(&page[..2.min(page.len())]).join(" | "))
-            .collect::<Vec<_>>()
-    );
-    for page in &pages {
-        let last = trimmed(page)
-            .into_iter()
-            .rev()
-            .find(|line| !line.is_empty())
-            .expect("page has content");
-        assert!(
-            !ALL_HEADINGS.contains(&last.as_str()),
-            "no page ends on a bare heading: {page:?}"
-        );
-    }
-}
-
-#[test]
-fn library_entries_wrap_and_stack_at_narrow_widths_without_clipping() {
-    let (_directory, mut app, _log) = app();
-    open_help(&mut app, 50, 30);
-    let flat = flatten(&walk_pages(&mut app, 50, 30));
-    let joined = flat.join("\n");
-    let normalized = joined.split_whitespace().collect::<Vec<_>>().join(" ");
-    assert!(
-        normalized.contains("Ctrl+C copy basic over final"),
-        "the Library copy entry wraps whole at 50 wide"
-    );
-    assert!(
-        flat.iter().any(|line| line.trim() == "Library"),
-        "the Library heading survives wrapping"
-    );
-
-    let (_directory, mut app, _log) = super::app();
-    open_help(&mut app, 20, 30);
-    let flat = flatten(&walk_pages(&mut app, 20, 30));
-    let ctrl_c = flat
-        .iter()
-        .position(|line| line.trim() == "Ctrl+C")
-        .expect("the stacked Ctrl+C key stands alone");
-    assert!(
-        flat[ctrl_c + 1].starts_with("  copy basic"),
-        "the stacked action sits under its key: {:?}",
-        flat[ctrl_c + 1]
     );
 }
