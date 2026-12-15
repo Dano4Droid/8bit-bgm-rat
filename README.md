@@ -367,8 +367,9 @@ generation.
 
 ### Help (overlay)
 
-`?` opens a content-area keymap overlay listing the Global, Songs, Configs, Song, Library
-and Export bindings. The keymap flows across pages inside the overlay: unmodified `Up` /
+`?` opens a content-area keymap overlay listing the complete keymap in topic order:
+Global, Songs, Configs, Song, Library, Export, Tracker, Popups, Generator, Dialogs and
+Mouse. The keymap flows across pages inside the overlay: unmodified `Up` /
 `Down` move between pages, clamped at the first and last page, and the border title shows
 `Help — keymap (n/m) · ↑/↓ pages` only when there is more than one page. `Esc` or `?`
 closes it from any page. While it is open, every other key is ignored (modified arrows
@@ -418,7 +419,9 @@ The mouse registry is rebuilt every frame; the topmost target under the pointer 
 tab labels, buttons (`[Label]`), list rows, pool and arrangement rows, library sub-tabs,
 form rows, grid cells and action buttons. Clicking a Bass, Drums or Rhythms grid cell cycles
 it; right-clicking one clears it. Wheel scrolling moves the Songs and Configs selections by
-three rows. Dialog and pattern-info input blocks the mouse.
+three rows. Dialogs and the pattern-info popup block all mouse input, strip clicks
+included; the tracker, generator and help overlays block content and tab clicks while the
+piano strip stays live.
 
 ### Piano strip
 

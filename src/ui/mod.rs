@@ -17,6 +17,7 @@ mod help;
 mod help_blocks;
 mod help_pager;
 mod help_topics;
+mod help_topics_overlays;
 mod input;
 pub(crate) mod library;
 mod mouse;

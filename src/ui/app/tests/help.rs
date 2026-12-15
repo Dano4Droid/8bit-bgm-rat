@@ -8,7 +8,19 @@ use crate::ui::screen::Screen;
 use crate::ui::shell::ShellLayout;
 use crate::ui::test_support::{draw, row_text};
 
-const TOPICS: [&str; 6] = ["Global", "Songs", "Configs", "Song", "Library", "Export"];
+pub(super) const TOPICS: [&str; 11] = [
+    "Global",
+    "Songs",
+    "Configs",
+    "Song",
+    "Library",
+    "Export",
+    "Tracker",
+    "Popups",
+    "Generator",
+    "Dialogs",
+    "Mouse",
+];
 
 pub(super) const LIBRARY_SUBHEADINGS: [&str; 12] = [
     "Focus",
@@ -29,6 +41,8 @@ pub(super) const LIBRARY_SUBHEADINGS: [&str; 12] = [
 fn is_heading(line: &str) -> bool {
     TOPICS.contains(&line)
         || LIBRARY_SUBHEADINGS.contains(&line)
+        || POPUPS_SUBHEADINGS.contains(&line)
+        || DIALOGS_SUBHEADINGS.contains(&line)
         || line == "Pool"
         || line == "Arrangement"
 }
@@ -211,18 +225,18 @@ fn topics_flow_continuously_and_continuation_pages_repeat_the_topic_title() {
 #[test]
 fn a_tall_render_holds_every_topic_on_one_page_with_the_plain_title() {
     let (_directory, mut app, _log) = app();
-    let buffer = open_help(&mut app, 100, 230);
+    let buffer = open_help(&mut app, 100, 400);
     assert_eq!(app.help_page_count, 1);
-    assert_eq!(border_title(&buffer, 100, 230), "Help — keymap");
-    let flat = flatten(&[inner_lines(&buffer, 100, 230)]);
+    assert_eq!(border_title(&buffer, 100, 400), "Help — keymap");
+    let flat = flatten(&[inner_lines(&buffer, 100, 400)]);
     let order = topic_heading_order(&flat);
     assert!(order.windows(2).all(|pair| pair[0] < pair[1]));
 
     press(&mut app, KeyCode::Down);
     press(&mut app, KeyCode::Up);
-    let buffer = draw(&mut app, 100, 230);
+    let buffer = draw(&mut app, 100, 400);
     assert_eq!(app.help_page, 0);
-    assert_eq!(border_title(&buffer, 100, 230), "Help — keymap");
+    assert_eq!(border_title(&buffer, 100, 400), "Help — keymap");
 }
 
 #[test]
@@ -340,10 +354,10 @@ fn resizing_while_open_repaginates_and_clamps_the_page() {
         )
     );
 
-    let buffer = draw(&mut app, 100, 230);
+    let buffer = draw(&mut app, 100, 400);
     assert_eq!(app.help_page_count, 1);
     assert_eq!(app.help_page, 0);
-    assert_eq!(border_title(&buffer, 100, 230), "Help — keymap");
+    assert_eq!(border_title(&buffer, 100, 400), "Help — keymap");
 }
 
 #[test]
@@ -385,7 +399,7 @@ fn one_and_two_row_bodies_are_plain_slices_of_every_line_in_order() {
     );
     assert_eq!(
         one.iter().filter(|line| !line.trim().is_empty()).count(),
-        179
+        329
     );
 
     let (_directory, mut app, _log) = super::app();
@@ -400,7 +414,7 @@ fn one_and_two_row_bodies_are_plain_slices_of_every_line_in_order() {
     assert!(
         trimmed(&one)
             .last()
-            .is_some_and(|line| line.contains("previous file kept")),
+            .is_some_and(|line| line.contains("active range drag")),
         "the last binding stays reachable"
     );
 }
@@ -427,6 +441,6 @@ fn three_rows_fall_back_to_slices_when_a_heading_chain_cannot_fit() {
             .rev()
             .find(|line| !line.is_empty())
             .expect("last line"),
-        "kept"
+        "drag)"
     );
 }
