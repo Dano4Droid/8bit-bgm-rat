@@ -235,3 +235,163 @@ fn preset_on_the_pattern_form_writes_the_hidden_song_fields_too() {
         "the visible tempo row shows the preset's speed"
     );
 }
+
+/// The value column of the rendered row for `label`, without its padding.
+fn shown_value(lines: &[String], label: &str) -> String {
+    let padded = format!("{label:<20} ");
+    let row = rendered_row(lines, label).unwrap_or_else(|| panic!("the form shows {label}"));
+    let row = row.trim_end_matches([' ', '│']);
+    row.strip_prefix(&padded)
+        .unwrap_or_else(|| panic!("{label} row: {row:?}"))
+        .trim_end()
+        .to_owned()
+}
+
+/// Rename every preset, chord, bass, drum and tone item to a sentinel name
+/// carrying its id, so the expected display is known without a lookup.
+fn sentinel_names(app: &mut App) {
+    let libraries = &mut app.song.as_mut().expect("song").libraries;
+    for preset in &mut libraries.presets {
+        preset.name = format!("SentinelPreset{}", preset.id);
+    }
+    for chord in &mut libraries.chords {
+        chord.name = format!("SentinelChord{}", chord.id);
+    }
+    for bass in &mut libraries.bass {
+        bass.name = format!("SentinelBass{}", bass.id);
+    }
+    for drums in &mut libraries.drums {
+        drums.name = format!("SentinelDrums{}", drums.id);
+    }
+    for tone in &mut libraries.tones {
+        tone.name = format!("SentinelTone{}", tone.id);
+    }
+}
+
+#[test]
+fn library_rows_show_the_index_and_its_resolved_name() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    sentinel_names(&mut app);
+    open_song_target(&mut app);
+    let ids = {
+        let libraries = &app.song.as_ref().expect("song").libraries;
+        let ids = (
+            libraries.presets[1].id,
+            libraries.chords[1].id,
+            libraries.bass[1].id,
+            libraries.drums[1].id,
+            libraries.tones[1].id,
+            libraries.tones[2].id,
+        );
+        let form = form(&mut app);
+        form.preset = Some(ids.0);
+        form.chord = ids.1;
+        form.bass = ids.2;
+        form.drums = ids.3;
+        form.melo_tone = ids.4;
+        form.sub_tone = ids.5;
+        ids
+    };
+    let lines = overlay_lines(&mut app);
+    assert_eq!(
+        shown_value(&lines, "preset"),
+        format!("{} SentinelPreset{}", ids.0, ids.0)
+    );
+    assert_eq!(
+        shown_value(&lines, "chord progression"),
+        format!("{} SentinelChord{}", ids.1, ids.1)
+    );
+    assert_eq!(
+        shown_value(&lines, "bass"),
+        format!("{} SentinelBass{}", ids.2, ids.2)
+    );
+    assert_eq!(
+        shown_value(&lines, "drums"),
+        format!("{} SentinelDrums{}", ids.3, ids.3)
+    );
+    assert_eq!(
+        shown_value(&lines, "melody tone"),
+        format!("{} SentinelTone{}", ids.4, ids.4)
+    );
+    assert_eq!(
+        shown_value(&lines, "sub tone"),
+        format!("{} SentinelTone{}", ids.5, ids.5)
+    );
+}
+
+#[test]
+fn pattern_chord_shows_its_name_and_names_follow_cycling() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    sentinel_names(&mut app);
+    open_pattern_target(&mut app);
+    let chord_id = app.song.as_ref().expect("song").libraries.chords[1].id;
+    form(&mut app).pattern_chord = chord_id;
+    let lines = overlay_lines(&mut app);
+    assert_eq!(
+        shown_value(&lines, "pattern chord"),
+        format!("{chord_id} SentinelChord{chord_id}")
+    );
+
+    // Cycling a row with Right moves its index, and the name follows it.
+    select_row(&mut app, Row::Bass);
+    let before = form(&mut app).bass;
+    press(&mut app, KeyCode::Right);
+    let after = form(&mut app).bass;
+    assert_ne!(before, after);
+    let lines = overlay_lines(&mut app);
+    assert_eq!(
+        shown_value(&lines, "bass"),
+        format!("{after} SentinelBass{after}")
+    );
+
+    select_row(&mut app, Row::MeloTone);
+    press(&mut app, KeyCode::Right);
+    let tone = form(&mut app).melo_tone;
+    let lines = overlay_lines(&mut app);
+    assert_eq!(
+        shown_value(&lines, "melody tone"),
+        format!("{tone} SentinelTone{tone}")
+    );
+
+    select_row(&mut app, Row::Preset);
+    press(&mut app, KeyCode::Right);
+    let preset = form(&mut app).preset.expect("a preset is applied");
+    let lines = overlay_lines(&mut app);
+    assert_eq!(
+        shown_value(&lines, "preset"),
+        format!("{preset} SentinelPreset{preset}")
+    );
+}
+
+#[test]
+fn library_rows_show_a_dash_for_an_unresolvable_id() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    open_song_target(&mut app);
+    {
+        let form = form(&mut app);
+        form.preset = Some(999_999);
+        form.chord = 999_999;
+        form.bass = 999_999;
+        form.drums = 999_999;
+        form.melo_tone = 999_999;
+        form.sub_tone = 999_999;
+    }
+    let lines = overlay_lines(&mut app);
+    for label in [
+        "preset",
+        "chord progression",
+        "bass",
+        "drums",
+        "melody tone",
+        "sub tone",
+    ] {
+        assert_eq!(shown_value(&lines, label), "999999 -", "{label}");
+    }
+
+    form(&mut app).preset = None;
+    let lines = overlay_lines(&mut app);
+    assert_eq!(shown_value(&lines, "preset"), "(manual)");
+}

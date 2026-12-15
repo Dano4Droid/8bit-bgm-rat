@@ -16,6 +16,8 @@ use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 
+use crate::model::library::Library;
+
 use super::app::App;
 use super::format::layout_text;
 pub(crate) use form::{GeneratorForm, GeneratorTarget, Row};
@@ -45,38 +47,66 @@ impl GeneratorState {
     /// The display text of every visible field value, aligned with the field
     /// rows of `rows()`: rendering indexes this list by a row's position in
     /// the visible list, so it must not be built from the full field list.
-    pub fn values(&self) -> Vec<String> {
+    pub fn values(&self, library: &Library) -> Vec<String> {
         self.target
             .fields()
             .iter()
-            .map(|row| self.value(*row))
+            .map(|row| self.value(*row, library))
             .collect()
     }
 
-    fn value(&self, row: Row) -> String {
+    fn value(&self, row: Row, library: &Library) -> String {
         match row {
-            Row::Preset => self
-                .form
-                .preset
-                .map_or_else(|| "(manual)".to_owned(), |id| id.to_string()),
+            Row::Preset => self.form.preset.map_or_else(
+                || "(manual)".to_owned(),
+                |id| named(id, library.preset(id).map(|preset| preset.name.as_str())),
+            ),
             Row::Seed => self.form.seed.to_string(),
             Row::Bars => self.form.bars.to_string(),
             Row::ShareIdentical => yes(self.form.share_identical),
             Row::Transpose => format!("{:+}", self.form.transpose),
             Row::KeepNotes => yes(self.form.keep_notes),
-            Row::Chord => self.form.chord.to_string(),
-            Row::PatternChord => self.form.pattern_chord.to_string(),
+            Row::Chord => named(
+                self.form.chord,
+                library
+                    .chord(self.form.chord)
+                    .map(|chord| chord.name.as_str()),
+            ),
+            Row::PatternChord => named(
+                self.form.pattern_chord,
+                library
+                    .chord(self.form.pattern_chord)
+                    .map(|chord| chord.name.as_str()),
+            ),
             Row::PatternEntry => (self.form.pattern_entry + 1).to_string(),
             Row::Tempo => format!("{} ({})", self.form.speed, 28800 / self.form.speed.max(1)),
             Row::Meter => format!("{}/{}", self.form.meter.num, self.form.meter.den),
             Row::StepNote => format!("1/{}", self.form.step),
-            Row::Bass => self.form.bass.to_string(),
+            Row::Bass => named(
+                self.form.bass,
+                library.bass(self.form.bass).map(|bass| bass.name.as_str()),
+            ),
             Row::BassQuantize => self.form.bass_quantize.to_string(),
             Row::BassFinalBar => final_bar_text(self.form.bass_final_bar),
-            Row::Drums => self.form.drums.to_string(),
+            Row::Drums => named(
+                self.form.drums,
+                library
+                    .drums(self.form.drums)
+                    .map(|drums| drums.name.as_str()),
+            ),
             Row::DrumsFinalBar => final_bar_text(self.form.drums_final_bar),
-            Row::MeloTone => self.form.melo_tone.to_string(),
-            Row::SubTone => self.form.sub_tone.to_string(),
+            Row::MeloTone => named(
+                self.form.melo_tone,
+                library
+                    .tone(self.form.melo_tone)
+                    .map(|tone| tone.name.as_str()),
+            ),
+            Row::SubTone => named(
+                self.form.sub_tone,
+                library
+                    .tone(self.form.sub_tone)
+                    .map(|tone| tone.name.as_str()),
+            ),
             Row::LowestNote => self.form.melo_lowest_note.to_string(),
             Row::Density => self.form.melo_density.to_string(),
             Row::Use16 => yes(self.form.melo_use16),
@@ -84,6 +114,12 @@ impl GeneratorState {
             Row::GenerateSong | Row::GeneratePattern | Row::Rebuild => String::new(),
         }
     }
+}
+
+/// A library index with its resolved name to the right, `-` when the id has
+/// no item in the library.
+fn named(id: u32, name: Option<&str>) -> String {
+    format!("{id} {}", name.unwrap_or("-"))
 }
 
 fn final_bar_text(value: u16) -> String {

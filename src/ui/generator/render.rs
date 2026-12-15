@@ -15,7 +15,11 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
         return;
     };
     let rows = state.rows();
-    let values = state.values();
+    let library = app
+        .song
+        .as_ref()
+        .map_or(&app.builtin, |song| &song.libraries);
+    let values = state.values(library);
     let title = title(app);
     let block = Block::bordered().title(title);
     let inner = block.inner(area);

@@ -178,8 +178,9 @@ fn chords_list_shows_stable_ids_that_survive_reorder_and_match_the_generator() {
         .iter()
         .position(|row| *row == Row::Chord)
         .expect("chord field row visible on the song form");
-    let values = state.values();
-    assert_eq!(values[chord_at], id.to_string());
+    let library = &app.song.as_ref().expect("song").libraries;
+    let values = state.values(library);
+    assert_eq!(values[chord_at], format!("{id} {name}"));
     assert!(
         screen.contains(&label(id, &name)),
         "generator id {id} is the list prefix for {name:?}"
