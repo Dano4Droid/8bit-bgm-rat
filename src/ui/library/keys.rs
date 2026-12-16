@@ -1,10 +1,11 @@
 //! Library key dispatch: focus cycling, list actions and every page editor.
 
+mod actions;
+
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::super::app::App;
 use super::super::format::move_selection;
-use super::super::operations::{LibraryKind, OperationOutput, OperationRequest, execute};
 use super::edit;
 use super::rows::{self, Action, Page};
 use super::state::{LibraryFocus, LibraryState};
@@ -163,7 +164,7 @@ fn list_key(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
             state.focus = LibraryFocus::Editor;
             edit::leave_name_row(state);
         }
-        KeyCode::Char('a') | KeyCode::Char('A') => add_item(app, state),
+        KeyCode::Char('a') | KeyCode::Char('A') => actions::add_item(app, state),
         KeyCode::F(2) => {
             state.focus = LibraryFocus::Editor;
             state.row = state.page.name_row();
@@ -171,7 +172,7 @@ fn list_key(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
             edit::leave_name_row(state);
             edit::sync_name_field(app, state);
         }
-        KeyCode::Delete => delete_item(app, state),
+        KeyCode::Delete => actions::delete_item(app, state),
         KeyCode::Left => state.focus = LibraryFocus::Subtabs,
         KeyCode::Right => state.focus = LibraryFocus::Editor,
         _ => return false,
@@ -233,11 +234,11 @@ fn action_key(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
 fn control_key(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
     match key.code {
         KeyCode::Up if state.focus == LibraryFocus::List => {
-            reorder(app, state, -1);
+            actions::reorder(app, state, -1);
             true
         }
         KeyCode::Down if state.focus == LibraryFocus::List => {
-            reorder(app, state, 1);
+            actions::reorder(app, state, 1);
             true
         }
         _ => match state.page {
@@ -273,147 +274,11 @@ fn toggle_preview(app: &mut App, state: &mut LibraryState) {
     preview::toggle(app, state);
 }
 
-fn add_item(app: &mut App, state: &mut LibraryState) {
-    preview::stop(app);
-    match execute(
-        app,
-        OperationRequest::AddLibraryItem {
-            kind: LibraryKind::from_page(state.page),
-        },
-    ) {
-        Ok(OperationOutput::LibraryItemAdded { index, .. }) => {
-            state.item = index;
-            state.snapshot_taken = false;
-            edit::leave_name_row(state);
-            state.error = None;
-            match state.page {
-                Page::Bass | Page::Drums | Page::Rhythms => {
-                    state.row = 1;
-                    state.column = 0;
-                }
-                Page::Chords => {
-                    state.entry = 0;
-                    state.row = 0;
-                }
-                Page::Instruments => {
-                    state.row = 0;
-                    state.column = 0;
-                }
-                _ => state.row = 0,
-            }
-        }
-        Ok(_) => {}
-        Err(error) => state.error = Some(error.message()),
-    }
-}
-
-fn copy_item(app: &mut App, state: &mut LibraryState) {
-    preview::stop(app);
-    let Some(id) = selected_id(app, state) else {
-        return;
-    };
-    match execute(
-        app,
-        OperationRequest::CopyLibraryItem {
-            kind: LibraryKind::from_page(state.page),
-            id,
-        },
-    ) {
-        Ok(OperationOutput::LibraryItemCopied { index, .. }) => {
-            state.item = index;
-            state.snapshot_taken = false;
-            edit::leave_name_row(state);
-            state.error = None;
-            match state.page {
-                Page::Bass | Page::Drums | Page::Rhythms => state.row = 1,
-                Page::Chords => {
-                    state.entry = 0;
-                    state.row = 0;
-                }
-                Page::Instruments => {
-                    state.row = 0;
-                    state.column = 0;
-                }
-                _ => state.row = 0,
-            }
-        }
-        Ok(_) => {}
-        Err(error) => state.error = Some(error.message()),
-    }
-}
-
-fn delete_item(app: &mut App, state: &mut LibraryState) {
-    preview::stop(app);
-    if chords::refuse_page_edit(app, state) {
-        return;
-    }
-    let Some(id) = selected_id(app, state) else {
-        return;
-    };
-    match execute(
-        app,
-        OperationRequest::DeleteLibraryItem {
-            kind: LibraryKind::from_page(state.page),
-            id,
-        },
-    ) {
-        Ok(_) => {
-            state.snapshot_taken = false;
-            edit::leave_name_row(state);
-            state.row = 0;
-            let len = state.page.len(app.library());
-            state.item = state.item.min(len.saturating_sub(1));
-            state.error = None;
-        }
-        Err(error) => state.error = Some(error.message()),
-    }
-}
-
-fn selected_id(app: &App, state: &LibraryState) -> Option<u32> {
-    state.page.ids(app.library()).get(state.item).copied()
-}
-
-fn reorder(app: &mut App, state: &mut LibraryState, delta: i32) {
-    preview::stop(app);
-    if chords::refuse_page_edit(app, state) {
-        return;
-    }
-    let len = state.page.len(app.library());
-    if len < 2 {
-        return;
-    }
-    let index = state.item.min(len - 1);
-    let target = (index as i32 + delta).clamp(0, len as i32 - 1) as usize;
-    if target == index {
-        return;
-    }
-    let Some(id) = selected_id(app, state) else {
-        return;
-    };
-    match execute(
-        app,
-        OperationRequest::MoveLibraryItem {
-            kind: LibraryKind::from_page(state.page),
-            id,
-            to_index: target,
-        },
-    ) {
-        Ok(OperationOutput::LibraryItemMoved { changed, .. }) => {
-            if changed {
-                state.item = target;
-                state.snapshot_taken = false;
-            }
-        }
-        Ok(_) => {}
-        Err(error) => state.error = Some(error.message()),
-    }
-}
-
 pub(super) fn run_action(app: &mut App, state: &mut LibraryState, action: Action) {
     match action {
-        Action::Add => add_item(app, state),
-        Action::Copy => copy_item(app, state),
-        Action::Delete => delete_item(app, state),
+        Action::Add => actions::add_item(app, state),
+        Action::Copy => actions::copy_item(app, state),
+        Action::Delete => actions::delete_item(app, state),
         Action::Preview => toggle_preview(app, state),
         Action::Apply => {
             if state.page == Page::Presets {

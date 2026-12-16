@@ -187,7 +187,8 @@ fn write(app: &mut App, state: &mut LibraryState, value: Option<u8>) {
                 preview::reload(app, state);
             }
         }
-        Ok(_) | Err(_) => {}
+        Ok(_) => {}
+        Err(error) => state.error = Some(error.message()),
     }
 }
 

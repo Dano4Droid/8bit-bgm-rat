@@ -336,3 +336,20 @@ fn reset_library_round_trips_through_the_api() {
         "custom items survive a reset"
     );
 }
+
+#[test]
+fn generate_song_with_illegal_density_answers_validation_failed() {
+    let mut server = started_app();
+    let mut generator =
+        serde_json::to_value(server.app.song.as_ref().expect("song").generator.clone())
+            .expect("generator json");
+    generator["melo_density"] = json!(7);
+    let response = post(
+        &mut server,
+        "generate_song",
+        json!({ "generator": generator, "confirm": true }),
+    );
+    assert_eq!(response.status, 400, "{response:?}");
+    assert_eq!(response.error_code(), "validation_failed");
+    assert!(server.app.undo.is_empty() && !server.app.dirty);
+}

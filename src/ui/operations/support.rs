@@ -71,6 +71,20 @@ pub(crate) fn pattern_name(app: &App, pattern_id: PatternId) -> Result<String, O
     Ok(pattern(open_song(app)?, pattern_id)?.name.clone())
 }
 
+/// The distinct pattern ids the arrangement references, in order.
+pub(crate) fn distinct_arrangement_ids(app: &App) -> Vec<crate::model::ids::PatternId> {
+    let Some(song) = app.song.as_ref() else {
+        return Vec::new();
+    };
+    let mut ids = Vec::new();
+    for id in &song.arrangement {
+        if !ids.contains(id) {
+            ids.push(*id);
+        }
+    }
+    ids
+}
+
 /// A `validation_failed` error with `message`.
 pub(crate) fn validation_failed(message: impl Into<String>) -> OperationError {
     OperationError::ValidationFailed {

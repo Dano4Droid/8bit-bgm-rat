@@ -87,7 +87,14 @@ fn overrides(
         None | Some(Value::Null) => Ok(None),
         Some(Value::Object(map)) => Ok(Some(RegenOverrides {
             melo_density: required_u8(map, "melo_density")?,
-            melo_use16: optional_bool(map, "melo_use16")?,
+            melo_use16: match map.get("melo_use16") {
+                Some(Value::Bool(value)) => *value,
+                _ => {
+                    return Err(ApiRejection::validation_failed(
+                        "overrides.melo_use16 is required (boolean)",
+                    ));
+                }
+            },
             melo_lowest_note: required_u8(map, "melo_lowest_note")?,
         })),
         Some(_) => Err(ApiRejection::validation_failed(

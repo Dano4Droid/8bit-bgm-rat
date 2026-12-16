@@ -258,7 +258,7 @@ migrated read family (`list_songs`/`get_song`) or a later family's reads.
   editors (Library tones/instruments/mask/presets, tracker tone editor,
   name rows) keep handler-owned one-snapshot-per-session applies that
   never push; grid/bars/entry writes snapshot only on change.
-  Clamped-end library reorders and same-value bars commits are no-ops
+  Clamped-end library reorders and same-value bars and chord-loc commits are no-ops
   (no snapshot/dirty) where the old handlers pushed unconditionally.
 - Generator parity: operations feed the pure generator the identical
   params/library/chord/seed/timing the overlay handlers fed it;

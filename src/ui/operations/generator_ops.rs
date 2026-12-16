@@ -12,17 +12,86 @@ use crate::generator::{
     Timing, generate_pattern, generate_song, next_seed, rebuild_accompaniment, regenerate_pattern,
 };
 use crate::model::ids::PatternId;
-use crate::model::note::{NOTE_MAX, NOTE_MIN};
+use crate::model::library::Library;
+use crate::model::note::{NOTE_MAX, NOTE_MIN, SONG_SPEEDS, STEP_DENOMINATORS};
 use crate::model::song::{GeneratorParams, PATTERN_STEPS, Pattern, SongGenerator};
 use crate::model::step::{Lane, Step};
 
 use super::super::app::App;
 use super::outputs::OperationOutput;
 use super::support::validation_failed;
-use super::support::{open_song, open_song_mut, pattern};
+use super::support::{distinct_arrangement_ids, open_song, open_song_mut, pattern};
 use super::types::{
     ConfirmFlags, ConfirmationKind, OperationError, RegenOverrides, require_confirmation,
 };
+
+/// The range rules the model enforces on every saved generator block:
+/// tempo, meter, step, quantize, final bars, melody fields, transpose
+/// and layout, plus the preset shortcut resolving in the library.
+/// The form only ever produces legal values, but API callers must not
+/// be able to commit a block the next save would refuse.
+fn validate_params(params: &GeneratorParams, library: &Library) -> Result<(), OperationError> {
+    validate_timing_values(params.speed, params.meter, params.step)?;
+    if !(12..=15).contains(&params.bass_quantize) {
+        return Err(validation_failed("bass_quantize must be in 12..=15"));
+    }
+    if params.bass_final_bar > crate::model::song::BARS_MAX {
+        return Err(validation_failed(format!(
+            "bass_final_bar must be in 0..={}",
+            crate::model::song::BARS_MAX
+        )));
+    }
+    if params.drums_final_bar > crate::model::song::BARS_MAX {
+        return Err(validation_failed(format!(
+            "drums_final_bar must be in 0..={}",
+            crate::model::song::BARS_MAX
+        )));
+    }
+    if !(28..=33).contains(&params.melo_lowest_note) {
+        return Err(validation_failed("melo_lowest_note must be in 28..=33"));
+    }
+    if ![0, 2, 4].contains(&params.melo_density) {
+        return Err(validation_failed("melo_density must be one of 0, 2, 4"));
+    }
+    if !(-5..=6).contains(&params.transpose) {
+        return Err(validation_failed("transpose must be in -5..=6"));
+    }
+    if let Err(error) = params.layout.validate() {
+        return Err(validation_failed(error.to_string()));
+    }
+    if let Some(preset) = params.preset
+        && library.preset(preset).is_none()
+    {
+        return Err(validation_failed(format!(
+            "generator preset {preset} does not exist in the library"
+        )));
+    }
+    Ok(())
+}
+
+fn validate_timing_values(
+    speed: u16,
+    meter: crate::model::step::Meter,
+    step: u8,
+) -> Result<(), OperationError> {
+    if !SONG_SPEEDS.contains(&speed) {
+        return Err(validation_failed(
+            "speed must be one of 360, 312, 276, 240, 216, 192, 168, 156",
+        ));
+    }
+    if !meter.is_valid() {
+        return Err(validation_failed(format!(
+            "meter {}/{} is not an allowed meter",
+            meter.num, meter.den
+        )));
+    }
+    if !STEP_DENOMINATORS.contains(&step) {
+        return Err(validation_failed(format!(
+            "step denominator {step} is not an allowed step note"
+        )));
+    }
+    Ok(())
+}
 
 /// Generate the whole song and commit `generator` as the song defaults.
 pub(crate) fn generate_song_op(
@@ -31,6 +100,7 @@ pub(crate) fn generate_song_op(
     flags: &ConfirmFlags,
 ) -> Result<OperationOutput, OperationError> {
     let song = open_song(app)?;
+    validate_params(&GeneratorParams::from(&generator), &song.libraries)?;
     if !song.patterns.is_empty() {
         require_confirmation(
             ConfirmationKind::Confirm,
@@ -65,6 +135,8 @@ pub(crate) fn generate_pattern_op(
     arrangement_slot: Option<usize>,
 ) -> Result<OperationOutput, OperationError> {
     let song = open_song(app)?;
+    validate_params(&params, &song.libraries)?;
+    validate_timing_values(timing.speed, timing.meter, timing.step)?;
     let Some(progression) = song.libraries.chord(pattern_chord).cloned() else {
         return Err(validation_failed(
             "the pattern chord progression is missing",
@@ -112,7 +184,6 @@ pub(crate) fn generate_pattern_op(
     if old_len > 0 {
         app.extend_play_range_for_insert(slot, old_len);
     }
-    app.pool_selection = Some(id);
     app.clamp_play_range();
     app.markers.clear();
     app.mark_edited();
@@ -192,6 +263,7 @@ pub(crate) fn regenerate_pattern_op(
         params.melo_use16 = overrides.melo_use16;
         params.melo_lowest_note = overrides.melo_lowest_note;
     }
+    validate_params(&params, &prepared.library)?;
     let mut fresh = regenerate_pattern(
         &prepared.pattern,
         &params,
@@ -218,6 +290,7 @@ pub(crate) fn rebuild_pattern_op(
     pattern_id: PatternId,
 ) -> Result<OperationOutput, OperationError> {
     let prepared = prepared(app, pattern_id, false)?;
+    validate_params(&prepared.params, &prepared.library)?;
     let seed = prepared
         .pattern
         .origin
@@ -259,19 +332,6 @@ fn shift_steps(steps: &[Step], delta: i8) -> Option<Vec<Step>> {
         }
     }
     Some(shifted)
-}
-
-fn distinct_arrangement_ids(app: &App) -> Vec<PatternId> {
-    let Some(song) = app.song.as_ref() else {
-        return Vec::new();
-    };
-    let mut ids = Vec::new();
-    for id in &song.arrangement {
-        if !ids.contains(id) {
-            ids.push(*id);
-        }
-    }
-    ids
 }
 
 /// Commit a transpose, shifting the target's pitches in place when

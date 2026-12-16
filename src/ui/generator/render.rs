@@ -90,7 +90,7 @@ fn title(app: &App) -> String {
     let song = app.song.as_ref();
     let patterns = song.map_or(0, |song| song.patterns.len());
     let slots = song.map_or(0, |song| song.arrangement.len());
-    let distinct = super::actions::distinct_arrangement_ids(app).len();
+    let distinct = crate::ui::operations::support::distinct_arrangement_ids(app).len();
     let seed = app.generator.as_ref().map_or(0, |state| state.form.seed);
     let bars = app.generator.as_ref().map_or(0, |state| state.form.bars);
     format!(

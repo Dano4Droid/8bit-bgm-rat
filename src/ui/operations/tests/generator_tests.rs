@@ -305,3 +305,20 @@ fn new_requests_carry_their_classification_and_name() {
         "commit_transpose"
     );
 }
+
+#[test]
+fn generate_song_refuses_out_of_range_generator_fields() {
+    let (_directory, mut app) = empty_pool_app();
+    let mut generator = app.song.as_ref().expect("song").generator.clone();
+    generator.speed = 100;
+    let error = execute(
+        &mut app,
+        OperationRequest::GenerateSong {
+            generator,
+            flags: ConfirmFlags::none(),
+        },
+    )
+    .expect_err("illegal tempo refuses");
+    assert_eq!(error.code(), "validation_failed");
+    assert!(app.undo.is_empty() && !app.dirty);
+}

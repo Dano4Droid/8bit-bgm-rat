@@ -112,14 +112,17 @@ fn set_key(app: &mut App, state: &mut LibraryState, value: u8) {
     };
     let id = instrument.id;
     edit::begin_edit(app, state);
-    let _ = update_instrument_session(
+    if let Err(error) = update_instrument_session(
         app,
         id,
         InstrumentFields {
             key: Some(value),
             ..InstrumentFields::default()
         },
-    );
+    ) {
+        state.error = Some(error.message());
+        return;
+    }
     edit::touched(app, state);
 }
 
@@ -331,7 +334,10 @@ fn write(app: &mut App, state: &mut LibraryState, fields: InstrumentFields) {
     };
     let id = instrument.id;
     edit::begin_edit(app, state);
-    let _ = update_instrument_session(app, id, fields);
+    if let Err(error) = update_instrument_session(app, id, fields) {
+        state.error = Some(error.message());
+        return;
+    }
     edit::touched(app, state);
 }
 

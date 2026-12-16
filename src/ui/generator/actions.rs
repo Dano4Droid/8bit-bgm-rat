@@ -92,6 +92,11 @@ pub(crate) fn generate_new_pattern(app: &mut App) {
             arrangement_slot: Some(slot),
         },
     ) {
+        Ok(super::super::operations::OperationOutput::PatternGenerated { pattern_id, .. }) => {
+            app.pool_selection = Some(pattern_id);
+            close(app);
+            app.set_status("Generated pattern");
+        }
         Ok(_) => {
             close(app);
             app.set_status("Generated pattern");
@@ -175,17 +180,4 @@ pub(crate) fn commit_transpose(app: &mut App, previous: i8) -> bool {
 /// The open overlay's form, if any.
 pub(crate) fn form(app: &App) -> Option<&super::form::GeneratorForm> {
     app.generator.as_ref().map(|state| &state.form)
-}
-
-pub(crate) fn distinct_arrangement_ids(app: &App) -> Vec<crate::model::ids::PatternId> {
-    let Some(song) = app.song.as_ref() else {
-        return Vec::new();
-    };
-    let mut ids = Vec::new();
-    for id in &song.arrangement {
-        if !ids.contains(id) {
-            ids.push(*id);
-        }
-    }
-    ids
 }
