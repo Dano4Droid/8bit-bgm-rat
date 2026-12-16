@@ -311,6 +311,9 @@ pub enum OperationRequest {
     SetSongLooping { looping: bool },
     /// Read the app settings: the input octave (read).
     GetSettings,
+    /// Read the open song's whole document with its saved-file binding
+    /// and dirty flag (read).
+    GetSong,
     /// Set and persist the input octave (app-state).
     SetInputOctave { input_octave: u8 },
     /// List every template file with its library counts (read).

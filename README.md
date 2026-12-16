@@ -464,7 +464,8 @@ tones and instruments, bass/drums/rhythms cells, chord progressions and entries)
 generator (read its settings, generate song/pattern, regenerate, rebuild, commit a
 transpose), playback and settings (start/stop transport, read playback, input octave),
 templates (list/create/rename/delete, save from song, apply) and export. Reads return
-current state (song list, library, generator settings, playback, settings, templates);
+current state (the open song document, song list, library, generator settings, playback,
+settings, templates);
 view-only UI state — tab focus, cursor/selection, dialogs, help — is not exposed, and
 neither are tracker range copy/paste (a session clipboard) or undo/redo.
 Destructive or dirty-sensitive calls require the confirm flag named in the reference

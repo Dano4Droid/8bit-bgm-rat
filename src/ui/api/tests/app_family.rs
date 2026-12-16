@@ -326,3 +326,63 @@ fn tracker_playback_and_octave_range_refusal_over_the_wire() {
     assert_eq!(result["changed"], true);
     assert_eq!(server.app.input_octave(), 3);
 }
+
+fn live_document(server: &StartedApp) -> serde_json::Value {
+    serde_json::to_value(server.app.song.as_ref().expect("open song"))
+        .expect("live song serializes")
+}
+
+#[test]
+fn get_song_returns_the_live_document_over_the_wire() {
+    let mut server = started_app();
+    let pattern_id = server.pattern_id;
+
+    let result = ok_result(&post(&mut server, "get_song", json!({})));
+    assert!(
+        result.get("summary").is_none(),
+        "reads carry no summary key"
+    );
+    assert_eq!(result["filename"], serde_json::Value::Null);
+    assert_eq!(result["dirty"], false);
+    assert_eq!(result["document"], live_document(&server));
+    assert_eq!(result["document"]["format"], "8bit-bgm-rat-song");
+    assert_eq!(result["document"]["version"], 1);
+    assert_eq!(
+        result["document"]["patterns"][0]["id"],
+        json!(server.pattern_id)
+    );
+    assert!(result["document"]["libraries"]["tones"].is_array());
+    assert!(result["document"]["playback"]["loop"].is_boolean());
+    assert!(server.app.undo.is_empty() && !server.app.dirty);
+
+    // A wire mutation shows up in the next read; the read adds no snapshot.
+    let renamed = ok_result(&post(
+        &mut server,
+        "rename_pattern",
+        json!({ "pattern_id": pattern_id, "name": "Lead" }),
+    ));
+    assert_eq!(renamed["summary"], "Renamed pattern \"Lead\"");
+    let undo_before = server.app.undo.len();
+    let result = ok_result(&post(&mut server, "get_song", json!({})));
+    assert!(result.get("summary").is_none());
+    assert_eq!(result["filename"], serde_json::Value::Null);
+    assert_eq!(result["dirty"], true);
+    assert_eq!(result["document"]["patterns"][0]["name"], "Lead");
+    assert_eq!(result["document"], live_document(&server));
+    assert_eq!(server.app.undo.len(), undo_before);
+
+    // Saving binds a filename and clears dirty on the next read.
+    ok_result(&post(
+        &mut server,
+        "save_song_as",
+        json!({ "name": "anthem" }),
+    ));
+    let undo_before = server.app.undo.len();
+    let result = ok_result(&post(&mut server, "get_song", json!({})));
+    assert!(result.get("summary").is_none());
+    assert_eq!(result["filename"], "anthem");
+    assert_eq!(result["dirty"], false);
+    assert_eq!(result["document"], live_document(&server));
+    assert_eq!(server.app.undo.len(), undo_before);
+    assert!(!server.app.dirty);
+}

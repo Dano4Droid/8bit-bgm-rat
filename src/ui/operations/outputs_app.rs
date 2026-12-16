@@ -1,9 +1,12 @@
-//! The playback, settings, template and export outputs (ticket 07),
+//! The playback, settings, template, export and open-song document
+//! read outputs (tickets 07 and 13),
 //! nested under [`super::outputs`] as [`super::OperationOutput::App`] so
 //! the flat output enum file stays within its size ceiling. The summary
 //! rule lives here with the variants: app-state and read outputs never
 //! summarise; looping, template and export mutations summarise on
 //! change/success.
+
+use crate::model::song::Song;
 
 use super::super::configs::ConfigRow;
 use super::super::playback::PlaybackKind;
@@ -24,6 +27,13 @@ pub enum AppOutput {
     SongLoopingUpdated { looping: bool, changed: bool },
     /// The app settings read: the current input octave.
     SettingsSnapshot { input_octave: u8 },
+    /// The open song document read: the saved-file binding (`None` when
+    /// untitled), the dirty flag and the whole live song document.
+    SongDocument {
+        filename: Option<String>,
+        dirty: bool,
+        document: Song,
+    },
     /// The input octave after a set; `changed` is false on a no-op.
     InputOctaveSet { input_octave: u8, changed: bool },
     /// Every template file with its counts (the Configs table rows).
@@ -52,6 +62,7 @@ impl AppOutput {
             | Self::PlaybackStopped { .. }
             | Self::PlaybackState { .. }
             | Self::SettingsSnapshot { .. }
+            | Self::SongDocument { .. }
             | Self::InputOctaveSet { .. }
             | Self::TemplateList(_) => None,
             Self::SongLoopingUpdated { looping, changed } => changed.then(|| {

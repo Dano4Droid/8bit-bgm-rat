@@ -48,9 +48,13 @@ Rules:
   `{"ok": true, "result": {...}}` on success, or
   `{"ok": false, "error": {"code": "...", "message": "..."}}` on
   failure — read the message and adjust.
-- Inspect before you edit: read operations (song, patterns, libraries,
-  settings) are free and leave no history. Prefer one read that answers
-  the question over guessing ids or contents.
+- Inspect before you edit: the read operations are free and leave no
+  history. `get_song` returns the whole open document (patterns with
+  ids/names/steps, arrangement, generator, libraries, playback) plus
+  its filename and dirty flag; `get_library`, `get_song_generator` and
+  `list_songs` read the library, generator settings and song list.
+  Prefer one read that answers the question over guessing ids or
+  contents.
 - Destructive calls need the confirm flag named in the reference
   (`discard` / `overwrite` / `confirm`); without it the API returns a
   structured `confirmation_needed` error and changes nothing. Only add
@@ -63,8 +67,10 @@ Rules:
 ## 3. Typical sequence
 
 1. Read the history sidecar named in the addendum.
-2. Read the current state (e.g. `get_song`, the pattern/library reads in
-   the reference) to find the ids you need.
+2. Read the current state first (`get_song` for the open document —
+   pattern ids, arrangement slots, chord spans and steps live there —
+   plus `get_library`, `get_song_generator` or `list_songs` as needed)
+   to find the ids you need.
 3. Make the requested changes with mutation operations, one call per
    change, checking each envelope.
 4. Re-read the affected state to verify the result.

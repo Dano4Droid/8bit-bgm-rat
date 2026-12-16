@@ -30,6 +30,7 @@ pub(super) fn parse_app_operation(
             })
         }),
         "get_settings" => require_object(operation, body).map(|_| OperationRequest::GetSettings),
+        "get_song" => require_object(operation, body).map(|_| OperationRequest::GetSong),
         "set_input_octave" => require_object(operation, body).and_then(|object| {
             Ok(OperationRequest::SetInputOctave {
                 input_octave: required_u8(object, "input_octave")?,

@@ -340,7 +340,7 @@ pub const CHAT_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "operations",
-            "songs/files, document edits, libraries, generator, playback, settings, templates, export; the per-run generated reference is authoritative",
+            "songs/files, open-song document read, document edits, libraries, generator, playback, settings, templates, export; the per-run generated reference is authoritative",
         ),
         TopicBlock::entry(
             "confirm flags",

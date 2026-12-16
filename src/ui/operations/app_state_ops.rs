@@ -1,4 +1,4 @@
-//! Playback transport and app-settings operations.
+//! Playback transport, app-settings and open-song document-read operations.
 //!
 //! App-state family: starting/stopping playback and changing the input
 //! octave take no undo snapshot, never mark the song dirty and emit no
@@ -133,6 +133,16 @@ pub(crate) fn set_song_looping(
 pub(crate) fn get_settings(app: &App) -> Result<OperationOutput, OperationError> {
     Ok(OperationOutput::App(AppOutput::SettingsSnapshot {
         input_octave: app.input_octave,
+    }))
+}
+
+/// Read the open song's whole document with its saved-file binding and
+/// dirty flag. Side-effect free: no snapshot, no dirty change, no summary.
+pub(crate) fn get_song(app: &App) -> Result<OperationOutput, OperationError> {
+    Ok(OperationOutput::App(AppOutput::SongDocument {
+        filename: app.filename.clone(),
+        dirty: app.dirty,
+        document: open_song(app)?.clone(),
     }))
 }
 

@@ -45,6 +45,15 @@ pub(super) fn result_json_app(output: &OperationOutput) -> Option<Value> {
         AppOutput::SettingsSnapshot { input_octave } => json!({
             "input_octave": input_octave,
         }),
+        AppOutput::SongDocument {
+            filename,
+            dirty,
+            document,
+        } => json!({
+            "filename": filename,
+            "dirty": dirty,
+            "document": serde_json::to_value(document).ok()?,
+        }),
         AppOutput::InputOctaveSet {
             input_octave,
             changed,

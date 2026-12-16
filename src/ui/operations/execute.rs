@@ -259,6 +259,7 @@ pub(crate) fn execute_inner(
             app_state_ops::set_song_looping(app, looping)
         }
         OperationRequest::GetSettings => app_state_ops::get_settings(app),
+        OperationRequest::GetSong => app_state_ops::get_song(app),
         OperationRequest::SetInputOctave { input_octave } => {
             app_state_ops::set_input_octave(app, input_octave)
         }

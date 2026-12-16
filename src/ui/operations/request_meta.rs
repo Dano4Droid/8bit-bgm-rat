@@ -13,6 +13,7 @@ impl OperationRequest {
             | Self::GetSongGenerator
             | Self::GetPlayback
             | Self::GetSettings
+            | Self::GetSong
             | Self::ListTemplates => OperationClass::Read,
             Self::StartSongPlayback
             | Self::StartTrackerPlayback
@@ -158,6 +159,7 @@ impl OperationRequest {
             Self::GetPlayback => "get_playback",
             Self::SetSongLooping { .. } => "set_song_looping",
             Self::GetSettings => "get_settings",
+            Self::GetSong => "get_song",
             Self::SetInputOctave { .. } => "set_input_octave",
             Self::ListTemplates => "list_templates",
             Self::CreateTemplate { .. } => "create_template",

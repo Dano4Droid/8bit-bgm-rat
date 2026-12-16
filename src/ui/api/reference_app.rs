@@ -58,6 +58,16 @@ pub const APP_OPERATIONS: &[OperationSpec] = &[
         response_example: r#"{"input_octave": 2}"#,
     },
     OperationSpec {
+        name: "get_song",
+        description: "Read the open song's whole document (metadata, generator, \
+            patterns with ids/names/layout/chord spans/steps, arrangement slot \
+            ids, playback/loop/play-range, libraries) in the song file's own \
+            JSON spelling, plus its saved filename (null when untitled) and \
+            dirty flag. Read-only: no summary, no state change.",
+        request_example: "{}",
+        response_example: r#"{"filename": "anthem", "dirty": true, "document": {"format": "8bit-bgm-rat-song", "version": 1, "libraries": {"presets": [], "chords": [], "bass": [], "drums": [], "rhythms": [], "tones": [], "instruments": []}, "metadata": {"title": "Anthem", "author": "Rat", "notes": ""}, "generator": {"preset": 0, "seed": 123456789, "bars": 8, "share_identical": true, "speed": 216, "meter": {"num": 4, "den": 4}, "step": 16, "chord": 0, "bass": 4, "bass_quantize": 14, "bass_final_bar": 8, "drums": 4, "drums_final_bar": 4, "melo_tone": 11, "sub_tone": 11, "melo_lowest_note": 28, "melo_density": 2, "melo_use16": true, "transpose": 0, "layout": {"sub": true, "drums": true, "reverb": false}}, "patterns": [{"id": 1, "name": "Lead", "chord_spans": [], "steps": []}], "arrangement": [1], "playback": {"loop": true, "play_start": 0, "play_end": 0}}}"#,
+    },
+    OperationSpec {
         name: "set_input_octave",
         description: "Set and persist the input octave (0..=4; out of range \
             answers validation_failed). App-state: no undo, no dirty, no \

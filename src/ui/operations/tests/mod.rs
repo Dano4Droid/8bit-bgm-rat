@@ -16,10 +16,11 @@ mod template_family;
 mod timing_edits;
 
 use super::{
-    ConfirmFlags, ConfirmationKind, OperationClass, OperationError, OperationOutput,
+    AppOutput, ConfirmFlags, ConfirmationKind, OperationClass, OperationError, OperationOutput,
     OperationRequest, execute, require_confirmation, validate_file_name, validate_pattern_name,
 };
 use crate::model::ids::PatternId;
+use crate::model::song::Song;
 use crate::ui::App;
 use crate::ui::songs::SongRow;
 use crate::ui::test_support::RecordingAudio;
@@ -328,5 +329,63 @@ fn list_songs_reads_the_directory_without_touching_app_state() {
     assert_eq!(app.songs.len(), 1);
     assert_eq!(app.songs[0].name, "sentinel");
     assert!(app.dirty);
+    assert_eq!(app.undo.len(), undo_before);
+}
+
+fn song_document(output: OperationOutput) -> (Option<String>, bool, Song) {
+    let OperationOutput::App(AppOutput::SongDocument {
+        filename,
+        dirty,
+        document,
+    }) = output
+    else {
+        panic!("expected the song document");
+    };
+    (filename, dirty, document)
+}
+
+#[test]
+fn get_song_returns_the_live_document_without_side_effects() {
+    let (_directory, mut app, id) = app_with_pattern();
+    let live = app.song.clone().expect("open song");
+
+    let output = execute(&mut app, OperationRequest::GetSong).expect("song read");
+    assert_eq!(output.summary(), None);
+    let (filename, dirty, document) = song_document(output);
+    assert_eq!(filename, None, "an untitled song has no filename");
+    assert!(!dirty);
+    assert_eq!(document, live);
+    assert_eq!(document.patterns[0].id, id);
+    assert!(!app.dirty && app.undo.is_empty() && app.redo.is_empty());
+
+    // A mutation is reflected on the next read, and the read itself still
+    // takes no snapshot and carries no summary.
+    execute(
+        &mut app,
+        OperationRequest::RenamePattern {
+            pattern_id: id,
+            name: "Lead".to_owned(),
+        },
+    )
+    .expect("rename");
+    assert!(app.dirty);
+    let undo_before = app.undo.len();
+    let output = execute(&mut app, OperationRequest::GetSong).expect("song read after rename");
+    assert_eq!(output.summary(), None);
+    let (filename, dirty, document) = song_document(output);
+    assert_eq!(filename, None);
+    assert!(dirty);
+    assert_eq!(document.patterns[0].name, "Lead");
+    assert_eq!(document, app.song.clone().expect("open song"));
+    assert_eq!(app.undo.len(), undo_before, "the read took no snapshot");
+
+    // Once bound to a file, the read reports the binding and saved state.
+    assert!(app.save_to("anthem", None));
+    let undo_before = app.undo.len();
+    let output = execute(&mut app, OperationRequest::GetSong).expect("song read after save");
+    let (filename, dirty, document) = song_document(output);
+    assert_eq!(filename.as_deref(), Some("anthem"));
+    assert!(!dirty);
+    assert_eq!(document, app.song.clone().expect("open song"));
     assert_eq!(app.undo.len(), undo_before);
 }

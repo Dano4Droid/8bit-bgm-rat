@@ -68,6 +68,7 @@ fn app_family_requests_carry_their_classification_and_name() {
             OperationClass::Read,
             "get_settings",
         ),
+        (OperationRequest::GetSong, OperationClass::Read, "get_song"),
         (
             OperationRequest::SetInputOctave { input_octave: 3 },
             OperationClass::AppState,
