@@ -7,6 +7,8 @@
 mod app;
 mod certificates;
 mod dispatch;
+mod fields;
+mod parse;
 mod reference;
 mod request;
 mod server;

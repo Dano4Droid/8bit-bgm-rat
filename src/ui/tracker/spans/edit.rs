@@ -1,8 +1,12 @@
 //! Span-editor writes: inserting/replacing spans and deleting the highlighted one.
-
-use crate::model::chord::ChordSpan;
+//!
+//! The span mutations live in the shared operation layer's session applies;
+//! this module keeps the editor-state logic (source resolution, the no-op
+//! and step-0 refusals before the session snapshot, focus/highlight repair
+//! and status wording).
 
 use super::super::super::app::App;
+use super::super::super::operations::OperationOutput;
 use super::{SpanFocus, editor, ensure_push, pattern_id, source, spans_of, state_mut, uses_of};
 
 /// Write the chosen source at the chosen step, silently replacing any span
@@ -20,16 +24,15 @@ pub(super) fn write(app: &mut App) {
     };
     let before = spans_of(app, pattern_id);
     let chosen = editor.step;
-    let (actual, verb) = if before.is_empty() {
-        (0, "added")
-    } else if let Some(existing) = before.iter().find(|span| span.loc == chosen) {
-        if existing.notes == mask && existing.base == base {
-            return;
-        }
-        (chosen, "updated")
-    } else {
-        (chosen, "added")
-    };
+    // The session snapshot must not be taken for a no-op write, so the
+    // unchanged check stays here (before `ensure_push`); the mutation
+    // itself — including where the span lands — is the operation's.
+    if let Some(existing) = before.iter().find(|span| span.loc == chosen)
+        && existing.notes == mask
+        && existing.base == base
+    {
+        return;
+    }
     let focused_loc = match editor.focus {
         SpanFocus::Span(index) => before.get(index).map(|span| span.loc),
         _ => None,
@@ -112,16 +115,11 @@ pub(super) fn delete(app: &mut App) {
     }
     let uses = uses_of(app, pattern_id);
     ensure_push(app);
-    let Some(pattern) = app
-        .song
-        .as_mut()
-        .and_then(|song| song.patterns.iter_mut().find(|p| p.id == pattern_id))
-    else {
+    if let Err(error) = context_ops::delete_chord_span_session(app, pattern_id, target.loc) {
+        app.set_status(error.message());
         return;
-    };
-    pattern.chord_spans.remove(index);
-    let remaining = pattern.chord_spans.len();
-    app.mark_edited();
+    }
+    let remaining = spans_of(app, pattern_id).len();
     app.set_status(format!(
         "span {} deleted · pattern used {uses}x",
         target.loc

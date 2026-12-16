@@ -11,7 +11,7 @@ use crate::model::note::{DrumKey, LaneNote};
 use crate::model::song::PATTERN_STEPS;
 use crate::model::step::Lane;
 
-use self::edit::{backspace, write_lane};
+use self::edit::{backspace, write_lane_note};
 use super::super::app::App;
 use super::{TRACKER_ROWS, close, current_lane_tone, range};
 
@@ -274,7 +274,7 @@ fn write_note(app: &mut App, pitch_class: u8) {
     if step >= PATTERN_STEPS {
         return;
     }
-    if !write_lane(app, lane, step, |cell| cell.note = LaneNote::Pitch(note)) {
+    if !write_lane_note(app, lane, step, LaneNote::Pitch(note)) {
         return;
     }
     app.audition(note);
@@ -310,9 +310,7 @@ fn write_drum(app: &mut App, hex: u8) -> bool {
     if step >= PATTERN_STEPS {
         return true;
     }
-    if !write_lane(app, Lane::Drums, step, |cell| {
-        cell.note = LaneNote::DrumKey(key)
-    }) {
+    if !write_lane_note(app, Lane::Drums, step, LaneNote::DrumKey(key)) {
         return true;
     }
     let tone = current_lane_tone(app).unwrap_or(0);
@@ -335,7 +333,7 @@ fn write_rest(app: &mut App) {
     if step >= PATTERN_STEPS {
         return;
     }
-    if write_lane(app, lane, step, |cell| cell.note = LaneNote::Rest) {
+    if write_lane_note(app, lane, step, LaneNote::Rest) {
         advance(app, 1);
     }
 }
@@ -352,7 +350,7 @@ fn write_hold(app: &mut App) {
     if step >= PATTERN_STEPS {
         return;
     }
-    if write_lane(app, lane, step, |cell| cell.note = LaneNote::Hold) {
+    if write_lane_note(app, lane, step, LaneNote::Hold) {
         advance(app, 1);
     }
 }

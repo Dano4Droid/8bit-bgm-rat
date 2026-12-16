@@ -4,7 +4,7 @@
 use serde_json::json;
 
 use super::TestRequest;
-use crate::ui::api::dispatch::parse_operation;
+use crate::ui::api::parse::parse_operation;
 use crate::ui::api::{ApiRejection, operation_names, operation_reference};
 
 #[test]
@@ -20,6 +20,30 @@ fn reference_lists_every_implemented_operation_and_the_envelope() {
         "save_song_as",
         "rename_song",
         "delete_song",
+        "set_song_metadata",
+        "new_pattern",
+        "copy_pattern",
+        "move_pattern",
+        "toggle_regen_row",
+        "set_pattern_layout",
+        "set_chord_span",
+        "delete_chord_span",
+        "insert_arrangement_reference",
+        "replace_arrangement_reference",
+        "duplicate_arrangement_slot",
+        "duplicate_arrangement_slot_as_pattern",
+        "remove_arrangement_slot",
+        "move_arrangement_slot",
+        "set_play_range",
+        "reset_play_range",
+        "cycle_song_bpm",
+        "set_step_lane_note",
+        "clear_step_lane",
+        "clear_step_timing",
+        "delete_step_range",
+        "transpose_step_range",
+        "set_step_timing",
+        "set_lane_controls",
     ] {
         assert!(text.contains(name), "reference names {name}:\n{text}");
     }
@@ -65,6 +89,30 @@ fn reference_operation_table_matches_the_dispatchable_set() {
             "rename_song",
             "delete_song",
             "delete_pattern",
+            "set_song_metadata",
+            "new_pattern",
+            "copy_pattern",
+            "move_pattern",
+            "toggle_regen_row",
+            "set_pattern_layout",
+            "set_chord_span",
+            "delete_chord_span",
+            "insert_arrangement_reference",
+            "replace_arrangement_reference",
+            "duplicate_arrangement_slot",
+            "duplicate_arrangement_slot_as_pattern",
+            "remove_arrangement_slot",
+            "move_arrangement_slot",
+            "set_play_range",
+            "reset_play_range",
+            "set_step_lane_note",
+            "clear_step_lane",
+            "clear_step_timing",
+            "delete_step_range",
+            "transpose_step_range",
+            "set_step_timing",
+            "set_lane_controls",
+            "cycle_song_bpm",
         ]
     );
     for name in operation_names() {
@@ -104,6 +152,62 @@ fn reference_examples_parse_to_their_operations() {
             "{\"name\": \"anthem\", \"new_name\": \"anthem2\"}",
         ),
         ("delete_song", "{\"name\": \"anthem\", \"confirm\": true}"),
+        (
+            "set_song_metadata",
+            "{\"title\": \"Anthem\", \"author\": \"Rat\"}",
+        ),
+        ("new_pattern", "{\"name\": \"Lead\"}"),
+        ("copy_pattern", "{\"pattern_id\": 1}"),
+        ("move_pattern", "{\"pattern_id\": 1, \"to_index\": 2}"),
+        (
+            "set_pattern_layout",
+            "{\"pattern_id\": 1, \"layout\": {\"sub\": true, \"drums\": true, \"reverb\": false}}",
+        ),
+        (
+            "set_chord_span",
+            "{\"pattern_id\": 1, \"loc\": 8, \"notes\": \"209019030909\", \"base\": null}",
+        ),
+        ("delete_chord_span", "{\"pattern_id\": 1, \"loc\": 8}"),
+        (
+            "insert_arrangement_reference",
+            "{\"pattern_id\": 1, \"slot\": 0}",
+        ),
+        (
+            "replace_arrangement_reference",
+            "{\"pattern_id\": 1, \"slot\": 0}",
+        ),
+        ("duplicate_arrangement_slot", "{\"slot\": 0}"),
+        ("duplicate_arrangement_slot_as_pattern", "{\"slot\": 0}"),
+        ("remove_arrangement_slot", "{\"slot\": 1}"),
+        ("move_arrangement_slot", "{\"slot\": 0, \"to\": 2}"),
+        ("set_play_range", "{\"play_start\": 1, \"play_end\": 3}"),
+        ("reset_play_range", "{}"),
+        ("cycle_song_bpm", "{\"delta\": 1}"),
+        (
+            "set_step_lane_note",
+            "{\"pattern_id\": 1, \"step\": 0, \"lane\": \"melody\", \"note\": 36}",
+        ),
+        (
+            "clear_step_lane",
+            "{\"pattern_id\": 1, \"step\": 0, \"lane\": \"melody\"}",
+        ),
+        ("clear_step_timing", "{\"pattern_id\": 1, \"step\": 4}"),
+        (
+            "delete_step_range",
+            "{\"pattern_id\": 1, \"start_step\": 0, \"end_step\": 3, \"lanes\": [\"melody\", \"bass\"], \"include_timing\": true}",
+        ),
+        (
+            "transpose_step_range",
+            "{\"pattern_id\": 1, \"start_step\": 0, \"end_step\": 3, \"lanes\": [\"melody\"], \"delta\": 1}",
+        ),
+        (
+            "set_step_timing",
+            "{\"pattern_id\": 1, \"step\": 0, \"speed\": 200, \"meter\": {\"num\": 3, \"den\": 4}, \"step_denominator\": 8}",
+        ),
+        (
+            "set_lane_controls",
+            "{\"pattern_id\": 1, \"step\": 0, \"lane\": \"melody\", \"tone\": 3, \"volume\": 6, \"gate\": null}",
+        ),
     ] {
         assert!(text.contains(operation), "example section for {operation}");
         let request = TestRequest::post(&endpoint, operation, body);

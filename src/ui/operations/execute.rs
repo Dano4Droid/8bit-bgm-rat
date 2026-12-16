@@ -2,8 +2,9 @@
 //!
 //! Reads never touch app state. Document mutations keep the existing
 //! per-operation undo/dirty semantics of the handlers they replace (one
-//! snapshot, then `mark_edited`) and return summary facts; UI-only follow-ups
-//! (selection fixes, status text, dialogs) stay in the calling handler.
+//! snapshot, then `mark_edited`, except the documented carve-outs) and
+//! return summary facts; UI-only follow-ups (selection fixes, status text,
+//! dialogs) stay in the calling handler.
 
 use crate::model::ids::PatternId;
 use crate::storage::{list_songs, load_song, song_path};
@@ -77,19 +78,7 @@ fn rename_pattern(
     pattern_id: PatternId,
     name: &str,
 ) -> Result<OperationOutput, OperationError> {
-    let Some(current) = app
-        .song
-        .as_ref()
-        .ok_or_else(|| OperationError::NotFound {
-            resource: "open song".to_owned(),
-        })?
-        .pattern(pattern_id)
-        .map(|pattern| pattern.name.clone())
-    else {
-        return Err(OperationError::NotFound {
-            resource: format!("pattern {pattern_id}"),
-        });
-    };
+    let current = pattern(open_song(app)?, pattern_id)?.name.clone();
     // An unchanged name is a no-op before validation, snapshot and dirty
     // marking — the semantics the rename prompt has always had, so a stored
     // overlong name can still be confirmed as-is.
@@ -125,14 +114,8 @@ fn delete_pattern(
     flags: &super::types::ConfirmFlags,
 ) -> Result<OperationOutput, OperationError> {
     let (name, uses) = {
-        let song = app.song.as_ref().ok_or_else(|| OperationError::NotFound {
-            resource: "open song".to_owned(),
-        })?;
-        let pattern = song
-            .pattern(pattern_id)
-            .ok_or_else(|| OperationError::NotFound {
-                resource: format!("pattern {pattern_id}"),
-            })?;
+        let song = open_song(app)?;
+        let pattern = pattern(song, pattern_id)?;
         let uses = song
             .arrangement
             .iter()

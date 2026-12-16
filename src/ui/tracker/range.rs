@@ -1,11 +1,16 @@
 //! Tracker range operations: block selection, copy, paste, delete and transpose.
+//!
+//! Delete and transpose delegate their mutations to the shared operation
+//! layer (the block's display columns resolve to lanes here, since that is
+//! tracker view state). Copy/paste stay handler-side: the clipboard is
+//! session UI state with no API surface, like the range anchor itself.
 
-use crate::model::note::LaneNote;
 use crate::model::song::PATTERN_STEPS;
 use crate::model::step::{Lane, LaneStep, Meter};
 
 use super::super::app::App;
 use super::TrackerState;
+use crate::ui::operations::{OperationRequest, execute};
 
 /// One copied lane cell.
 #[derive(Debug, Clone)]
@@ -53,7 +58,9 @@ pub(crate) fn block(tracker: &TrackerState) -> (usize, usize, usize, usize) {
     )
 }
 
-/// Delete the selected block; step 0's BPM/Beat/Tick are preserved.
+/// Delete the selected block; step 0's BPM/Beat/Tick are preserved. The
+/// mutation is the operation layer's block delete; clearing the range
+/// anchor stays with the tracker session here.
 pub(crate) fn delete_block(app: &mut App) {
     let Some(tracker) = app.tracker.as_ref() else {
         return;
@@ -61,32 +68,22 @@ pub(crate) fn delete_block(app: &mut App) {
     let (col1, col2, step1, step2) = block(tracker);
     let lanes = tracker.lanes.clone();
     let pattern_id = tracker.pattern_id;
-    app.push_undo();
-    if let Some(pattern) = app.song.as_mut().and_then(|song| {
-        song.patterns
-            .iter_mut()
-            .find(|pattern| pattern.id == pattern_id)
-    }) {
-        for step in step1..=step2 {
-            let Some(row) = pattern.steps.get_mut(step) else {
-                continue;
-            };
-            if col1 == 0 && step != 0 {
-                row.speed = None;
-                row.meter = None;
-                row.step = None;
-            }
-            for column in col1.max(1)..=col2 {
-                if let Some(lane) = lanes.get(column - 1) {
-                    *row.lane_mut(*lane) = LaneStep::hold();
-                }
-            }
-        }
-    }
+    let block_lanes: Vec<Lane> = (col1.max(1)..=col2)
+        .filter_map(|column| lanes.get(column - 1).copied())
+        .collect();
+    let _ = execute(
+        app,
+        OperationRequest::DeleteStepRange {
+            pattern_id,
+            start_step: step1,
+            end_step: step2,
+            lanes: block_lanes,
+            include_timing: col1 == 0,
+        },
+    );
     if let Some(tracker) = app.tracker.as_mut() {
         tracker.range_anchor = None;
     }
-    app.mark_edited();
 }
 
 /// Copy the cursor block to the shared clipboard. Copy pushes no undo snapshot.
@@ -217,8 +214,9 @@ pub(crate) fn paste(app: &mut App) {
     }
 }
 
-/// Transpose the block by `delta`; refused when any pitch would leave `0..=59`.
-/// Transpose pushes no undo snapshot, matching the source.
+/// Transpose the block by `delta`, clamped into `0..=59` by the operation
+/// layer. Transpose pushes no undo snapshot and is refused while playing,
+/// matching the source; those refusals stay silent here as they were.
 pub(crate) fn transpose(app: &mut App, delta: i32) {
     if app.is_playing() {
         return;
@@ -226,46 +224,20 @@ pub(crate) fn transpose(app: &mut App, delta: i32) {
     let Some(tracker) = app.tracker.as_ref() else {
         return;
     };
-    let Some(song) = app.song.as_ref() else {
-        return;
-    };
-    let Some(pattern) = song.pattern(tracker.pattern_id) else {
-        return;
-    };
     let (col1, col2, step1, step2) = block(tracker);
-    let mut updates: Vec<(usize, Lane, LaneNote)> = Vec::new();
-    for step in step1..=step2 {
-        let Some(row) = pattern.steps.get(step) else {
-            continue;
-        };
-        for column in col1.max(1)..=col2 {
-            let Some(lane) = tracker.lanes.get(column - 1) else {
-                continue;
-            };
-            if let LaneNote::Pitch(pitch) = row.lane(*lane).note {
-                let target = (i32::from(pitch) + delta).clamp(0, 59) as u8;
-                if target != pitch {
-                    updates.push((step, *lane, LaneNote::Pitch(target)));
-                }
-            }
-        }
-    }
+    let lanes = tracker.lanes.clone();
     let pattern_id = tracker.pattern_id;
-    let mut changed = false;
-    if let Some(pattern) = app.song.as_mut().and_then(|song| {
-        song.patterns
-            .iter_mut()
-            .find(|pattern| pattern.id == pattern_id)
-    }) {
-        for (step, lane, note) in updates {
-            if let Some(row) = pattern.steps.get_mut(step) {
-                row.lane_mut(lane).note = note;
-                changed = true;
-            }
-        }
-    }
-    if changed {
-        app.mark_edited();
-        app.markers.clear();
-    }
+    let block_lanes: Vec<Lane> = (col1.max(1)..=col2)
+        .filter_map(|column| lanes.get(column - 1).copied())
+        .collect();
+    let _ = execute(
+        app,
+        OperationRequest::TransposeStepRange {
+            pattern_id,
+            start_step: step1,
+            end_step: step2,
+            lanes: block_lanes,
+            delta,
+        },
+    );
 }

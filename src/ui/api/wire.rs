@@ -13,7 +13,8 @@ use std::time::{Duration, Instant};
 use rustls::ServerConnection;
 use rustls::StreamOwned;
 
-use super::dispatch::{ApiRejection, error_body, parse_operation, success_body};
+use super::dispatch::{ApiRejection, error_body, success_body};
+use super::parse::parse_operation;
 use super::request::{check_guards, operation_from_path, parse_request_line, read_header_block};
 use crate::ui::operations::{OperationError, OperationOutput, OperationRequest};
 

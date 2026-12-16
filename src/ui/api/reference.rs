@@ -94,6 +94,207 @@ pub const OPERATIONS: &[OperationSpec] = &[
         request_example: r#"{"pattern_id": 1, "confirm": true}"#,
         response_example: r#"{"pattern_id": 1, "name": "Lead", "removed_slots": 2, "summary": "Deleted pattern \"Lead\" (2 arrangement slot(s))"}"#,
     },
+    OperationSpec {
+        name: "set_song_metadata",
+        description: "Set free-form song metadata (title/author/notes); an absent \
+            or null field leaves it unchanged, \"\" clears it. One undo snapshot \
+            and dirty when anything changes; an unchanged update is a no-op \
+            (changed: false, no summary).",
+        request_example: r#"{"title": "Anthem", "author": "Rat"}"#,
+        response_example: r#"{"title": "Anthem", "author": "Rat", "notes": "", "changed": true, "summary": "Updated song metadata"}"#,
+    },
+    OperationSpec {
+        name: "new_pattern",
+        description: "Append a new empty pattern to the pool. Without \"name\" it \
+            gets the Song page default `Pattern {n+1}`; a bad name answers \
+            validation_failed. One undo snapshot and dirty.",
+        request_example: r#"{"name": "Lead"}"#,
+        response_example: r#"{"pattern_id": 2, "name": "Lead", "summary": "Created pattern \"Lead\""}"#,
+    },
+    OperationSpec {
+        name: "copy_pattern",
+        description: "Clone one pool pattern under a new id with \"*\" appended to \
+            its name. One undo snapshot and dirty; a missing pattern answers \
+            not_found.",
+        request_example: r#"{"pattern_id": 1}"#,
+        response_example: r#"{"pattern_id": 2, "source_pattern_id": 1, "name": "Lead*", "source_name": "Lead", "summary": "Copied pattern \"Lead\" to \"Lead*\""}"#,
+    },
+    OperationSpec {
+        name: "move_pattern",
+        description: "Move one pool pattern to to_index in pool order. Same-index \
+            is a no-op (changed: false, no snapshot, no summary); an index past \
+            the pool end answers validation_failed.",
+        request_example: r#"{"pattern_id": 1, "to_index": 2}"#,
+        response_example: r#"{"pattern_id": 1, "name": "Lead", "from": 0, "to": 2, "changed": true, "summary": "Moved pattern \"Lead\" from 0 to 2"}"#,
+    },
+    OperationSpec {
+        name: "toggle_regen_row",
+        description: "Flip a generated pattern's stored bass or drums regen row \
+            (lane: \"bass\" or \"drums\"); the next regenerate applies it. A \
+            hand-made pattern (no origin) is a no-op: row null, changed false.",
+        request_example: r#"{"pattern_id": 1, "lane": "bass"}"#,
+        response_example: r#"{"pattern_id": 1, "name": "Lead", "lane": "bass", "row": "final", "changed": true, "summary": "Set bass regen row of pattern \"Lead\" to final"}"#,
+    },
+    OperationSpec {
+        name: "set_pattern_layout",
+        description: "Set a pattern's layout override ({\"sub\",\"drums\",\"reverb\"} \
+            booleans; only the six legal combinations) or clear it with null. \
+            One undo snapshot and dirty when it changes.",
+        request_example: r#"{"pattern_id": 1, "layout": {"sub": true, "drums": true, "reverb": false}}"#,
+        response_example: r#"{"pattern_id": 1, "name": "Lead", "layout": {"sub": true, "drums": true, "reverb": false}, "changed": true, "summary": "Set layout of pattern \"Lead\""}"#,
+    },
+    OperationSpec {
+        name: "set_chord_span",
+        description: "Write the chord span at loc (0..15): a 12-cell notes mask \
+            string plus optional base (null or a cell the base fits). An empty \
+            pattern grows only its step-0 span. One undo snapshot and dirty \
+            when the stored span changes.",
+        request_example: r#"{"pattern_id": 1, "loc": 8, "notes": "209019030909", "base": null}"#,
+        response_example: r#"{"pattern_id": 1, "name": "Lead", "loc": 8, "updated": false, "changed": true, "summary": "Set chord span at step 8 of pattern \"Lead\""}"#,
+    },
+    OperationSpec {
+        name: "delete_chord_span",
+        description: "Delete the chord span at loc. The step-0 span is refused \
+            (validation_failed) while other spans remain; deleting the sole \
+            span restores the empty state. A missing loc answers not_found.",
+        request_example: r#"{"pattern_id": 1, "loc": 8}"#,
+        response_example: r#"{"pattern_id": 1, "name": "Lead", "loc": 8, "summary": "Deleted chord span at step 8 of pattern \"Lead\""}"#,
+    },
+    OperationSpec {
+        name: "insert_arrangement_reference",
+        description: "Insert a pool pattern reference at arrangement slot (slot \
+            may equal the length to append). The first insert stores play \
+            range 0-0. One undo snapshot and dirty.",
+        request_example: r#"{"pattern_id": 1, "slot": 0}"#,
+        response_example: r#"{"pattern_id": 1, "name": "Lead", "slot": 0, "summary": "Inserted pattern \"Lead\" at arrangement slot 0"}"#,
+    },
+    OperationSpec {
+        name: "replace_arrangement_reference",
+        description: "Replace the reference at arrangement slot with a pool \
+            pattern; an empty arrangement inserts at slot 0 (inserted: true). \
+            Replacing with the same pattern is a no-op (changed: false).",
+        request_example: r#"{"pattern_id": 1, "slot": 0}"#,
+        response_example: r#"{"pattern_id": 1, "name": "Lead", "slot": 0, "previous_pattern_id": 2, "inserted": false, "changed": true, "summary": "Replaced arrangement slot 0 (was pattern 2) with \"Lead\""}"#,
+    },
+    OperationSpec {
+        name: "duplicate_arrangement_slot",
+        description: "Duplicate the reference at slot directly after it. One \
+            undo snapshot and dirty; a missing slot answers validation_failed.",
+        request_example: r#"{"slot": 0}"#,
+        response_example: r#"{"pattern_id": 1, "name": "Lead", "source_slot": 0, "slot": 1, "summary": "Duplicated arrangement slot 0 (pattern \"Lead\")"}"#,
+    },
+    OperationSpec {
+        name: "duplicate_arrangement_slot_as_pattern",
+        description: "Clone the pattern at slot as a new pool pattern (name + \
+            \"*\") and reference it directly after the slot. One undo snapshot \
+            and dirty.",
+        request_example: r#"{"slot": 0}"#,
+        response_example: r#"{"pattern_id": 2, "name": "Lead*", "source_pattern_id": 1, "source_slot": 0, "slot": 1, "summary": "Duplicated arrangement slot 0 as pattern \"Lead*\""}"#,
+    },
+    OperationSpec {
+        name: "remove_arrangement_slot",
+        description: "Remove the arrangement slot at slot; the play range clamps \
+            into what remains. One undo snapshot and dirty.",
+        request_example: r#"{"slot": 1}"#,
+        response_example: r#"{"slot": 1, "pattern_id": 1, "name": "Lead", "summary": "Removed arrangement slot 1 (pattern \"Lead\")"}"#,
+    },
+    OperationSpec {
+        name: "move_arrangement_slot",
+        description: "Swap the arrangement slots at slot and to (the manual move \
+            swaps). Same-slot is a no-op (changed: false, no summary).",
+        request_example: r#"{"slot": 0, "to": 2}"#,
+        response_example: r#"{"slot": 0, "to": 2, "pattern_id": 1, "name": "Lead", "changed": true, "summary": "Moved arrangement slot 0 to 2 (pattern \"Lead\")"}"#,
+    },
+    OperationSpec {
+        name: "set_play_range",
+        description: "Set either play-range handle (play_start/play_end), clamped \
+            into the arrangement; a changed range stops song playback. \
+            Carve-out: marks dirty even when unchanged, takes NO undo snapshot, \
+            and summarises only when the range actually moves.",
+        request_example: r#"{"play_start": 1, "play_end": 3}"#,
+        response_example: r#"{"play_start": 1, "play_end": 3, "changed": true, "summary": "Set play range 1-3"}"#,
+    },
+    OperationSpec {
+        name: "reset_play_range",
+        description: "Reset the play range to the whole arrangement (0-0 when \
+            empty). Same carve-out as set_play_range: dirty always, no undo \
+            snapshot, summary only on an actual change.",
+        request_example: "{}",
+        response_example: r#"{"play_start": 0, "play_end": 3, "changed": true, "summary": "Set play range 0-3"}"#,
+    },
+    OperationSpec {
+        name: "set_step_lane_note",
+        description: "Write one lane cell's note in the file spelling: null hold, \
+            -1 rest, 0..59 pitch, or \":<hex>\" drum key (1..=15 to a mapped \
+            instrument). Tone/volume/gate controls are preserved, exactly like \
+            tracker grid entry. One undo snapshot only when the note changes.",
+        request_example: r#"{"pattern_id": 1, "step": 0, "lane": "melody", "note": 36}"#,
+        response_example: r#"{"pattern_id": 1, "name": "Lead", "step": 0, "lane": "melody", "note": 36, "changed": true, "summary": "Set melody step 0 of pattern \"Lead\" to pitch 36"}"#,
+    },
+    OperationSpec {
+        name: "clear_step_lane",
+        description: "Reset one lane cell to a fully inherited hold (note and all \
+            controls), like tracker backspace. One undo snapshot only when the \
+            cell differs.",
+        request_example: r#"{"pattern_id": 1, "step": 0, "lane": "melody"}"#,
+        response_example: r#"{"pattern_id": 1, "name": "Lead", "step": 0, "lane": "melody", "changed": true, "summary": "Cleared melody step 0 of pattern \"Lead\""}"#,
+    },
+    OperationSpec {
+        name: "clear_step_timing",
+        description: "Clear a step's speed, meter and step-denominator overrides \
+            (all inherited again), like backspace on the control column. One \
+            undo snapshot only when any override was set.",
+        request_example: r#"{"pattern_id": 1, "step": 4}"#,
+        response_example: r#"{"pattern_id": 1, "name": "Lead", "step": 4, "changed": true, "summary": "Cleared timing of step 4 of pattern \"Lead\""}"#,
+    },
+    OperationSpec {
+        name: "delete_step_range",
+        description: "Clear the named lanes over start_step..=end_step; with \
+            include_timing the steps' timing overrides go too, except step 0's \
+            timing always survives. An empty lanes list is refused unless \
+            include_timing is set. Always takes one undo snapshot and marks \
+            dirty, like the manual block delete.",
+        request_example: r#"{"pattern_id": 1, "start_step": 0, "end_step": 3, "lanes": ["melody", "bass"], "include_timing": true}"#,
+        response_example: r#"{"pattern_id": 1, "name": "Lead", "start_step": 0, "end_step": 3, "lanes": ["melody", "bass"], "include_timing": true, "summary": "Deleted steps 0-3 of pattern \"Lead\" and timing"}"#,
+    },
+    OperationSpec {
+        name: "transpose_step_range",
+        description: "Transpose pitched notes in the named lanes over \
+            start_step..=end_step by delta, clamped to 0..59 (changed_count \
+            says how many actually moved). Carve-out: NO undo snapshot, dirty \
+            only when a pitch moves, and refused (forbidden) while playing.",
+        request_example: r#"{"pattern_id": 1, "start_step": 0, "end_step": 3, "lanes": ["melody"], "delta": 1}"#,
+        response_example: r#"{"pattern_id": 1, "name": "Lead", "start_step": 0, "end_step": 3, "lanes": ["melody"], "delta": 1, "changed_count": 2, "summary": "Transposed steps 0-3 of pattern \"Lead\" by +1"}"#,
+    },
+    OperationSpec {
+        name: "set_step_timing",
+        description: "Set/clear step timing overrides field by field: absent \
+            leaves a field, null clears it, a value sets it (speed 120..432, \
+            meter {num, den} of the nine legal meters at step 0 only, \
+            step_denominator one of 4, 6, 8, 12, 16, 24, 48). One undo snapshot \
+            when anything changes; the result carries the resulting values.",
+        request_example: r#"{"pattern_id": 1, "step": 0, "speed": 200, "meter": {"num": 3, "den": 4}, "step_denominator": 8}"#,
+        response_example: r#"{"pattern_id": 1, "name": "Lead", "step": 0, "speed": 200, "meter": {"num": 3, "den": 4}, "step_denominator": 8, "changed": true, "summary": "Set timing of step 0 of pattern \"Lead\""}"#,
+    },
+    OperationSpec {
+        name: "set_lane_controls",
+        description: "Set/clear one lane cell's tone/volume/gate overrides field \
+            by field (absent leaves, null clears): tone is a library tone id, \
+            volume 1..7, gate 1..16. One undo snapshot when anything changes; \
+            the result carries the resulting values.",
+        request_example: r#"{"pattern_id": 1, "step": 0, "lane": "melody", "tone": 3, "volume": 6, "gate": null}"#,
+        response_example: r#"{"pattern_id": 1, "name": "Lead", "step": 0, "lane": "melody", "tone": 3, "volume": 6, "gate": null, "changed": true, "summary": "Set melody controls at step 0 of pattern \"Lead\""}"#,
+    },
+    OperationSpec {
+        name: "cycle_song_bpm",
+        description: "Cycle the song-default tempo by delta steps through the \
+            allowed speeds (360, 312, 276, 240, 216, 192, 168, 156; wraps). \
+            Clears the stored preset, takes one undo snapshot, marks dirty, \
+            and stops a running song transport. delta 0 answers \
+            validation_failed.",
+        request_example: r#"{"delta": 1}"#,
+        response_example: r#"{"previous_speed": 216, "speed": 192, "bpm": 150, "previous_bpm": 133, "summary": "Set song BPM to 150"}"#,
+    },
 ];
 
 /// The names of every operation the API dispatches, in reference order,

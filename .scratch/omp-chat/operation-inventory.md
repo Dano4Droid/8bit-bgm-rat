@@ -73,20 +73,21 @@ first production user).
 | Move pool/arrangement selection, switch pane (`Tab`) | UI | — | Leaving pool focus stops song playback (handler side effect) |
 | Open tracker (`Enter`, Open) | UI | — | Overlay open; stops song/preview transport (handler side effect) |
 | Pattern info popup (`i`, Info) | UI | — | Read-only display; closes on `Esc`/`Enter`/`i` |
-| New empty pattern (`n`, New) | DM | — | One undo, dirty; pool selection is handler state |
-| Copy pattern (`c`, Copy) | DM | — | One undo, dirty |
+| New empty pattern (`n`, New) | DM | — | **Migrated: `new_pattern`**. One undo, dirty; pool selection is handler state |
+| Copy pattern (`c`, Copy) | DM | — | **Migrated: `copy_pattern`**. One undo, dirty; selection follows in the handler |
 | Rename pattern (`F2`, text commit) | DM | — | **Migrated: `rename_pattern`**. One undo + dirty on change; unchanged name is a no-op (no snapshot/dirty/summary) |
 | Delete pool pattern (`Del`, Delete button) | DM | `confirm` if referenced | **Migrated: `delete_pattern`**. One undo + dirty; referenced delete removes its slots; unreferenced needs no flag. Selection repair stays in the handler |
-| Insert arrangement reference (`P`, Insert) | DM | — | One undo, dirty |
-| Replace arrangement reference (`p`, Replace) | DM | — | One undo, dirty; same-pattern slot is a true no-op |
-| Duplicate slot as reference (`d` in arrangement) | DM | — | One undo, dirty; advances arrangement selection (handler) |
-| Duplicate slot as new pattern (`Shift+D`) | DM | — | One undo, dirty |
-| Remove arrangement slot (`Del` in arrangement, Remove) | DM | — | One undo, dirty |
-| Move pool pattern / arrangement slot (`Ctrl+↑`/`↓`) | DM | — | One undo, dirty; clamped-end move is a no-op |
-| Play range set/reset/drag (`Ctrl+←`/`→`, `Ctrl+Shift+⌫`, drag handles) | DM | — | **Carve-out: marks dirty, takes no undo snapshot.** Changed range stops song playback |
-| Cycle song BPM (`t`/`Shift+T`) | DM | — | One undo, dirty; clears stored preset; stops song playback; status after the dirty mark |
-| Toggle bass/drums regen row (`b`/`d` in pool) | DM | — | One undo, dirty; hand-made patterns (no origin) no-op |
+| Insert arrangement reference (`P`, Insert) | DM | — | **Migrated: `insert_arrangement_reference`**. One undo, dirty |
+| Replace arrangement reference (`p`, Replace) | DM | — | **Migrated: `replace_arrangement_reference`**. One undo, dirty; same-pattern slot is a true no-op; empty arrangement inserts |
+| Duplicate slot as reference (`d` in arrangement) | DM | — | **Migrated: `duplicate_arrangement_slot`**. One undo, dirty; advances arrangement selection (handler) |
+| Duplicate slot as new pattern (`Shift+D`) | DM | — | **Migrated: `duplicate_arrangement_slot_as_pattern`**. One undo, dirty |
+| Remove arrangement slot (`Del` in arrangement, Remove) | DM | — | **Migrated: `remove_arrangement_slot`**. One undo, dirty; selection clamp stays in the handler (and the API drain) |
+| Move pool pattern / arrangement slot (`Ctrl+↑`/`↓`) | DM | — | **Migrated: `move_pattern` / `move_arrangement_slot`**. One undo, dirty; clamped-end move is a no-op |
+| Play range set/reset/drag (`Ctrl+←`/`→`, `Ctrl+Shift+⌫`, drag handles) | DM | — | **Migrated: `set_play_range` / `reset_play_range`. Carve-out: marks dirty, takes no undo snapshot.** Changed range stops song playback |
+| Cycle song BPM (`t`/`Shift+T`) | DM | — | **Migrated: `cycle_song_bpm`**. One undo, dirty; clears stored preset; stops song playback; status after the dirty mark |
+| Toggle bass/drums regen row (`b`/`d` in pool) | DM | — | **Migrated: `toggle_regen_row`**. One undo, dirty; hand-made patterns (no origin) no-op |
 | Toggle song looping (`l`) | DM | — | **Carve-out: marks dirty, no undo snapshot** (`playback.looping` is a document field); running song transport picks it up live |
+| Song metadata fields (title/author/notes) | DM | — | **Migrated: `set_song_metadata`** (ticket 05 adds the operation; no UI editor exists). One undo + dirty on change, unchanged is a no-op |
 | Song transport toggle (`Space`) | AS | — | Start/stop; no undo/dirty/summary. Start also focuses the pool pane (handler) |
 
 ## Tracker overlay (`tracker/mod.rs`, `grid.rs`, `grid/edit.rs`, `range.rs`, `tone.rs`, `params.rs`, `spans.rs`)
@@ -94,15 +95,15 @@ first production user).
 | Action | Class | Notes |
 |---|---|---|
 | Cursor movement (wrap, columns/steps, bar jump), range-anchor toggle, `<<` start-row toggle | UI | Cursor/range/start-row are session view state |
-| Note entry, drum entry, rest write, hold write | DM | One undo per changed cell write (`write_lane` snapshots only on change), dirty |
-| Backspace (clear cell / clear step timing / delete block with anchor) | DM | Snapshot only when something clears; dirty |
+| Note entry, drum entry, rest write, hold write | DM | **Migrated: `set_step_lane_note`**. One undo per changed cell write (snapshots only on change), dirty; audition/cursor advance stay in the grid handler |
+| Backspace (clear cell / clear step timing / delete block with anchor) | DM | **Migrated: `clear_step_lane` / `clear_step_timing` / `delete_step_range`**. Snapshot only when something clears (block delete always snapshots, as the handler did); dirty |
 | Range copy | UI | Clipboard only (`tracker_clipboard`); status "Copied" |
-| Range paste | DM | One undo, dirty; refused without compatible clipboard data |
-| Range delete block | DM | One undo (via snapshot-on-write), dirty |
-| Range transpose (`Ctrl`+arrows in range) | DM | **Carve-out: dirty only when a pitch actually changes, no undo snapshot**; refused while playing |
-| Tone editor (open, cycle tone/wave, name edit, field adjust/digit accumulate, erase) | DM | Snapshot once per editor session (`pushed`), dirty on touch; re-audition is AS |
-| Step/lane params popup (timing set/clear/adjust/accumulate) | DM | Snapshot once per popup session (`ensure_push`), dirty on writes |
-| Chord-span editor (focus move, cycle fields, write, delete span) | DM | Snapshot once per editor session, dirty on writes; deleting the step-0 span is refused |
+| Range paste | DM | One undo, dirty; refused without compatible clipboard data. **Stays handler-side**: the clipboard is session UI state with no API surface (ticket 05) |
+| Range delete block | DM | **Migrated: `delete_step_range`**. One undo (always, as the handler pushed unconditionally), dirty |
+| Range transpose (`Ctrl`+arrows in range) | DM | **Migrated: `transpose_step_range`. Carve-out: dirty only when a pitch actually changes, no undo snapshot**; refused while playing |
+| Tone editor (open, cycle tone/wave, name edit, field adjust/digit accumulate, erase) | DM | Snapshot once per editor session (`pushed`), dirty on touch; re-audition is AS. **Stays direct**: it edits library tone definitions (ticket 06) |
+| Step/lane params popup (timing set/clear/adjust/accumulate) | DM | **Migrated: `set_step_timing` / `set_lane_controls` / `set_pattern_layout`** via session applies. Snapshot once per popup session (`ensure_push`, handler-owned), dirty on writes |
+| Chord-span editor (focus move, cycle fields, write, delete span) | DM | **Migrated: `set_chord_span` / `delete_chord_span`** via session applies. Snapshot once per editor session, dirty on writes; deleting the step-0 span is refused |
 | Tracker transport toggle (`Space`) | AS | One-pattern loop; stop snaps cursor to last played row (handler) |
 | Close tracker (`Esc`) | UI | Stops tracker transport (AS side effect) |
 | Regenerate / rebuild accompaniment (from grid/generator) | DM | Generator family below; one undo, dirty |
@@ -187,3 +188,45 @@ migrated read family (`list_songs`/`get_song`) or a later family's reads.
   Binding comparisons are case-insensitive (Windows filesystem), renaming
   onto the bound name is refused, and the API drain refreshes the Songs
   table after API rename/delete like the UI handlers do.
+
+## Ticket 05 migration summary
+
+- Song document-edit family migrated (24 operations):
+  `set_song_metadata`, `new_pattern`, `copy_pattern`, `move_pattern`,
+  `toggle_regen_row`, `set_pattern_layout`, `set_chord_span`,
+  `delete_chord_span` (`operations/doc_ops.rs` + `context_ops.rs`);
+  `insert_arrangement_reference`, `replace_arrangement_reference`,
+  `duplicate_arrangement_slot`, `duplicate_arrangement_slot_as_pattern`,
+  `remove_arrangement_slot`, `move_arrangement_slot`, `set_play_range`,
+  `reset_play_range`, `cycle_song_bpm` (`operations/arrangement_ops.rs`);
+  `set_step_lane_note`, `clear_step_lane`, `clear_step_timing`,
+  `delete_step_range`, `transpose_step_range` (`operations/step_ops.rs`);
+  `set_step_timing`, `set_lane_controls` (`operations/timing_ops.rs`).
+  Types split to fit the ceilings: `types.rs` (class/confirm/errors),
+  `requests.rs`, `outputs.rs`, `summaries.rs`; API payload parsing split
+  to `api/parse.rs` + `api/fields.rs`, result encoding to `api/results.rs`.
+- Undo/dirty preserved per operation, including the carve-outs: play range
+  (dirty always on a non-empty arrangement, no snapshot; reset marks dirty
+  even when nothing moves), transpose (no snapshot, dirty only on a real
+  pitch change, `forbidden` while playing), block delete (always snapshots,
+  as the handler pushed unconditionally), and the tracker session editors
+  (params popup and chord-span editor keep one snapshot per session via
+  handler-owned `ensure_push` plus operation-layer `*_session` applies that
+  never push). Song looping stays direct for ticket 07 (playback family).
+- Stays direct, deliberately: the tone editor (edits library tone
+  definitions — ticket 06), range copy/paste (the clipboard is session UI
+  state with no API surface), regenerate/rebuild (`pattern_actions.rs` —
+  ticket 06), and apply-template (`document.rs` — tickets 06/07).
+- UI handlers delegate with only view effects left behind: pool/arrangement
+  selection follow-ups, status wording, cursor advance/audition, range
+  anchor clearing, tracker lane refreshes. The API drain additionally
+  clamps the arrangement cursor after a removal, refreshes tracker lanes
+  after a layout change on the open pattern, and refreshes the lane-tone
+  echo after step edits. `set_song_metadata` is API-only (no UI editor
+  exists for the metadata fields).
+- Validation parity notes: chord-span writes deliberately keep the manual
+  editor's permissive mask rule (root-only masks write fine; only loc range
+  and base-fits are refused), drum notes require a mapped instrument, meter
+  sets stay bar-start-only with the popup's exact refusal message, and
+  pattern/slot/step targets answer `not_found`/`validation_failed`
+  structurally. Undo itself stays refused while playing (`App::undo`).

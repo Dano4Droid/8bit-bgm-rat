@@ -1,9 +1,7 @@
 //! Song-page pool operations: pattern editing, pane selection and Generate hand-off.
 
 use crate::model::ids::PatternId;
-use crate::model::note::SONG_SPEEDS;
-use crate::model::song::{PATTERN_STEPS, Pattern};
-use crate::model::step::Step;
+use crate::model::song::Pattern;
 
 use super::super::app::App;
 use super::super::dialog::{Dialog, TextAction};
@@ -104,7 +102,8 @@ impl App {
         self.arrangement_selection = self.arrangement_selection.min(len.saturating_sub(1));
     }
 
-    /// Duplicate a pool pattern under a new id with `"*"` appended to its name.
+    /// Duplicate a pool pattern under a new id with `"*"` appended to its name,
+    /// through the operation layer; the pool selection follows the copy here.
     pub(crate) fn copy_pattern(&mut self, id: PatternId) {
         let Some(source) = self
             .song
@@ -190,7 +189,7 @@ impl App {
     /// tempo. A current speed outside `SONG_SPEEDS` follows the generator
     /// tempo row's index-0 fallback.
     pub(crate) fn cycle_song_bpm(&mut self, delta: i32) {
-        let Some(song) = self.song.as_ref() else {
+        if self.song.is_none() {
             return;
         };
         let next_speed =
@@ -207,33 +206,17 @@ impl App {
         self.set_status(format!("BPM {bpm}"));
     }
 
-    /// Append a new empty pattern to the pool.
+    /// Append a new empty pattern to the pool, through the operation layer;
+    /// the pool selection follows the new pattern here.
     pub(crate) fn new_empty_pattern(&mut self) {
         if self.song.is_none() {
             return;
         }
-        self.push_undo();
-        let Some(song) = self.song.as_mut() else {
-            return;
-        };
-        let id = song
-            .patterns
-            .iter()
-            .map(|pattern| pattern.id)
-            .max()
-            .unwrap_or(0)
-            + 1;
-        let name = format!("Pattern {}", song.patterns.len() + 1);
-        song.patterns.push(Pattern {
-            id,
-            name,
-            chord_spans: Vec::new(),
-            layout: None,
-            origin: None,
-            steps: vec![Step::empty(); PATTERN_STEPS],
-        });
-        self.pool_selection = Some(id);
-        self.mark_edited();
+        if let Ok(OperationOutput::PatternCreated { pattern_id, .. }) =
+            execute(self, OperationRequest::NewPattern { name: None })
+        {
+            self.pool_selection = Some(pattern_id);
+        }
     }
 
     /// Move the focused pane's selection by `delta`, clamped.
@@ -290,12 +273,13 @@ impl App {
                 if from == to {
                     return;
                 }
-                self.push_undo();
-                if let Some(song) = self.song.as_mut() {
-                    let pattern = song.patterns.remove(from);
-                    song.patterns.insert(to, pattern);
-                }
-                self.mark_edited();
+                let _ = execute(
+                    self,
+                    OperationRequest::MovePattern {
+                        pattern_id: id,
+                        to_index: to,
+                    },
+                );
             }
             SongPane::Arrangement => self.move_arrangement_slot(delta),
         }

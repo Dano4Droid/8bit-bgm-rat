@@ -42,6 +42,37 @@ impl App {
             if let Ok(OperationOutput::PatternDeleted { pattern_id, .. }) = &result {
                 self.repair_after_pattern_deleted(*pattern_id);
             }
+            // An API slot removal can strand the arrangement cursor past the
+            // end, exactly as the UI handler clamps it after a removal.
+            if matches!(&result, Ok(OperationOutput::ArrangementSlotRemoved { .. })) {
+                self.clamp_arrangement_selection();
+            }
+            // Step edits through the API refresh the tracker's lane-tone
+            // echo for the cell under its cursor, as grid entry does.
+            if self.tracker.is_some()
+                && matches!(
+                    &result,
+                    Ok(OperationOutput::StepLaneNoteSet { .. })
+                        | Ok(OperationOutput::StepLaneCleared { .. })
+                        | Ok(OperationOutput::StepTimingCleared { .. })
+                        | Ok(OperationOutput::StepRangeDeleted { .. })
+                        | Ok(OperationOutput::StepRangeTransposed { .. })
+                        | Ok(OperationOutput::StepTimingUpdated { .. })
+                        | Ok(OperationOutput::LaneControlsUpdated { .. })
+                )
+            {
+                self.tracker_lane_tone = super::super::tracker::current_lane_tone(self);
+            }
+            // A pattern displayed in the tracker picks up an API layout
+            // change in its lanes, as the params popup refreshes them.
+            if let Ok(OperationOutput::PatternLayoutUpdated { pattern_id, .. }) = &result
+                && self
+                    .tracker
+                    .as_ref()
+                    .is_some_and(|tracker| tracker.pattern_id == *pattern_id)
+            {
+                super::super::tracker::refresh_lanes(self);
+            }
             // A rename/delete through the API changes the song files the
             // Songs table shows, exactly as the UI handlers refresh it
             // after their rename/delete commits; without this the table

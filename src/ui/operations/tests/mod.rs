@@ -2,9 +2,14 @@
 //! codes and the read family. Mutation semantics live in [`mutations`], song
 //! file semantics in [`file_ops`] and [`rename_delete`].
 
+mod arrangement_edits;
 mod file_ops;
 mod mutations;
 mod rename_delete;
+mod song_edits;
+mod span_edits;
+mod step_edits;
+mod timing_edits;
 
 use super::{
     ConfirmFlags, ConfirmationKind, OperationClass, OperationError, OperationOutput,
@@ -103,6 +108,46 @@ fn requests_carry_their_classification_and_operation_name() {
             },
             OperationClass::DocumentMutation,
             "delete_pattern",
+        ),
+        (
+            OperationRequest::SetSongMetadata {
+                title: None,
+                author: None,
+                notes: None,
+            },
+            OperationClass::DocumentMutation,
+            "set_song_metadata",
+        ),
+        (
+            OperationRequest::NewPattern { name: None },
+            OperationClass::DocumentMutation,
+            "new_pattern",
+        ),
+        (
+            OperationRequest::InsertArrangementReference {
+                pattern_id: 1,
+                slot: 0,
+            },
+            OperationClass::DocumentMutation,
+            "insert_arrangement_reference",
+        ),
+        (
+            OperationRequest::SetPlayRange {
+                play_start: None,
+                play_end: None,
+            },
+            OperationClass::DocumentMutation,
+            "set_play_range",
+        ),
+        (
+            OperationRequest::ResetPlayRange,
+            OperationClass::DocumentMutation,
+            "reset_play_range",
+        ),
+        (
+            OperationRequest::CycleSongBpm { delta: 1 },
+            OperationClass::DocumentMutation,
+            "cycle_song_bpm",
         ),
     ];
     for (request, class, name) in cases {

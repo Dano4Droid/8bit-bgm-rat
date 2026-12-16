@@ -1,51 +1,64 @@
-//! Tracker lane-cell edits: write a lane object, clear one, or clear a step's timing.
+//! Tracker lane-cell edits: write a lane note, clear one, or clear a step's
+//! timing — each delegated to the shared operation layer, which owns the
+//! snapshot-on-change and dirty rules. The cursor decisions (which lane,
+//! which step, whether to advance) stay here with the grid handler.
 
-use crate::model::step::LaneStep;
+use crate::model::note::LaneNote;
+use crate::model::step::Lane;
 
 use super::super::super::app::App;
 use super::super::range;
 
-/// Replace one lane cell through `edit`, snapshotting only when it changes.
-pub(super) fn write_lane(
-    app: &mut App,
-    lane: crate::model::step::Lane,
-    step: usize,
-    edit: impl FnOnce(&mut LaneStep),
-) -> bool {
-    let pattern_id = app.tracker.as_ref().map(|tracker| tracker.pattern_id);
-    let Some(pattern_id) = pattern_id else {
+fn tracker_pattern(app: &App) -> Option<crate::model::ids::PatternId> {
+    app.tracker.as_ref().map(|tracker| tracker.pattern_id)
+}
+
+/// Write one lane cell's note (preserving its controls), snapshotting only
+/// when it changes. Returns whether the cell changed.
+pub(super) fn write_lane_note(app: &mut App, lane: Lane, step: usize, note: LaneNote) -> bool {
+    let Some(pattern_id) = tracker_pattern(app) else {
         return false;
     };
-    let Some(cell) = app
-        .song
-        .as_ref()
-        .and_then(|song| song.pattern(pattern_id))
-        .and_then(|pattern| pattern.steps.get(step))
-        .map(|row| row.lane(lane))
-    else {
+    match execute(
+        app,
+        OperationRequest::SetStepLaneNote {
+            pattern_id,
+            step,
+            lane,
+            note,
+        },
+    ) {
+        Ok(OperationOutput::StepLaneNoteSet { changed, .. }) => {
+            if changed {
+                app.tracker_lane_tone = super::super::current_lane_tone(app);
+            }
+            changed
+        }
+        _ => false,
+    }
+}
+
+/// Reset one lane cell to a fully inherited hold. Returns whether it changed.
+fn clear_lane(app: &mut App, lane: Lane, step: usize) -> bool {
+    let Some(pattern_id) = tracker_pattern(app) else {
         return false;
     };
-    let mut updated = *cell;
-    edit(&mut updated);
-    if updated == *cell {
-        return false;
+    match execute(
+        app,
+        OperationRequest::ClearStepLane {
+            pattern_id,
+            step,
+            lane,
+        },
+    ) {
+        Ok(OperationOutput::StepLaneCleared { changed, .. }) => {
+            if changed {
+                app.tracker_lane_tone = super::super::current_lane_tone(app);
+            }
+            changed
+        }
+        _ => false,
     }
-    app.push_undo();
-    if let Some(row) = app
-        .song
-        .as_mut()
-        .and_then(|song| {
-            song.patterns
-                .iter_mut()
-                .find(|pattern| pattern.id == pattern_id)
-        })
-        .and_then(|pattern| pattern.steps.get_mut(step))
-    {
-        *row.lane_mut(lane) = updated;
-    }
-    app.mark_edited();
-    app.tracker_lane_tone = super::super::current_lane_tone(app);
-    true
 }
 
 pub(super) fn backspace(app: &mut App) {
@@ -70,41 +83,7 @@ pub(super) fn backspace(app: &mut App) {
     let Some(lane) = tracker.cursor_lane() else {
         return;
     };
-    if write_lane(app, lane, step, |cell| *cell = LaneStep::hold()) {
+    if clear_lane(app, lane, step) {
         super::advance(app, -1);
     }
-}
-
-fn clear_timing(app: &mut App, step: usize) -> bool {
-    let Some(pattern_id) = app.tracker.as_ref().map(|tracker| tracker.pattern_id) else {
-        return false;
-    };
-    let Some(row) = app
-        .song
-        .as_ref()
-        .and_then(|song| song.pattern(pattern_id))
-        .and_then(|pattern| pattern.steps.get(step))
-    else {
-        return false;
-    };
-    if row.speed.is_none() && row.meter.is_none() && row.step.is_none() {
-        return false;
-    }
-    app.push_undo();
-    if let Some(row) = app
-        .song
-        .as_mut()
-        .and_then(|song| {
-            song.patterns
-                .iter_mut()
-                .find(|pattern| pattern.id == pattern_id)
-        })
-        .and_then(|pattern| pattern.steps.get_mut(step))
-    {
-        row.speed = None;
-        row.meter = None;
-        row.step = None;
-    }
-    app.mark_edited();
-    true
 }

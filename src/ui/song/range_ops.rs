@@ -1,54 +1,56 @@
 //! Song play-range operations shared by the keyboard, the drag handles and generation.
+//!
+//! The set/reset mutations live in the shared operation layer (keeping the
+//! dirty-without-snapshot carve-out and the stop-on-change rule); this
+//! module keeps the range geometry helpers the operations and generation
+//! compose with.
 
 use super::super::app::App;
+use super::super::operations::{OperationRequest, execute};
 
 impl App {
-    /// Reset the play range to the whole arrangement (`0/0` when it is empty).
+    /// Reset the play range to the whole arrangement (`0/0` when it is empty),
+    /// through the operation layer.
     pub(crate) fn reset_play_range(&mut self) {
-        let Some(song) = self.song.as_mut() else {
+        if self.song.is_none() {
             return;
-        };
-        let changed = song.playback.play_start != 0
-            || song.playback.play_end != song.arrangement.len().saturating_sub(1);
-        song.playback.play_start = 0;
-        song.playback.play_end = song.arrangement.len().saturating_sub(1);
-        self.mark_edited();
-        if changed {
-            self.stop_playback_if_song();
+        }
+        if let Err(error) = execute(self, OperationRequest::ResetPlayRange) {
+            self.set_status(error.message());
         }
     }
 
-    /// Set the start handle, clamped against the end handle.
+    /// Set the start handle, clamped against the end handle, through the
+    /// operation layer.
     pub(crate) fn set_play_start(&mut self, slot: usize) {
-        let Some(song) = self.song.as_mut() else {
+        if self.song.is_none() {
             return;
-        };
-        let Some(last) = song.arrangement.len().checked_sub(1) else {
-            return;
-        };
-        let next = slot.min(last).min(song.playback.play_end);
-        let changed = next != song.playback.play_start;
-        song.playback.play_start = next;
-        self.mark_edited();
-        if changed {
-            self.stop_playback_if_song();
+        }
+        if let Err(error) = execute(
+            self,
+            OperationRequest::SetPlayRange {
+                play_start: Some(slot),
+                play_end: None,
+            },
+        ) {
+            self.set_status(error.message());
         }
     }
 
-    /// Set the end handle, clamped against the start handle.
+    /// Set the end handle, clamped against the start handle, through the
+    /// operation layer.
     pub(crate) fn set_play_end(&mut self, slot: usize) {
-        let Some(song) = self.song.as_mut() else {
+        if self.song.is_none() {
             return;
-        };
-        let Some(last) = song.arrangement.len().checked_sub(1) else {
-            return;
-        };
-        let next = slot.min(last).max(song.playback.play_start);
-        let changed = next != song.playback.play_end;
-        song.playback.play_end = next;
-        self.mark_edited();
-        if changed {
-            self.stop_playback_if_song();
+        }
+        if let Err(error) = execute(
+            self,
+            OperationRequest::SetPlayRange {
+                play_start: None,
+                play_end: Some(slot),
+            },
+        ) {
+            self.set_status(error.message());
         }
     }
 

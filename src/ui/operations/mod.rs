@@ -1,20 +1,35 @@
 //! The shared operation layer: typed requests, outputs and errors that the UI
-//! handlers and the (ticket 03) HTTPS API both execute through [`execute`].
+//! handlers and the HTTPS API both execute through [`execute`].
 //!
 //! Classification (see [`OperationClass`]) decides the rules: reads are
 //! side-effect free, document mutations keep the existing per-operation
 //! undo/dirty semantics and produce a summary, and file operations require
 //! confirm flags instead of dialogs. UI-only view state stays in handlers.
 
+mod arrangement_ops;
+// `context_ops` and `timing_ops` are crate-visible because the tracker
+// session editors (params popup, chord-span editor) call their `*_session`
+// applies directly after taking the session snapshot; every other family
+// module stays private behind `execute`.
+pub(crate) mod context_ops;
+mod doc_ops;
 mod execute;
 mod file_ops;
+mod outputs;
+mod requests;
+mod step_ops;
+mod summaries;
+mod support;
+pub(crate) mod timing_ops;
 mod types;
 mod validate;
 
 pub use execute::execute;
+pub use outputs::OperationOutput;
+pub use requests::OperationRequest;
 pub use types::{
-    ConfirmFlags, ConfirmationKind, OperationClass, OperationError, OperationOutput,
-    OperationRequest, require_confirmation,
+    ConfirmFlags, ConfirmationKind, OperationClass, OperationError, OverrideField, RegenLane,
+    require_confirmation,
 };
 pub use validate::{validate_file_name, validate_pattern_name};
 

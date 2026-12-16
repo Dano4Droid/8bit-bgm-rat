@@ -1,14 +1,9 @@
-//! Typed operation requests, outputs, errors and classification.
-//!
-//! One request enum is the seam the UI handlers and the future HTTPS API both
-//! call. UI-only view state (tab focus, cursor/selection, dialogs, help) is
-//! deliberately not an operation: it has no variant here and stays in handlers.
+//! Typed operation errors, classification and confirm flags shared by every
+//! operation family. The request and output enums themselves live in
+//! [`super::requests`] and [`super::outputs`] so each family slice stays
+//! within the file-size ceiling.
 
 use thiserror::Error;
-
-use crate::model::ids::PatternId;
-
-use super::super::songs::SongRow;
 
 /// Which side-effect family an operation belongs to. The classification drives
 /// summaries (only document/file mutations summarise), undo/dirty handling and
@@ -61,7 +56,7 @@ impl ConfirmFlags {
         }
     }
 
-    /// The `confirm` flag supplied, as a confirmed dialog or API caller gives it.
+    /// The `confirm` flag supplied, as a confirmed UI dialog or API caller gives it.
     pub const fn confirmed() -> Self {
         Self {
             discard: false,
@@ -140,153 +135,34 @@ impl OperationError {
     }
 }
 
-/// The shared operation requests. Only families migrated onto the layer have
-/// variants; unmigrated UI actions stay direct until their own slice.
-#[derive(Debug, Clone, PartialEq)]
-pub enum OperationRequest {
-    /// List the songs in the workspace (read family).
-    ListSongs,
-    /// Rename one pool pattern (document-mutation family).
-    RenamePattern { pattern_id: PatternId, name: String },
-    /// Delete one pool pattern and its arrangement slots. Deleting a pattern
-    /// still referenced by the arrangement requires `flags.confirm`.
-    DeletePattern {
-        pattern_id: PatternId,
-        flags: ConfirmFlags,
-    },
-    /// Create a fresh untitled song, discarding a dirty open song only when
-    /// `flags.discard` is set.
-    NewSong { flags: ConfirmFlags },
-    /// Open the song file `name`, discarding a dirty open song only when
-    /// `flags.discard` is set.
-    OpenSong { name: String, flags: ConfirmFlags },
-    /// Save the open song to its bound filename. An untitled song has no
-    /// binding to save to and fails validation; use `SaveSongAs`.
-    SaveSong,
-    /// Save the open song as `name`, replacing an existing other file only
-    /// when `flags.overwrite` is set. Saving onto the bound name needs no
-    /// flag.
-    SaveSongAs { name: String, flags: ConfirmFlags },
-    /// Rename the song file `name` to `new_name`, replacing an existing
-    /// target only when `flags.overwrite` is set. Renaming the open song
-    /// updates its saved-file binding; the document is untouched.
-    RenameSong {
-        name: String,
-        new_name: String,
-        flags: ConfirmFlags,
-    },
-    /// Delete the song file `name`. Always requires `flags.confirm`.
-    /// Deleting the open song clears its binding and leaves the document
-    /// open untitled and unsaved.
-    DeleteSong { name: String, flags: ConfirmFlags },
+/// One override field of a step or lane cell: leave it inherited, set it, or
+/// clear it back to inherited. The params popup adjusts one field at a time;
+/// the API sets any combination in one operation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OverrideField<T> {
+    /// Keep the stored value exactly as it is.
+    Unchanged,
+    /// Store this value.
+    Set(T),
+    /// Clear the stored value so the field inherits again.
+    Clear,
 }
 
-impl OperationRequest {
-    /// The side-effect family of this operation.
-    pub fn classification(&self) -> OperationClass {
-        match self {
-            Self::ListSongs => OperationClass::Read,
-            Self::RenamePattern { .. } | Self::DeletePattern { .. } => {
-                OperationClass::DocumentMutation
-            }
-            Self::NewSong { .. }
-            | Self::OpenSong { .. }
-            | Self::SaveSong
-            | Self::SaveSongAs { .. }
-            | Self::RenameSong { .. }
-            | Self::DeleteSong { .. } => OperationClass::FileOperation,
-        }
-    }
-
-    /// The stable operation name used by the API surface.
-    pub fn name(&self) -> &'static str {
-        match self {
-            Self::ListSongs => "list_songs",
-            Self::RenamePattern { .. } => "rename_pattern",
-            Self::DeletePattern { .. } => "delete_pattern",
-            Self::NewSong { .. } => "new_song",
-            Self::OpenSong { .. } => "open_song",
-            Self::SaveSong => "save_song",
-            Self::SaveSongAs { .. } => "save_song_as",
-            Self::RenameSong { .. } => "rename_song",
-            Self::DeleteSong { .. } => "delete_song",
-        }
-    }
+/// The lane whose stored regen row a toggle flips.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RegenLane {
+    /// The bass row choice.
+    Bass,
+    /// The drums row choice.
+    Drums,
 }
 
-/// The typed result of one operation. Reads carry data; mutations carry the
-/// facts a handler or summary needs, never UI-only state.
-#[derive(Debug, Clone, PartialEq)]
-pub enum OperationOutput {
-    /// Every song file in the workspace, in table order.
-    SongList(Vec<SongRow>),
-    /// A pattern rename; `changed` is false for an unchanged-name no-op.
-    PatternRenamed {
-        pattern_id: PatternId,
-        previous_name: String,
-        name: String,
-        changed: bool,
-    },
-    /// A pattern deletion and how many arrangement slots it removed.
-    PatternDeleted {
-        pattern_id: PatternId,
-        name: String,
-        removed_slots: usize,
-    },
-    /// A fresh untitled song replaced the open document; it has no binding.
-    SongCreated,
-    /// A song file became the open document under its bound name.
-    SongOpened { name: String },
-    /// The open song was saved to its bound name.
-    SongSaved { name: String },
-    /// The open song was saved under a new bound name.
-    SongSavedAs {
-        previous_name: Option<String>,
-        name: String,
-    },
-    /// A song file was renamed; `was_open` says the open binding followed.
-    /// `changed` is false for a same-name no-op.
-    SongRenamed {
-        previous_name: String,
-        name: String,
-        changed: bool,
-        was_open: bool,
-    },
-    /// A song file was deleted; `was_open` says the open binding was
-    /// cleared and the document left untitled.
-    SongDeleted { name: String, was_open: bool },
-}
-
-impl OperationOutput {
-    /// The concise history summary for a mutation, or `None` for reads and
-    /// no-op mutations. Summaries are recorded only for API-originated
-    /// mutations (ticket 10); this layer only produces the text.
-    pub fn summary(&self) -> Option<String> {
+impl RegenLane {
+    /// The stable lowercase API/UI name of the lane.
+    pub fn name(self) -> &'static str {
         match self {
-            Self::SongList(_) => None,
-            Self::PatternRenamed { name, changed, .. } => {
-                changed.then(|| format!("Renamed pattern \"{name}\""))
-            }
-            Self::PatternDeleted {
-                name,
-                removed_slots,
-                ..
-            } => Some(if *removed_slots > 0 {
-                format!("Deleted pattern \"{name}\" ({removed_slots} arrangement slot(s))")
-            } else {
-                format!("Deleted pattern \"{name}\"")
-            }),
-            Self::SongCreated => Some("Created a new song".to_owned()),
-            Self::SongOpened { name } => Some(format!("Opened song \"{name}\"")),
-            Self::SongSaved { name } => Some(format!("Saved song \"{name}\"")),
-            Self::SongSavedAs { name, .. } => Some(format!("Saved song as \"{name}\"")),
-            Self::SongRenamed {
-                previous_name,
-                name,
-                changed,
-                ..
-            } => changed.then(|| format!("Renamed song \"{previous_name}\" to \"{name}\"")),
-            Self::SongDeleted { name, .. } => Some(format!("Deleted song \"{name}\"")),
+            Self::Bass => "bass",
+            Self::Drums => "drums",
         }
     }
 }
