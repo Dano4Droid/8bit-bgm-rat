@@ -421,7 +421,7 @@ fn one_and_two_row_bodies_are_plain_slices_of_every_line_in_order() {
     // Every non-empty rendered line of the keymap at width 100.
     assert_eq!(
         one.iter().filter(|line| !line.trim().is_empty()).count(),
-        443
+        446
     );
 
     let (_directory, mut app, _log) = super::app();

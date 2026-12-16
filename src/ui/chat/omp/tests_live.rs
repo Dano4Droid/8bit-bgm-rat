@@ -47,9 +47,9 @@ fn live_omp_edits_the_saved_song_through_the_api() {
     // shape is in the addendum's operation reference) rather than a
     // rename of a pattern 1 that does not exist.
     let prompt = "Create a new pattern named LiveProbe: use the bgmrat-api skill \
-                  and call POST /op/new_pattern with {\"name\": \"LiveProbe\"} via \
-                  curl --cacert and the BGMRAT_API environment variables, verify \
-                  with a pattern read, then reply with the word done.";
+                  and call the CLI op new_pattern with {\"name\": \"LiveProbe\"} \
+                  (python \"$BGMRAT_API_CLI\" op new_pattern), verify with a \
+                  song/pattern read, then reply with the word done.";
     for ch in prompt.chars() {
         app.handle_key(KeyEvent::new(KeyCode::Char(ch), KeyModifiers::NONE));
     }

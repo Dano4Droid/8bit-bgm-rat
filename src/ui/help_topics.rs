@@ -320,7 +320,7 @@ pub const CHAT_TOPIC: Topic = Topic {
         TopicBlock::subheading("API and skill"),
         TopicBlock::entry(
             "POST /op/<operation>",
-            "localhost HTTPS API omp drives with curl; JSON envelope ok/result or ok:false/error",
+            "localhost HTTPS API; omp drives it through the Python CLI (curl is the fallback); JSON envelope ok/result or ok:false/error",
         ),
         TopicBlock::entry(
             "BGMRAT_API_URL",
@@ -332,7 +332,15 @@ pub const CHAT_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "BGMRAT_API_CACERT",
-            "this launch's certificate for curl --cacert (-k is a loopback fallback only)",
+            "this launch's certificate the CLI trusts (curl fallback: --cacert; -k is loopback only)",
+        ),
+        TopicBlock::entry(
+            "BGMRAT_API_CLI",
+            "absolute path of the Python CLI materialized for this run",
+        ),
+        TopicBlock::entry(
+            "python CLI",
+            "preferred: python \"$BGMRAT_API_CLI\" song (reads) / op <name> (any operation)",
         ),
         TopicBlock::entry(
             "skill",

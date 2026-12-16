@@ -3,10 +3,12 @@
 //! `cargo test` when a qualifying interpreter exists.
 
 use std::path::PathBuf;
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
+use super::{WAIT, started_app};
 use crate::ui::api::cli::read_ops_names;
-use crate::ui::api::{API_CLI_SOURCE, operation_names};
+use crate::ui::api::{API_CLI_SOURCE, ENV_API_CLI, operation_names};
 
 #[test]
 fn read_ops_extraction_reads_the_single_line_literal() {
@@ -117,4 +119,81 @@ fn python_suite_runs_when_a_python3_interpreter_exists() {
             .unwrap_or_else(|| panic!("unittest reported no test count:\n{combined}"));
         assert!(count > 0, "python suite {name} ran zero tests:\n{combined}");
     }
+}
+
+/// The ignored live proof: the real `ApiServer` (started through the
+/// app's lazy seam) serves a `song` read to the materialized CLI
+/// subprocess, driven with that server's own endpoint environment
+/// plus `BGMRAT_API_CLI`. Owns its server and temp files and needs no
+/// ambient endpoint variables; drain-pumped while the child runs,
+/// exactly as the session loop and the curl tests do.
+#[test]
+#[ignore = "live API CLI proof: run with --ignored; needs a Python 3 interpreter (python, then py -3)"]
+fn live_cli_song_read_succeeds_against_the_real_server() {
+    // Probe order is the machine fact from the suite test above;
+    // explicitly un-ignored, a missing interpreter fails loudly
+    // rather than passing vacuously (the live-omp pattern).
+    let interpreter = [("python", Vec::new()), ("py", vec!["-3"])]
+        .into_iter()
+        .find(|(command, prefix)| {
+            interpreter_version(command, prefix)
+                .is_some_and(|text| is_python3_version_output(&text))
+        });
+    let Some((command, prefix)) = interpreter else {
+        panic!("no Python 3 interpreter answers (probed python, then py -3)");
+    };
+
+    let mut server = started_app();
+    let directory = tempfile::tempdir().expect("cli temp dir");
+    let cli_path = directory.path().join("bgmrat_api.py");
+    std::fs::write(&cli_path, API_CLI_SOURCE).expect("cli written");
+
+    let mut command = Command::new(command);
+    command
+        .args(&prefix)
+        .arg(&cli_path)
+        .arg("song")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    for (name, value) in server.endpoint.environment() {
+        command.env(name, value);
+    }
+    command.env(ENV_API_CLI, &cli_path);
+    let mut child = command.spawn().expect("cli spawns");
+
+    // Polling the child is the wait itself (no channel exists for a
+    // process exit); drains keep the API answered meanwhile.
+    let deadline = Instant::now() + WAIT;
+    loop {
+        server.app.drain_api_requests();
+        match child.try_wait().expect("cli status") {
+            Some(_) => break,
+            None => {
+                assert!(Instant::now() < deadline, "cli song read hung");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
+    }
+    let output = child.wait_with_output().expect("cli output");
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    assert!(
+        output.status.success(),
+        "cli song read exits {}: stdout={stdout} stderr={stderr}",
+        output.status
+    );
+    // The started app is save-less and clean, with one default-layout
+    // pattern, so the shaped read is known independently of the CLI.
+    assert!(stdout.contains("file - (clean)"), "stdout:\n{stdout}");
+    assert!(stdout.contains("playback loop="), "stdout:\n{stdout}");
+    assert!(
+        stdout.lines().any(|line| line.starts_with("id name")
+            && line.contains("spans")
+            && line.contains("layout")),
+        "stdout:\n{stdout}"
+    );
+    assert!(stdout.contains(" default"), "stdout:\n{stdout}");
+    assert!(stdout.contains("arrangement:"), "stdout:\n{stdout}");
+    assert!(stdout.contains("generator: seed="), "stdout:\n{stdout}");
 }

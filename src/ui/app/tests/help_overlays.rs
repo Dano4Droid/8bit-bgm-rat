@@ -101,6 +101,8 @@ fn the_complete_keymap_covers_every_topic_subheading_and_representative_binding(
         "Ctrl+Shift+X clear chat from either focus",
         ".bgmrat-chat plain-JSON history beside the song",
         "BGMRAT_API_TOKEN bearer token required on every call",
+        "BGMRAT_API_CLI absolute path of the Python CLI materialized for this run",
+        "localhost HTTPS API; omp drives it through the Python CLI (curl is the fallback)",
     ] {
         assert!(
             normalized.contains(binding),

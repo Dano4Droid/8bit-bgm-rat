@@ -435,15 +435,30 @@ capped at 1 MiB), 431 `headers_too_large` or 500 `io_error`. Requests execute on
 time on the UI thread through the same operation
 layer the UI uses; the API never opens dialogs.
 
-Each omp run receives three environment variables (secrets travel by environment,
+Each omp run receives four environment variables (secrets travel by environment,
 never in argv): `BGMRAT_API_URL` (the base URL, e.g. `https://127.0.0.1:51234`),
-`BGMRAT_API_TOKEN` (required as `Authorization: Bearer <token>` on every call) and
-`BGMRAT_API_CACERT` (the launch's certificate PEM path, for `curl --cacert`). The
+`BGMRAT_API_TOKEN` (the bearer token the CLI presents on every call),
+`BGMRAT_API_CACERT` (the launch's certificate PEM path, which the CLI trusts) and
+`BGMRAT_API_CLI` (the absolute path of the single-file Python CLI materialized for
+that run; see `docs/api/README.md` for its command reference). The
 per-run system addendum (passed with `--append-system-prompt <file>`) names the current
 song and sidecar paths, instructs omp to
 read the history first and never edit the compressed song files directly, and embeds
 the generated operation reference — the authoritative list of operations, payloads and
-responses for that run. A call looks like:
+responses for that run. The preferred way to work is the CLI — shaped reads such as
+`song` / `pattern <id>` for seeing the song, and the generic passthrough for every
+operation:
+
+```sh
+python "$BGMRAT_API_CLI" song
+python "$BGMRAT_API_CLI" op rename_pattern '{"pattern_id": 1, "name": "Lead"}'
+```
+
+The CLI prints a result as compact JSON and failures as `code: message` on stderr
+(exit 3 for `confirmation_needed`, 1 for other API rejections, 2 when the call never
+reached the app). It is optional at runtime: when Python is absent (probe `python`,
+then `py -3`; `python3` alone is a Store stub on Windows, never an interpreter), the
+curl fallback calls the same endpoint directly:
 
 ```sh
 curl --cacert "$BGMRAT_API_CACERT" \
@@ -453,8 +468,8 @@ curl --cacert "$BGMRAT_API_CACERT" \
   "$BGMRAT_API_URL/op/rename_pattern"
 ```
 
-Always pass `--cacert` (with `-k` only as a loopback fallback; the token is the real
-control), and judge success by the JSON envelope, not curl's exit code.
+With curl, always pass `--cacert` (with `-k` only as a loopback fallback; the token is
+the real control), and judge success by the JSON envelope, not curl's exit code.
 
 The operation families cover the UI's app-state actions: song files (list,
 new/open/save/save-as/rename/delete), document edits (metadata, pattern pool,
