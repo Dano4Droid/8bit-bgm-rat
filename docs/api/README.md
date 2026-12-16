@@ -12,8 +12,8 @@ python "$BGMRAT_API_CLI" song
 
 On this machine `python` is a real Python 3 and `py -3` also works;
 `python3` alone is a Store stub and is never an interpreter. The CLI
-is optional at runtime: when Python is absent, the curl workflow in
-the generated operation reference remains the fallback.
+is optional at runtime: when Python is absent, the curl fallback
+below remains.
 
 ## Endpoint values
 
@@ -25,6 +25,7 @@ environment variable. Flags may appear before or after the subcommand.
 | `--url` | `BGMRAT_API_URL` | API base URL |
 | `--token` | `BGMRAT_API_TOKEN` | bearer token |
 | `--cacert` | `BGMRAT_API_CACERT` | launch certificate PEM path |
+| — | `BGMRAT_API_CLI` | absolute path of this script for the run |
 
 `BGMRAT_API_CLI` only names the script being run; it is never
 required and never resolved as an endpoint value. A required value
@@ -88,6 +89,72 @@ reversed or out-of-range bounds are a `usage` error (exit `2`). An
 id with no matching pattern is a CLI-side `not_found: no pattern
 <id>` (exit `1`). Lane cells use the display spelling below.
 
+### `library`
+
+Calls `get_library` and prints one `family (<count>)` line per
+family in API order (`presets chords bass drums rhythms tones
+instruments`), then a two-space-indented `<id> <name>` line per
+item. An empty family shows a zero count and no rows:
+
+```text
+presets (2)
+  0 Preset 1
+  2 Preset 2
+chords (0)
+bass (1)
+  4 Bass A
+```
+
+### `generator`
+
+Calls `get_song_generator` and prints one `key = value` line per
+field, in the order the API returns them. `null` renders as `-`
+(a `preset` of `-` means no preset was last applied), booleans as
+`true`/`false`, a meter object as `num/den`, and a layout object as
+space-separated `sub:<bool> drums:<bool> reverb:<bool>`. No nested
+value is printed as raw JSON:
+
+```text
+preset = -
+seed = 123456789
+share_identical = true
+meter = 4/4
+layout = sub:true drums:true reverb:false
+```
+
+### `songs`
+
+Calls `list_songs` and prints the song table: `name`, `title`,
+`bpm`, `bars`, `patterns` and `modified` (the file's
+`modified_unix_seconds`), aligned to the widest cell in each
+column. A null timestamp renders as `-`, as does a null `bpm`
+(an unreadable song file):
+
+```text
+name   title      bpm bars patterns modified
+anthem Anthem     140 16   4        1790000000
+draft  Draft Song -   0    0        -
+```
+
+### `playback`
+
+Calls `get_playback` and prints `kind = <stopped|song|tracker|
+preview>` and `looping = <true|false>`. With no song open the API
+returns a null looping flag, rendered as `looping = -`:
+
+```text
+kind = song
+looping = true
+```
+
+### `settings`
+
+Calls `get_settings` and prints the persisted input octave:
+
+```text
+input_octave = 2
+```
+
 ### `op <name> [payload|-]`
 
 Calls any operation by name. An omitted payload means `{}`; `-`
@@ -112,10 +179,34 @@ verbatim. Payloads always take the JSON values on the right.
 
 Global `--json` prints the full compact envelope on success. For
 `pattern` it instead prints the raw pattern object: slices apply
-only to the text view. Failures print `<code>: <message>` on stderr
-and exit `1` for an API verdict (`3` for `confirmation_needed`);
-under `--json` an API failure prints the full failure envelope on
-stdout with nothing on stderr. CLI-level failures (`usage`,
-`bad_payload`, `missing_env`, `unreachable`) exit `2` and are
-unaffected by `--json`, as is the CLI-side pattern `not_found`
-(exit `1`).
+only to the text view.
+
+| Exit | Meaning |
+| --- | --- |
+| `0` | success: stdout holds the rendered text (or the `--json` envelope) |
+| `1` | the API judged and rejected the call: `<code>: <message>` on stderr; under `--json` the full failure envelope on stdout, nothing on stderr |
+| `2` | the call never reached an API verdict: `usage`, `bad_payload`, `missing_env` or `unreachable` on stderr; `--json` does not change these |
+| `3` | `confirmation_needed`: an API failure that needs a confirm flag; stderr/stdout as for exit `1` |
+
+The CLI-side pattern `not_found` (exit `1`) is the one exception to
+the ladder above: it is detected by the CLI after its single
+`get_song` read and reports on stderr even under `--json`.
+
+## Curl fallback
+
+The CLI is optional at runtime. When Python is absent (probe
+`python`, then `py -3`; `python3` alone is a Store stub, never an
+interpreter), call any operation directly with curl against the
+same endpoint values, and judge the JSON envelope yourself:
+
+```sh
+curl --cacert "$BGMRAT_API_CACERT" \
+  -H "Authorization: Bearer $BGMRAT_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  --data-binary '{}' \
+  "$BGMRAT_API_URL/op/list_songs"
+```
+
+This is the same one-request-per-operation shape the generated
+operation reference documents for the agent; the exit-code ladder
+above belongs to the CLI only.

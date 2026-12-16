@@ -34,7 +34,7 @@ from dataclasses import dataclass
 # Every operation named by a literal ``call("...", ...)`` here. The op
 # passthrough uses a variable, so this list stays read-only; the
 # Python AST + Rust drift tests pin it against the API's operations.
-READ_OPS = ("get_song",)
+READ_OPS = ("get_song", "get_library", "get_song_generator", "list_songs", "get_playback", "get_settings")
 
 REQUEST_TIMEOUT_SECONDS = 15
 
@@ -226,6 +226,11 @@ def build_parser():
     for name, help_text in (
         ("song", "show the open song: file, playback, patterns, arrangement"),
         ("patterns", "show the pattern table alone"),
+        ("library", "show the library families with counts and id/name rows"),
+        ("generator", "show the song generator fields as key = value lines"),
+        ("songs", "show the song table: name title bpm bars patterns modified"),
+        ("playback", "show transport kind and looping"),
+        ("settings", "show app settings (input octave)"),
     ):
         sub = subcommands.add_parser(name, help=help_text)
         _add_global_options(sub, suppress_defaults=True)
@@ -279,8 +284,23 @@ def _song_document(result):
     return document
 
 
+def _table_lines(header, rows):
+    """Header plus rows, every column but the last padded to its widest cell."""
+    all_rows = [header, *rows]
+    widths = [
+        max(len(row[i]) for row in all_rows) for i in range(len(header) - 1)
+    ]
+    return [
+        " ".join(
+            row[i].ljust(widths[i]) if i < len(widths) else row[i]
+            for i in range(len(header))
+        )
+        for row in all_rows
+    ]
+
+
 def _pattern_table_lines(patterns):
-    rows = [["id", "name", "spans", "layout"]]
+    rows = []
     for pattern in patterns:
         rows.append(
             [
@@ -290,13 +310,7 @@ def _pattern_table_lines(patterns):
                 "override" if pattern.get("layout") is not None else "default",
             ]
         )
-    widths = [max(len(row[i]) for row in rows) for i in range(3)]
-    return [
-        " ".join(
-            row[i].ljust(widths[i]) if i < 3 else row[i] for i in range(4)
-        )
-        for row in rows
-    ]
+    return _table_lines(["id", "name", "spans", "layout"], rows)
 
 
 def _song_lines(result):
@@ -381,6 +395,93 @@ def _pattern_lines(pattern, start, end):
             timing.append(f"{i} step={step['step']}")
     lines.append("timing: " + ("; ".join(timing) or "-"))
     return lines
+
+
+_LIBRARY_FAMILIES = (
+    "presets",
+    "chords",
+    "bass",
+    "drums",
+    "rhythms",
+    "tones",
+    "instruments",
+)
+
+
+def _bool_text(value):
+    """Lowercase JSON spelling of a boolean; a missing value is ``-``."""
+    if value is None:
+        return "-"
+    return "true" if value else "false"
+
+
+def _dash_if_none(value):
+    return "-" if value is None else str(value)
+
+
+def _library_lines(result):
+    library = result["library"]
+    lines = []
+    for family in _LIBRARY_FAMILIES:
+        items = library.get(family) or []
+        lines.append(f"{family} ({len(items)})")
+        for item in items:
+            lines.append(f"  {item.get('id')} {item.get('name', '')}")
+    return lines
+
+
+def _generator_value(value):
+    if value is None:
+        return "-"
+    if isinstance(value, bool):
+        return _bool_text(value)
+    if isinstance(value, dict):
+        # The only nested generator values are meter and layout; shape
+        # is what selects the rendering, never raw JSON.
+        if "num" in value and "den" in value:
+            return f"{value['num']}/{value['den']}"
+        if {"sub", "drums", "reverb"} <= value.keys():
+            return " ".join(
+                f"{lane}:{_bool_text(value[lane])}"
+                for lane in ("sub", "drums", "reverb")
+            )
+        raise CliFailure("unreachable", "generator field has an unsupported nested value")
+    return str(value)
+
+
+def _generator_lines(result):
+    generator = result["generator"]
+    return [
+        f"{key} = {_generator_value(value)}" for key, value in generator.items()
+    ]
+
+
+def _songs_lines(result):
+    rows = [
+        [
+            _dash_if_none(row.get("name")),
+            _dash_if_none(row.get("title")),
+            _dash_if_none(row.get("bpm")),
+            _dash_if_none(row.get("bars")),
+            _dash_if_none(row.get("patterns")),
+            _dash_if_none(row.get("modified_unix_seconds")),
+        ]
+        for row in result["songs"]
+    ]
+    return _table_lines(
+        ["name", "title", "bpm", "bars", "patterns", "modified"], rows
+    )
+
+
+def _playback_lines(result):
+    return [
+        f"kind = {result['kind']}",
+        f"looping = {_bool_text(result['looping'])}",
+    ]
+
+
+def _settings_lines(result):
+    return [f"input_octave = {result['input_octave']}"]
 
 
 def _parse_payload(raw, stdin):
@@ -483,6 +584,39 @@ def main(argv=None, *, transport=None, env=None, stdin=None):
                 raise CliFailure(
                     "unreachable",
                     f"get_song result is not a song document: {error}",
+                ) from error
+            print("\n".join(lines), file=out)
+            return 0
+        if args.command in ("library", "generator", "songs", "playback", "settings"):
+            endpoint = resolve_endpoint(
+                url=args.url, token=args.token, cacert=args.cacert, env=env
+            )
+            renderers = {
+                "library": _library_lines,
+                "generator": _generator_lines,
+                "songs": _songs_lines,
+                "playback": _playback_lines,
+                "settings": _settings_lines,
+            }
+            if args.command == "library":
+                envelope = call("get_library", {}, endpoint=endpoint, transport=transport)
+            elif args.command == "generator":
+                envelope = call("get_song_generator", {}, endpoint=endpoint, transport=transport)
+            elif args.command == "songs":
+                envelope = call("list_songs", {}, endpoint=endpoint, transport=transport)
+            elif args.command == "playback":
+                envelope = call("get_playback", {}, endpoint=endpoint, transport=transport)
+            else:
+                envelope = call("get_settings", {}, endpoint=endpoint, transport=transport)
+            if json_mode:
+                print(_compact(envelope), file=out)
+                return 0
+            try:
+                lines = renderers[args.command](envelope["result"])
+            except (AttributeError, KeyError, TypeError) as error:
+                raise CliFailure(
+                    "unreachable",
+                    f"{args.command} result is malformed: {error}",
                 ) from error
             print("\n".join(lines), file=out)
             return 0
