@@ -217,8 +217,8 @@ fn undo_sessions_and_external_restores_close_revert_and_reapply() {
     open_editor(&mut app);
     press_with(&mut app, KeyCode::Char('z'), KeyModifiers::CONTROL);
     assert!(
-        app.tracker.as_ref().unwrap().spans.is_none(),
-        "editor stays closed"
+        app.tracker.is_none(),
+        "undo to an empty pool closes the tracker, editor included"
     );
     assert!(
         app.song.as_ref().unwrap().patterns.is_empty(),

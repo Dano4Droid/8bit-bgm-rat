@@ -4,9 +4,10 @@
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
 use super::{app, lane, open_tracker, press, press_with};
+use crate::model::layout::Layout;
 use crate::model::note::LaneNote;
 use crate::model::step::{Lane, LaneStep, Meter};
-use crate::ui::test_support::Call;
+use crate::ui::test_support::{Call, draw, row_text};
 
 #[test]
 fn a_note_key_writes_the_input_octave_pitch_and_advances() {
@@ -184,6 +185,130 @@ fn undo_restores_snapshots_labels_the_result_and_stops_at_one_hundred() {
     }
     assert_eq!(app.undo.len(), crate::ui::undo::UNDO_CAP);
     assert_eq!(crate::ui::undo::UNDO_CAP, 100);
+}
+
+#[test]
+fn undo_of_generate_song_from_an_empty_pool_closes_the_tracker() {
+    let (_directory, mut app, _log) = app();
+    assert!(app.song.as_ref().unwrap().patterns.is_empty());
+    let generated = {
+        let song = app.song.as_ref().unwrap();
+        crate::generator::generate_song(&song.generator, &song.libraries).expect("generates")
+    };
+    let speed = generated.timing.speed;
+    app.push_undo();
+    app.apply_generated_song(generated.patterns, generated.arrangement, speed);
+    let first_id = app.song.as_ref().unwrap().patterns.first().unwrap().id;
+    app.tab = crate::ui::screen::Tab::Song;
+    app.song_focus = crate::ui::song::SongPane::Pool;
+    app.pool_selection = Some(first_id);
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(app.tracker.as_ref().unwrap().pattern_id, first_id);
+
+    press_with(&mut app, KeyCode::Char('z'), KeyModifiers::CONTROL);
+    assert!(app.song.as_ref().unwrap().patterns.is_empty());
+    assert!(
+        app.tracker.is_none(),
+        "undo to an empty pool closes the tracker instead of stranding it"
+    );
+    assert_eq!(app.tracker_lane_tone, None);
+    let buffer = draw(&mut app, 80, 24);
+    let text: Vec<String> = (0..24).map(|y| row_text(&buffer, y)).collect();
+    assert!(
+        !text
+            .iter()
+            .any(|row| row.contains("the open pattern is missing")),
+        "the song page draws normally after the undo"
+    );
+
+    press_with(&mut app, KeyCode::Char('y'), KeyModifiers::CONTROL);
+    assert!(!app.song.as_ref().unwrap().patterns.is_empty());
+    assert!(app.tracker.is_none(), "redo does not reopen the tracker");
+    let reopened_id = app.song.as_ref().unwrap().patterns.first().unwrap().id;
+    app.pool_selection = Some(reopened_id);
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(
+        app.tracker.as_ref().unwrap().pattern_id,
+        reopened_id,
+        "input still works: the tracker reopens on a restored pattern"
+    );
+}
+
+#[test]
+fn undo_to_a_different_pattern_switches_the_tracker_and_refreshes_its_lanes() {
+    let (_directory, mut app, _log) = app();
+    open_tracker(&mut app);
+    app.new_empty_pattern();
+    let second_id = app.selected_pool().expect("a second pattern exists");
+    app.song
+        .as_mut()
+        .unwrap()
+        .patterns
+        .iter_mut()
+        .find(|pattern| pattern.id == second_id)
+        .unwrap()
+        .layout = Some(Layout::REVERB);
+    app.tracker.as_mut().unwrap().lanes = vec![Lane::Melody, Lane::Bass, Lane::Sub, Lane::Drums];
+
+    let mut restored = app.song.as_ref().unwrap().clone();
+    restored.patterns.retain(|pattern| pattern.id == second_id);
+    restored.arrangement.clear();
+    app.undo.push(restored);
+
+    app.tracker.as_mut().unwrap().anchor = Some(0);
+    app.tracker.as_mut().unwrap().range_anchor = Some((1, 0));
+    press(&mut app, KeyCode::Tab);
+    assert!(app.tracker.as_ref().unwrap().tone.editing);
+
+    press_with(&mut app, KeyCode::Char('z'), KeyModifiers::CONTROL);
+    let tracker = app
+        .tracker
+        .as_ref()
+        .expect("tracker moves to the surviving pattern");
+    assert_eq!(tracker.pattern_id, second_id);
+    assert!(!tracker.tone.editing, "undo closes the tone editor");
+    assert!(tracker.spans.is_none());
+    assert_eq!(
+        tracker.range_anchor, None,
+        "a range selected on the vanished pattern does not carry over"
+    );
+    assert_eq!(
+        tracker.anchor, None,
+        "an anchor into an emptied arrangement is dropped"
+    );
+    assert_eq!(
+        tracker.lanes,
+        vec![Lane::Melody, Lane::Bass, Lane::Reverb, Lane::Sub],
+        "lanes refresh from the surviving pattern's layout"
+    );
+}
+
+#[test]
+fn undo_restoring_a_layout_refreshes_lanes_and_closes_the_params_popup() {
+    let (_directory, mut app, _log) = app();
+    let id = open_tracker(&mut app);
+    app.tracker.as_mut().unwrap().lanes = vec![Lane::Melody, Lane::Bass, Lane::Sub, Lane::Drums];
+    let mut restored = app.song.as_ref().unwrap().clone();
+    restored
+        .patterns
+        .iter_mut()
+        .find(|pattern| pattern.id == id)
+        .unwrap()
+        .layout = Some(Layout::REVERB);
+    app.undo.push(restored);
+
+    press(&mut app, KeyCode::Char(';'));
+    assert!(app.tracker.as_ref().unwrap().params.is_some());
+
+    press_with(&mut app, KeyCode::Char('z'), KeyModifiers::CONTROL);
+    let tracker = app.tracker.as_ref().expect("the pattern survives the undo");
+    assert_eq!(tracker.pattern_id, id);
+    assert!(tracker.params.is_none(), "undo closes the params popup");
+    assert_eq!(
+        tracker.lanes,
+        vec![Lane::Melody, Lane::Bass, Lane::Reverb, Lane::Sub],
+        "lanes refresh from the restored layout"
+    );
 }
 
 #[test]

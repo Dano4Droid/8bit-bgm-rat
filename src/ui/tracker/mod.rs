@@ -67,25 +67,39 @@ impl TrackerState {
         }
     }
 
-    /// Clamp the cursor into the restored song's pattern pool.
-    pub fn clamp_to_song(&mut self, song: Option<&crate::model::song::Song>) {
+    /// Clamp the cursor into the restored song's pattern pool and refresh the
+    /// display lanes from the pattern it lands on. Returns `false` when the
+    /// restored song has no pattern for this tracker — no song, or an empty
+    /// pool — so the caller can close the overlay instead of leaving it open
+    /// on a pattern that no longer exists.
+    pub fn clamp_to_song(&mut self, song: Option<&crate::model::song::Song>) -> bool {
         let Some(song) = song else {
-            return;
+            return false;
         };
         if song.pattern(self.pattern_id).is_none()
             && let Some(pattern) = song.patterns.first()
         {
             self.pattern_id = pattern.id;
             self.spans = None;
+            self.range_anchor = None;
         }
-        if song.pattern(self.pattern_id).is_none() {
+        let Some(pattern) = song.pattern(self.pattern_id) else {
             self.spans = None;
+            return false;
+        };
+        self.lanes = resolve::display_lanes(resolve::effective_layout(song, pattern));
+        if self.column > self.lanes.len() {
+            self.column = self.lanes.len();
         }
         self.cursor_step = self.cursor_step.min(TRACKER_ROWS - 1);
-        self.anchor = self
-            .anchor
-            .map(|slot| slot.min(song.arrangement.len().saturating_sub(1)));
+        self.anchor = match self.anchor {
+            Some(slot) if !song.arrangement.is_empty() => {
+                Some(slot.min(song.arrangement.len() - 1))
+            }
+            _ => None,
+        };
         self.start_row = self.start_row.map(|row| row.min(PATTERN_STEPS - 1));
+        true
     }
 }
 

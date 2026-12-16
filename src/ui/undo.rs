@@ -1,8 +1,9 @@
 //! Song-snapshot undo: one stack for tracker, pattern, library and transport edits.
 //!
 //! The snapshot is the whole song, embedded library included. The stack stops at
-//! [`UNDO_CAP`] snapshots; pushing clears redo. Restoring clamps the tracker cursor but
-//! does not restore the lane or a range selection.
+//! [`UNDO_CAP`] snapshots; pushing clears redo. Restoring clamps the tracker cursor and
+//! refreshes its derived lanes, closes its sub-editors, and closes the tracker itself
+//! when the restored pool is empty. It does not restore a range selection.
 
 use super::app::App;
 
@@ -71,8 +72,22 @@ impl App {
         if let Some(song) = self.song.as_ref() {
             self.audio.set_library(&song.libraries);
         }
-        if let Some(tracker) = self.tracker.as_mut() {
-            tracker.clamp_to_song(self.song.as_ref());
+        let tracker_open = match self.tracker.as_mut() {
+            Some(tracker) => {
+                let valid = tracker.clamp_to_song(self.song.as_ref());
+                if valid {
+                    tracker.tone.editing = false;
+                    tracker.params = None;
+                    tracker.spans = None;
+                }
+                valid
+            }
+            None => false,
+        };
+        if self.tracker.is_some() && !tracker_open {
+            super::tracker::close(self);
+        } else if tracker_open {
+            self.tracker_lane_tone = super::tracker::current_lane_tone(self);
         }
     }
 }
