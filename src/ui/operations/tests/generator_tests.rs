@@ -25,6 +25,10 @@ fn empty_pool_app() -> (tempfile::TempDir, App) {
 
 fn generated_app() -> (tempfile::TempDir, App, Vec<PatternId>) {
     let (_directory, mut app) = empty_pool_app();
+    // Pin the seed: App::new draws it from rand (fresh_song), and some seeds
+    // generate a first bar with no pitched melody, which rebuild rightly
+    // refuses with NoMelody. A fixed seed keeps the fixture deterministic.
+    app.song.as_mut().expect("song").generator.seed = 42;
     let generator = app.song.as_ref().expect("song").generator.clone();
     execute(
         &mut app,
