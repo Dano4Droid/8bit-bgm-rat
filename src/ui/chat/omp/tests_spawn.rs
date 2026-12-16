@@ -9,9 +9,18 @@ use std::time::{Duration, Instant};
 use tempfile::TempDir;
 
 use super::OmpRunner;
+use crate::ui::api::API_CLI_SOURCE;
 use crate::ui::chat::runner::{ChatEvent, ChatRequest, ChatRunner, RunnerAvailability};
 
 const FAKE_SOURCE: &str = r##"use std::io::Write;
+fn fnv1a(bytes: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for byte in bytes {
+        hash ^= *byte as u64;
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
+}
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--version") {
@@ -21,10 +30,16 @@ fn main() {
     if let Ok(p) = std::env::var("FAKE_OMP_PIDFILE") {
         let _ = std::fs::write(&p, std::process::id().to_string());
     }
+    let cli = std::env::var("BGMRAT_API_CLI").unwrap_or_default();
+    let cli_read = std::fs::read(&cli);
+    let cli_bytes = cli_read.as_deref().unwrap_or_default();
+    if let Ok(p) = std::env::var("FAKE_OMP_COPYFILE") {
+        let _ = std::fs::write(&p, cli_bytes);
+    }
     if let Ok(p) = std::env::var("FAKE_OMP_INFOFILE") {
         let cwd = std::env::current_dir().map(|d| d.display().to_string()).unwrap_or_default();
         let api = std::env::var("BGMRAT_API_URL").unwrap_or_default();
-        let _ = std::fs::write(&p, format!("args:\n{}\ncwd={}\napi={}\n", args.join("\n"), cwd, api));
+        let _ = std::fs::write(&p, format!("args:\n{}\ncwd={}\napi={}\ncli={}\ncli_size={}\ncli_hash={:016x}\ncli_exists={}\n", args.join("\n"), cwd, api, cli, cli_bytes.len(), fnv1a(cli_bytes), cli_read.is_ok()));
     }
     let mode = std::env::var("FAKE_OMP_MODE").unwrap_or_default();
     match mode.as_str() {
@@ -49,7 +64,7 @@ fn main() {
 "##;
 
 /// Compile the fake omp binary once for every test in this module.
-fn fake_omp() -> PathBuf {
+pub(super) fn fake_omp() -> PathBuf {
     static FAKE: LazyLock<PathBuf> = LazyLock::new(|| {
         let dir = std::env::temp_dir().join(format!("bgmrat-fake-omp-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("fake omp dir");
@@ -73,7 +88,68 @@ fn fake_omp() -> PathBuf {
     FAKE.clone()
 }
 
-fn test_request(directory: &Path, mode: Option<&str>) -> ChatRequest {
+/// The same FNV-1a the fake computes over the script it was handed.
+fn fnv1a(bytes: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for byte in bytes {
+        hash ^= *byte as u64;
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
+}
+
+/// The value of one `key=value` line in the fake's info file.
+pub(super) fn info_value<'a>(info: &'a str, key: &str) -> &'a str {
+    let prefix = format!("{key}=");
+    info.lines()
+        .find_map(|line| line.strip_prefix(&prefix))
+        .unwrap_or_else(|| panic!("info file missing {key}:\n{info}"))
+}
+
+/// Assert the fake was handed a byte-identical CLI at
+/// `BGMRAT_API_CLI`; returns the run directory holding it. The fake
+/// read, hashed, and copied the script out before doing anything
+/// else, in every mode, so this works for completed runs and for
+/// runs still hanging.
+pub(super) fn assert_cli_materialized(directory: &Path, info: &str) -> PathBuf {
+    let cli_path = PathBuf::from(info_value(info, "cli"));
+    assert_eq!(
+        cli_path.file_name().expect("cli file name"),
+        "bgmrat_api.py"
+    );
+    assert_eq!(info_value(info, "cli_exists"), "true", "{info}");
+    assert_eq!(
+        info_value(info, "cli_size"),
+        API_CLI_SOURCE.len().to_string(),
+        "{info}"
+    );
+    assert_eq!(
+        info_value(info, "cli_hash"),
+        format!("{:016x}", fnv1a(API_CLI_SOURCE.as_bytes())),
+        "{info}"
+    );
+    let copied = std::fs::read(directory.join("cli-copy.py")).expect("cli copy");
+    assert_eq!(
+        copied,
+        API_CLI_SOURCE.as_bytes(),
+        "materialized bytes differ"
+    );
+    cli_path.parent().expect("run directory").to_path_buf()
+}
+
+/// Poll until `path` is gone (directory removal can lag thread joins
+/// on Windows while handles close).
+pub(super) fn wait_until_gone(runner: &mut OmpRunner, path: &Path) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while path.exists() {
+        let _ = runner.poll_events();
+        assert!(Instant::now() < deadline, "{} leaked", path.display());
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+pub(super) fn test_request(directory: &Path, mode: Option<&str>) -> ChatRequest {
+    // No BGMRAT_API_CLI pair here: the runner injects it at spawn.
     let mut env = vec![
         (
             "BGMRAT_API_URL".to_owned(),
@@ -86,6 +162,10 @@ fn test_request(directory: &Path, mode: Option<&str>) -> ChatRequest {
         (
             "FAKE_OMP_PIDFILE".to_owned(),
             directory.join("pid.txt").display().to_string(),
+        ),
+        (
+            "FAKE_OMP_COPYFILE".to_owned(),
+            directory.join("cli-copy.py").display().to_string(),
         ),
     ];
     if let Some(mode) = mode {
@@ -115,7 +195,7 @@ fn collect_until(runner: &mut OmpRunner, done: impl Fn(&[ChatEvent]) -> bool) ->
     events
 }
 
-fn wait_for_file(path: &Path) -> String {
+pub(super) fn wait_for_file(path: &Path) -> String {
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         if let Ok(text) = std::fs::read_to_string(path) {
@@ -127,7 +207,7 @@ fn wait_for_file(path: &Path) -> String {
 }
 
 #[cfg(windows)]
-fn pid_alive(pid: u32) -> bool {
+pub(super) fn pid_alive(pid: u32) -> bool {
     let output = std::process::Command::new("tasklist")
         .args(["/FI", &format!("PID eq {pid}"), "/NH"])
         .output()
@@ -137,7 +217,7 @@ fn pid_alive(pid: u32) -> bool {
 }
 
 #[cfg(not(windows))]
-fn pid_alive(pid: u32) -> bool {
+pub(super) fn pid_alive(pid: u32) -> bool {
     std::process::Command::new("kill")
         .args(["-0", &pid.to_string()])
         .status()
@@ -145,7 +225,7 @@ fn pid_alive(pid: u32) -> bool {
         .unwrap_or(false)
 }
 
-fn assert_pid_dead(pid: u32) {
+pub(super) fn assert_pid_dead(pid: u32) {
     let deadline = Instant::now() + Duration::from_secs(5);
     while Instant::now() < deadline {
         if !pid_alive(pid) {
@@ -198,7 +278,7 @@ fn spawn_failure_surfaces_instead_of_starting_a_run() {
 }
 
 #[test]
-fn fake_run_streams_events_env_cwd_and_argv_then_cleans_the_addendum() {
+fn fake_run_streams_events_env_cwd_and_argv_then_cleans_the_run_directory() {
     let dir = TempDir::new().expect("tempdir");
     let mut runner = OmpRunner::with_executable(fake_omp());
     runner
@@ -249,20 +329,27 @@ fn fake_run_streams_events_env_cwd_and_argv_then_cleans_the_addendum() {
         "env reached child:\n{info}"
     );
 
-    // The addendum file the child was pointed at is removed once the
-    // run's threads are reaped (poll drives that cleanup).
+    // The runner-injected CLI variable names a file that existed for
+    // the whole run, byte-identical to the embedded source.
+    let run_directory = assert_cli_materialized(dir.path(), &info);
+
+    // The addendum shares that run directory, removed once the run's
+    // threads are reaped (poll drives that cleanup).
     let addendum_line = info
         .lines()
         .position(|line| line == "--append-system-prompt")
         .and_then(|index| info.lines().nth(index + 1))
         .expect("addendum path in argv");
     let addendum_path = PathBuf::from(addendum_line);
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while addendum_path.exists() {
-        let _ = runner.poll_events();
-        assert!(Instant::now() < deadline, "addendum temp file leaked");
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    assert_eq!(
+        addendum_path.file_name().expect("addendum name"),
+        "addendum.md"
+    );
+    assert_eq!(
+        addendum_path.parent().expect("addendum parent"),
+        run_directory.as_path()
+    );
+    wait_until_gone(&mut runner, &run_directory);
 }
 
 #[test]
@@ -306,37 +393,4 @@ fn fake_stderr_tail_shows_only_the_last_lines_on_failure() {
     let message = error_message(&events);
     assert!(message.contains("final boom"), "{message}");
     assert!(!message.contains("noise line 0\n"), "{message}");
-}
-
-#[test]
-fn stop_kills_and_reaps_a_hanging_run() {
-    let dir = TempDir::new().expect("tempdir");
-    let mut runner = OmpRunner::with_executable(fake_omp());
-    runner
-        .start(&test_request(dir.path(), Some("hang")))
-        .expect("fake run starts");
-    let pid: u32 = wait_for_file(&dir.path().join("pid.txt"))
-        .trim()
-        .parse()
-        .expect("pid file");
-    assert!(pid_alive(pid), "fake run is hanging");
-    runner.stop();
-    assert_pid_dead(pid);
-    assert!(runner.poll_events().is_empty(), "no events after stop");
-}
-
-#[test]
-fn drop_kills_and_reaps_a_hanging_run() {
-    let dir = TempDir::new().expect("tempdir");
-    let pid = {
-        let mut runner = OmpRunner::with_executable(fake_omp());
-        runner
-            .start(&test_request(dir.path(), Some("hang")))
-            .expect("fake run starts");
-        wait_for_file(&dir.path().join("pid.txt"))
-            .trim()
-            .parse::<u32>()
-            .expect("pid file")
-    };
-    assert_pid_dead(pid);
 }

@@ -3,35 +3,37 @@
 //! --approval-mode yolo` spawn per message with stdin null, hidden
 //! no-console Windows behaviour, piped stdout/stderr, an NDJSON line
 //! reader feeding mapped [`ChatEvent`]s, and stop/drop cleanup that
-//! kills and reaps the child and removes the per-run addendum file.
+//! kills and reaps the child and removes the per-run directory
+//! (addendum + materialized API CLI) through one drop guard.
 //!
 //! Resolution order: explicit `BGMRAT_OMP_BIN` override, then
 //! `%LOCALAPPDATA%\omp\omp.exe`, then a directly spawnable `omp.exe`
 //! on PATH. `.cmd`/`.bat` shims are rejected naming the override.
 //! The probe runs off the UI thread with a timeout and warns below
 //! version 19.4.1; availability is cached and polled by the tab.
-//! Submodules: `resolve` (binary + probe), `threads` (waiter/reader/
-//! stderr plumbing and exit mapping).
+//! Submodules: `resolve` (binary + probe), `run_directory` (per-run
+//! temp directory guard), `threads` (waiter/reader/stderr plumbing
+//! and exit mapping).
 
 mod resolve;
+mod run_directory;
 mod threads;
 
 use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::runner::{ChatEvent, ChatRequest, ChatRunner, RunnerAvailability};
 use resolve::{
     ENV_OMP_BIN, format_version, hidden_command, parse_omp_version, probe_binary,
     resolve_omp_binary, version_is_outdated,
 };
+use run_directory::{RunDirectory, write_run_files};
 use threads::{StderrTail, run_stderr_reader, run_stdout_reader, run_waiter};
 
-static ADDENDUM_COUNTER: AtomicU64 = AtomicU64::new(0);
+use crate::ui::api::ENV_API_CLI;
 
 /// The final spawn argv: the resolved executable, the base flags with
 /// `--append-system-prompt <addendum>` inserted, and the prompt last.
@@ -51,22 +53,6 @@ pub(crate) fn spawn_argv(exe: &Path, base_argv: &[String], addendum_path: &Path)
     argv
 }
 
-/// Write the per-run addendum to a unique temp file.
-fn write_addendum(content: &str) -> Result<PathBuf, String> {
-    let sequence = ADDENDUM_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let path = std::env::temp_dir().join(format!(
-        "bgmrat-omp-addendum-{}-{sequence}-{nanos}.md",
-        std::process::id()
-    ));
-    std::fs::write(&path, content)
-        .map_err(|error| format!("could not write chat addendum {}: {error}", path.display()))?;
-    Ok(path)
-}
-
 /// One in-flight child and its plumbing threads.
 struct ActiveRun {
     kill_tx: mpsc::Sender<()>,
@@ -74,12 +60,12 @@ struct ActiveRun {
     reader: Option<std::thread::JoinHandle<()>>,
     stderr_thread: Option<std::thread::JoinHandle<()>>,
     receiver: mpsc::Receiver<ChatEvent>,
-    addendum_path: PathBuf,
+    run_directory: RunDirectory,
 }
 
 /// The production runner: resolves and probes the omp binary off the
 /// UI thread, spawns it hidden per message, and owns child/thread/
-/// addendum cleanup (also via `Drop`, for quit and panic).
+/// directory cleanup (also via `Drop`, for quit and panic).
 pub struct OmpRunner {
     forced: Option<PathBuf>,
     env_override: Option<OsString>,
@@ -123,9 +109,10 @@ impl OmpRunner {
         )
     }
 
-    /// Signal, join and drop the in-flight run (if any), removing its
-    /// addendum file. With `signal_kill` the child is killed first;
-    /// without it the run is already over and this only reaps threads.
+    /// Signal, join and drop the in-flight run (if any); dropping the
+    /// run removes its run directory. With `signal_kill` the child is
+    /// killed first; without it the run is already over and this only
+    /// reaps threads.
     fn terminate_run(&mut self, signal_kill: bool) {
         let Some(mut run) = self.run.take() else {
             return;
@@ -142,7 +129,9 @@ impl OmpRunner {
         if let Some(stderr_thread) = run.stderr_thread.take() {
             let _ = stderr_thread.join();
         }
-        let _ = std::fs::remove_file(&run.addendum_path);
+        // The run (and its directory guard) drops here, last, after
+        // every thread that could touch the files has been joined.
+        drop(run.run_directory);
     }
 }
 
@@ -162,7 +151,12 @@ impl ChatRunner for OmpRunner {
                 message: message.clone(),
             };
         })?;
-        let addendum_path = write_addendum(&request.addendum)?;
+        // From here on the directory guard owns cleanup: every
+        // early return below drops it (with the child already
+        // killed/joined where one exists) and removes the directory.
+        let run_directory = RunDirectory::create()?;
+        write_run_files(&run_directory, &request.addendum)?;
+        let addendum_path = run_directory.addendum_path();
         let argv = spawn_argv(&exe, &request.argv, &addendum_path);
         let mut command = hidden_command(&exe);
         command
@@ -171,11 +165,14 @@ impl ChatRunner for OmpRunner {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .current_dir(&request.cwd)
-            .envs(request.env.iter().map(|(k, v)| (k, v)));
+            .envs(request.env.iter().map(|(k, v)| (k, v)))
+            // Runner-owned fourth pair, applied last so it wins
+            // over any stale request value; the endpoint's three
+            // pairs stay exactly as supplied.
+            .env(ENV_API_CLI, run_directory.cli_path());
         let mut child = match command.spawn() {
             Ok(child) => child,
             Err(error) => {
-                let _ = std::fs::remove_file(&addendum_path);
                 return Err(format!("Could not start omp ({}): {error}", exe.display()));
             }
         };
@@ -190,7 +187,6 @@ impl ChatRunner for OmpRunner {
         let (Some(stdout), Some(stderr)) = (child.stdout.take(), child.stderr.take()) else {
             let _ = child.kill();
             let _ = child.wait();
-            let _ = std::fs::remove_file(&addendum_path);
             return Err("Could not start omp: missing child pipes".to_owned());
         };
         // Hand the child to the waiter thread over a channel so a
@@ -210,7 +206,6 @@ impl ChatRunner for OmpRunner {
                 Err(error) => {
                     let _ = child.kill();
                     let _ = child.wait();
-                    let _ = std::fs::remove_file(&addendum_path);
                     return Err(format!("could not start omp monitor: {error}"));
                 }
             }
@@ -220,7 +215,6 @@ impl ChatRunner for OmpRunner {
             let _ = child.kill();
             let _ = child.wait();
             let _ = waiter.join();
-            let _ = std::fs::remove_file(&addendum_path);
             return Err("could not start omp monitor: child handover failed".to_owned());
         }
         let stderr_thread = {
@@ -233,7 +227,6 @@ impl ChatRunner for OmpRunner {
                 Err(error) => {
                     let _ = kill_tx.send(());
                     let _ = waiter.join();
-                    let _ = std::fs::remove_file(&addendum_path);
                     return Err(format!("could not start omp monitor: {error}"));
                 }
             }
@@ -249,7 +242,6 @@ impl ChatRunner for OmpRunner {
                     let _ = kill_tx.send(());
                     let _ = waiter.join();
                     let _ = stderr_thread.join();
-                    let _ = std::fs::remove_file(&addendum_path);
                     return Err(format!("could not start omp monitor: {error}"));
                 }
             }
@@ -260,7 +252,7 @@ impl ChatRunner for OmpRunner {
             reader: Some(reader),
             stderr_thread: Some(stderr_thread),
             receiver: event_rx,
-            addendum_path,
+            run_directory,
         });
         Ok(())
     }
@@ -385,6 +377,10 @@ mod tests;
 #[cfg(test)]
 #[path = "omp/tests_spawn.rs"]
 mod tests_spawn;
+
+#[cfg(test)]
+#[path = "omp/tests_spawn_cli.rs"]
+mod tests_spawn_cli;
 
 #[cfg(test)]
 #[path = "omp/tests_live.rs"]

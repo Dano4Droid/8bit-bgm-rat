@@ -6,6 +6,7 @@
 
 mod app;
 mod certificates;
+mod cli;
 mod dispatch;
 mod fields;
 mod parse;
@@ -22,6 +23,7 @@ mod results_library;
 mod server;
 mod wire;
 
+pub use cli::{API_CLI_SOURCE, ENV_API_CLI};
 pub use dispatch::ApiRejection;
 pub use reference::{OPERATIONS, OperationSpec, operation_names, operation_reference};
 pub use server::{ApiEndpoint, ApiError, ApiServer, ENV_API_CACERT, ENV_API_TOKEN, ENV_API_URL};

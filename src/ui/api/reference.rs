@@ -331,15 +331,24 @@ pub fn operation_reference() -> String {
          The facts arrive through environment variables:\n\n\
          - BGMRAT_API_URL — base URL, e.g. https://127.0.0.1:51234\n\
          - BGMRAT_API_TOKEN — the bearer token every request must present\n\
-         - BGMRAT_API_CACERT — path to the launch's PEM certificate for curl --cacert\n\n\
+         - BGMRAT_API_CACERT — path to the launch's PEM certificate for the CLI/curl to trust\n\
+         - BGMRAT_API_CLI — absolute path of the Python CLI materialized for this run\n\n\
          Rules: POST only, one request per connection (Connection: close), JSON object\n\
          bodies capped at 1048576 bytes (1 MiB), requests execute one at a time on the\n\
          app's UI thread. Present `Authorization: Bearer <token>` on every call; the\n\
-         token is the real control (prefer --cacert; -k is only a loopback fallback).\n\
+         token is the real control. The CLI trusts the launch certificate with\n\
+         hostname checking (curl fallback: prefer --cacert; -k is loopback only).\n\
          Song files are gzip-compressed: never edit them directly, use this API.\n\n",
     );
     out.push_str(
-        "Example call (bash/curl):\n\n\
+        "Example call (bash, preferred CLI):\n\n\
+         python \"$BGMRAT_API_CLI\" op get_song\n\n\
+         The CLI prints a result as compact JSON and failures as \
+         `code: message` on stderr (exit 3 for confirmation_needed, 1 for \
+         other API rejections, 2 when the call never reached the app). \
+         `op <name> [payload|-]` calls any operation below; `--json` \
+         prints the full envelope.\n\n\
+         Fallback without Python (curl):\n\n\
          curl --cacert \"$BGMRAT_API_CACERT\" \\\n\
            -H \"Authorization: Bearer $BGMRAT_API_TOKEN\" \\\n\
            -H \"Content-Type: application/json\" \\\n\

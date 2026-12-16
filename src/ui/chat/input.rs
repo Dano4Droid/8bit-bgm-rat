@@ -19,7 +19,7 @@ use super::history::{record as record_history, sync_binding};
 use super::runner::{ChatEvent, ChatRequest, runner_argv};
 use super::state::{ChatFocus, HistoryKind, LineKind, MAX_PROMPT_CHARS, RunState};
 use crate::ui::App;
-use crate::ui::api::operation_reference;
+use crate::ui::api::{ENV_API_CLI, operation_reference};
 use crate::ui::widgets::{TextField, TextFieldOutcome};
 
 impl App {
@@ -217,7 +217,11 @@ fn send(app: &mut App) {
         return;
     };
     let env = endpoint.environment();
-    let env_names: Vec<&str> = env.iter().map(|(name, _)| *name).collect();
+    // The endpoint supplies three pairs; the runner injects the
+    // fourth (BGMRAT_API_CLI) at spawn, once the run directory
+    // exists. The addendum names all four.
+    let mut env_names: Vec<&str> = env.iter().map(|(name, _)| *name).collect();
+    env_names.push(ENV_API_CLI);
     let request = ChatRequest {
         argv: runner_argv(&prompt),
         prompt: prompt.clone(),

@@ -94,6 +94,8 @@ fn reference_lists_every_implemented_operation_and_the_envelope() {
         "BGMRAT_API_URL",
         "BGMRAT_API_TOKEN",
         "BGMRAT_API_CACERT",
+        "BGMRAT_API_CLI",
+        "python \"$BGMRAT_API_CLI\" op get_song",
         "--cacert",
         "Authorization: Bearer",
         "\"ok\": true",
@@ -109,6 +111,12 @@ fn reference_lists_every_implemented_operation_and_the_envelope() {
     ] {
         assert!(text.contains(needle), "reference contains {needle}");
     }
+    // The CLI example is taught before the curl fallback.
+    let cli_at = text
+        .find("python \"$BGMRAT_API_CLI\"")
+        .expect("CLI example");
+    let curl_at = text.find("curl --cacert").expect("curl fallback");
+    assert!(cli_at < curl_at, "CLI must precede curl:\n{text}");
     // No operation wears this name; the reference must not invent it.
     for unimplemented in ["toggle_playback"] {
         assert!(

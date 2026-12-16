@@ -13,8 +13,10 @@ use super::state::UsageTotals;
 /// argv ([`runner_argv`]; the real runner inserts
 /// `--append-system-prompt <file>` before the positional prompt), the
 /// workspace the child runs in, the environment pairs it receives
-/// (the `BGMRAT_API_*` contract — secrets by env, never argv), and the
-/// per-run addendum text the runner writes to a temp file.
+/// (the endpoint's three `BGMRAT_API_*` pairs — secrets by env, never
+/// argv; the real runner injects a fourth, `BGMRAT_API_CLI`, naming
+/// the materialized CLI in its per-run temp directory), and the
+/// per-run addendum text the runner writes into that directory.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatRequest {
     pub prompt: String,
