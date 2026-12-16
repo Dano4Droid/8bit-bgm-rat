@@ -75,7 +75,10 @@ pub enum MouseAction {
     LibraryItem(usize),
     LibraryField(usize),
     LibraryEntry(usize),
-    LibraryCell { row: usize, column: usize },
+    LibraryCell {
+        row: usize,
+        column: usize,
+    },
     LibraryAction(usize),
     /// Clicking the chat transcript area focuses it for scrolling.
     ChatFocusTranscript,

@@ -10,6 +10,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
 use super::is_enabled;
+use super::state::{ChatFocus, LineKind, RunState};
 use crate::ui::App;
 use crate::ui::mouse::{ListId, MouseAction};
 

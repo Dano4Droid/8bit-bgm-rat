@@ -82,6 +82,15 @@ impl App {
                         global = true;
                         self.redo();
                     }
+                    // Some terminals report Ctrl+Shift+X as uppercase X
+                    // without the SHIFT flag; accept either encoding.
+                    // Chat-only: other tabs fall through to their page keys.
+                    'x' if self.tab == Tab::Chat
+                        && (key.modifiers.contains(KeyModifiers::SHIFT) || c == 'X') =>
+                    {
+                        global = true;
+                        chat::clear(self);
+                    }
                     _ => {}
                 }
             }
@@ -304,6 +313,10 @@ impl App {
             MouseAction::LibraryEntry(index) => library::entry_click(self, index),
             MouseAction::LibraryCell { row, column } => library::cell_click(self, row, column),
             MouseAction::LibraryAction(index) => library::action_click(self, index),
+            MouseAction::ChatFocusTranscript => {
+                chat::set_focus(self, super::chat::ChatFocus::Transcript)
+            }
+            MouseAction::ChatFocusInput => chat::set_focus(self, super::chat::ChatFocus::Input),
         }
     }
 
