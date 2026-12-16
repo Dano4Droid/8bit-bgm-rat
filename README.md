@@ -24,8 +24,9 @@ pyxel is unavailable, the app starts with a silent backend: the status line says
 
 ## Tabs
 
-The tab row has five pages, in this order: **Songs**, **Configs**, **Song**, **Library**,
-**Export**. The active tab is highlighted. Switch with `[` (previous) and `]` (next),
+The tab row has six pages on Windows, in this order: **Songs**, **Configs**, **Song**,
+**Library**, **Export**, **Chat**. On other platforms the Chat tab is hidden and the row
+has the first five. The active tab is highlighted. Switch with `[` (previous) and `]` (next),
 wrapping around, or by clicking a tab label. The Tracker is a content-area overlay opened
 from the Song page; the Generator is opened there too, or by applying a Library preset.
 Help is a content-area overlay opened from anywhere.
@@ -314,6 +315,167 @@ The export is refused with a message when no song is open, when the arrangement 
 pattern pool is empty, or when the song does not compile. The write is atomic, so a failed
 export leaves any previous `music.json` untouched.
 
+### Chat
+
+On Windows (the Chat tab is hidden on other platforms), the Chat tab lets you ask the
+headless `omp` agent to work on the open song. Each message starts one stateless run —
+`omp -p --mode json --no-session --approval-mode yolo --append-system-prompt <file>` in
+the app's working directory, stdin closed, no console window — so there is no omp
+session to resume; context between
+messages comes from the history sidecar below, which each run is told to read first. The
+app adds no model or thinking selector and imposes no time or cost cap of its own (an
+omp-side cost limit can still stop a run; see Errors). omp never edits the
+gzip-compressed song files directly: it works through the app's localhost operation API
+(below), so its changes land on the live document exactly like manual edits — same dirty
+flag and undo semantics — and nothing reaches disk until a save operation runs.
+
+Chat is enabled only while the open song has a saved file. While it has none, the tab
+shows `Chat is disabled: save the song first.` and sending does nothing; saving a new
+song enables Chat at once, and a saved-but-dirty song stays enabled. Opening, creating
+or deleting the open song rebinds or disables Chat, and reopening a song restores that
+song's conversation.
+
+#### Setup: omp and the bgmrat-api skill
+
+- Install omp. The tab header shows the detected version, or why omp could not be
+  found. Discovery order: the `BGMRAT_OMP_BIN` environment variable (point it at the
+  real `omp.exe`), then `%LOCALAPPDATA%\omp\omp.exe`, then a directly spawnable
+  `omp.exe` on `PATH`. A `.cmd`/`.bat` shim cannot be spawned headless here and is
+  refused with a message naming `BGMRAT_OMP_BIN`. The header warns when the detected
+  omp is older than 19.4.1 (update recommended).
+- Copy the `bgmrat-api` skill into the song workspace before chatting. Copy
+  `assets/omp-skills/bgmrat-api/SKILL.md` from the repository to
+  `.omp/skills/bgmrat-api/SKILL.md` inside the working directory you run `bgmrat` from
+  (normally beside the EXE; if you launch the app from elsewhere, copy it there too).
+  The app never copies it for you. While it is missing, the tab shows a warning with
+  the copy instruction and refuses to send (your input text is kept).
+
+#### Keys
+
+The single-line input is focused by default when you open the tab; clicking the input
+row focuses it again, and clicking the transcript area focuses the transcript.
+
+- **Input focused:** printable characters type, including `?`, `[` and `]` (they do not
+  open help or switch tabs from here). `Backspace` / `Delete` erase, `Left` / `Right` /
+  `Home` / `End` move in the text. `Enter` sends: a blank prompt is ignored, a prompt
+  over 4000 characters is refused with a message, and your text survives every refusal.
+  `Tab` moves focus to the transcript. `Esc` stops a running omp (the input text is
+  kept), or, when no run is active, moves focus to the transcript. `PageUp` /
+  `PageDown` scroll the transcript.
+- **Transcript focused:** `Tab` returns focus to the input. `Esc` stops a running omp.
+  `PageUp` / `PageDown` and mouse-wheel scrolling move through the transcript. `?`, `[`
+  and `]` keep their normal shell meanings (help, tab switching).
+- `Ctrl+Shift+X` clears the chat from either focus, except while a run is active (then
+  it is ignored). When a history sidecar file exists — a malformed one included — a
+  confirmation comes first; with no file the conversation resets at once.
+- `Ctrl+Q`, `Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+N`, `Ctrl+Z` / `Ctrl+Y` and `Alt+Left` /
+  `Alt+Right` stay global even while the input is focused.
+
+Only one run is active at a time; `Enter` while one is active is refused, and the header
+shows the running elapsed time. The transcript renders prompts, operation summaries,
+assistant replies, dimmed thinking, tool activity, errors and a final usage/cost line as
+plain wrapped text (there is no markdown rendering); live thinking and tool activity
+appear while the run streams but are never written to history. You can keep editing by
+hand during a run — manual edits and undo continue normally and add no history entries.
+Changing the active song (open, new, Save As, renaming or deleting the open song) stops
+the run, and quitting the app kills any running omp.
+
+#### Run errors
+
+Every failure surfaces inside the Chat tab (operation failures also appear on the
+status line as usual):
+
+- omp missing, an unspawnable `.cmd`/`.bat` shim, or a version the probe cannot read:
+  the header says why, naming `BGMRAT_OMP_BIN` where that is the fix.
+- The `bgmrat-api` skill missing, or the sidecar malformed: sending is refused as
+  described above.
+- The localhost API failing to start: reported once in the tab, and sends are refused
+  until an endpoint is live.
+- A run that fails to spawn, exits non-zero, or is killed: the tab shows the reason;
+  `stderr` stays hidden while running and only its tail is shown on failure. Exit 3
+  means omp's cost limit was reached (raise it in your omp configuration, or start a
+  new chat); failures that look like credential problems get a hint to check your
+  omp/provider login and API keys.
+
+#### History sidecar
+
+Each saved song can have a plain-JSON history file beside it, `<stem>.bgmrat-chat`
+(schema version 1: entries with kind `prompt` / `operation` / `reply`, a `text` or
+`summary` payload, and an ISO-8601 UTC timestamp). A missing file means a fresh
+conversation. The app is its only writer (omp only reads it) and writes it atomically
+through a temporary file and rename, so a crash cannot truncate history. The app
+appends your prompt when you send, one app-generated summary per API document, file or
+export mutation executed during the active run, and one reply per assistant message
+with non-empty text. Read operations, transport start/stop and settings changes, manual
+edits and undo never add entries.
+
+- Renaming a song moves its sidecar with it; renaming the open song keeps the same
+  conversation under the new name.
+- Deleting a song removes its sidecar. Deleting the open song clears its file binding
+  (the document stays open untitled) and disables Chat.
+- Save As onto a new name starts a fresh, empty history for the new file — an existing
+  sidecar at the target name is reset, and the old song's history is never copied. A
+  plain save under the bound name keeps the conversation.
+- A malformed sidecar (anything that does not match the schema) is reported in the
+  tab, blocks sending, and keeps its bytes untouched until Clear chat
+  (`Ctrl+Shift+X`, with confirmation) resets it. It is never silently overwritten.
+
+#### Localhost API
+
+The API starts lazily on the first Chat activation and stops on quit. It binds
+`127.0.0.1` on an ephemeral port, generates a fresh self-signed certificate (SANs
+`localhost` and `127.0.0.1`) and a random bearer token on every launch, and serves
+`POST /op/<operation>` with one request per connection. Success answers
+`{"ok": true, "result": {...}}`; failure answers
+`{"ok": false, "error": {"code": "...", "message": "..."}}` with an HTTP status such as
+400 `validation_failed`, 401 `unauthorized`, 403 `forbidden` (Host/Origin guard
+rejection, or an operation-level refusal), 404 `unknown_operation` / `not_found`, 405
+`method_not_allowed`, 409 `confirmation_needed`, 413 `payload_too_large` (bodies are
+capped at 1 MiB), 431 `headers_too_large` or 500 `io_error`. Requests execute one at a
+time on the UI thread through the same operation
+layer the UI uses; the API never opens dialogs.
+
+Each omp run receives three environment variables (secrets travel by environment,
+never in argv): `BGMRAT_API_URL` (the base URL, e.g. `https://127.0.0.1:51234`),
+`BGMRAT_API_TOKEN` (required as `Authorization: Bearer <token>` on every call) and
+`BGMRAT_API_CACERT` (the launch's certificate PEM path, for `curl --cacert`). The
+per-run system addendum (passed with `--append-system-prompt <file>`) names the current
+song and sidecar paths, instructs omp to
+read the history first and never edit the compressed song files directly, and embeds
+the generated operation reference — the authoritative list of operations, payloads and
+responses for that run. A call looks like:
+
+```sh
+curl --cacert "$BGMRAT_API_CACERT" \
+  -H "Authorization: Bearer $BGMRAT_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  --data-binary '{"pattern_id": 1, "name": "Lead"}' \
+  "$BGMRAT_API_URL/op/rename_pattern"
+```
+
+Always pass `--cacert` (with `-k` only as a loopback fallback; the token is the real
+control), and judge success by the JSON envelope, not curl's exit code.
+
+The operation families cover the UI's app-state actions: song files (list,
+new/open/save/save-as/rename/delete), document edits (metadata, pattern pool,
+arrangement, steps, timing, layout and chord spans, regen rows, song BPM, looping),
+libraries (read the library, add/copy/delete/move/rename/reset items, edit presets,
+tones and instruments, bass/drums/rhythms cells, chord progressions and entries),
+generator (read its settings, generate song/pattern, regenerate, rebuild, commit a
+transpose), playback and settings (start/stop transport, read playback, input octave),
+templates (list/create/rename/delete, save from song, apply) and export. Reads return
+current state (song list, library, generator settings, playback, settings, templates);
+view-only UI state — tab focus, cursor/selection, dialogs, help — is not exposed, and
+neither are tracker range copy/paste (a session clipboard) or undo/redo.
+Destructive or dirty-sensitive calls require the confirm flag named in the reference
+(`discard` for new/open over a dirty song, `overwrite` for save-as/rename/template
+writes onto an existing file, `confirm` for deletes and for generating a song over a
+non-empty pool) and otherwise answer `confirmation_needed` and change nothing.
+File-name arguments are validated (no separators or traversal). API mutations never
+write the song file unless a save operation is called, and an API operation that
+changes the active song (open/new/save-as, renaming or deleting the open song) answers
+first, then stops the run and rebinds or disables Chat for the new song.
+
 ### Tracker (overlay)
 
 `Enter` on the Song page opens the tracker for the selected pool pattern or arrangement
@@ -496,8 +658,8 @@ generation.
 ### Help (overlay)
 
 `?` opens a content-area keymap overlay listing the complete keymap in topic order:
-Global, Songs, Configs, Song, Library, Export, Tracker, Popups, Generator, Dialogs and
-Mouse. The keymap flows across pages inside the overlay: unmodified `Up` /
+Global, Songs, Configs, Song, Library, Export, Chat, Tracker, Popups, Generator, Dialogs
+and Mouse. The keymap flows across pages inside the overlay: unmodified `Up` /
 `Down` move between pages, clamped at the first and last page, and scrolling the wheel
 over the help content pages backward / forward one page per scroll, clamped the same way.
 The border title shows `Help — keymap (n/m) · ↑/↓ pages` only when there is more than one
@@ -538,11 +700,15 @@ These bindings apply everywhere; per-page keys are in the sections above.
 | `Ctrl+N` | new song from the built-ins |
 | `Ctrl+Q` | quit |
 | `Ctrl+Z` / `Ctrl+Y` | undo / redo |
+| `Ctrl+Shift+X` | clear chat history (Chat tab only; ignored while a run is active) |
 
 `Ctrl+Q`, `Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+N` and `Ctrl+Z` / `Ctrl+Y` stay global even while
-the tracker or generator overlay is open. `Up` / `Down` page through help only while the
-help overlay is open; they are not global bindings, and the wheel over the help content
-pages the same way. A dialog captures every key, then the
+the tracker or generator overlay is open. `Ctrl+Shift+X` in the table above is the
+exception: it works on the Chat tab only. While the Chat input is focused, printable keys
+(including `?`, `[` and `]`) type into the prompt instead, and those Ctrl shortcuts plus
+`Alt+Left` / `Alt+Right` stay global there too (see Chat). `Up` / `Down` page through help
+only while the help overlay is open; they are not global bindings, and the wheel over the
+help content pages the same way. A dialog captures every key, then the
 pattern-info popup, then the help overlay, then the tracker or generator, and only then the
 active page.
 
@@ -551,9 +717,10 @@ tab labels, buttons (`[Label]`), list rows, pool and arrangement rows, library s
 form rows, grid cells and action buttons. Clicking a Bass, Drums or Rhythms grid cell cycles
 it; right-clicking one clears it. Wheel scrolling moves the Songs and Configs selections by
 three rows; over the help overlay it pages backward / forward one page at a time instead of
-scrolling the list beneath. Dialogs and the pattern-info popup block all mouse input, strip
-clicks included; the tracker, generator and help overlays block content and tab clicks while
-the piano strip stays live.
+scrolling the list beneath; over the Chat transcript it scrolls the transcript, and clicking
+the Chat input row or transcript area focuses that surface. Dialogs and the pattern-info
+popup block all mouse input, strip clicks included; the tracker, generator and help
+overlays block content and tab clicks while the piano strip stays live.
 
 ### Piano strip
 
@@ -580,6 +747,10 @@ All files live in the app's working directory.
   canonical pretty JSON plus a trailing newline; plain JSON files written before
   compression still load, and every save writes the compressed form. A bad, truncated,
   trailing-data or over-64-MiB stream is refused with a message on the status line.
+- **`<name>.bgmrat-chat`** — an optional plain-JSON chat history for the song of the same
+  stem (schema version 1: `prompt` / `operation` / `reply` entries with ISO-8601 UTC
+  timestamps), written only by the app, atomically. A missing file means a fresh
+  conversation; see Chat.
 - **`<name>.bgmrat-config`** — an optional standalone library template: the same
   document container, holding only a library. Templates are created with `New`, written
   with `Save from song`, and read with `Apply to song`; they are never opened as documents.

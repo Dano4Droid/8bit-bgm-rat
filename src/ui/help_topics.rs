@@ -1,8 +1,8 @@
-//! The Library and Export help topics, kept out of [`super::help`] so the
-//! overlay module stays a drawer and each topic group owns its own data.
+//! The Library, Export and Chat help topics, kept out of [`super::help`] so
+//! the overlay module stays a drawer and each topic group owns its own data.
 //!
 //! Entries are hand-authored from the README key contract and the current
-//! Library and Export handlers; no binding is invented here.
+//! Library, Export and Chat handlers; no binding is invented here.
 
 use super::help_blocks::{Topic, TopicBlock};
 
@@ -210,6 +210,133 @@ pub const EXPORT_TOPIC: Topic = Topic {
         TopicBlock::entry(
             "compile failure",
             "refused: the song does not compile; previous file kept",
+        ),
+    ],
+};
+
+/// The Chat topic: the save-first gate, input and transcript keys, runs,
+/// the history sidecar, and the localhost API plus the skill install.
+pub const CHAT_TOPIC: Topic = Topic {
+    title: "Chat",
+    blocks: &[
+        TopicBlock::entry(
+            "save first",
+            "disabled until the song has a saved file; dirty-but-saved stays enabled",
+        ),
+        TopicBlock::entry(
+            "Enter",
+            "send the prompt (blank ignored; over 4000 characters refused, text kept)",
+        ),
+        TopicBlock::entry(
+            "editing",
+            "Backspace/Delete erase; Left/Right/Home/End move in the input",
+        ),
+        TopicBlock::entry("Tab", "toggle focus between the input and the transcript"),
+        TopicBlock::entry(
+            "Esc",
+            "stop a running omp; in input focus otherwise move to the transcript (text kept)",
+        ),
+        TopicBlock::entry("PageUp/PageDown", "scroll the transcript"),
+        TopicBlock::entry("wheel", "scroll the transcript"),
+        TopicBlock::entry(
+            "Ctrl+Shift+X",
+            "clear chat from either focus; ignored while running; confirms when a history file exists",
+        ),
+        TopicBlock::entry(
+            "Ctrl+Q/S/N/Z/Y",
+            "stay global while typing (also Ctrl+Shift+S)",
+        ),
+        TopicBlock::entry("Alt+Left/Right", "stay global: input octave"),
+        TopicBlock::entry(
+            "transcript focus",
+            "?, [ and ] keep their shell meanings (help, tab cycle)",
+        ),
+        TopicBlock::subheading("Chat runs"),
+        TopicBlock::entry(
+            "one run",
+            "one stateless omp run per message; Enter refused while running; header shows elapsed time",
+        ),
+        TopicBlock::entry(
+            "omp",
+            "headless per message (omp -p --mode json --no-session --approval-mode yolo --append-system-prompt <file>); no session resume",
+        ),
+        TopicBlock::entry(
+            "BGMRAT_OMP_BIN",
+            "omp.exe override for discovery (.cmd/.bat shims refused)",
+        ),
+        TopicBlock::entry(
+            "omp missing",
+            "header shows omp not found (naming BGMRAT_OMP_BIN); below 19.4.1 warns to update",
+        ),
+        TopicBlock::entry(
+            "credentials",
+            "login/API-key failures get a hint; stderr tail shown only on failure",
+        ),
+        TopicBlock::entry(
+            "no cap",
+            "the app imposes no time/cost cap; Esc stops anytime (song change and quit stop it too)",
+        ),
+        TopicBlock::subheading("History sidecar"),
+        TopicBlock::entry(
+            ".bgmrat-chat",
+            "plain-JSON history beside the song (version 1); missing means a fresh conversation",
+        ),
+        TopicBlock::entry(
+            "prompt/op/reply",
+            "the app appends each prompt, one summary per API mutation during a run, and each reply; app is the only writer",
+        ),
+        TopicBlock::entry(
+            "malformed",
+            "reported in the tab; blocks sending until Clear chat resets it (file kept until then)",
+        ),
+        TopicBlock::entry(
+            "rename",
+            "moves the sidecar with the song; open song keeps its conversation",
+        ),
+        TopicBlock::entry(
+            "delete",
+            "removes the sidecar; deleting the open song leaves it unsaved and disables Chat",
+        ),
+        TopicBlock::entry(
+            "Save As",
+            "fresh empty history for the new file (target sidecar reset); old history never copied",
+        ),
+        TopicBlock::entry(
+            "reads/manual",
+            "reads, transport start/stop and settings changes, manual edits and undo add no history entries",
+        ),
+        TopicBlock::subheading("API and skill"),
+        TopicBlock::entry(
+            "POST /op/<operation>",
+            "localhost HTTPS API omp drives with curl; JSON envelope ok/result or ok:false/error",
+        ),
+        TopicBlock::entry(
+            "BGMRAT_API_URL",
+            "this launch's API base URL (127.0.0.1, ephemeral port)",
+        ),
+        TopicBlock::entry(
+            "BGMRAT_API_TOKEN",
+            "bearer token required on every call; rotates each launch",
+        ),
+        TopicBlock::entry(
+            "BGMRAT_API_CACERT",
+            "this launch's certificate for curl --cacert (-k is a loopback fallback only)",
+        ),
+        TopicBlock::entry(
+            "skill",
+            "copy assets/omp-skills/bgmrat-api/SKILL.md to <workspace>/.omp/skills/bgmrat-api/SKILL.md; missing warns and refuses sending",
+        ),
+        TopicBlock::entry(
+            "operations",
+            "songs/files, document edits, libraries, generator, playback, settings, templates, export; the per-run generated reference is authoritative",
+        ),
+        TopicBlock::entry(
+            "confirm flags",
+            "discard / overwrite / confirm gate destructive calls, else confirmation_needed",
+        ),
+        TopicBlock::entry(
+            "mutations",
+            "apply to the live song like manual edits (dirty/undo); the file is written only on save",
         ),
     ],
 };

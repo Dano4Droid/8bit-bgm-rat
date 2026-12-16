@@ -8,19 +8,22 @@ use crate::ui::screen::Screen;
 use crate::ui::shell::ShellLayout;
 use crate::ui::test_support::{draw, row_text};
 
-pub(super) const TOPICS: [&str; 11] = [
+pub(super) const TOPICS: [&str; 12] = [
     "Global",
     "Songs",
     "Configs",
     "Song",
     "Library",
     "Export",
+    "Chat",
     "Tracker",
     "Popups",
     "Generator",
     "Dialogs",
     "Mouse",
 ];
+
+pub(super) const CHAT_SUBHEADINGS: [&str; 3] = ["Chat runs", "History sidecar", "API and skill"];
 
 pub(super) const POPUPS_SUBHEADINGS: [&str; 4] =
     ["Pattern info", "Tone editor", "Params", "Chord-span editor"];
@@ -243,18 +246,18 @@ fn topics_flow_continuously_and_continuation_pages_repeat_the_topic_title() {
 fn a_tall_render_holds_every_topic_on_one_page_with_the_plain_title() {
     // Tall enough for the whole keymap on one page at this width.
     let (_directory, mut app, _log) = app();
-    let buffer = open_help(&mut app, 100, 430);
+    let buffer = open_help(&mut app, 100, 520);
     assert_eq!(app.help_page_count, 1);
-    assert_eq!(border_title(&buffer, 100, 430), "Help — keymap");
-    let flat = flatten(&[inner_lines(&buffer, 100, 430)]);
+    assert_eq!(border_title(&buffer, 100, 520), "Help — keymap");
+    let flat = flatten(&[inner_lines(&buffer, 100, 520)]);
     let order = topic_heading_order(&flat);
     assert!(order.windows(2).all(|pair| pair[0] < pair[1]));
 
     press(&mut app, KeyCode::Down);
     press(&mut app, KeyCode::Up);
-    let buffer = draw(&mut app, 100, 430);
+    let buffer = draw(&mut app, 100, 520);
     assert_eq!(app.help_page, 0);
-    assert_eq!(border_title(&buffer, 100, 430), "Help — keymap");
+    assert_eq!(border_title(&buffer, 100, 520), "Help — keymap");
 }
 
 #[test]
@@ -372,10 +375,10 @@ fn resizing_while_open_repaginates_and_clamps_the_page() {
         )
     );
 
-    let buffer = draw(&mut app, 100, 430);
+    let buffer = draw(&mut app, 100, 520);
     assert_eq!(app.help_page_count, 1);
     assert_eq!(app.help_page, 0);
-    assert_eq!(border_title(&buffer, 100, 430), "Help — keymap");
+    assert_eq!(border_title(&buffer, 100, 520), "Help — keymap");
 }
 
 #[test]
@@ -418,7 +421,7 @@ fn one_and_two_row_bodies_are_plain_slices_of_every_line_in_order() {
     // Every non-empty rendered line of the keymap at width 100.
     assert_eq!(
         one.iter().filter(|line| !line.trim().is_empty()).count(),
-        384
+        442
     );
 
     let (_directory, mut app, _log) = super::app();

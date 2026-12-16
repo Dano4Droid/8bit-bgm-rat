@@ -57,6 +57,7 @@ fn the_complete_keymap_covers_every_topic_subheading_and_representative_binding(
         }
     };
     inside("Library", &LIBRARY_SUBHEADINGS);
+    inside("Chat", &CHAT_SUBHEADINGS);
     inside("Popups", &POPUPS_SUBHEADINGS);
     inside("Generator", &GENERATOR_SUBHEADINGS);
     inside("Dialogs", &DIALOGS_SUBHEADINGS);
@@ -95,6 +96,10 @@ fn the_complete_keymap_covers_every_topic_subheading_and_representative_binding(
         "starts on the last option",
         "Enter commit the trimmed text",
         "wheel over the Songs and Configs tables moves the selection by three rows; over help, pages backward / forward one page",
+        "Enter send the prompt",
+        "Ctrl+Shift+X clear chat from either focus",
+        ".bgmrat-chat plain-JSON history beside the song",
+        "BGMRAT_API_TOKEN bearer token required on every call",
     ] {
         assert!(
             normalized.contains(binding),
