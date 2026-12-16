@@ -83,17 +83,21 @@ fn interpreter_version(command: &str, prefix: &[&str]) -> Option<String> {
     Some(text)
 }
 
-#[test]
-fn python_suite_runs_when_a_python3_interpreter_exists() {
-    // Probe order is machine fact: `python` (3.15.1 here), then
-    // `py -3`; `python3` alone is a Store stub and never probed.
-    let interpreter = [("python", Vec::new()), ("py", vec!["-3"])]
+/// The first qualifying Python 3 interpreter as `(command, prefix)`
+/// arguments. Probe order is machine fact: `python` (3.15.1 here),
+/// then `py -3`; `python3` alone is a Store stub and never probed.
+fn python3_interpreter() -> Option<(&'static str, Vec<&'static str>)> {
+    [("python", Vec::new()), ("py", vec!["-3"])]
         .into_iter()
         .find(|(command, prefix)| {
             interpreter_version(command, prefix)
                 .is_some_and(|text| is_python3_version_output(&text))
-        });
-    let Some((command, prefix)) = interpreter else {
+        })
+}
+
+#[test]
+fn python_suite_runs_when_a_python3_interpreter_exists() {
+    let Some((command, prefix)) = python3_interpreter() else {
         // No qualifying interpreter: the suite is skipped, not failed.
         return;
     };
@@ -130,16 +134,9 @@ fn python_suite_runs_when_a_python3_interpreter_exists() {
 #[test]
 #[ignore = "live API CLI proof: run with --ignored; needs a Python 3 interpreter (python, then py -3)"]
 fn live_cli_song_read_succeeds_against_the_real_server() {
-    // Probe order is the machine fact from the suite test above;
-    // explicitly un-ignored, a missing interpreter fails loudly
+    // Explicitly un-ignored, a missing interpreter fails loudly
     // rather than passing vacuously (the live-omp pattern).
-    let interpreter = [("python", Vec::new()), ("py", vec!["-3"])]
-        .into_iter()
-        .find(|(command, prefix)| {
-            interpreter_version(command, prefix)
-                .is_some_and(|text| is_python3_version_output(&text))
-        });
-    let Some((command, prefix)) = interpreter else {
+    let Some((command, prefix)) = python3_interpreter() else {
         panic!("no Python 3 interpreter answers (probed python, then py -3)");
     };
 

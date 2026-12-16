@@ -61,8 +61,9 @@ python "$BGMRAT_API_CLI" settings        # persisted settings (input octave)
   same integer, `:<lowerhex>` drum key → the same string. The display
   form is for reading only; it is never accepted back verbatim —
   payloads always take the JSON values on the right.
-- Any read also accepts `--json` when you need the full compact
-  envelope instead of the text view.
+- Any read also accepts `--json`: it prints the full compact
+  envelope instead of the text view — except `pattern`, which prints
+  the raw pattern object (slices apply only to the text view).
 
 Inspect before you edit: one read that answers the question beats
 guessing ids or contents, and reads are free and leave no history.
@@ -78,14 +79,15 @@ python "$BGMRAT_API_CLI" op rename_pattern '{"pattern_id": 1, "name": "Lead"}'
 
 - The payload is optional (omitted means `{}`), a positional JSON
   object, or `-` to read the body from stdin (use a heredoc for large
-  step payloads). A non-object body is a usage error.
+  step payloads). A non-object body is a `bad_payload` error (exit 2).
 - On success the CLI prints the operation's `result` as compact JSON
   (ids and summaries included); `--json` prints the full envelope.
 - Judge failures by the `code: message` line on stderr and the exit
   code: `3` is `confirmation_needed`, `1` is another API rejection,
   `2` means the call never reached the app (`usage`, `bad_payload`,
-  `missing_env`, `unreachable`). Under `--json` a failure envelope
-  prints on stdout instead.
+  `missing_env`, `unreachable`). Under `--json`, an API failure
+  prints its full envelope on stdout instead (exit 1 or 3);
+  CLI-level failures are unaffected by `--json` and stay on stderr.
 - Destructive calls need the confirm flag named in the reference
   (`discard` / `overwrite` / `confirm`); without it the API returns
   `confirmation_needed` (exit `3`) and changes nothing. Only add the
