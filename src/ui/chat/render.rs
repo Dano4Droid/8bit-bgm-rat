@@ -37,7 +37,7 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
         )));
     } else if enabled {
         header.spans.push(Span::styled(
-            "  Enter sends - Tab switches focus - Ctrl+Shift+X clears",
+            "  Enter sends - Tab switches focus - Ctrl+R toggles session - Ctrl+Shift+X clears",
             Style::default().add_modifier(Modifier::DIM),
         ));
     }

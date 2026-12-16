@@ -14,7 +14,7 @@ use super::input::{is_enabled, scroll_page, stop_run};
 use super::session::{generate_id, is_canonical_uuid};
 use super::state::{ChatFocus, LineKind};
 use crate::ui::App;
-use crate::ui::widgets::TextFieldOutcome;
+use crate::ui::widgets::{TextField, TextFieldOutcome};
 
 /// Whether the session box accepts edits right now: the song is saved,
 /// resume is not disabled, and no run is in flight. Focus may still
@@ -74,6 +74,32 @@ pub(crate) fn session_key(app: &mut App, key: KeyEvent) -> bool {
             }
         }
     }
+}
+
+/// Toggle the per-song disabled state (`Ctrl+R`, chat-only).
+///
+/// Inert while a run is in flight and while the song is unsaved; the
+/// shell has already preempted it behind dialogs, song-info and help,
+/// and only calls this on the Chat tab with no tracker/generator
+/// overlay owning input. A valid non-empty draft is trimmed,
+/// ASCII-lowercased and committed, the box replaced with the
+/// normalized id; an empty or invalid draft is abandoned and the box
+/// restored to the stored id. Re-enabling resumes the same stored id.
+/// The toggle persists immediately only when a non-malformed sidecar
+/// file exists (see [`super::history::persist_session`]); otherwise
+/// it stays memory-only until the next history save.
+pub(crate) fn toggle_disabled(app: &mut App) {
+    super::history::sync_binding(app);
+    if !is_enabled(app) || app.chat.run.is_running() {
+        return;
+    }
+    let normalized = app.chat.session_id_input.trimmed().to_ascii_lowercase();
+    if !normalized.is_empty() && is_canonical_uuid(&normalized) {
+        app.chat.session.id = normalized;
+    }
+    app.chat.session.disabled = !app.chat.session.disabled;
+    app.chat.session_id_input = TextField::new(&app.chat.session.id);
+    super::history::persist_session(app);
 }
 
 /// Derive the session id candidate for one send from the box draft.

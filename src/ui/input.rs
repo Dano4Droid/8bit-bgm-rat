@@ -91,6 +91,17 @@ impl App {
                         global = true;
                         chat::clear(self);
                     }
+                    // The match lowercases, so Shift-reported uppercase
+                    // R is accepted too. Chat-only and preempted by the
+                    // tracker/generator overlays (their Ctrl+R keeps its
+                    // meaning); dialog, song-info and help returned above.
+                    'r' if self.tab == Tab::Chat
+                        && self.tracker.is_none()
+                        && self.generator.is_none() =>
+                    {
+                        global = true;
+                        chat::toggle_disabled(self);
+                    }
                     _ => {}
                 }
             }

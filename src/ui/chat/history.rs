@@ -181,12 +181,29 @@ pub(crate) fn append_operation_to_sidecar(
 /// is shown in the tab; the in-memory conversation stays authoritative
 /// and the next append retries the save.
 fn persist(app: &mut App) {
+    persist_inner(app, false);
+}
+
+/// Persist the committed session state immediately, but only when the
+/// bound song already has a non-malformed sidecar file: the `Ctrl+R`
+/// toggle (and its draft commit) must not create a sidecar by itself,
+/// and a malformed sidecar's bytes stay untouched until Clear chat.
+/// A failure is shown in the tab while the in-memory state stays
+/// authoritative; the next history save retries the write.
+pub(crate) fn persist_session(app: &mut App) {
+    persist_inner(app, true);
+}
+
+fn persist_inner(app: &mut App, only_when_sidecar_exists: bool) {
     if app.chat.sidecar_error.is_some() {
         return;
     }
     let Some(name) = app.filename.clone() else {
         return;
     };
+    if only_when_sidecar_exists && !sidecar::exists(&app.dir, &name) {
+        return;
+    }
     if let Err(message) = write_history_file(&app.dir, &name, &app.chat.history, &app.chat.session)
     {
         app.chat.push_entry(

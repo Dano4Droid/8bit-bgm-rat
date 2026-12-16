@@ -30,4 +30,5 @@ pub(crate) use history::{clear, clear_confirmed, rebind, rebind_fresh, rebind_ke
 pub(crate) use input::{activate, is_enabled, key, scroll_by, set_focus};
 pub(crate) use render::draw;
 pub(crate) use runner::{ChatRunner, RunnerAvailability};
+pub(crate) use session_box::toggle_disabled;
 pub(crate) use state::{ChatFocus, ChatState};
