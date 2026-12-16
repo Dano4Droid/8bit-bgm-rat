@@ -2,8 +2,9 @@
 //! coverage across all pages at the whole-shell render seam.
 
 use super::help::{
-    DIALOGS_SUBHEADINGS, GENERATOR_SUBHEADINGS, LIBRARY_SUBHEADINGS, POPUPS_SUBHEADINGS, TOPICS,
-    assert_no_page_ends_on_heading, flatten, normalized, trimmed, walk_pages,
+    CHAT_SUBHEADINGS, DIALOGS_SUBHEADINGS, GENERATOR_SUBHEADINGS, LIBRARY_SUBHEADINGS,
+    POPUPS_SUBHEADINGS, TOPICS, assert_no_page_ends_on_heading, flatten, normalized, trimmed,
+    walk_pages,
 };
 use super::{app, open_help};
 

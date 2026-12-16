@@ -228,6 +228,10 @@ pub const CHAT_TOPIC: Topic = Topic {
             "send the prompt (blank ignored; over 4000 characters refused, text kept)",
         ),
         TopicBlock::entry(
+            "type",
+            "input focus: printable keys type, including ?, [ and ]",
+        ),
+        TopicBlock::entry(
             "editing",
             "Backspace/Delete erase; Left/Right/Home/End move in the input",
         ),
@@ -238,6 +242,10 @@ pub const CHAT_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry("PageUp/PageDown", "scroll the transcript"),
         TopicBlock::entry("wheel", "scroll the transcript"),
+        TopicBlock::entry(
+            "click",
+            "the input row or the transcript focuses that surface",
+        ),
         TopicBlock::entry(
             "Ctrl+Shift+X",
             "clear chat from either focus; ignored while running; confirms when a history file exists",
@@ -267,6 +275,10 @@ pub const CHAT_TOPIC: Topic = Topic {
         TopicBlock::entry(
             "omp missing",
             "header shows omp not found (naming BGMRAT_OMP_BIN); below 19.4.1 warns to update",
+        ),
+        TopicBlock::entry(
+            "exit 3",
+            "omp's cost limit reached: the tab explains the fix",
         ),
         TopicBlock::entry(
             "credentials",
