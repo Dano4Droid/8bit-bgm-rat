@@ -10,12 +10,14 @@
 //!
 //! Active-changing file operations rebind (or move/remove/reset) the
 //! chat sidecar synchronously inside the operation, so the wrapper
-//! snapshots the pre-operation binding and history first and reconciles
-//! after success: the summary lands in the pre-operation bound sidecar
-//! exactly as recording it before the operation would have left it,
-//! without polluting history on failure.
+//! snapshots the pre-operation binding, history and session state
+//! first and reconciles after success: the summary lands in the
+//! pre-operation bound sidecar with that song's session fields
+//! exactly as recording it before the operation would have left
+//! them, without polluting history on failure.
 
 use super::super::app::App;
+use super::super::chat::session::SessionState;
 use super::super::chat::state::HistoryEntry;
 use super::execute::execute_inner;
 use super::outputs::OperationOutput;
@@ -60,6 +62,10 @@ fn execute_tracked(
 struct SummarySnapshot {
     bound_filename: String,
     history: Vec<HistoryEntry>,
+    /// The bound conversation's session state before the operation:
+    /// appended summaries to the previous song's sidecar write these
+    /// fields verbatim, never the live binding's after the rebind.
+    session: SessionState,
     /// The bound sidecar was malformed before the operation: its bytes
     /// are preserved until Clear chat and never overwritten by an append.
     preserve_sidecar: bool,
@@ -98,6 +104,7 @@ impl SummarySnapshot {
         Some(Self {
             bound_filename,
             history,
+            session: app.chat.session.clone(),
             preserve_sidecar: app.chat.sidecar_error.is_some(),
         })
     }
@@ -164,6 +171,7 @@ fn append_to_previous(app: &mut App, snapshot: SummarySnapshot, summary: String)
     let SummarySnapshot {
         bound_filename,
         history,
+        session,
         preserve_sidecar,
     } = snapshot;
     super::super::chat::history::append_operation_to_sidecar(
@@ -171,6 +179,7 @@ fn append_to_previous(app: &mut App, snapshot: SummarySnapshot, summary: String)
         &bound_filename,
         history,
         summary,
+        &session,
         preserve_sidecar,
     );
 }

@@ -135,16 +135,21 @@ pub(crate) fn record_operation_summary(app: &mut App, summary: String) {
 }
 
 /// Append one operation summary to a named song's sidecar file, starting
-/// from a snapshot of that song's history taken before an operation
-/// rebound the conversation elsewhere (Save As, open, new). The live
-/// transcript belongs to the new binding and stays untouched; a save
-/// failure is shown there without adopting the snapshot as live history.
-/// A malformed pre-operation sidecar keeps its bytes untouched.
+/// from a snapshot of that song's history and session state taken
+/// before an operation rebound the conversation elsewhere (Save As,
+/// open, new). The live transcript belongs to the new binding and
+/// stays untouched; a save failure is shown there without adopting
+/// the snapshot as live history. A malformed pre-operation sidecar
+/// keeps its bytes untouched. The snapshot's session state is written
+/// verbatim: it is the previous song's committed state (in memory
+/// when no sidecar existed or a persist failed, on disk otherwise),
+/// never the live binding's.
 pub(crate) fn append_operation_to_sidecar(
     app: &mut App,
     name: &str,
     mut entries: Vec<HistoryEntry>,
     summary: String,
+    session: &SessionState,
     preserve_malformed: bool,
 ) {
     if preserve_malformed {
@@ -159,17 +164,13 @@ pub(crate) fn append_operation_to_sidecar(
         text: summary,
         timestamp: super::timestamp::now_timestamp(),
     });
-    // The summary lands on the *previous* song's sidecar: preserve that
-    // song's stored session fields verbatim from disk, never stamp the
-    // live binding's session state onto another song's file. A missing
-    // file has no stored fields to preserve; a malformed file keeps its
-    // bytes and is skipped, exactly like the preserve_malformed path.
-    let session = match sidecar::load(&app.dir, name) {
-        LoadOutcome::Loaded(loaded) => loaded.session,
-        LoadOutcome::Missing => SessionState::fresh(),
-        LoadOutcome::Malformed(_) => return,
-    };
-    if let Err(message) = write_history_file(&app.dir, name, &entries, &session) {
+    // A malformed file at the target keeps its bytes and is skipped,
+    // exactly like the preserve_malformed path; the snapshot session
+    // (not the disk load's) is what a valid or missing file receives.
+    if matches!(sidecar::load(&app.dir, name), LoadOutcome::Malformed(_)) {
+        return;
+    }
+    if let Err(message) = write_history_file(&app.dir, name, &entries, session) {
         app.chat.push_entry(
             LineKind::Error,
             format!("Could not save chat history: {message}"),
