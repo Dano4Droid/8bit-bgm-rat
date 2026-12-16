@@ -213,6 +213,20 @@ pub(super) fn override_field<T>(
     }
 }
 
+/// A required boolean field; absent or null is a validation failure,
+/// never a silent `false`.
+pub(super) fn required_bool(
+    object: &serde_json::Map<String, Value>,
+    field: &str,
+) -> Result<bool, ApiRejection> {
+    match object.get(field) {
+        Some(Value::Bool(value)) => Ok(*value),
+        _ => Err(ApiRejection::validation_failed(format!(
+            "{field} must be a boolean"
+        ))),
+    }
+}
+
 pub(super) fn optional_bool(
     object: &serde_json::Map<String, Value>,
     field: &str,

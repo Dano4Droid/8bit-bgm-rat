@@ -275,3 +275,25 @@ fn binding_comparisons_ignore_case_on_the_windows_filesystem() {
     assert_eq!(app.filename, None);
     assert!(app.dirty);
 }
+
+#[test]
+fn rename_song_non_ascii_case_only_rename_moves_the_file_without_overwrite() {
+    let (directory, mut app, _id) = app_with_pattern();
+    seed_song_file(directory.path(), &app, "Änthem");
+
+    let output = execute(
+        &mut app,
+        OperationRequest::RenameSong {
+            name: "Änthem".to_owned(),
+            new_name: "änthem".to_owned(),
+            flags: ConfirmFlags::none(),
+        },
+    )
+    .expect("non-ASCII case-only rename needs no overwrite flag");
+
+    assert!(song_path(directory.path(), "änthem").is_file());
+    let OperationOutput::SongRenamed { changed, .. } = &output else {
+        panic!("expected a rename result, got {output:?}");
+    };
+    assert!(*changed);
+}

@@ -24,6 +24,7 @@ use crate::storage::{LoadError, load_song, save_song, song_path};
 
 use super::super::app::App;
 use super::outputs::OperationOutput;
+use super::support::{io_error, same_file};
 use super::types::{ConfirmFlags, ConfirmationKind, OperationError, require_confirmation};
 use super::validate::validate_file_name;
 
@@ -34,12 +35,6 @@ fn is_bound(app: &App, name: &str) -> bool {
     app.filename
         .as_deref()
         .is_some_and(|bound| bound.eq_ignore_ascii_case(name))
-}
-
-fn io(message: impl Into<String>) -> OperationError {
-    OperationError::Io {
-        message: message.into(),
-    }
 }
 
 fn song_not_found(name: &str) -> OperationError {
@@ -104,7 +99,7 @@ pub(crate) fn open_song(
         LoadError::Io { source, .. } if source.kind() == std::io::ErrorKind::NotFound => {
             song_not_found(name)
         }
-        _ => io(error.to_string()),
+        _ => io_error(error.to_string()),
     })?;
     replace_document(app, song, Some(name.to_owned()));
     // Ticket 09: restore the opened song's history sidecar here.
@@ -160,7 +155,7 @@ fn write_open_song(app: &App, name: &str) -> Result<(), OperationError> {
         resource: "open song".to_owned(),
     })?;
     let path = song_path(&app.dir, name);
-    save_song(&path, song).map_err(|error| io(error.to_string()))
+    save_song(&path, song).map_err(|error| io_error(error.to_string()))
 }
 
 /// Rename the song file `name` to `new_name`. The open document, its dirty
@@ -193,7 +188,7 @@ pub(crate) fn rename_song(
             return Err(song_not_found(name));
         }
         fs::rename(&source, &target)
-            .map_err(|error| io(format!("cannot rename {name}: {error}")))?;
+            .map_err(|error| io_error(format!("cannot rename {name}: {error}")))?;
         if was_open {
             app.filename = Some(new_name.to_owned());
         }
@@ -221,6 +216,21 @@ pub(crate) fn rename_song(
     if !source.is_file() {
         return Err(song_not_found(name));
     }
+    // A non-ASCII case-only rename also targets the source itself (the
+    // ASCII branch above misses it): rename directly, never remove first.
+    if same_file(&source, &target) {
+        fs::rename(&source, &target)
+            .map_err(|error| io_error(format!("cannot rename {name}: {error}")))?;
+        if was_open {
+            app.filename = Some(new_name.to_owned());
+        }
+        return Ok(OperationOutput::SongRenamed {
+            previous_name: name.to_owned(),
+            name: new_name.to_owned(),
+            changed: true,
+            was_open,
+        });
+    }
     // Ticket 09: move the song's sidecar with its file below.
     if target.exists() {
         require_confirmation(
@@ -228,9 +238,11 @@ pub(crate) fn rename_song(
             flags,
             format!("a song named {new_name} already exists"),
         )?;
-        fs::remove_file(&target).map_err(|error| io(format!("cannot rename {name}: {error}")))?;
+        fs::remove_file(&target)
+            .map_err(|error| io_error(format!("cannot rename {name}: {error}")))?;
     }
-    fs::rename(&source, &target).map_err(|error| io(format!("cannot rename {name}: {error}")))?;
+    fs::rename(&source, &target)
+        .map_err(|error| io_error(format!("cannot rename {name}: {error}")))?;
     if was_open {
         app.filename = Some(new_name.to_owned());
     }
@@ -262,7 +274,7 @@ pub(crate) fn delete_song(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             return Err(song_not_found(name));
         }
-        Err(error) => return Err(io(format!("cannot delete {name}: {error}"))),
+        Err(error) => return Err(io_error(format!("cannot delete {name}: {error}"))),
     }
     let was_open = is_bound(app, name);
     if was_open {

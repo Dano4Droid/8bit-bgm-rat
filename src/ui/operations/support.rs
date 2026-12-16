@@ -85,6 +85,22 @@ pub(crate) fn distinct_arrangement_ids(app: &App) -> Vec<crate::model::ids::Patt
     ids
 }
 
+/// Whether two paths resolve to the same file (a case-only rename on the
+/// case-insensitive workspace filesystem, ASCII or not).
+pub(crate) fn same_file(left: &std::path::Path, right: &std::path::Path) -> bool {
+    left.canonicalize()
+        .ok()
+        .zip(right.canonicalize().ok())
+        .is_some_and(|(left, right)| left == right)
+}
+
+/// An `io_error` error with `message`, for workspace file failures.
+pub(crate) fn io_error(message: impl Into<String>) -> OperationError {
+    OperationError::Io {
+        message: message.into(),
+    }
+}
+
 /// A `validation_failed` error with `message`.
 pub(crate) fn validation_failed(message: impl Into<String>) -> OperationError {
     OperationError::ValidationFailed {

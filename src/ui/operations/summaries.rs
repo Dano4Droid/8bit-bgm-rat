@@ -367,31 +367,7 @@ impl OperationOutput {
                 ..
             } => changed.then(|| format!("Renamed song \"{previous_name}\" to \"{name}\"")),
             Self::SongDeleted { name, .. } => Some(format!("Deleted song \"{name}\"")),
-            // App-state and read outputs never summarise.
-            Self::PlaybackStarted { .. }
-            | Self::PlaybackStopped { .. }
-            | Self::PlaybackState { .. }
-            | Self::SettingsSnapshot { .. }
-            | Self::InputOctaveSet { .. }
-            | Self::TemplateList(_) => None,
-            Self::SongLoopingUpdated {
-                looping, changed, ..
-            } => changed.then(|| {
-                format!(
-                    "Turned song looping {}",
-                    if *looping { "on" } else { "off" }
-                )
-            }),
-            Self::TemplateSaved { name, .. } => Some(format!("Saved template \"{name}\"")),
-            Self::TemplateRenamed {
-                previous_name,
-                name,
-                changed,
-                ..
-            } => changed.then(|| format!("Renamed template \"{previous_name}\" to \"{name}\"")),
-            Self::TemplateDeleted { name } => Some(format!("Deleted template \"{name}\"")),
-            Self::TemplateApplied { name } => Some(format!("Applied template \"{name}\"")),
-            Self::SongExported { .. } => Some("Exported song to export/music.json".to_owned()),
+            Self::App(inner) => inner.summary(),
         }
     }
 }

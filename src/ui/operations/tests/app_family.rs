@@ -3,7 +3,9 @@
 //! looping keeps its dirty-without-undo carve-out; export writes
 //! atomically without touching dirty/undo.
 
-use super::super::{ConfirmFlags, OperationClass, OperationOutput, OperationRequest, execute};
+use super::super::{
+    AppOutput, ConfirmFlags, OperationClass, OperationOutput, OperationRequest, execute,
+};
 use super::assert_no_temp_files;
 use crate::model::ids::PatternId;
 use crate::model::song::Pattern;
@@ -136,9 +138,9 @@ fn start_song_playback_plays_without_undo_dirty_or_summary() {
 
     assert_eq!(
         output,
-        OperationOutput::PlaybackStarted {
+        OperationOutput::App(AppOutput::PlaybackStarted {
             kind: PlaybackKind::Song
-        }
+        })
     );
     assert_eq!(output.summary(), None, "app-state never summarises");
     assert_eq!(app.playing, PlaybackKind::Song);
@@ -192,9 +194,9 @@ fn stop_playback_stops_and_reports_what_it_found() {
 
     assert_eq!(
         output,
-        OperationOutput::PlaybackStopped {
+        OperationOutput::App(AppOutput::PlaybackStopped {
             previous: PlaybackKind::Song
-        }
+        })
     );
     assert_eq!(output.summary(), None);
     assert_eq!(app.playing, PlaybackKind::Stopped);
@@ -206,9 +208,9 @@ fn stop_playback_stops_and_reports_what_it_found() {
     let again = execute(&mut app, OperationRequest::StopPlayback).expect("idempotent");
     assert_eq!(
         again,
-        OperationOutput::PlaybackStopped {
+        OperationOutput::App(AppOutput::PlaybackStopped {
             previous: PlaybackKind::Stopped
-        }
+        })
     );
 }
 
@@ -226,9 +228,9 @@ fn start_tracker_playback_loops_the_open_pattern_and_refuses_without_one() {
 
     assert_eq!(
         output,
-        OperationOutput::PlaybackStarted {
+        OperationOutput::App(AppOutput::PlaybackStarted {
             kind: PlaybackKind::Tracker
-        }
+        })
     );
     assert_eq!(output.summary(), None);
     assert_eq!(app.playing, PlaybackKind::Tracker);
@@ -266,10 +268,10 @@ fn set_song_looping_marks_dirty_without_undo_and_summarises_only_on_change() {
     .expect("turns off");
     assert_eq!(
         output,
-        OperationOutput::SongLoopingUpdated {
+        OperationOutput::App(AppOutput::SongLoopingUpdated {
             looping: false,
             changed: true
-        }
+        })
     );
     assert_eq!(output.summary().as_deref(), Some("Turned song looping off"));
     assert!(!app.song.as_ref().unwrap().playback.looping);
@@ -284,10 +286,10 @@ fn set_song_looping_marks_dirty_without_undo_and_summarises_only_on_change() {
     .expect("same value");
     assert_eq!(
         same,
-        OperationOutput::SongLoopingUpdated {
+        OperationOutput::App(AppOutput::SongLoopingUpdated {
             looping: false,
             changed: false
-        }
+        })
     );
     assert_eq!(same.summary(), None);
     assert!(!app.dirty, "an unchanged set is a true no-op");
@@ -317,10 +319,10 @@ fn set_input_octave_persists_without_dirty_undo_or_summary() {
     .expect("sets");
     assert_eq!(
         output,
-        OperationOutput::InputOctaveSet {
+        OperationOutput::App(AppOutput::InputOctaveSet {
             input_octave: 4,
             changed: true
-        }
+        })
     );
     assert_eq!(output.summary(), None);
     assert_eq!(app.input_octave(), 4);
@@ -342,10 +344,10 @@ fn set_input_octave_persists_without_dirty_undo_or_summary() {
     .expect("same value");
     assert_eq!(
         same,
-        OperationOutput::InputOctaveSet {
+        OperationOutput::App(AppOutput::InputOctaveSet {
             input_octave: 4,
             changed: false
-        }
+        })
     );
 
     let error = execute(
@@ -387,17 +389,17 @@ fn playback_and_settings_reads_are_side_effect_free() {
     let playback = execute(&mut app, OperationRequest::GetPlayback).expect("reads");
     assert_eq!(
         playback,
-        OperationOutput::PlaybackState {
+        OperationOutput::App(AppOutput::PlaybackState {
             kind: PlaybackKind::Stopped,
             looping: Some(true),
-        }
+        })
     );
     assert_eq!(playback.summary(), None);
 
     let settings = execute(&mut app, OperationRequest::GetSettings).expect("reads");
     assert_eq!(
         settings,
-        OperationOutput::SettingsSnapshot { input_octave: 2 }
+        OperationOutput::App(AppOutput::SettingsSnapshot { input_octave: 2 })
     );
     assert_eq!(settings.summary(), None);
 
@@ -408,10 +410,10 @@ fn playback_and_settings_reads_are_side_effect_free() {
     let playback = execute(&mut app, OperationRequest::GetPlayback).expect("reads");
     assert_eq!(
         playback,
-        OperationOutput::PlaybackState {
+        OperationOutput::App(AppOutput::PlaybackState {
             kind: PlaybackKind::Stopped,
             looping: None,
-        }
+        })
     );
 }
 
@@ -428,10 +430,10 @@ fn export_song_writes_atomically_without_dirty_or_undo() {
 
     assert_eq!(
         output,
-        OperationOutput::SongExported {
+        OperationOutput::App(AppOutput::SongExported {
             bars: 1,
             patterns: 1
-        }
+        })
     );
     assert_eq!(
         output.summary().as_deref(),
@@ -499,5 +501,41 @@ fn a_failed_export_write_leaves_the_previous_file_byte_identical() {
     assert_eq!(
         std::fs::read(export_path(directory.path())).unwrap(),
         previous
+    );
+}
+
+/// The strip arrows' historical persist behaviour, restored after review:
+/// the in-memory octave shifts even when the settings save fails.
+#[test]
+fn set_input_octave_still_shifts_when_the_settings_save_fails() {
+    let (directory, mut app, _log) = playable_app();
+    // A directory at the atomic temp path makes the settings save fail.
+    std::fs::create_dir(directory.path().join(".bgmrat-settings.tmp")).expect("temp blocker");
+
+    let output = execute(
+        &mut app,
+        OperationRequest::SetInputOctave { input_octave: 3 },
+    )
+    .expect("the shift succeeds for the session");
+
+    assert_eq!(
+        output,
+        OperationOutput::App(AppOutput::InputOctaveSet {
+            input_octave: 3,
+            changed: true
+        })
+    );
+    assert_eq!(
+        app.input_octave(),
+        3,
+        "shifted in memory despite the failed save"
+    );
+    let store = crate::storage::SettingsStore::new(
+        directory.path().join(crate::storage::SETTINGS_FILE_NAME),
+    );
+    assert_eq!(
+        store.load().input_octave,
+        2,
+        "the failed save persisted nothing"
     );
 }

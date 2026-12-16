@@ -5,7 +5,7 @@
 
 use super::server::{ApiEndpoint, ApiError};
 use crate::ui::app::App;
-use crate::ui::operations::{OperationOutput, execute};
+use crate::ui::operations::{AppOutput, OperationOutput, execute};
 
 impl App {
     /// Lazily start the localhost HTTPS API (first Chat availability in
@@ -88,15 +88,21 @@ impl App {
             // table exactly as the UI commits refresh it after theirs.
             if matches!(
                 &result,
-                Ok(OperationOutput::TemplateSaved { .. })
-                    | Ok(OperationOutput::TemplateDeleted { .. })
-                    | Ok(OperationOutput::TemplateRenamed { changed: true, .. })
+                Ok(OperationOutput::App(AppOutput::TemplateSaved { .. }))
+                    | Ok(OperationOutput::App(AppOutput::TemplateDeleted { .. }))
+                    | Ok(OperationOutput::App(AppOutput::TemplateRenamed {
+                        changed: true,
+                        ..
+                    }))
             ) {
                 super::super::configs::refresh(self);
             }
             // Applying a template through the API stops a running library
             // preview, as the Configs Apply handler does.
-            if matches!(&result, Ok(OperationOutput::TemplateApplied { .. })) {
+            if matches!(
+                &result,
+                Ok(OperationOutput::App(AppOutput::TemplateApplied { .. }))
+            ) {
                 super::super::library::stop_preview(self);
             }
             // A library delete through the API can strand the Library

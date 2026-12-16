@@ -11,14 +11,9 @@ use crate::tracker::compile::compile;
 
 use super::super::app::App;
 use super::outputs::OperationOutput;
-use super::support::validation_failed;
+use super::outputs_app::AppOutput;
+use super::support::{io_error, validation_failed};
 use super::types::OperationError;
-
-fn io(message: impl Into<String>) -> OperationError {
-    OperationError::Io {
-        message: message.into(),
-    }
-}
 
 /// Compile the open song and atomically write `export/music.json`.
 pub(crate) fn export_song(app: &mut App) -> Result<OperationOutput, OperationError> {
@@ -33,15 +28,15 @@ pub(crate) fn export_song(app: &mut App) -> Result<OperationOutput, OperationErr
     }
     let compiled = compile(song).map_err(|error| validation_failed(error.to_string()))?;
     let mut bytes = serde_json::to_vec_pretty(&compiled)
-        .map_err(|error| io(format!("cannot serialize export: {error}")))?;
+        .map_err(|error| io_error(format!("cannot serialize export: {error}")))?;
     bytes.push(b'\n');
     let export_dir = app.dir.join("export");
     std::fs::create_dir_all(&export_dir)
-        .map_err(|error| io(format!("cannot create export directory: {error}")))?;
+        .map_err(|error| io_error(format!("cannot create export directory: {error}")))?;
     atomic::write(&export_dir.join("music.json"), &bytes)
-        .map_err(|error| io(format!("export failed: {error}")))?;
-    Ok(OperationOutput::SongExported {
+        .map_err(|error| io_error(format!("export failed: {error}")))?;
+    Ok(OperationOutput::App(AppOutput::SongExported {
         bars: song.arrangement.len(),
         patterns: song.patterns.len(),
-    })
+    }))
 }

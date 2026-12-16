@@ -15,9 +15,8 @@ use crate::model::song::{RowChoice, SongGenerator};
 use crate::model::step::{Lane, Meter};
 use crate::model::tone::Tone;
 
-use super::super::configs::ConfigRow;
-use super::super::playback::PlaybackKind;
 use super::super::songs::SongRow;
+use super::outputs_app::AppOutput;
 use super::types::{LibraryKind, RegenLane};
 
 /// The typed result of one operation.
@@ -77,9 +76,7 @@ pub enum OperationOutput {
         layout: Option<Layout>,
         changed: bool,
     },
-    /// A chord span was written; `loc` is where it actually landed (an empty
-    /// pattern grows only step 0) and `updated` distinguishes replacing a
-    /// stored span from adding a new one.
+    /// A chord span was written at `loc` (an empty pattern grows only step 0).
     ChordSpanSet {
         pattern_id: PatternId,
         name: String,
@@ -99,8 +96,7 @@ pub enum OperationOutput {
         name: String,
         slot: usize,
     },
-    /// An arrangement reference was replaced (or inserted into an empty
-    /// arrangement); `changed` is false for a same-pattern no-op.
+    /// An arrangement reference was replaced (`changed` false on a no-op).
     ArrangementReferenceReplaced {
         pattern_id: PatternId,
         name: String,
@@ -385,8 +381,7 @@ pub enum OperationOutput {
         previous_name: Option<String>,
         name: String,
     },
-    /// A song file was renamed; `was_open` says the open binding followed.
-    /// `changed` is false for a same-name no-op.
+    /// A song file was renamed (`was_open`: the binding followed).
     SongRenamed {
         previous_name: String,
         name: String,
@@ -399,61 +394,6 @@ pub enum OperationOutput {
         name: String,
         was_open: bool,
     },
-    /// A transport started (song or tracker loop).
-    PlaybackStarted {
-        kind: PlaybackKind,
-    },
-    /// A transport was stopped; `previous` is what stop found running.
-    PlaybackStopped {
-        previous: PlaybackKind,
-    },
-    /// The transport read: kind plus the song's stored looping flag.
-    PlaybackState {
-        kind: PlaybackKind,
-        looping: Option<bool>,
-    },
-    /// The song looping flag after a set; `changed` is false for a
-    /// same-value no-op.
-    SongLoopingUpdated {
-        looping: bool,
-        changed: bool,
-    },
-    /// The app settings read: the current input octave.
-    SettingsSnapshot {
-        input_octave: u8,
-    },
-    /// The input octave after a set; `changed` is false for a same-value
-    /// no-op.
-    InputOctaveSet {
-        input_octave: u8,
-        changed: bool,
-    },
-    /// Every template file with its counts (the Configs table rows).
-    TemplateList(Vec<ConfigRow>),
-    /// A template file was written; `overwritten` says an existing file
-    /// was replaced.
-    TemplateSaved {
-        name: String,
-        overwritten: bool,
-    },
-    /// A template file was renamed; `changed` is false for a same-name
-    /// no-op.
-    TemplateRenamed {
-        previous_name: String,
-        name: String,
-        changed: bool,
-    },
-    /// A template file was deleted.
-    TemplateDeleted {
-        name: String,
-    },
-    /// A template's library was applied to the open song.
-    TemplateApplied {
-        name: String,
-    },
-    /// The song was exported to `export/music.json`.
-    SongExported {
-        bars: usize,
-        patterns: usize,
-    },
+    /// A playback/settings/template/export result (ticket 07 family).
+    App(AppOutput),
 }

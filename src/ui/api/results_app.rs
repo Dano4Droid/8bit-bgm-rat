@@ -6,7 +6,7 @@
 
 use serde_json::{Value, json};
 
-use crate::ui::operations::OperationOutput;
+use crate::ui::operations::{AppOutput, OperationOutput};
 use crate::ui::playback::PlaybackKind;
 
 fn kind_name(kind: PlaybackKind) -> &'static str {
@@ -20,29 +20,32 @@ fn kind_name(kind: PlaybackKind) -> &'static str {
 
 /// Encode one app-family output as its `result` JSON value.
 pub(super) fn result_json_app(output: &OperationOutput) -> Option<Value> {
-    let value = match output {
-        OperationOutput::PlaybackStarted { kind } => json!({
+    let OperationOutput::App(inner) = output else {
+        return None;
+    };
+    let value = match inner {
+        AppOutput::PlaybackStarted { kind } => json!({
             "kind": kind_name(*kind),
             "summary": output.summary(),
         }),
-        OperationOutput::PlaybackStopped { previous } => json!({
+        AppOutput::PlaybackStopped { previous } => json!({
             "kind": "stopped",
             "previous": kind_name(*previous),
             "summary": output.summary(),
         }),
-        OperationOutput::PlaybackState { kind, looping } => json!({
+        AppOutput::PlaybackState { kind, looping } => json!({
             "kind": kind_name(*kind),
             "looping": looping,
         }),
-        OperationOutput::SongLoopingUpdated { looping, changed } => json!({
+        AppOutput::SongLoopingUpdated { looping, changed } => json!({
             "looping": looping,
             "changed": changed,
             "summary": output.summary(),
         }),
-        OperationOutput::SettingsSnapshot { input_octave } => json!({
+        AppOutput::SettingsSnapshot { input_octave } => json!({
             "input_octave": input_octave,
         }),
-        OperationOutput::InputOctaveSet {
+        AppOutput::InputOctaveSet {
             input_octave,
             changed,
         } => json!({
@@ -50,7 +53,7 @@ pub(super) fn result_json_app(output: &OperationOutput) -> Option<Value> {
             "changed": changed,
             "summary": output.summary(),
         }),
-        OperationOutput::TemplateList(rows) => json!({
+        AppOutput::TemplateList(rows) => json!({
             "templates": rows
                 .iter()
                 .map(|row| json!({
@@ -63,12 +66,12 @@ pub(super) fn result_json_app(output: &OperationOutput) -> Option<Value> {
                 }))
                 .collect::<Vec<_>>(),
         }),
-        OperationOutput::TemplateSaved { name, overwritten } => json!({
+        AppOutput::TemplateSaved { name, overwritten } => json!({
             "name": name,
             "overwritten": overwritten,
             "summary": output.summary(),
         }),
-        OperationOutput::TemplateRenamed {
+        AppOutput::TemplateRenamed {
             previous_name,
             name,
             changed,
@@ -78,21 +81,20 @@ pub(super) fn result_json_app(output: &OperationOutput) -> Option<Value> {
             "changed": changed,
             "summary": output.summary(),
         }),
-        OperationOutput::TemplateDeleted { name } => json!({
+        AppOutput::TemplateDeleted { name } => json!({
             "name": name,
             "summary": output.summary(),
         }),
-        OperationOutput::TemplateApplied { name } => json!({
+        AppOutput::TemplateApplied { name } => json!({
             "name": name,
             "summary": output.summary(),
         }),
-        OperationOutput::SongExported { bars, patterns } => json!({
+        AppOutput::SongExported { bars, patterns } => json!({
             "path": "export/music.json",
             "bars": bars,
             "patterns": patterns,
             "summary": output.summary(),
         }),
-        _ => return None,
     };
     Some(value)
 }

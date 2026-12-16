@@ -15,14 +15,9 @@ use crate::tracker::compile::compile;
 use super::super::app::App;
 use super::super::playback::PlaybackKind;
 use super::outputs::OperationOutput;
+use super::outputs_app::AppOutput;
 use super::support::{open_song, open_song_mut, validation_failed};
 use super::types::OperationError;
-
-fn io(message: impl Into<String>) -> OperationError {
-    OperationError::Io {
-        message: message.into(),
-    }
-}
 
 /// Start (or restart) song playback from the play range. The caller is the
 /// UI transport toggle's start branch or the API; focusing the pool pane
@@ -41,9 +36,9 @@ pub(crate) fn start_song_playback(app: &mut App) -> Result<OperationOutput, Oper
     let looping = song.playback.looping;
     app.audio.play(&compiled, start, end, 0, 0, looping);
     app.playing = PlaybackKind::Song;
-    Ok(OperationOutput::PlaybackStarted {
+    Ok(OperationOutput::App(AppOutput::PlaybackStarted {
         kind: PlaybackKind::Song,
-    })
+    }))
 }
 
 /// Start (or restart) the tracker's one-pattern loop at its cursor row.
@@ -84,9 +79,9 @@ pub(crate) fn start_tracker_playback(app: &mut App) -> Result<OperationOutput, O
     if let Some(tracker) = app.tracker.as_mut() {
         tracker.last_played_row = Some(cursor);
     }
-    Ok(OperationOutput::PlaybackStarted {
+    Ok(OperationOutput::App(AppOutput::PlaybackStarted {
         kind: PlaybackKind::Tracker,
-    })
+    }))
 }
 
 /// Stop whatever transport is running (idempotent when already stopped).
@@ -95,15 +90,17 @@ pub(crate) fn start_tracker_playback(app: &mut App) -> Result<OperationOutput, O
 pub(crate) fn stop_playback(app: &mut App) -> Result<OperationOutput, OperationError> {
     let previous = app.playing;
     app.stop_transport();
-    Ok(OperationOutput::PlaybackStopped { previous })
+    Ok(OperationOutput::App(AppOutput::PlaybackStopped {
+        previous,
+    }))
 }
 
 /// Read the transport kind and the song's stored looping flag.
 pub(crate) fn get_playback(app: &App) -> Result<OperationOutput, OperationError> {
-    Ok(OperationOutput::PlaybackState {
+    Ok(OperationOutput::App(AppOutput::PlaybackState {
         kind: app.playing,
         looping: app.song.as_ref().map(|song| song.playback.looping),
-    })
+    }))
 }
 
 /// Set the song's loop flag. Carve-out preserved from the manual toggle:
@@ -116,32 +113,33 @@ pub(crate) fn set_song_looping(
 ) -> Result<OperationOutput, OperationError> {
     let changed = open_song(app)?.playback.looping != looping;
     if !changed {
-        return Ok(OperationOutput::SongLoopingUpdated {
+        return Ok(OperationOutput::App(AppOutput::SongLoopingUpdated {
             looping,
             changed: false,
-        });
+        }));
     }
     open_song_mut(app)?.playback.looping = looping;
     app.mark_edited();
     if app.playing == PlaybackKind::Song && app.is_playing() {
         app.audio.set_looped(looping);
     }
-    Ok(OperationOutput::SongLoopingUpdated {
+    Ok(OperationOutput::App(AppOutput::SongLoopingUpdated {
         looping,
         changed: true,
-    })
+    }))
 }
 
 /// Read the persisted app settings (currently only the input octave).
 pub(crate) fn get_settings(app: &App) -> Result<OperationOutput, OperationError> {
-    Ok(OperationOutput::SettingsSnapshot {
+    Ok(OperationOutput::App(AppOutput::SettingsSnapshot {
         input_octave: app.input_octave,
-    })
+    }))
 }
 
-/// Set and persist the input octave. Refused inside a tracker range
-/// selection, where a shift would desync the range's note-entry anchor,
-/// exactly like the strip octave arrows. No undo, dirty or summary.
+/// Set the input octave and persist it best-effort (the historical
+/// strip-arrow behaviour). Refused inside a tracker range selection,
+/// where a shift would desync the range's note-entry anchor. No undo,
+/// dirty or summary.
 pub(crate) fn set_input_octave(
     app: &mut App,
     input_octave: u8,
@@ -164,19 +162,18 @@ pub(crate) fn set_input_octave(
     }
     let changed = app.input_octave != input_octave;
     if !changed {
-        return Ok(OperationOutput::InputOctaveSet {
+        return Ok(OperationOutput::App(AppOutput::InputOctaveSet {
             input_octave,
             changed: false,
-        });
+        }));
     }
-    // Persist first: a failed save must not leave the in-memory octave
-    // claiming a value the settings file does not hold.
-    app.settings
-        .save(&settings)
-        .map_err(|error| io(error.to_string()))?;
+    // Mutate first, then persist best-effort — exactly the strip arrows'
+    // historical behaviour: a failed settings save never blocks the shift
+    // for the session, it only loses the persistence.
     app.input_octave = input_octave;
-    Ok(OperationOutput::InputOctaveSet {
+    let _ = app.settings.save(&settings);
+    Ok(OperationOutput::App(AppOutput::InputOctaveSet {
         input_octave,
         changed: true,
-    })
+    }))
 }

@@ -24,6 +24,7 @@ mod library_create;
 pub(crate) mod library_edit_ops;
 pub(crate) mod library_ops;
 mod outputs;
+mod outputs_app;
 mod request_meta;
 mod requests;
 mod step_ops;
@@ -36,6 +37,7 @@ mod validate;
 
 pub use execute::execute;
 pub use outputs::OperationOutput;
+pub use outputs_app::AppOutput;
 pub use requests::OperationRequest;
 pub use types::{
     ConfirmFlags, ConfirmationKind, InstrumentFields, LibraryKind, OperationClass, OperationError,

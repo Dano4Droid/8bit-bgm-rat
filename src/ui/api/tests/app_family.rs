@@ -288,3 +288,41 @@ fn export_song_over_the_wire() {
         "a refused export leaves the previous file byte-identical"
     );
 }
+
+#[test]
+fn tracker_playback_and_octave_range_refusal_over_the_wire() {
+    let mut server = started_app();
+
+    // No tracker is open: the start refuses structurally.
+    let response = post(&mut server, "start_tracker_playback", json!({}));
+    assert_error(&response, 400, "validation_failed");
+    assert_eq!(server.app.playing, PlaybackKind::Stopped);
+
+    let pattern_id = server.pattern_id;
+    crate::ui::tracker::open(&mut server.app, pattern_id, None);
+    let result = ok_result(&post(&mut server, "start_tracker_playback", json!({})));
+    assert_eq!(result["kind"], "tracker");
+    assert_eq!(result["summary"], serde_json::Value::Null);
+    assert_eq!(server.app.playing, PlaybackKind::Tracker);
+    assert!(!server.app.dirty);
+    assert!(server.app.undo.is_empty());
+
+    // The octave set refuses (403) inside a tracker range selection.
+    server.app.tracker.as_mut().unwrap().range_anchor = Some((1, 0));
+    let response = post(
+        &mut server,
+        "set_input_octave",
+        json!({ "input_octave": 3 }),
+    );
+    assert_error(&response, 403, "forbidden");
+    assert_eq!(server.app.input_octave(), 2);
+
+    server.app.tracker.as_mut().unwrap().range_anchor = None;
+    let result = ok_result(&post(
+        &mut server,
+        "set_input_octave",
+        json!({ "input_octave": 3 }),
+    ));
+    assert_eq!(result["changed"], true);
+    assert_eq!(server.app.input_octave(), 3);
+}

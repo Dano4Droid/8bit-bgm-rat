@@ -79,9 +79,9 @@ impl App {
     pub(crate) fn toggle_song_looping(&mut self) {
         // The loop flag is a document field: the operation flips it with
         // the dirty-without-undo carve-out. With no open song there is
-        // nothing to flip, keeping the historical mark-edited behaviour.
+        // nothing to flip (the app always opens a song, so this is only
+        // a defensive guard for hand-built test states).
         let Some(looping) = self.song.as_ref().map(|song| song.playback.looping) else {
-            self.mark_edited();
             return;
         };
         if let Err(error) = execute(self, OperationRequest::SetSongLooping { looping: !looping }) {

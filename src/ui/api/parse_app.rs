@@ -7,7 +7,7 @@
 use serde_json::Value;
 
 use super::dispatch::ApiRejection;
-use super::fields::{confirm_flags, require_object, required_string, required_u8};
+use super::fields::{confirm_flags, require_object, required_bool, required_string, required_u8};
 use crate::ui::operations::OperationRequest;
 
 /// Parse one app-family operation payload.
@@ -72,18 +72,4 @@ pub(super) fn parse_app_operation(
         _ => return None,
     };
     Some(result)
-}
-
-/// A required boolean field; absent or null is a validation failure, never
-/// a silent `false`.
-fn required_bool(
-    object: &serde_json::Map<String, Value>,
-    field: &str,
-) -> Result<bool, ApiRejection> {
-    match object.get(field) {
-        Some(Value::Bool(value)) => Ok(*value),
-        _ => Err(ApiRejection::validation_failed(format!(
-            "{field} must be a boolean"
-        ))),
-    }
 }

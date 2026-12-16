@@ -4,7 +4,7 @@
 //! mutation with one undo snapshot after the locked-chord and reference
 //! validations.
 
-use super::super::{ConfirmFlags, OperationOutput, OperationRequest, execute};
+use super::super::{AppOutput, ConfirmFlags, OperationOutput, OperationRequest, execute};
 use super::overwrite_flag;
 use crate::model::library::Library;
 use crate::model::song::Pattern;
@@ -45,7 +45,7 @@ fn list_templates_reads_the_directory_without_touching_app_state() {
 
     let output = execute(&mut app, OperationRequest::ListTemplates).expect("lists");
 
-    let OperationOutput::TemplateList(rows) = &output else {
+    let OperationOutput::App(AppOutput::TemplateList(rows)) = &output else {
         panic!("expected a template list, got {output:?}");
     };
     let names: Vec<&str> = rows.iter().map(|row| row.name.as_str()).collect();
@@ -73,10 +73,10 @@ fn create_template_writes_the_builtin_snapshot_behind_the_overwrite_flag() {
     let output = execute(&mut app, request(ConfirmFlags::none())).expect("creates");
     assert_eq!(
         output,
-        OperationOutput::TemplateSaved {
+        OperationOutput::App(AppOutput::TemplateSaved {
             name: "Kit".to_owned(),
             overwritten: false
-        }
+        })
     );
     assert_eq!(output.summary().as_deref(), Some("Saved template \"Kit\""));
     let path = template_path(directory.path(), "Kit");
@@ -96,10 +96,10 @@ fn create_template_writes_the_builtin_snapshot_behind_the_overwrite_flag() {
     let replaced = execute(&mut app, request(overwrite_flag())).expect("overwrite flag");
     assert_eq!(
         replaced,
-        OperationOutput::TemplateSaved {
+        OperationOutput::App(AppOutput::TemplateSaved {
             name: "Kit".to_owned(),
             overwritten: true
-        }
+        })
     );
 
     let bad = execute(
@@ -144,11 +144,11 @@ fn rename_template_moves_the_file_behind_the_overwrite_flag() {
     .expect("renames");
     assert_eq!(
         output,
-        OperationOutput::TemplateRenamed {
+        OperationOutput::App(AppOutput::TemplateRenamed {
             previous_name: "One".to_owned(),
             name: "Uno".to_owned(),
             changed: true
-        }
+        })
     );
     assert_eq!(
         output.summary().as_deref(),
@@ -168,11 +168,11 @@ fn rename_template_moves_the_file_behind_the_overwrite_flag() {
     .expect("same-name no-op");
     assert_eq!(
         same,
-        OperationOutput::TemplateRenamed {
+        OperationOutput::App(AppOutput::TemplateRenamed {
             previous_name: "Uno".to_owned(),
             name: "Uno".to_owned(),
             changed: false
-        }
+        })
     );
     assert_eq!(same.summary(), None);
 
@@ -219,9 +219,9 @@ fn delete_template_requires_the_confirm_flag() {
     let output = execute(&mut app, request(ConfirmFlags::confirmed())).expect("deletes");
     assert_eq!(
         output,
-        OperationOutput::TemplateDeleted {
+        OperationOutput::App(AppOutput::TemplateDeleted {
             name: "Kit".to_owned()
-        }
+        })
     );
     assert_eq!(
         output.summary().as_deref(),
@@ -254,10 +254,10 @@ fn save_template_from_song_writes_the_song_library_behind_the_overwrite_flag() {
     let output = execute(&mut app, request("Kit", overwrite_flag())).expect("saves over");
     assert_eq!(
         output,
-        OperationOutput::TemplateSaved {
+        OperationOutput::App(AppOutput::TemplateSaved {
             name: "Kit".to_owned(),
             overwritten: true
-        }
+        })
     );
     let saved = load_template(&path).expect("saved template loads");
     assert_eq!(saved.libraries.tones[0].name, "song tone");
@@ -267,10 +267,10 @@ fn save_template_from_song_writes_the_song_library_behind_the_overwrite_flag() {
     let fresh = execute(&mut app, request("Fresh", ConfirmFlags::none())).expect("new name");
     assert_eq!(
         fresh,
-        OperationOutput::TemplateSaved {
+        OperationOutput::App(AppOutput::TemplateSaved {
             name: "Fresh".to_owned(),
             overwritten: false
-        }
+        })
     );
 
     app.song = None;
@@ -319,9 +319,9 @@ fn apply_template_swaps_the_library_with_one_undo_step() {
 
     assert_eq!(
         output,
-        OperationOutput::TemplateApplied {
+        OperationOutput::App(AppOutput::TemplateApplied {
             name: "Kit".to_owned()
-        }
+        })
     );
     assert_eq!(
         output.summary().as_deref(),
@@ -433,4 +433,56 @@ fn apply_template_refuses_progression_changes_while_patterns_exist() {
     assert_eq!(app.song, before);
     assert!(app.undo.is_empty());
     assert!(!app.dirty);
+}
+
+#[test]
+fn rename_template_case_only_renames_never_need_overwrite_and_never_lose_the_file() {
+    let (directory, mut app, _log) = app();
+    seed_template(directory.path(), "Kit", app.builtin.clone());
+    seed_template(directory.path(), "Äthem", app.builtin.clone());
+
+    // ASCII case-only: the target is the source itself, so no flag.
+    let output = execute(
+        &mut app,
+        OperationRequest::RenameTemplate {
+            name: "Kit".to_owned(),
+            new_name: "kit".to_owned(),
+            flags: ConfirmFlags::none(),
+        },
+    )
+    .expect("ASCII case-only rename");
+    assert_eq!(
+        output,
+        OperationOutput::App(AppOutput::TemplateRenamed {
+            previous_name: "Kit".to_owned(),
+            name: "kit".to_owned(),
+            changed: true
+        })
+    );
+    assert!(template_path(directory.path(), "kit").is_file());
+    load_template(&template_path(directory.path(), "kit")).expect("the file survived");
+
+    // Non-ASCII case-only takes the same path (canonical paths match).
+    execute(
+        &mut app,
+        OperationRequest::RenameTemplate {
+            name: "Äthem".to_owned(),
+            new_name: "äthem".to_owned(),
+            flags: ConfirmFlags::none(),
+        },
+    )
+    .expect("non-ASCII case-only rename");
+    load_template(&template_path(directory.path(), "äthem")).expect("the file survived");
+
+    // A same-name rename of a missing template is not_found, not a no-op.
+    let missing = execute(
+        &mut app,
+        OperationRequest::RenameTemplate {
+            name: "Ghost".to_owned(),
+            new_name: "Ghost".to_owned(),
+            flags: ConfirmFlags::none(),
+        },
+    )
+    .expect_err("missing source");
+    assert_eq!(missing.code(), "not_found");
 }

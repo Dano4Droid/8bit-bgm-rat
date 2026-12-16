@@ -292,8 +292,8 @@ migrated read family (`list_songs`/`get_song`) or a later family's reads.
 - Classification preserved: playback start/stop and settings are
   app-state (no undo snapshot, no dirty marking, no summary — the API
   result carries `"summary": null`); the input-octave set keeps its
-  tracker-range refusal (`forbidden`) and persists before it mutates
-  in-memory state. Song looping (left by ticket 05) lands with its
+  tracker-range refusal (`forbidden`) and its historical mutate-first,
+  best-effort-persist behaviour. Song looping (left by ticket 05) lands with its
   carve-out: dirty without an undo snapshot, live `set_looped` pickup
   by a running song transport, summary only on an actual change.
   Template file ops need `overwrite` (create/rename/save-from-song onto

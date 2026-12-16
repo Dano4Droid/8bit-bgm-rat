@@ -13,7 +13,7 @@ use ratatui::widgets::Paragraph;
 use super::App;
 use super::format::{draw_buttons, ensure_visible, format_modified, move_selection};
 use super::mouse::{ConfigCommand, ListId, MouseAction};
-use super::operations::{OperationOutput, OperationRequest, execute};
+use super::operations::{AppOutput, OperationOutput, OperationRequest, execute};
 use super::screen::Tab;
 use super::widgets::{Column, Table, row_at};
 
@@ -52,7 +52,9 @@ impl ConfigRow {
 
 /// Rescan the working directory's template files through the read operation.
 pub fn refresh(app: &mut App) {
-    if let Ok(OperationOutput::TemplateList(rows)) = execute(app, OperationRequest::ListTemplates) {
+    if let Ok(OperationOutput::App(AppOutput::TemplateList(rows))) =
+        execute(app, OperationRequest::ListTemplates)
+    {
         app.templates = rows;
     }
     if app.template_selection >= app.templates.len() {
