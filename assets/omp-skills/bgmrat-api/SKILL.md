@@ -112,27 +112,7 @@ python "$BGMRAT_API_CLI" op rename_pattern '{"pattern_id": 1, "name": "Lead"}'
    by ear or eye. The app automatically records one summary per
    mutation in the history — you do not write summaries yourself.
 
-## Curl fallback (no Python)
-
-The CLI is optional at runtime. Probe for an interpreter first:
-`python --version`, then `py -3 --version`, and use the one that
-answers with a Python 3.x version (`py -3 "$BGMRAT_API_CLI" …` works
-too). Never rely on `python3` alone on Windows — it is a Microsoft
-Store stub, not an interpreter. Only when neither probe answers, call
-the API directly with `curl` against the same endpoint values:
-
-```sh
-curl --cacert "$BGMRAT_API_CACERT" \
-  -H "Authorization: Bearer $BGMRAT_API_TOKEN" \
-  -H "Content-Type: application/json" \
-  --data-binary '{"pattern_id": 1, "name": "Lead"}' \
-  "$BGMRAT_API_URL/op/rename_pattern"
-```
-
-With curl, always pass `--cacert "$BGMRAT_API_CACERT"` (`-k` is only a
-loopback fallback), requests are `POST` only, one per connection, and
-you judge success by the JSON envelope (`{"ok": true, "result": {...}}`
-or `{"ok": false, "error": {...}}`), not curl's exit code.
+If neither `python` nor `py -3` answers, use the curl fallback in the addendum (`curl.exe` section); never rely on `python3` on Windows.
 
 ## Error recovery
 
