@@ -61,14 +61,38 @@ impl App {
         self.delete_pattern_flagged(id, ConfirmFlags::none());
     }
 
-    /// Delete a pool pattern and its slots; the caller confirms when it is referenced.
-    pub(crate) fn delete_pattern(&mut self, id: PatternId) {
-        if self
-            .song
-            .as_ref()
-            .is_some_and(|song| song.pattern(id).is_some())
-        {
-            self.push_undo();
+    /// Delete a pool pattern the user confirmed in a dialog, through the
+    /// operation layer with the `confirm` flag set.
+    pub(crate) fn delete_pattern_confirmed(&mut self, id: PatternId) {
+        self.delete_pattern_flagged(id, ConfirmFlags::confirmed());
+    }
+
+    /// Run the delete operation, then apply the UI-only selection fixes the
+    /// operation deliberately does not own. A missing pattern is a silent
+    /// no-op here: prompt and selection only ever hold live ids, matching the
+    /// previous handler's early return.
+    fn delete_pattern_flagged(&mut self, id: PatternId, flags: ConfirmFlags) {
+        match execute(
+            self,
+            OperationRequest::DeletePattern {
+                pattern_id: id,
+                flags,
+            },
+        ) {
+            Ok(OperationOutput::PatternDeleted { .. }) => {
+                if self.pool_selection == Some(id) {
+                    self.pool_selection = self
+                        .song
+                        .as_ref()
+                        .and_then(|song| song.patterns.first())
+                        .map(|pattern| pattern.id);
+                }
+                let len = self.song.as_ref().map_or(0, |song| song.arrangement.len());
+                self.arrangement_selection = self.arrangement_selection.min(len.saturating_sub(1));
+            }
+            Ok(_) => {}
+            Err(OperationError::NotFound { .. }) => {}
+            Err(error) => self.set_status(error.to_string()),
         }
     }
 

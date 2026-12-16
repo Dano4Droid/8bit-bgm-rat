@@ -1,0 +1,227 @@
+//! Operation-seam tests: classification, validation, confirm flags, structured
+//! codes and the read family. Mutation semantics live in [`mutations`].
+
+mod mutations;
+
+use super::{
+    ConfirmFlags, ConfirmationKind, OperationClass, OperationError, OperationOutput,
+    OperationRequest, execute, require_confirmation, validate_file_name, validate_pattern_name,
+};
+use crate::model::ids::PatternId;
+use crate::ui::App;
+use crate::ui::songs::SongRow;
+use crate::ui::test_support::RecordingAudio;
+
+fn app_with_pattern() -> (tempfile::TempDir, App, PatternId) {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let (audio, _log) = RecordingAudio::new();
+    let mut app = App::new(Box::new(audio), directory.path());
+    app.new_empty_pattern();
+    let id = app
+        .song
+        .as_ref()
+        .and_then(|song| song.patterns.first())
+        .expect("one pattern")
+        .id;
+    // Clean baseline: ignore the setup edit's own snapshot and dirty flag.
+    app.undo.clear();
+    app.redo.clear();
+    app.dirty = false;
+    (directory, app, id)
+}
+
+fn pattern_name(app: &App, id: PatternId) -> String {
+    app.song
+        .as_ref()
+        .and_then(|song| song.pattern(id))
+        .expect("pattern exists")
+        .name
+        .clone()
+}
+
+#[test]
+fn requests_carry_their_classification_and_operation_name() {
+    let cases = [
+        (
+            OperationRequest::ListSongs,
+            OperationClass::Read,
+            "list_songs",
+        ),
+        (
+            OperationRequest::RenamePattern {
+                pattern_id: 1,
+                name: "Lead".to_owned(),
+            },
+            OperationClass::DocumentMutation,
+            "rename_pattern",
+        ),
+        (
+            OperationRequest::DeletePattern {
+                pattern_id: 1,
+                flags: ConfirmFlags::none(),
+            },
+            OperationClass::DocumentMutation,
+            "delete_pattern",
+        ),
+    ];
+    for (request, class, name) in cases {
+        assert_eq!(request.classification(), class, "{name}");
+        assert_eq!(request.name(), name);
+    }
+}
+
+#[test]
+fn file_names_reject_separators_traversal_and_absurd_names() {
+    for valid in ["Demo", "My Song-1_x", "a"] {
+        assert!(validate_file_name(valid).is_ok(), "{valid:?} must pass");
+    }
+    let sixty_five = "a".repeat(65);
+    for invalid in [
+        "",
+        "   ",
+        "../evil",
+        "..",
+        "a/b",
+        r"a\b",
+        "a..b",
+        "song.bgmrat",
+        " leading",
+        "trailing ",
+        "café",
+        "bad:name",
+        "tab\tname",
+        sixty_five.as_str(),
+    ] {
+        let error = validate_file_name(invalid).expect_err("must reject");
+        assert_eq!(error.code(), "validation_failed", "{invalid:?}");
+    }
+}
+
+#[test]
+fn pattern_names_reject_empty_overlong_and_non_printable_names() {
+    for valid in ["Lead", "My Pattern *1", "a"] {
+        assert!(validate_pattern_name(valid).is_ok(), "{valid:?} must pass");
+    }
+    let sixty_five = "a".repeat(65);
+    for invalid in ["", "   ", "tab\tname", sixty_five.as_str()] {
+        let error = validate_pattern_name(invalid).expect_err("must reject");
+        assert_eq!(error.code(), "validation_failed", "{invalid:?}");
+    }
+}
+
+#[test]
+fn missing_confirm_flags_return_structured_confirmation_needed() {
+    let cases = [
+        (ConfirmationKind::Discard, "discard"),
+        (ConfirmationKind::Overwrite, "overwrite"),
+        (ConfirmationKind::Confirm, "confirm"),
+    ];
+    for (kind, flag) in cases {
+        let error =
+            require_confirmation(kind, &ConfirmFlags::none(), "need it").expect_err("flag absent");
+        assert_eq!(error.code(), "confirmation_needed", "{flag}");
+        assert!(error.to_string().contains("need it"), "{flag}");
+    }
+    assert!(
+        require_confirmation(
+            ConfirmationKind::Discard,
+            &ConfirmFlags {
+                discard: true,
+                overwrite: false,
+                confirm: false
+            },
+            "need it"
+        )
+        .is_ok()
+    );
+    assert!(
+        require_confirmation(
+            ConfirmationKind::Overwrite,
+            &ConfirmFlags {
+                discard: false,
+                overwrite: true,
+                confirm: false
+            },
+            "need it"
+        )
+        .is_ok()
+    );
+    assert!(
+        require_confirmation(
+            ConfirmationKind::Confirm,
+            &ConfirmFlags::confirmed(),
+            "need it"
+        )
+        .is_ok()
+    );
+}
+
+#[test]
+fn error_codes_match_the_api_envelope_vocabulary() {
+    assert_eq!(
+        OperationError::ConfirmationNeeded {
+            message: "m".into()
+        }
+        .code(),
+        "confirmation_needed"
+    );
+    assert_eq!(
+        OperationError::NotFound {
+            resource: "song".into()
+        }
+        .code(),
+        "not_found"
+    );
+    assert_eq!(
+        OperationError::ValidationFailed {
+            message: "m".into()
+        }
+        .code(),
+        "validation_failed"
+    );
+    assert_eq!(
+        OperationError::Forbidden {
+            message: "m".into()
+        }
+        .code(),
+        "forbidden"
+    );
+    assert_eq!(
+        OperationError::Io {
+            message: "m".into()
+        }
+        .code(),
+        "io_error"
+    );
+}
+
+#[test]
+fn list_songs_reads_the_directory_without_touching_app_state() {
+    let (_directory, mut app, _id) = app_with_pattern();
+    assert!(app.save_to("Beta", None));
+    assert!(app.save_to("alpha", None));
+    app.songs = vec![SongRow {
+        name: "sentinel".to_owned(),
+        title: String::new(),
+        bpm: None,
+        bars: 0,
+        patterns: 0,
+        modified: None,
+    }];
+    app.dirty = true;
+    let undo_before = app.undo.len();
+
+    let output = execute(&mut app, OperationRequest::ListSongs).expect("list succeeds");
+
+    let OperationOutput::SongList(rows) = output else {
+        panic!("expected a song list");
+    };
+    let names: Vec<&str> = rows.iter().map(|row| row.name.as_str()).collect();
+    assert_eq!(names, ["alpha", "Beta"]);
+    assert!(rows.iter().all(|row| row.patterns == 1));
+    // A read is side-effect free: the UI-owned list, dirty flag and undo stack stay put.
+    assert_eq!(app.songs.len(), 1);
+    assert_eq!(app.songs[0].name, "sentinel");
+    assert!(app.dirty);
+    assert_eq!(app.undo.len(), undo_before);
+}

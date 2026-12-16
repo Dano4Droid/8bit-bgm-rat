@@ -6,6 +6,7 @@
 //! what the dialogs accept.
 
 use super::super::widgets::{NAME_MAX_CHARS, TextField};
+use super::types::OperationError;
 
 fn validation_failed(message: impl Into<String>) -> OperationError {
     OperationError::ValidationFailed {
