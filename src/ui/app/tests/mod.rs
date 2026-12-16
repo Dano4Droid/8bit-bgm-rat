@@ -11,6 +11,7 @@ mod chat_session;
 mod chat_session_box;
 mod chat_session_box_send;
 mod chat_session_disabled;
+mod chat_session_disabled_gating;
 mod effective_tempo;
 mod generator;
 mod generator_target_navigation;

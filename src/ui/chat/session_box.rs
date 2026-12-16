@@ -93,13 +93,19 @@ pub(crate) fn toggle_disabled(app: &mut App) {
     if !is_enabled(app) || app.chat.run.is_running() {
         return;
     }
-    let normalized = app.chat.session_id_input.trimmed().to_ascii_lowercase();
+    let normalized = normalized_draft(app);
     if !normalized.is_empty() && is_canonical_uuid(&normalized) {
         app.chat.session.id = normalized;
     }
     app.chat.session.disabled = !app.chat.session.disabled;
     app.chat.session_id_input = TextField::new(&app.chat.session.id);
     super::history::persist_session(app);
+}
+
+/// The box draft trimmed and ASCII-lowercased: the one normalization
+/// both the `Ctrl+R` commit and the send candidate judge drafts by.
+fn normalized_draft(app: &App) -> String {
+    app.chat.session_id_input.trimmed().to_ascii_lowercase()
 }
 
 /// Derive the session id candidate for one send from the box draft.
@@ -115,7 +121,7 @@ pub(crate) fn send_candidate(app: &mut App) -> Result<Option<String>, ()> {
     if app.chat.session.disabled {
         return Ok(None);
     }
-    let normalized = app.chat.session_id_input.trimmed().to_ascii_lowercase();
+    let normalized = normalized_draft(app);
     if normalized.is_empty() {
         Ok(Some(generate_id()))
     } else if is_canonical_uuid(&normalized) {

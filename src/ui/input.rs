@@ -95,10 +95,7 @@ impl App {
                     // R is accepted too. Chat-only and preempted by the
                     // tracker/generator overlays (their Ctrl+R keeps its
                     // meaning); dialog, song-info and help returned above.
-                    'r' if self.tab == Tab::Chat
-                        && self.tracker.is_none()
-                        && self.generator.is_none() =>
-                    {
+                    'r' if self.chat_owns_input() => {
                         global = true;
                         chat::toggle_disabled(self);
                     }
@@ -120,11 +117,7 @@ impl App {
         // Chat input focus owns printable keys (including `?`, `[`, `]`)
         // before the shell's help/tab handling; transcript focus declines
         // them so they keep their normal shell meanings.
-        if self.tab == Tab::Chat
-            && self.tracker.is_none()
-            && self.generator.is_none()
-            && chat::key(self, key)
-        {
+        if self.chat_owns_input() && chat::key(self, key) {
             return self.control();
         }
 
@@ -190,6 +183,13 @@ impl App {
             // the page key means they declined, so nothing remains to do.
             Tab::Chat => {}
         }
+    }
+
+    /// Whether the Chat tab owns input: shown, with no tracker or
+    /// generator overlay over it. Dialog, song-info and help return
+    /// earlier in `handle_key`, so they need no check here.
+    fn chat_owns_input(&self) -> bool {
+        self.tab == Tab::Chat && self.tracker.is_none() && self.generator.is_none()
     }
 
     /// Whether a content-area overlay (help, tracker, generator) owns input.

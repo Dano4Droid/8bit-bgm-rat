@@ -1,50 +1,42 @@
 //! `Ctrl+R` disabled (stateless) mode at the app seam: the per-song
 //! toggle from any Chat focus, immediate persistence when a
-//! non-malformed sidecar exists, memory-only state otherwise, the
-//! disabled box rendering, and stateless runner argv. Shared box
-//! helpers live in [`super::chat_session_box`]; the fake runner
-//! stands in for omp.
+//! non-malformed sidecar exists, memory-only state otherwise, and
+//! stateless runner argv. Gating/inertness tests live in
+//! [`super::chat_session_disabled_gating`]; shared box helpers live
+//! in [`super::chat_session_box`]; the fake runner stands in for omp.
 
 use std::fs;
 
-use ratatui::Terminal;
-use ratatui::backend::TestBackend;
-use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
-use ratatui::style::Modifier;
 use tempfile::TempDir;
 
 use super::chat::{enabled_app, is_canonical_uuid, send};
-use super::chat_history::{
-    discard, frame_text, install_skill, run, saved_app, send_and_finish, sidecar_path,
-};
+use super::chat_history::{discard, frame_text, run, saved_app, send_and_finish, sidecar_path};
 use super::chat_session_box::{
     CANDIDATE_B, SESSION_ALPHA, back_to_input, focus_session, replace_box, session_box_text,
-    session_row, set_box,
+    set_box,
 };
 use super::{press, press_with};
 use crate::ui::App;
 use crate::ui::chat::runner::ChatEvent;
 use crate::ui::chat::state::ChatFocus;
 use crate::ui::operations::OperationRequest;
-use crate::ui::screen::Tab;
-use crate::ui::test_support::{FakeChatRunner, draw};
+use crate::ui::widgets::TextField;
 
 const CONTROL: KeyModifiers = KeyModifiers::CONTROL;
-const SHIFT_CTRL: KeyModifiers = KeyModifiers::CONTROL.union(KeyModifiers::SHIFT);
 
 /// Press `Ctrl+R` (lowercase encoding).
-fn ctrl_r(app: &mut App) {
+pub(super) fn ctrl_r(app: &mut App) {
     press_with(app, KeyCode::Char('r'), CONTROL);
 }
 
 /// Whether the rendered header shows the disabled hint.
-fn disabled_shown(app: &mut App) -> bool {
+pub(super) fn disabled_shown(app: &mut App) -> bool {
     frame_text(app).contains("(disabled — no session)")
 }
 
 /// The parsed sidecar JSON for `name`.
-fn sidecar_json(directory: &TempDir, name: &str) -> serde_json::Value {
+pub(super) fn sidecar_json(directory: &TempDir, name: &str) -> serde_json::Value {
     let raw = fs::read_to_string(sidecar_path(directory, name)).expect("sidecar readable");
     serde_json::from_str(&raw).expect("sidecar is plain JSON")
 }
@@ -75,21 +67,6 @@ fn open_saved(app: &mut App, name: &str) {
             flags: discard(),
         },
     );
-}
-
-/// Whether the first session-id character cell renders dimmed.
-fn session_cell_dim(app: &mut App) -> bool {
-    let buffer: Buffer = draw(app, 100, 30);
-    let (row, y) = session_row(&buffer);
-    let x = (row.find("Session id: ").expect("prefix") + "Session id: ".len()) as u16;
-    buffer[(x, y)].modifier.contains(Modifier::DIM)
-}
-
-/// Whether the terminal cursor is shown after a draw.
-fn cursor_shown(app: &mut App) -> bool {
-    let mut terminal = Terminal::new(TestBackend::new(100, 30)).expect("terminal");
-    terminal.draw(|frame| app.draw(frame)).expect("draw");
-    terminal.backend().cursor_visible()
 }
 
 #[test]
@@ -178,38 +155,6 @@ fn ctrl_r_without_a_sidecar_stays_memory_only_until_the_first_history_save() {
     assert_eq!(value["session_disabled"], true);
     assert_eq!(value["omp_session_id"], stored, "stored id unchanged");
     assert_eq!(value["entries"][0]["text"], "stateless hello");
-}
-
-#[test]
-fn disabled_box_is_dimmed_inert_and_cursorless_but_ctrl_r_reenables_it() {
-    let (_directory, mut app, _handle) = enabled_app();
-    let stored = session_box_text(&mut app);
-    ctrl_r(&mut app);
-    assert!(disabled_shown(&mut app));
-
-    focus_session(&mut app);
-    assert!(session_cell_dim(&mut app), "disabled box dimmed");
-    assert!(!cursor_shown(&mut app), "no cursor in the disabled box");
-    press(&mut app, KeyCode::Char('z'));
-    press(&mut app, KeyCode::Home);
-    press(&mut app, KeyCode::Delete);
-    press(&mut app, KeyCode::Backspace);
-    assert_eq!(
-        session_box_text(&mut app),
-        stored,
-        "edits inert while disabled"
-    );
-
-    ctrl_r(&mut app);
-    assert!(!disabled_shown(&mut app), "Ctrl+R re-enables from the box");
-    assert!(!session_cell_dim(&mut app), "focused enabled box is normal");
-    assert!(cursor_shown(&mut app), "cursor returns on re-enable");
-    press(&mut app, KeyCode::Home);
-    press(&mut app, KeyCode::Char('z'));
-    assert!(
-        session_box_text(&mut app).starts_with('z'),
-        "edits work again after re-enable"
-    );
 }
 
 #[test]
@@ -348,6 +293,47 @@ fn disabled_send_ignores_box_drafts_and_keeps_the_stored_id() {
 }
 
 #[test]
+fn disabled_send_never_reads_the_box_even_with_a_draft_present() {
+    let (directory, mut app, handle) = saved_app("Alpha");
+    seed_session_sidecar(
+        &directory,
+        "Alpha",
+        &format!(r#""omp_session_id":"{SESSION_ALPHA}""#),
+    );
+    open_saved(&mut app, "Alpha");
+    ctrl_r(&mut app);
+    assert!(disabled_shown(&mut app), "disabled before the send");
+
+    // Seed the box directly: no key path can diverge the draft while
+    // disabled (the box is inert and toggling settles drafts), so
+    // this isolates the send path itself — it must neither validate,
+    // generate, nor commit the draft.
+    app.chat.session_id_input = TextField::new("garbage!!");
+    send(&mut app, "stateless anyway");
+    let text = frame_text(&mut app);
+    assert!(
+        !text.contains("Invalid session id"),
+        "disabled send never validates the draft: {text}"
+    );
+    let argv = &handle.borrow().argvs[0];
+    assert_eq!(argv[4], "--no-session", "{argv:?}");
+    assert!(!argv.iter().any(|part| part == "--session-id"), "{argv:?}");
+    handle.borrow().emit(ChatEvent::AgentEnd);
+    let _ = frame_text(&mut app);
+    let value = sidecar_json(&directory, "Alpha");
+    assert_eq!(
+        value["omp_session_id"], SESSION_ALPHA,
+        "stored id unchanged"
+    );
+    assert_eq!(value["session_disabled"], true);
+    assert_eq!(
+        session_box_text(&mut app),
+        "garbage!!",
+        "draft neither committed nor normalized"
+    );
+}
+
+#[test]
 fn malformed_sidecar_toggle_and_edits_stay_memory_only_with_bytes_untouched() {
     let (directory, mut app, handle) = saved_app("Broken");
     seed_session_sidecar(&directory, "Broken", r#""omp_session_id":"not-a-uuid""#);
@@ -389,140 +375,6 @@ fn malformed_sidecar_toggle_and_edits_stay_memory_only_with_bytes_untouched() {
     );
     assert!(handle.borrow().prompts.is_empty(), "nothing ran");
     assert_eq!(fs::read(&path).expect("bytes"), before);
-}
-
-#[test]
-fn ctrl_r_is_inert_while_running_and_while_the_song_is_unsaved() {
-    let (_directory, mut app, handle) = enabled_app();
-    let stored = session_box_text(&mut app);
-    send(&mut app, "work");
-    assert_eq!(handle.borrow().prompts, ["work"]);
-    ctrl_r(&mut app);
-    assert!(!disabled_shown(&mut app), "inert from Input while running");
-    focus_session(&mut app);
-    ctrl_r(&mut app);
-    assert!(
-        !disabled_shown(&mut app),
-        "inert from Session id while running"
-    );
-    assert_eq!(session_box_text(&mut app), stored);
-    press(&mut app, KeyCode::Esc);
-    assert_eq!(handle.borrow().stops, 1, "Esc stopped the run");
-    ctrl_r(&mut app);
-    assert!(disabled_shown(&mut app), "toggle works again once idle");
-
-    // Unsaved song: inert from any focus, the shown id untouched.
-    let (directory, mut app, _log) = super::app();
-    install_skill(directory.path());
-    let (fake, _handle) = FakeChatRunner::new();
-    app.chat_runner = Box::new(fake);
-    app.set_tab(Tab::Chat);
-    let shown = session_box_text(&mut app);
-    assert!(is_canonical_uuid(&shown), "{shown}");
-    ctrl_r(&mut app);
-    assert!(!disabled_shown(&mut app), "inert while unsaved");
-    assert_eq!(session_box_text(&mut app), shown);
-    focus_session(&mut app);
-    ctrl_r(&mut app);
-    assert!(!disabled_shown(&mut app), "still inert from the box");
-    assert_eq!(session_box_text(&mut app), shown);
-}
-
-#[test]
-fn ctrl_r_is_chat_only_and_accepts_uppercase_and_shift_encodings() {
-    let (directory, mut app, _handle) = enabled_app();
-    let stored = session_box_text(&mut app);
-
-    app.set_tab(Tab::Songs);
-    ctrl_r(&mut app);
-    app.set_tab(Tab::Chat);
-    assert!(
-        !disabled_shown(&mut app),
-        "off the Chat tab the chord is inert"
-    );
-    assert_eq!(session_box_text(&mut app), stored);
-
-    // Uppercase R without the SHIFT flag (some terminals).
-    press_with(&mut app, KeyCode::Char('R'), CONTROL);
-    assert!(disabled_shown(&mut app), "uppercase R encoding accepted");
-    // Uppercase R with SHIFT.
-    press_with(&mut app, KeyCode::Char('R'), SHIFT_CTRL);
-    assert!(!disabled_shown(&mut app), "Shift+uppercase R accepted");
-    // Lowercase r with SHIFT.
-    press_with(&mut app, KeyCode::Char('r'), SHIFT_CTRL);
-    assert!(disabled_shown(&mut app), "Shift+lowercase r accepted");
-    ctrl_r(&mut app);
-    assert!(!disabled_shown(&mut app));
-    assert_eq!(session_box_text(&mut app), stored);
-    assert!(
-        !sidecar_path(&directory, "ChatSong").exists(),
-        "encoding toggles created no sidecar"
-    );
-}
-
-#[test]
-fn ctrl_r_is_preempted_by_dialog_song_info_help_and_overlays() {
-    let (directory, mut app, handle) = saved_app("Alpha");
-    send_and_finish(&mut app, &handle, "seed prompt");
-    let stored = session_box_text(&mut app);
-    assert!(sidecar_path(&directory, "Alpha").exists());
-
-    // A confirmation dialog owns input.
-    press_with(&mut app, KeyCode::Char('X'), SHIFT_CTRL);
-    assert!(app.dialog.is_some(), "clear confirmation open");
-    ctrl_r(&mut app);
-    assert!(!disabled_shown(&mut app), "dialog preempts Ctrl+R");
-    assert!(app.dialog.is_some(), "dialog unmoved");
-    press(&mut app, KeyCode::Enter);
-    assert!(app.dialog.is_none(), "dialog cancelled");
-
-    // Help open.
-    app.help_open = true;
-    ctrl_r(&mut app);
-    assert!(!disabled_shown(&mut app), "help preempts Ctrl+R");
-    assert!(app.help_open, "help unmoved");
-    app.help_open = false;
-
-    // Song-info popup.
-    app.song_info = true;
-    ctrl_r(&mut app);
-    assert!(!disabled_shown(&mut app), "song-info preempts Ctrl+R");
-    app.song_info = false;
-
-    // Tracker overlay owns the chord (its own Ctrl+R meaning).
-    app.new_empty_pattern();
-    let pattern_id = app
-        .song
-        .as_ref()
-        .expect("song open")
-        .patterns
-        .first()
-        .expect("a pattern exists")
-        .id;
-    crate::ui::tracker::open(&mut app, pattern_id, None);
-    assert!(app.tracker.is_some());
-    ctrl_r(&mut app);
-    assert!(!disabled_shown(&mut app), "tracker overlay preempts Ctrl+R");
-    assert!(app.tracker.is_some(), "tracker still open");
-    crate::ui::tracker::close(&mut app);
-
-    // Generator overlay owns the chord (its own Ctrl+R meaning).
-    crate::ui::generator::open(&mut app, crate::ui::generator::GeneratorTarget::Song);
-    assert!(app.generator.is_some());
-    ctrl_r(&mut app);
-    assert!(
-        !disabled_shown(&mut app),
-        "generator overlay preempts Ctrl+R"
-    );
-    assert!(app.generator.is_some(), "generator still open");
-    crate::ui::generator::close(&mut app);
-
-    // Unpreempted at last: the toggle lands and persists immediately.
-    ctrl_r(&mut app);
-    assert!(disabled_shown(&mut app));
-    let value = sidecar_json(&directory, "Alpha");
-    assert_eq!(value["session_disabled"], true);
-    assert_eq!(value["omp_session_id"], stored);
 }
 
 #[test]
