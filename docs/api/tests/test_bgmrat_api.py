@@ -324,24 +324,17 @@ class HelpAndCallHelperTests(unittest.TestCase):
         code, out, err = run_cli(["--help"], transport)
         self.assertEqual((code, err), (0, ""))
         collapsed = " ".join(out.split())
-        for needle in (
+        mapping = (
             "'.' hold -> null",
             "'-' rest -> -1",
             "'<int>' pitch -> same integer",
             "':<lowerhex>' drum key -> same string",
-            "song",
-            "patterns",
-            "pattern",
-        ):
+        )
+        for needle in mapping + ("song", "patterns", "pattern"):
             self.assertIn(needle, collapsed)
         readme = (MODULE_PATH.parent / "README.md").read_text(encoding="utf-8")
         collapsed_readme = " ".join(readme.split())
-        for needle in (
-            "'.' hold -> null",
-            "'-' rest -> -1",
-            "'<int>' pitch -> same integer",
-            "':<lowerhex>' drum key -> same string",
-        ):
+        for needle in mapping:
             self.assertIn(needle, collapsed_readme)
 
     def test_call_helper_returns_the_envelope(self):

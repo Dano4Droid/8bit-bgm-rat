@@ -46,10 +46,10 @@ list, and the generator summary:
 
 ```text
 file anthem (dirty)
-playback loop=on range=0..1
+playback loop=on range=0..0
 id name spans layout
 1  Lead 2     default
-arrangement: 1, 22
+arrangement: 1
 generator: seed=42 bars=8 chord=3 bass=4 drums=5
 ```
 

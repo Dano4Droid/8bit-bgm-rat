@@ -98,7 +98,6 @@ fn python_suite_runs_when_a_python3_interpreter_exists() {
     // Two files by behavior family: delivery/op + shaped reads. Each
     // must run a non-zero number of tests so an empty run cannot pass.
     let tests_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/api/tests");
-    let mut total_tests = 0_usize;
     for name in ["test_bgmrat_api.py", "test_song_reads.py"] {
         let test_file = tests_dir.join(name);
         assert!(test_file.is_file(), "python suite at {test_file:?}");
@@ -117,7 +116,5 @@ fn python_suite_runs_when_a_python3_interpreter_exists() {
         let count = ran_test_count(&combined)
             .unwrap_or_else(|| panic!("unittest reported no test count:\n{combined}"));
         assert!(count > 0, "python suite {name} ran zero tests:\n{combined}");
-        total_tests += count;
     }
-    assert!(total_tests > 0, "python suite ran zero tests in total");
 }

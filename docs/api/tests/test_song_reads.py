@@ -50,9 +50,7 @@ def _pattern(pattern_id, name, span_locs, edits=None, layout=None):
     pattern = {
         "id": pattern_id,
         "name": name,
-        "chord_spans": [
-            {"loc": loc, "notes": "200000000000"} for loc in span_locs
-        ],
+        "chord_spans": [{"loc": loc, "notes": "200000000000"} for loc in span_locs],
         "steps": steps,
     }
     if layout is not None:
@@ -113,11 +111,7 @@ def _song_envelope(
                     "bass": 4,
                     "drums": 5,
                 },
-                "patterns": (
-                    patterns
-                    if patterns is not None
-                    else [_lead_pattern(), _plain_pattern()]
-                ),
+                "patterns": patterns if patterns is not None else [_lead_pattern(), _plain_pattern()],
                 "arrangement": list(arrangement),
                 "playback": {
                     "loop": loop,
@@ -223,6 +217,27 @@ class SongReadTests(unittest.TestCase):
         self.assertEqual(out, "")
         self.assertTrue(err.startswith("missing_env:"), err)
         self.assertEqual(transport.calls, [])
+
+
+class MisshapenResultTests(unittest.TestCase):
+    def test_misshapen_get_song_results_are_unreachable(self):
+        def wrap(result):
+            return {"ok": True, "result": result}
+
+        base = {"filename": "x", "dirty": False}
+        bad_steps = [{"id": 1, "name": "Lead", "chord_spans": [], "steps": "nope"}]
+        cases = (
+            (["song"], wrap(base)),
+            (["patterns"], wrap({**base, "document": {"patterns": {"id": 1}}})),
+            (["pattern", "1"], wrap({**base, "document": {"patterns": bad_steps}})),
+        )
+        for argv, envelope in cases:
+            with self.subTest(argv=argv):
+                transport = FakeTransport({"get_song": envelope})
+                code, out, err = run_cli(argv, transport)
+                self.assertEqual(code, 2)
+                self.assertEqual(out, "")
+                self.assertTrue(err.startswith("unreachable:"), err)
 
 
 class PatternReadTests(unittest.TestCase):

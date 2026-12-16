@@ -12,7 +12,12 @@ are ``unreachable``. Success prints compact JSON; API failures print
 ``code: message`` on stderr (exit 1, or 3 for ``confirmation_needed``);
 CLI-level failures (``usage``/``bad_payload``/``missing_env``/
 ``unreachable``) exit 2 and ignore ``--json``. ``--json`` prints the full
-envelope on success and on API failure (stdout, nothing on stderr).
+envelope on success and on API failure (stdout, nothing on stderr);
+``pattern`` is the one exception, printing its raw pattern object.
+
+This module is deliberately one self-contained file (materialized
+alone per chat run), so it carries an explicit exception to the
+400-line source ceiling; it grows only with the read surface.
 """
 
 import argparse
@@ -201,7 +206,7 @@ def _add_global_options(parser, *, suppress_defaults):
         "--json",
         action="store_true",
         default=argparse.SUPPRESS if suppress_defaults else False,
-        help="print the full compact envelope on success and on API failure",
+        help="print the full envelope on success (pattern: raw pattern object) and on API failure",
     )
 
 
@@ -248,7 +253,7 @@ def build_parser():
         type=int,
         default=None,
         metavar="B",
-        help="last visible step, 0-based inclusive (default 15)",
+        help="last visible step, 0-based inclusive (default: last step)",
     )
     op = subcommands.add_parser(
         "op", help="call any operation: op <name> [payload|-]"
@@ -261,6 +266,17 @@ def build_parser():
         help='JSON object payload; "-" reads stdin; omitted means {}',
     )
     return parser
+
+
+def _song_document(result):
+    """Document of a get_song result, or unreachable when misshapen."""
+    document = result.get("document") if isinstance(result, dict) else None
+    patterns = document.get("patterns") if isinstance(document, dict) else None
+    if not isinstance(patterns, list) or not all(
+        isinstance(pattern, dict) for pattern in patterns
+    ):
+        raise CliFailure("unreachable", "get_song result is not a song document")
+    return document
 
 
 def _pattern_table_lines(patterns):
@@ -435,32 +451,39 @@ def main(argv=None, *, transport=None, env=None, stdin=None):
                 print(_compact(envelope), file=out)
                 return 0
             result = envelope["result"]
-            if args.command == "song":
-                lines = _song_lines(result)
-            elif args.command == "patterns":
-                lines = _pattern_table_lines(result["document"].get("patterns", []))
-            else:
-                pattern = next(
-                    (
-                        item
-                        for item in result["document"].get("patterns", [])
-                        if item.get("id") == args.pattern_id
-                    ),
-                    None,
-                )
-                if pattern is None:
-                    raise CliFailure(
-                        "not_found", f"no pattern {args.pattern_id}"
+            try:
+                document = _song_document(result)
+                if args.command == "song":
+                    lines = _song_lines(result)
+                elif args.command == "patterns":
+                    lines = _pattern_table_lines(document["patterns"])
+                else:
+                    pattern = next(
+                        (
+                            item
+                            for item in document["patterns"]
+                            if item.get("id") == args.pattern_id
+                        ),
+                        None,
                     )
-                start, end = _slice_bounds(
-                    args.from_step,
-                    args.to_step,
-                    len(pattern.get("steps", [])),
-                )
-                if json_mode:
-                    print(_compact(pattern), file=out)
-                    return 0
-                lines = _pattern_lines(pattern, start, end)
+                    if pattern is None:
+                        raise CliFailure(
+                            "not_found", f"no pattern {args.pattern_id}"
+                        )
+                    start, end = _slice_bounds(
+                        args.from_step,
+                        args.to_step,
+                        len(pattern.get("steps", [])),
+                    )
+                    if json_mode:
+                        print(_compact(pattern), file=out)
+                        return 0
+                    lines = _pattern_lines(pattern, start, end)
+            except (AttributeError, KeyError, TypeError) as error:
+                raise CliFailure(
+                    "unreachable",
+                    f"get_song result is not a song document: {error}",
+                ) from error
             print("\n".join(lines), file=out)
             return 0
         raise CliFailure("usage", f"unknown subcommand: {args.command}")
