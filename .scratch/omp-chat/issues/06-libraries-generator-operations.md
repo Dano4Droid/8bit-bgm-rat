@@ -1,0 +1,25 @@
+# 06: Libraries and generator families through operations and API
+
+**What to build:** The library and generator capabilities — library edits and generator operations (including song generation and pattern generation) — as shared operations exposed through the API with UI handlers delegating. Document mutations apply to the live song, preserve existing undo/dirty semantics and existing generator behavior, and emit summaries; read operations stay side-effect free. API calls use the shared envelope, validation, and structured errors. Tests cover operation-layer and API parity, summaries, undo/dirty behavior, and generator outcomes.
+
+**Blocked by:** 03
+
+**Status:** resolved
+
+- [x] Library edits and generator operations (song and pattern generation) are shared operations callable from UI and API with identical validation and outcomes.
+- [x] Mutations apply live with existing undo/dirty semantics and produce concise summaries; reads emit none.
+- [x] API calls work through `POST /op/<operation>` with the shared envelope and structured errors.
+- [x] UI handlers delegate to the operation layer; existing UI behavior remains unchanged.
+- [x] Operation-layer and API tests cover library and generator mutations, summaries, and undo/dirty behavior.
+
+## Findings
+
+Delivered in `src/ui/operations/` (`library_ops.rs`, `library_create.rs`, `library_edit_ops.rs`, `library_cell_ops.rs`, `chord_ops.rs`, `generator_ops.rs`; classification/name tables split to `request_meta.rs` to fit the ceilings) and `src/ui/api/` (`parse_library.rs` + `parse_generator.rs`, `results_library.rs`, `reference_library.rs`, wire gate now consults the chained `operation_names()`), with Library/tracker/generator handlers delegating. The operation inventory gains the per-row Migrated marks and a Ticket 06 summary.
+
+- **Operations (28 new; 61 total):** reads `get_library`, `get_song_generator`; structural `add_library_item`, `copy_library_item`, `delete_library_item`, `move_library_item`, `rename_library_item`, `reset_library`; field updates `update_preset`, `update_tone`, `update_instrument`, `set_bass_cell`, `copy_bass_basic_to_final`, `set_drum_cell`, `set_drum_rows`, `set_rhythm_cell`; chord entries `set_chord_bars`, `add_chord_entry`, `delete_chord_entry`, `set_chord_entry_loc`, `toggle_chord_entry_kind`, `set_chord_entry_repeat`, `set_chord_entry_role`; generator `generate_song`, `generate_pattern`, `regenerate_pattern`, `rebuild_pattern`, `commit_transpose`.
+- **Generator parity evidence:** operations feed the pure generator the identical params/library/chord/seed/timing the overlay handlers fed it. Operation tests pin field-for-field equality with direct `generate_song`/`generate_pattern`/`regenerate_pattern`/`rebuild_accompaniment` calls (patterns, arrangement, spans, steps, origins), including the confirm gate over a non-empty pool.
+- **Undo/dirty rules:** fresh ops snapshot only on change (grids, bars, entries, field updates, structural edits); session editors keep handler-owned one-snapshot-per-session applies (Library tones/instruments/mask/presets, name rows, tracker tone editor) that never push. Carve-outs preserved: `commit_transpose` and `set_chord_entry_repeat` mark dirty with no snapshot (repeat summaries only on an actual target change); clamped-end reorders and same-value bars commits are no-ops. Chord lock refuses `forbidden` while the pool is non-empty; delete blockers and instrument-key refusals keep the pages' exact messages.
+- **API shapes:** `kind` names the library (`presets|chords|bass|drums|rhythms|tones|instruments`); updates take absent/null = unchanged fields; drum rows are `basic`/`final` 16-cell arrays; `generate_song` takes the full generator block (read via `get_song_generator`) plus `confirm`; `generate_pattern` takes seed/pattern_chord/pattern_entry/params/timing with optional pool/arrangement placement. Reads carry no `summary` key; mutations carry one only on change.
+- **Tests:** 13 new operation-layer tests (`operations/tests/library_generator.rs` + `generator_tests.rs`) and 7 new real-TLS API tests (`api/tests/library_generator.rs`); reference cross-checks extended to all 61 operations. Full suite at delivery: `cargo test` 738 lib passed + 2 e2e passed, 1 ignored; `cargo fmt --check` clean.
+- **Code review (skill://code-review, parallel Standards + Spec sub-agents on `32f15fd...HEAD`):** Standards — fixed `keys.rs` 425-line violation (split to `keys/actions.rs`, selection-reset helper shared), deduped `distinct_arrangement_ids`, surfaced swallowed session-op errors. Spec — fixed generator range/layout/preset validation for generate-song/pattern/regenerate/rebuild, restored snapshot+dirty for same-value bars/loc, `generate_pattern` no longer touches UI selection. Fix batch verified (`cargo test` 740 lib + 2 e2e passed, 1 ignored; `cargo fmt --check` clean; zero warnings) and committed as `37e1f3c390`.
+- **Commits:** `f8e1edf115` on `main`, on top of `32f15fd`; this ticket file stays uncommitted per workflow, the inventory update is in the commit.
