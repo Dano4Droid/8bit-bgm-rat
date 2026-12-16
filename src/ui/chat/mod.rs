@@ -6,7 +6,8 @@
 //! `omp` the real spawn/probe/resolution runner, `mapper` the pure
 //! NDJSON mapping, `addendum` the per-run prompt assembly, `state`
 //! the transcript/history/run model, `input` the run operations and
-//! focus-precedence keys, `render` the page itself, `sidecar` the
+//! focus-precedence keys, `session_box` the header session box keys
+//! and send candidate, `render` the page itself, `sidecar` the
 //! per-song history file store, `session` the per-song omp session
 //! id/disabled state, and `history` the binding/restore/clear
 //! orchestration that keeps the conversation and its sidecar in step.
@@ -19,6 +20,7 @@ pub(crate) mod omp;
 mod render;
 pub(crate) mod runner;
 pub(crate) mod session;
+pub(crate) mod session_box;
 pub(crate) mod sidecar;
 pub(crate) mod skill;
 pub(crate) mod state;

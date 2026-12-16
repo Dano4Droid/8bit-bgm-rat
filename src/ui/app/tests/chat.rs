@@ -224,6 +224,7 @@ fn esc_from_input_without_a_run_moves_focus_and_keeps_the_text() {
 fn transcript_focus_restores_shell_meanings_of_question_and_brackets() {
     let (_directory, mut app, _handle) = enabled_app();
     press(&mut app, KeyCode::Tab);
+    press(&mut app, KeyCode::Tab);
     assert_eq!(app.chat.focus, ChatFocus::Transcript);
 
     press(&mut app, KeyCode::Char('?'));
@@ -409,6 +410,7 @@ fn one_run_at_a_time_and_esc_stops_as_interrupted_from_both_focuses() {
     press(&mut app, KeyCode::Enter);
     assert_eq!(handle.borrow().prompts, ["first", "second"]);
     press(&mut app, KeyCode::Tab);
+    press(&mut app, KeyCode::Tab);
     press(&mut app, KeyCode::Esc);
     assert_eq!(handle.borrow().stops, 2, "transcript-focus Esc stops");
     assert_eq!(frame_text(&mut app).matches("interrupted").count(), 2);
@@ -500,6 +502,7 @@ fn clear_chat_resets_from_either_focus_but_never_while_running() {
     let _ = frame_text(&mut app); // the loop drains the AgentEnd here
     assert!(sidecar.exists(), "second prompt persisted again");
     press(&mut app, KeyCode::Tab);
+    press(&mut app, KeyCode::Tab);
     press_with(&mut app, KeyCode::Char('X'), SHIFT_CTRL);
     assert!(app.dialog.is_some(), "transcript-focus clear also confirms");
     press(&mut app, KeyCode::Left);
@@ -516,6 +519,7 @@ fn clear_chat_resets_from_either_focus_but_never_while_running() {
 fn clicking_input_and_transcript_areas_moves_focus() {
     let (_directory, mut app, _handle) = enabled_app();
     let _ = draw(&mut app, 100, 30);
+    press(&mut app, KeyCode::Tab);
     press(&mut app, KeyCode::Tab);
     assert_eq!(app.chat.focus, ChatFocus::Transcript);
 

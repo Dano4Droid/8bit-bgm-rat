@@ -316,6 +316,9 @@ impl App {
             MouseAction::ChatFocusTranscript => {
                 chat::set_focus(self, super::chat::ChatFocus::Transcript)
             }
+            MouseAction::ChatFocusSessionId => {
+                chat::set_focus(self, super::chat::ChatFocus::SessionId)
+            }
             MouseAction::ChatFocusInput => chat::set_focus(self, super::chat::ChatFocus::Input),
         }
     }

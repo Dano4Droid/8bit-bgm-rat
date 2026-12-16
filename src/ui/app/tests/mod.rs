@@ -8,6 +8,8 @@ mod chat_operation_summaries;
 mod chat_operation_summaries_files;
 mod chat_runner;
 mod chat_session;
+mod chat_session_box;
+mod chat_session_box_send;
 mod effective_tempo;
 mod generator;
 mod generator_target_navigation;

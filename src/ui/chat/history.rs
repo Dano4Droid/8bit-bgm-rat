@@ -37,24 +37,24 @@ pub(crate) fn rebind(app: &mut App) {
         None => {
             app.chat.replace_conversation(Vec::new());
             app.chat.sidecar_error = None;
-            app.chat.session = SessionState::fresh();
+            app.chat.bind_session(SessionState::fresh());
         }
         Some(name) => match sidecar::load(&app.dir, name) {
             LoadOutcome::Missing => {
                 app.chat.replace_conversation(Vec::new());
                 app.chat.sidecar_error = None;
-                app.chat.session = SessionState::fresh();
+                app.chat.bind_session(SessionState::fresh());
             }
             LoadOutcome::Loaded(loaded) => {
                 app.chat.replace_conversation(loaded.entries);
                 app.chat.sidecar_error = None;
-                app.chat.session = loaded.session;
+                app.chat.bind_session(loaded.session);
             }
             LoadOutcome::Malformed(message) => {
                 app.chat.replace_conversation(Vec::new());
                 // A malformed load still shows coherent session state in
                 // memory (fresh + enabled) while the file stays preserved.
-                app.chat.session = SessionState::fresh();
+                app.chat.bind_session(SessionState::fresh());
                 app.chat.sidecar_error = Some(message.clone());
                 app.chat.push_entry(
                     LineKind::Error,
@@ -76,7 +76,8 @@ pub(crate) fn rebind(app: &mut App) {
 /// sidecar moved with it) or plain-saved under its bound name. When the
 /// binding name actually changed, a run in flight stops and the same
 /// conversation continues under the new name; an unchanged name (plain
-/// save) leaves a run untouched.
+/// save) leaves a run untouched. The session draft is part of the
+/// conversation and survives both paths untouched.
 pub(crate) fn rebind_keep_conversation(app: &mut App) {
     if app.chat.bound_filename == app.filename {
         return;
@@ -98,7 +99,7 @@ pub(crate) fn rebind_fresh(app: &mut App) {
     app.chat.bound_filename = app.filename.clone();
     app.chat.replace_conversation(Vec::new());
     app.chat.sidecar_error = None;
-    app.chat.session = SessionState::fresh();
+    app.chat.bind_session(SessionState::fresh());
     if interrupted {
         app.chat
             .push_entry(LineKind::Error, "Run interrupted: song changed");

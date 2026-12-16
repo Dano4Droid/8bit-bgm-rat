@@ -82,6 +82,8 @@ pub enum MouseAction {
     LibraryAction(usize),
     /// Clicking the chat transcript area focuses it for scrolling.
     ChatFocusTranscript,
+    /// Clicking the chat session id line focuses the box for editing.
+    ChatFocusSessionId,
     /// Clicking the chat input row focuses it for typing.
     ChatFocusInput,
 }

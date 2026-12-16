@@ -19,6 +19,9 @@ use crate::ui::mouse::{ListId, MouseAction};
 /// The banner shown while the active song has no saved file.
 const DISABLED_BANNER: &str = "Chat is disabled: save the song first.";
 
+/// The header session box's label; the draft text follows it.
+const SESSION_ID_PREFIX: &str = "Session id: ";
+
 /// Draw the Chat page into the content area.
 pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     let enabled = is_enabled(app);
@@ -60,15 +63,21 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     }
     let mut header_lines = vec![header];
     // The session id line sits directly beneath the title, above any
-    // warning lines; restyling/editing it is a later ticket's surface.
-    let mut session_line = format!("Session id: {}", app.chat.session.id);
+    // warning lines, showing the box draft (never the committed id
+    // directly). The enabled box renders normal when focused and dim
+    // when unfocused; disabled and unsaved boxes stay dim.
+    let session_focused = app.chat.focus == ChatFocus::SessionId;
+    // One active predicate for the box's normal styling and cursor:
+    // focused and editable (saved, enabled, and no run in flight).
+    let session_box_active = session_focused && super::session_box::session_editable(app);
+    let mut session_line = format!("{SESSION_ID_PREFIX}{}", app.chat.session_id_input.value());
     if app.chat.session.disabled {
         session_line.push_str("  (disabled — no session)");
     }
-    let session_style = if app.chat.session.disabled || !enabled {
-        Style::default().add_modifier(Modifier::DIM)
-    } else {
+    let session_style = if session_box_active {
         Style::default()
+    } else {
+        Style::default().add_modifier(Modifier::DIM)
     };
     header_lines.push(Line::from(Span::styled(session_line, session_style)));
     if let RunnerAvailability::Unavailable { message } = &app.chat.availability {
@@ -95,6 +104,16 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     ])
     .split(area);
     frame.render_widget(Paragraph::new(header_lines), chunks[0]);
+    if chunks[0].height > 1 {
+        let session_rect = Rect {
+            x: chunks[0].x,
+            y: chunks[0].y + 1,
+            width: chunks[0].width,
+            height: 1,
+        };
+        app.mouse
+            .push(session_rect, MouseAction::ChatFocusSessionId);
+    }
 
     // Committed entries plus the in-flight live items, which the tail
     // follows while the run streams.
@@ -149,6 +168,14 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
             .saturating_add(app.chat.input.cursor() as u16)
             .min(chunks[2].right().saturating_sub(1));
         frame.set_cursor_position((column, chunks[2].y));
+    }
+    if session_box_active && chunks[0].width > SESSION_ID_PREFIX.len() as u16 {
+        let column = chunks[0]
+            .x
+            .saturating_add(SESSION_ID_PREFIX.len() as u16)
+            .saturating_add(app.chat.session_id_input.cursor() as u16)
+            .min(chunks[0].right().saturating_sub(1));
+        frame.set_cursor_position((column, chunks[0].y + 1));
     }
 }
 

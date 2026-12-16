@@ -3,14 +3,18 @@
 //! activation, and song-binding sync.
 //!
 //! Focus precedence (spec): with the input focused, printable keys —
-//! `?`, `[`, `]` included — type; Enter sends; Tab toggles to the
-//! transcript; Esc stops a run or moves focus (text kept); Page keys
-//! scroll. With the transcript focused, `?`/`[`/`]` and Ctrl shortcuts
-//! keep their shell meanings and Tab returns to the input. Ctrl+Shift+X
-//! clears from either focus but is ignored while running (see
-//! [`super::history`]). Prompts, operation summaries and replies are
-//! recorded through `super::history` so they also reach the sidecar;
-//! a malformed sidecar blocks sending until Clear chat resets it.
+//! `?`, `[`, `]` included — type; Enter sends; Tab cycles to the
+//! session id box; Esc stops a run or moves focus (text kept); Page
+//! keys scroll. With the session box focused, the same text-field keys
+//! edit the draft id, Enter is ignored, Esc stops a run staying in the
+//! box or returns to the input when idle, and Tab cycles on to the
+//! transcript. With the transcript focused, `?`/`[`/`]` and Ctrl
+//! shortcuts keep their shell meanings and Tab returns to the input.
+//! Ctrl+Shift+X clears from any focus but is ignored while running
+//! (see [`super::history`]). Prompts, operation summaries and replies
+//! are recorded through `super::history` so they also reach the
+//! sidecar; a malformed sidecar blocks sending until Clear chat
+//! resets it.
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
@@ -87,7 +91,8 @@ fn ensure_api(app: &mut App) -> bool {
     }
 }
 
-/// Move keyboard focus between the input and the transcript (clicks).
+/// Move keyboard focus between the input, the session box and the
+/// transcript (clicks).
 pub(crate) fn set_focus(app: &mut App, focus: ChatFocus) {
     app.chat.focus = focus;
 }
@@ -97,6 +102,7 @@ pub(crate) fn set_focus(app: &mut App, focus: ChatFocus) {
 pub(crate) fn key(app: &mut App, key: KeyEvent) -> bool {
     match app.chat.focus {
         ChatFocus::Input => input_key(app, key),
+        ChatFocus::SessionId => super::session_box::session_key(app, key),
         ChatFocus::Transcript => transcript_key(app, key),
     }
 }
@@ -104,7 +110,7 @@ pub(crate) fn key(app: &mut App, key: KeyEvent) -> bool {
 fn input_key(app: &mut App, key: KeyEvent) -> bool {
     match key.code {
         KeyCode::Tab => {
-            app.chat.focus = ChatFocus::Transcript;
+            app.chat.focus = app.chat.focus.next();
             true
         }
         KeyCode::Esc => {
@@ -141,7 +147,7 @@ fn input_key(app: &mut App, key: KeyEvent) -> bool {
 fn transcript_key(app: &mut App, key: KeyEvent) -> bool {
     match key.code {
         KeyCode::Tab => {
-            app.chat.focus = ChatFocus::Input;
+            app.chat.focus = app.chat.focus.next();
             true
         }
         KeyCode::Esc if app.chat.run.is_running() => {
@@ -209,6 +215,14 @@ fn send(app: &mut App) {
         );
         return;
     }
+    // Session draft handling, after every send refusal above and
+    // before the API starts (see `super::session_box::send_candidate`).
+    // The candidate commits to the session state only once the
+    // runner start below succeeds.
+    let candidate = match super::session_box::send_candidate(app) {
+        Ok(candidate) => candidate,
+        Err(()) => return,
+    };
     if !ensure_api(app) {
         return;
     }
@@ -222,8 +236,12 @@ fn send(app: &mut App) {
     // exists. The addendum names all four.
     let mut env_names: Vec<&str> = env.iter().map(|(name, _)| *name).collect();
     env_names.push(ENV_API_CLI);
+    let session_argv_id = match &candidate {
+        Some(id) => Some(id.as_str()),
+        None => app.chat.session.argv_id(),
+    };
     let request = ChatRequest {
-        argv: runner_argv(&prompt, app.chat.session.argv_id()),
+        argv: runner_argv(&prompt, session_argv_id),
         prompt: prompt.clone(),
         cwd: app.dir.clone(),
         env: env
@@ -240,9 +258,18 @@ fn send(app: &mut App) {
     match app.chat_runner.start(&request) {
         Ok(()) => {}
         Err(message) => {
+            // Nothing commits: the candidate (or the freshly
+            // generated id) stays in the box as an uncommitted draft
+            // and no history — hence no sidecar — is written.
+            if let Some(candidate) = &candidate {
+                app.chat.session_id_input = TextField::new(candidate);
+            }
             app.chat.push_entry(LineKind::Error, message);
             return;
         }
+    }
+    if let Some(candidate) = candidate {
+        app.chat.commit_session_id(candidate);
     }
     app.chat.input = TextField::new("");
     app.chat.reset_run_counters();
@@ -256,7 +283,7 @@ fn send(app: &mut App) {
 /// Kill the live run and mark it interrupted in the transcript. Live
 /// buffers are dropped uncommitted; queued late events are ignored
 /// because the run is no longer running.
-fn stop_run(app: &mut App, reason: &str) {
+pub(crate) fn stop_run(app: &mut App, reason: &str) {
     if !app.chat.run.is_running() {
         return;
     }

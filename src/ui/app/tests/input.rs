@@ -34,9 +34,11 @@ fn brackets_wrap_across_all_tabs() {
     assert_eq!(app.tab(), Tab::Song);
     let mut seen = vec![app.tab()];
     for _ in 0..Tab::ALL.len() - 1 {
-        // On Chat the input owns `]` (it types); Tab to the transcript
-        // first so the bracket cycles again, per the focus table.
+        // On Chat the input and session box own `]` (they type); Tab
+        // through both to the transcript first so the bracket cycles
+        // again, per the focus table.
         if app.tab() == Tab::Chat {
+            press(&mut app, KeyCode::Tab);
             press(&mut app, KeyCode::Tab);
         }
         press(&mut app, KeyCode::Char(']'));

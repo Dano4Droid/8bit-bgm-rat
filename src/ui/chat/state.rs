@@ -16,13 +16,27 @@ use crate::ui::widgets::TextField;
 /// The longest prompt the tab sends, in characters (Windows argv limit).
 pub const MAX_PROMPT_CHARS: usize = 4000;
 
-/// Which half of the Chat tab currently owns the keyboard.
+/// Which surface of the Chat tab currently owns the keyboard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChatFocus {
     /// Printable keys type into the single-line input.
     Input,
+    /// Printable/editing keys edit the header session id box.
+    SessionId,
     /// Keys keep their normal shell meaning; scrolling stays here.
     Transcript,
+}
+
+impl ChatFocus {
+    /// The next surface in the Tab cycle: Input → Session id →
+    /// Transcript → Input.
+    pub fn next(self) -> Self {
+        match self {
+            Self::Input => Self::SessionId,
+            Self::SessionId => Self::Transcript,
+            Self::Transcript => Self::Input,
+        }
+    }
 }
 
 /// The kind of one rendered transcript line group.
@@ -145,6 +159,11 @@ pub struct ChatState {
     /// restored from its sidecar on binding and held in memory until the
     /// first history save when no sidecar exists yet.
     pub session: SessionState,
+    /// The session id box's draft text. Edits here are drafts only:
+    /// they reach `session` (and the sidecar) solely through a
+    /// successful send's commit, and reset to `session.id` whenever
+    /// the box is (re)bound to a conversation.
+    pub session_id_input: TextField,
     /// In-flight assistant text, cleared at each `message_end`.
     pub live_text: String,
     /// In-flight thinking text, cleared at each `message_end`.
@@ -181,13 +200,16 @@ impl Default for ChatState {
 
 impl ChatState {
     pub fn new() -> Self {
+        let session = SessionState::fresh();
+        let session_id_input = TextField::new(&session.id);
         Self {
             focus: ChatFocus::Input,
             input: TextField::new(""),
             entries: Vec::new(),
             history: Vec::new(),
             sidecar_error: None,
-            session: SessionState::fresh(),
+            session,
+            session_id_input,
             live_text: String::new(),
             live_thinking: String::new(),
             run: RunState::Idle,
@@ -250,6 +272,21 @@ impl ChatState {
         self.clear_live();
     }
 
+    /// Bind a conversation's committed session state, resetting the
+    /// box draft to the committed id (any previous draft discarded).
+    pub fn bind_session(&mut self, session: SessionState) {
+        self.session_id_input = TextField::new(&session.id);
+        self.session = session;
+    }
+
+    /// Commit a validated session id after a successful send start:
+    /// the id becomes the committed state and the box text is replaced
+    /// with it, normalized.
+    pub fn commit_session_id(&mut self, id: String) {
+        self.session.id = id;
+        self.session_id_input = TextField::new(&self.session.id);
+    }
+
     /// Clear chat: transcript and history reset, follow-tail restored,
     /// any malformed-sidecar block lifted, and the session state reset
     /// to enabled with a fresh id (the fresh state persists only when
@@ -260,7 +297,7 @@ impl ChatState {
         self.entries.clear();
         self.history.clear();
         self.sidecar_error = None;
-        self.session = SessionState::fresh();
+        self.bind_session(SessionState::fresh());
         self.clear_live();
         self.scroll_offset = 0;
     }
