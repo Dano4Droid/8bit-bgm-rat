@@ -48,7 +48,7 @@ pub(super) fn send(app: &mut App, text: &str) {
     press(app, KeyCode::Enter);
 }
 
-fn emit(handle: &FakeChatHandle, event: ChatEvent) {
+pub(super) fn emit(handle: &FakeChatHandle, event: ChatEvent) {
     handle.borrow().emit(event);
 }
 

@@ -21,6 +21,17 @@ pub enum OperationClass {
     Read,
 }
 
+/// Who originated an operation execution. Only API-originated mutations
+/// executed during an active chat run record history summaries; UI
+/// handlers and tests execute through the manual origin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum OperationOrigin {
+    /// Received through the HTTPS API drain on behalf of the agent run.
+    Api,
+    /// A UI handler, a test, or any other manual caller.
+    Ui,
+}
+
 /// Which confirmation a destructive or dirty-sensitive call requires.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConfirmationKind {

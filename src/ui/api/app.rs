@@ -5,7 +5,7 @@
 
 use super::server::{ApiEndpoint, ApiError};
 use crate::ui::app::App;
-use crate::ui::operations::{AppOutput, OperationOutput, execute};
+use crate::ui::operations::{AppOutput, OperationOutput, execute_from_api};
 
 impl App {
     /// Lazily start the localhost HTTPS API (first Chat availability in
@@ -38,7 +38,7 @@ impl App {
             if job.cancelled.load(std::sync::atomic::Ordering::SeqCst) {
                 continue;
             }
-            let result = execute(self, job.request);
+            let result = execute_from_api(self, job.request);
             if let Ok(OperationOutput::PatternDeleted { pattern_id, .. }) = &result {
                 self.repair_after_pattern_deleted(*pattern_id);
             }

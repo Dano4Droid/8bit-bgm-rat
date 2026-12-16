@@ -263,13 +263,7 @@ fn apply_event(app: &mut App, event: ChatEvent) {
             );
         }
         ChatEvent::OperationSummary(summary) => {
-            // Recorded summaries must satisfy the sidecar loader, which
-            // rejects blank payloads: trim, and drop an empty summary
-            // instead of persisting a file the next load calls malformed.
-            let summary = summary.trim().to_owned();
-            if !summary.is_empty() {
-                record_history(app, HistoryKind::Operation, summary);
-            }
+            record_operation_summary(app, summary);
         }
         ChatEvent::Usage(usage) => app.chat.usage.add(usage),
         ChatEvent::AgentEnd => finish_run(app),

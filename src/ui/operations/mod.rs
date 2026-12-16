@@ -29,13 +29,13 @@ mod request_meta;
 mod requests;
 mod step_ops;
 mod summaries;
+mod summary_recording;
 pub(crate) mod support;
 mod template_ops;
 pub(crate) mod timing_ops;
 mod types;
 mod validate;
 
-pub use execute::execute;
 pub use outputs::OperationOutput;
 pub use outputs_app::AppOutput;
 pub use requests::OperationRequest;

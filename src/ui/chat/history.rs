@@ -10,7 +10,7 @@
 //! [`super::sidecar`] as they happen; the app is the only writer.
 
 use super::sidecar::{self, LoadOutcome};
-use super::state::{HistoryKind, LineKind, RunState};
+use super::state::{HistoryEntry, HistoryKind, LineKind, RunState};
 use crate::ui::App;
 use crate::ui::dialog::{ConfirmAction, Dialog};
 
@@ -114,6 +114,50 @@ pub(crate) fn record(app: &mut App, kind: HistoryKind, text: String) {
     persist(app);
 }
 
+/// Record one operation summary from the operation layer (the API drain
+/// path and the runner-event path share this). Blank summaries are
+/// trimmed and dropped: the sidecar loader rejects blank payloads, so
+/// recording one would persist a file the next load calls malformed.
+pub(crate) fn record_operation_summary(app: &mut App, summary: String) {
+    let summary = summary.trim().to_owned();
+    if !summary.is_empty() {
+        record(app, HistoryKind::Operation, summary);
+    }
+}
+
+/// Append one operation summary to a named song's sidecar file, starting
+/// from a snapshot of that song's history taken before an operation
+/// rebound the conversation elsewhere (Save As, open, new). The live
+/// transcript belongs to the new binding and stays untouched; a save
+/// failure is shown there without adopting the snapshot as live history.
+/// A malformed pre-operation sidecar keeps its bytes untouched.
+pub(crate) fn append_operation_to_sidecar(
+    app: &mut App,
+    name: &str,
+    mut entries: Vec<HistoryEntry>,
+    summary: String,
+    preserve_malformed: bool,
+) {
+    if preserve_malformed {
+        return;
+    }
+    let summary = summary.trim().to_owned();
+    if summary.is_empty() {
+        return;
+    }
+    entries.push(HistoryEntry {
+        kind: HistoryKind::Operation,
+        text: summary,
+        timestamp: super::timestamp::now_timestamp(),
+    });
+    if let Err(message) = write_history_file(&app.dir, name, &entries) {
+        app.chat.push_entry(
+            LineKind::Error,
+            format!("Could not save chat history: {message}"),
+        );
+    }
+}
+
 /// Rewrite the bound song's sidecar from the in-memory history. A failure
 /// is shown in the tab; the in-memory conversation stays authoritative
 /// and the next append retries the save.
@@ -124,12 +168,22 @@ fn persist(app: &mut App) {
     let Some(name) = app.filename.clone() else {
         return;
     };
-    if let Err(message) = sidecar::save(&app.dir, &name, &app.chat.history) {
+    if let Err(message) = write_history_file(&app.dir, &name, &app.chat.history) {
         app.chat.push_entry(
             LineKind::Error,
             format!("Could not save chat history: {message}"),
         );
     }
+}
+
+/// Save one song's history to its sidecar file. The in-memory history
+/// stays authoritative whether the write succeeds or not.
+fn write_history_file(
+    directory: &std::path::Path,
+    name: &str,
+    entries: &[HistoryEntry],
+) -> Result<(), String> {
+    sidecar::save(directory, name, entries).map_err(|error| error.to_string())
 }
 
 /// Clear chat (Ctrl+Shift+X), from either focus, never while running.

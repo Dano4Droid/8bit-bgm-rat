@@ -22,8 +22,10 @@ use super::{
     template_ops, timing_ops,
 };
 
-/// Execute one operation against the live app.
-pub fn execute(
+/// Execute one operation against the live app. Callers go through the
+/// origin-tracked wrappers in [`super::summary_recording`]; this is the
+/// shared dispatch both of them run.
+pub(crate) fn execute_inner(
     app: &mut App,
     request: OperationRequest,
 ) -> Result<OperationOutput, OperationError> {
