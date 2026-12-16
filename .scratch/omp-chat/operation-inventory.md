@@ -1,0 +1,170 @@
+# Operation inventory (ticket 02)
+
+Every user-invocable action in `src/ui/`, classified per the spec's shared
+operation layer decisions. Classes:
+
+- **DM** — document mutation: applies to the live song, follows the existing
+  per-operation undo/dirty semantics, produces a summary.
+- **FO** — file operation: workspace file work, atomic writes where the
+  existing path is atomic; destructive/dirty-sensitive calls need a flag.
+- **AS** — app-state operation: no undo snapshot, no dirty marking, no summary.
+- **RO** — read operation: side-effect free, never summarised.
+- **UI** — UI-only view state: stays in handlers, not an API operation.
+
+"Migrated" marks the families ticket 02 moved onto `src/ui/operations/`
+(songs read; pattern rename/delete). Everything else stays direct until its
+own ticket (04 file ops, 05 document edits, 06 libraries/generator,
+07 playback/settings/templates/export), per the spec's per-family cutover.
+
+## Confirm flags (API surface)
+
+| Flag | Operations | UI equivalent today |
+|---|---|---|
+| `discard` | New song, open song (over a dirty open song); quit over dirty | Dirty dialog (Save/Discard/Cancel) in `document.rs`/`dialog.rs` |
+| `overwrite` | Save As onto an existing target; rename song/template onto an existing target; new template onto an existing name; save-template-from-song over the selected template | Save As currently overwrites silently; rename/new-template refuse an existing target inline; save-template-from-song writes over the selected template |
+| `confirm` | Delete song, delete template, delete referenced pool pattern, generate song over a non-empty pool | Confirm dialogs (`ConfirmAction` in `dialog.rs`, `request_delete_pattern` in `song/key.rs`, `request_generate_song` in `generator/actions.rs`) |
+
+Missing flag ⇒ structured `confirmation_needed` error (ticket 02 implements
+`require_confirmation` and proves all three kinds; `delete_pattern` is the
+first production user).
+
+## Shell and global input (`input.rs`, `screen.rs`, `shell.rs`)
+
+| Action | Class | Notes |
+|---|---|---|
+| Switch tab (`[`/`]`, tab-row click) | UI | Drops library selection and stops preview/audition (handler side effects) |
+| Open/close help (`?`, `Esc`), page help (`↑`/`↓`, wheel) | UI | Help pager state only |
+| Quit request (`Ctrl+Q`) | AS | `discard` guard via dirty dialog when dirty; no undo/dirty/summary |
+| Save (`Ctrl+S`), Save As prompt (`Ctrl+Shift+S`), New request (`Ctrl+N`) | FO | See Songs rows below |
+| Undo (`Ctrl+Z`) / Redo (`Ctrl+Y`) | DM | Restores whole-song snapshot, sets dirty, refused while playing; never summarised |
+| Input-octave shift (`Alt+←`/`→`, strip octave buttons) | AS | Settings write; no undo/dirty/summary; refused inside a tracker range selection |
+| Strip note click / held audition | AS | Audition channel only; no undo/dirty/summary |
+| Mouse-wheel list scrolling, row clicks | UI | Selection/scroll only |
+
+## Songs tab and document files (`songs.rs`, `document.rs`, `dialog.rs`)
+
+| Action | Class | Confirm | Notes |
+|---|---|---|---|
+| List/rescan songs (`F5`, Refresh, startup) | RO | — | **Migrated: `list_songs`**. Unreadable files list with empty metadata |
+| Move song selection (keys, wheel, row click) | UI | — | |
+| Open selected song (`Enter`, Open) | FO | `discard` if dirty | Loads, clears undo/dirty/filename binding; tab switch and all resets stay in the handler. Dirty case prompts first |
+| New song (`Ctrl+N`, New) | FO | `discard` if dirty | Fresh built-in song, dirty=false, undo cleared |
+| Save (`Ctrl+S`, Save) | FO | — (own binding) | Atomic save; asks for a name when untitled. Clears dirty |
+| Save As (prompt, text commit) | FO | `overwrite` if target exists | Sets filename, clears dirty. UI dialog still to gain the overwrite prompt in ticket 04 |
+| Rename song (`F2`, text commit) | FO | `overwrite` if target exists | File-only today: open document/dirty/name unchanged (ticket 04 adds binding+sidecar rules) |
+| Delete song (`Del`, confirm dialog) | FO | `confirm` | File-only today plus list refresh (ticket 04 adds open-song semantics) |
+
+## Configs / templates tab (`configs.rs`, `document.rs`)
+
+| Action | Class | Confirm | Notes |
+|---|---|---|---|
+| List/rescan templates (`F5`) | RO | — | |
+| Move template selection | UI | — | |
+| New template (`n`, text commit) | FO | `overwrite` if exists (UI refuses inline) | Built-in library snapshot |
+| Rename template (`F2`, text commit) | FO | `overwrite` if exists (UI refuses inline) | File-only |
+| Delete template (`Del`, confirm dialog) | FO | `confirm` | File-only |
+| Save template from song (`s`) | FO | `overwrite` (selected target) | Writes open song's library over the selected template |
+| Apply template to song (`a`) | DM | — | Locked-chord and reference validation first; one undo snapshot, dirty |
+
+## Song page (`song.rs`, `song/ops.rs`, `arrangement.rs`, `range_ops.rs`, `regen_rows.rs`, `info.rs`, `key.rs`)
+
+| Action | Class | Confirm | Notes |
+|---|---|---|---|
+| Move pool/arrangement selection, switch pane (`Tab`) | UI | — | Leaving pool focus stops song playback (handler side effect) |
+| Open tracker (`Enter`, Open) | UI | — | Overlay open; stops song/preview transport (handler side effect) |
+| Pattern info popup (`i`, Info) | UI | — | Read-only display; closes on `Esc`/`Enter`/`i` |
+| New empty pattern (`n`, New) | DM | — | One undo, dirty; pool selection is handler state |
+| Copy pattern (`c`, Copy) | DM | — | One undo, dirty |
+| Rename pattern (`F2`, text commit) | DM | — | **Migrated: `rename_pattern`**. One undo + dirty on change; unchanged name is a no-op (no snapshot/dirty/summary) |
+| Delete pool pattern (`Del`, Delete button) | DM | `confirm` if referenced | **Migrated: `delete_pattern`**. One undo + dirty; referenced delete removes its slots; unreferenced needs no flag. Selection repair stays in the handler |
+| Insert arrangement reference (`P`, Insert) | DM | — | One undo, dirty |
+| Replace arrangement reference (`p`, Replace) | DM | — | One undo, dirty; same-pattern slot is a true no-op |
+| Duplicate slot as reference (`d` in arrangement) | DM | — | One undo, dirty; advances arrangement selection (handler) |
+| Duplicate slot as new pattern (`Shift+D`) | DM | — | One undo, dirty |
+| Remove arrangement slot (`Del` in arrangement, Remove) | DM | — | One undo, dirty |
+| Move pool pattern / arrangement slot (`Ctrl+↑`/`↓`) | DM | — | One undo, dirty; clamped-end move is a no-op |
+| Play range set/reset/drag (`Ctrl+←`/`→`, `Ctrl+Shift+⌫`, drag handles) | DM | — | **Carve-out: marks dirty, takes no undo snapshot.** Changed range stops song playback |
+| Cycle song BPM (`t`/`Shift+T`) | DM | — | One undo, dirty; clears stored preset; stops song playback; status after the dirty mark |
+| Toggle bass/drums regen row (`b`/`d` in pool) | DM | — | One undo, dirty; hand-made patterns (no origin) no-op |
+| Toggle song looping (`l`) | DM | — | **Carve-out: marks dirty, no undo snapshot** (`playback.looping` is a document field); running song transport picks it up live |
+| Song transport toggle (`Space`) | AS | — | Start/stop; no undo/dirty/summary. Start also focuses the pool pane (handler) |
+
+## Tracker overlay (`tracker/mod.rs`, `grid.rs`, `grid/edit.rs`, `range.rs`, `tone.rs`, `params.rs`, `spans.rs`)
+
+| Action | Class | Notes |
+|---|---|---|
+| Cursor movement (wrap, columns/steps, bar jump), range-anchor toggle, `<<` start-row toggle | UI | Cursor/range/start-row are session view state |
+| Note entry, drum entry, rest write, hold write | DM | One undo per changed cell write (`write_lane` snapshots only on change), dirty |
+| Backspace (clear cell / clear step timing / delete block with anchor) | DM | Snapshot only when something clears; dirty |
+| Range copy | UI | Clipboard only (`tracker_clipboard`); status "Copied" |
+| Range paste | DM | One undo, dirty; refused without compatible clipboard data |
+| Range delete block | DM | One undo (via snapshot-on-write), dirty |
+| Range transpose (`Ctrl`+arrows in range) | DM | **Carve-out: dirty only when a pitch actually changes, no undo snapshot**; refused while playing |
+| Tone editor (open, cycle tone/wave, name edit, field adjust/digit accumulate, erase) | DM | Snapshot once per editor session (`pushed`), dirty on touch; re-audition is AS |
+| Step/lane params popup (timing set/clear/adjust/accumulate) | DM | Snapshot once per popup session (`ensure_push`), dirty on writes |
+| Chord-span editor (focus move, cycle fields, write, delete span) | DM | Snapshot once per editor session, dirty on writes; deleting the step-0 span is refused |
+| Tracker transport toggle (`Space`) | AS | One-pattern loop; stop snaps cursor to last played row (handler) |
+| Close tracker (`Esc`) | UI | Stops tracker transport (AS side effect) |
+| Regenerate / rebuild accompaniment (from grid/generator) | DM | Generator family below; one undo, dirty |
+
+## Library tab (`library/mod.rs`, `keys.rs`, `edit.rs`, page editors, `reset.rs`, `preview.rs`, `mouse.rs`)
+
+| Action | Class | Notes |
+|---|---|---|
+| Switch subtab, select item, move row/field focus, clicks | UI | Stops preview, clears tone/instrument selection (handler side effects) |
+| Name-row typing for an item | DM | Snapshot once per edit session (`snapshot_taken`), dirty on touch |
+| Cell/field edits per page (presets, chords/bars/entries/mask, bass, drums, rhythms, tones, instruments) | DM | Snapshot-on-first-touch per edit session (`begin_edit`/`snapshot`), dirty on touch. Chords page refuses edits while progressions are referenced (validation, no confirm flag) |
+| Add item (action button / key) | DM | Snapshot + dirty via `begin_edit`; preview stopped by handler |
+| Copy item | DM | Snapshot + dirty |
+| Delete item | DM | Reference blockers refuse with an error (no confirm flag); snapshot + dirty when allowed |
+| Reorder item (`Ctrl+↑`/`↓` in list) | DM | Snapshot + dirty |
+| Reset library to built-ins | DM | Snapshot + dirty; locked-chord refusal first; no confirm dialog today |
+| Apply preset (action) | UI | Stages the preset into the generator form only; the document change happens at Generate-song commit (DM there) |
+| Preview toggle / preview playhead | AS | Preview transport; no undo/dirty/summary |
+| Audition while editing (notes, tones, instruments) | AS | Audition channel only |
+
+## Generator overlay (`generator/mod.rs`, `actions.rs`, `form/`)
+
+| Action | Class | Confirm | Notes |
+|---|---|---|---|
+| Open overlay (`g`/`Shift+G`, Generate buttons) | UI | — | Form seeded from the song generator block |
+| Move rows, cycle fields, toggle booleans, digit typing, zero row, reroll seed | UI | — | Staged form state only, except transpose commit below |
+| Transpose commit with keep-notes | DM | — | **Carve-out: dirty, no undo snapshot**; out-of-range pitches refused atomically |
+| Generate song (action row/`Ctrl+G`) | DM | `confirm` if pool non-empty | One undo, dirty; replaces pool/arrangement/generator block; stops replaced transport; closes overlay (handler) |
+| Generate pattern (action row/`Ctrl+G`) | DM | — | One undo, dirty; inserts pattern + arrangement reference; selection fix in handler |
+| Regenerate pattern (keep/new seed) / rebuild accompaniment (`Ctrl+R`/`Ctrl+B`) | DM | — | Via `pattern_actions`: one undo, dirty; stale transport stopped |
+| Close overlay (`Esc`) | UI | — | Form discarded |
+
+## Playback, settings, export (`playback.rs`, `audition.rs`, `export.rs`, `app.rs`)
+
+| Action | Class | Notes |
+|---|---|---|
+| Song transport start/stop, tracker transport start/stop | AS | See Song/Tracker rows; transport stop side effects (step view, preview) stay in handlers |
+| Stop transport on song/pattern replacement, range change, BPM change | AS | Internal guard rails of the DM operations above, not standalone invocables |
+| Settings load at startup | RO | Internal (not invocable) |
+| Input-octave shift (persist settings) | AS | See shell rows |
+| Export summary (Export page display) | RO | Internal compile-for-display |
+| Export `music.json` (`Enter`, Export button) | FO | Atomic write; **no undo, does not dirty**; summarised as a file/export mutation |
+
+## Internal reads (rendering only, no operation needed)
+
+Status line, transport summary, effective BPM, step view, pool/arrangement
+rows, song-info popup body, library page data for drawing, export summary:
+all **RO** and side-effect free. They are not user-invocable actions, so
+ticket 02 adds no variants for them; an API read of the same facts rides the
+migrated read family (`list_songs`/`get_song`) or a later family's reads.
+
+## Ticket 02 migration summary
+
+- Read family migrated: songs list (`list_songs`) — `songs::refresh`
+  delegates. A by-name song read has no UI handler to delegate from, so it
+  stays with its later slice; `validate_file_name` is delivered now
+  (unit-tested) for those file operations to reuse.
+- Document-mutation family migrated: pool-pattern rename/delete
+  (`rename_pattern`, `delete_pattern`) — `song/ops.rs` handlers delegate;
+  pool/arrangement selection repair and status text stay in the handlers.
+- Foundation: `OperationClass` (DM/FO/AS/RO; UI-only deliberately has no
+  variant), `ConfirmFlags` + `require_confirmation` for all three flags,
+  `validate_file_name`/`validate_pattern_name`, structured `OperationError`
+  codes (`confirmation_needed`, `not_found`, `validation_failed`, `forbidden`,
+  `io_error`), and `OperationOutput::summary` (mutations only).

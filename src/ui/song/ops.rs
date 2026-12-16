@@ -8,6 +8,9 @@ use crate::model::step::Step;
 use super::super::app::App;
 use super::super::dialog::{Dialog, TextAction};
 use super::super::format::move_selection;
+use super::super::operations::{
+    ConfirmFlags, OperationError, OperationOutput, OperationRequest, execute,
+};
 use super::SongPane;
 
 impl App {
@@ -51,14 +54,11 @@ impl App {
         self.mark_edited();
     }
 
-    fn remove_pattern_slots(&mut self, id: PatternId) {
-        let Some(song) = self.song.as_mut() else {
-            return;
-        };
-        song.arrangement.retain(|slot| *slot != id);
-        let len = song.arrangement.len();
-        self.clamp_play_range();
-        self.arrangement_selection = self.arrangement_selection.min(len.saturating_sub(1));
+    /// Delete a pool pattern through the operation layer. Only valid for a
+    /// pattern no arrangement slot references; the referenced case goes
+    /// through the confirm dialog into [`Self::delete_pattern_confirmed`].
+    pub(crate) fn delete_pattern(&mut self, id: PatternId) {
+        self.delete_pattern_flagged(id, ConfirmFlags::none());
     }
 
     /// Delete a pool pattern and its slots; the caller confirms when it is referenced.
@@ -70,16 +70,6 @@ impl App {
         {
             self.push_undo();
         }
-        let Some(song) = self.song.as_mut() else {
-            return;
-        };
-        song.patterns.retain(|pattern| pattern.id != id);
-        let next_selection = song.patterns.first().map(|pattern| pattern.id);
-        if self.pool_selection == Some(id) {
-            self.pool_selection = next_selection;
-        }
-        self.remove_pattern_slots(id);
-        self.mark_edited();
     }
 
     /// Duplicate a pool pattern under a new id with `"*"` appended to its name.
@@ -127,33 +117,33 @@ impl App {
         ));
     }
 
-    /// Rename a pool pattern: one undo snapshot, then the name write and dirty mark.
+    /// Rename a pool pattern through the operation layer: one undo snapshot,
+    /// then the name write and dirty mark, all owned by the operation.
     ///
-    /// An unchanged name, or a pattern that is already gone, closes the prompt with no
-    /// snapshot and no dirty flag.
+    /// The prompt contract stays here: an unchanged name, or a pattern that
+    /// is already gone, closes the prompt with no snapshot and no dirty flag;
+    /// a validation failure keeps it open with the message as its inline error.
     pub(crate) fn rename_pattern(&mut self, id: PatternId, value: &str) -> bool {
-        let Some(current) = self
-            .song
-            .as_ref()
-            .and_then(|song| song.pattern(id))
-            .map(|pattern| pattern.name.clone())
-        else {
-            return true;
-        };
-        if current == value {
-            return true;
+        match execute(
+            self,
+            OperationRequest::RenamePattern {
+                pattern_id: id,
+                name: value.to_owned(),
+            },
+        ) {
+            Ok(OperationOutput::PatternRenamed { changed, .. }) => {
+                if changed {
+                    self.set_status("Renamed");
+                }
+                true
+            }
+            Ok(_) => true,
+            Err(OperationError::NotFound { .. }) => true,
+            Err(error) => {
+                self.set_status(error.to_string());
+                false
+            }
         }
-        self.push_undo();
-        if let Some(pattern) = self
-            .song
-            .as_mut()
-            .and_then(|song| song.patterns.iter_mut().find(|pattern| pattern.id == id))
-        {
-            pattern.name = value.to_owned();
-        }
-        self.mark_edited();
-        self.set_status("Renamed");
-        true
     }
 
     /// Cycle the song-default tempo by one allowed value (`t` forward,

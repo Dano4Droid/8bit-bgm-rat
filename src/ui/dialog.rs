@@ -227,7 +227,7 @@ impl App {
                     Err(error) => self.set_status(format!("cannot delete {name}: {error}")),
                 }
             }
-            ConfirmAction::DeletePattern(id) => self.delete_pattern(id),
+            ConfirmAction::DeletePattern(id) => self.delete_pattern_confirmed(id),
             ConfirmAction::GenerateSong => super::generator::run_generate_song(self),
         }
     }

@@ -13,9 +13,9 @@ use ratatui::widgets::Paragraph;
 use super::App;
 use super::format::{draw_buttons, ensure_visible, format_modified, move_selection};
 use super::mouse::{ListId, MouseAction, SongCommand};
+use super::operations::{OperationOutput, OperationRequest, execute};
 use super::screen::Tab;
 use super::widgets::{Column, Table, row_at};
-use crate::storage::{list_songs, load_song, song_path};
 
 const BUTTONS: [(SongCommand, &str); 7] = [
     (SongCommand::New, "New"),
@@ -68,31 +68,16 @@ impl SongRow {
     }
 }
 
-/// Rescan the working directory's song files.
+/// Rescan the working directory's song files through the read operation.
+/// The selection/scroll clamping is UI-owned and stays here; a failed scan
+/// leaves an empty list, as before.
 pub fn refresh(app: &mut App) {
-    let mut rows = Vec::new();
-    if let Ok(entries) = list_songs(&app.dir) {
-        for entry in entries {
-            let path = song_path(&app.dir, &entry.name);
-            let (title, bpm, bars, patterns) = match load_song(&path) {
-                Ok(song) => (
-                    song.metadata.title.clone(),
-                    Some(28800 / song.generator.speed.max(1)),
-                    song.arrangement.len(),
-                    song.patterns.len(),
-                ),
-                Err(_) => (String::new(), None, 0, 0),
-            };
-            rows.push(SongRow {
-                name: entry.name,
-                title,
-                bpm,
-                bars,
-                patterns,
-                modified: entry.modified,
-            });
-        }
-    }
+    let rows = match execute(app, OperationRequest::ListSongs) {
+        Ok(OperationOutput::SongList(rows)) => rows,
+        // `ListSongs` only ever returns a list or an io error; a failed scan
+        // empties the table, exactly as the direct scan did.
+        Ok(_) | Err(_) => Vec::new(),
+    };
     app.songs = rows;
     if app.song_selection >= app.songs.len() {
         app.song_selection = app.songs.len().saturating_sub(1);
