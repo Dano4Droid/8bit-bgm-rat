@@ -330,4 +330,3 @@ pub(crate) fn scroll_by(app: &mut App, delta: i32) {
         app.chat.scroll_offset = app.chat.scroll_offset.saturating_sub(delta as usize);
     }
 }
-

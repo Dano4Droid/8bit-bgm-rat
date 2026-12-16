@@ -27,6 +27,7 @@ use crate::model::song::{
 use crate::storage::{LoadError, load_song, save_song, song_path};
 
 use super::super::app::App;
+use super::super::chat;
 use super::outputs::OperationOutput;
 use super::support::{io_error, same_file};
 use super::types::{ConfirmFlags, ConfirmationKind, OperationError, require_confirmation};
@@ -170,7 +171,17 @@ pub(crate) fn save_song_as(
     };
     app.filename = Some(name.to_owned());
     app.dirty = false;
-    // Ticket 09: reset the target name's sidecar; never copy history over.
+    if onto_bound_name {
+        chat::rebind_keep_conversation(app);
+    } else if sidecar_reset.is_ok() {
+        chat::rebind(app);
+    } else {
+        // The reset failed: bind fresh without loading, so the target's
+        // old history can never be adopted as this song's conversation.
+        chat::rebind_fresh(app);
+    }
+    sidecar_reset
+        .map_err(|message| io_error(format!("cannot reset chat history for {name}: {message}")))?;
     Ok(OperationOutput::SongSavedAs {
         previous_name,
         name: name.to_owned(),

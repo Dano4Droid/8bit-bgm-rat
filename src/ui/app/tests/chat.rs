@@ -465,6 +465,21 @@ fn clear_chat_resets_from_either_focus_but_never_while_running() {
     // Cancelling (the default focus) keeps everything.
     assert!(app.dialog.is_some(), "clear confirms when a sidecar exists");
     let text = frame_text(&mut app);
+    assert!(text.contains("Clear chat history for ChatSong?"), "{text}");
+    assert!(
+        text.contains("live prompt"),
+        "still there before confirm: {text}"
+    );
+    press(&mut app, KeyCode::Enter);
+    assert!(app.dialog.is_none(), "dialog closed on cancel");
+    let text = frame_text(&mut app);
+    assert!(text.contains("live prompt"), "cancel kept the chat: {text}");
+    assert!(sidecar.exists(), "cancel kept the sidecar");
+
+    press_with(&mut app, KeyCode::Char('X'), SHIFT_CTRL);
+    press(&mut app, KeyCode::Left);
+    press(&mut app, KeyCode::Enter);
+    let text = frame_text(&mut app);
     assert!(!text.contains("live prompt"), "cleared: {text}");
     assert!(!text.contains("interrupted"), "{text}");
     assert!(app.chat.history.is_empty(), "history reset too");
