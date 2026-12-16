@@ -180,7 +180,7 @@ impl App {
             preview: None,
             api: super::api::ApiServer::new(),
             chat: super::chat::ChatState::new(),
-            chat_runner: Box::new(super::chat::UnavailableChatRunner),
+            chat_runner: Box::new(super::chat::omp::OmpRunner::new()),
         };
         songs::refresh(&mut app);
         configs::refresh(&mut app);

@@ -14,10 +14,12 @@
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
-use super::history::{record as record_history, record_operation_summary, sync_binding};
+use super::addendum::{AddendumFacts, build_addendum};
+use super::history::{record as record_history, sync_binding};
 use super::runner::{ChatEvent, ChatRequest, runner_argv};
 use super::state::{ChatFocus, HistoryKind, LineKind, MAX_PROMPT_CHARS, RunState};
 use crate::ui::App;
+use crate::ui::api::operation_reference;
 use crate::ui::widgets::{TextField, TextFieldOutcome};
 
 impl App {
@@ -26,6 +28,7 @@ impl App {
     /// Also syncs the song binding: a filename change stops any run.
     pub(crate) fn drain_chat_events(&mut self) {
         sync_binding(self);
+        poll_availability(self);
         let events = self.chat_runner.poll_events();
         for event in events {
             apply_event(self, event);
@@ -44,7 +47,18 @@ pub(crate) fn is_enabled(app: &App) -> bool {
 pub(crate) fn activate(app: &mut App) {
     sync_binding(app);
     app.chat.focus = ChatFocus::Input;
+    refresh_skill(app);
+    app.chat_runner.begin_probe();
+    poll_availability(app);
     let _ = ensure_api(app);
+}
+
+fn refresh_skill(app: &mut App) {
+    app.chat.skill_missing = !super::skill::skill_installed(&app.dir);
+}
+
+fn poll_availability(app: &mut App) {
+    app.chat.availability = app.chat_runner.poll_availability();
 }
 
 /// Start the API if needed; true when an endpoint is live. A failure is
@@ -184,12 +198,40 @@ fn send(app: &mut App) {
         );
         return;
     }
+    refresh_skill(app);
+    if app.chat.skill_missing {
+        app.chat.push_entry(
+            LineKind::Error,
+            format!(
+                "{} Send refused until the skill is installed.",
+                super::skill::skill_missing_message()
+            ),
+        );
+        return;
+    }
     if !ensure_api(app) {
         return;
     }
+    let (Some(filename), Some(endpoint)) = (app.filename.clone(), app.api_endpoint().cloned())
+    else {
+        return;
+    };
+    let env = endpoint.environment();
+    let env_names: Vec<&str> = env.iter().map(|(name, _)| *name).collect();
     let request = ChatRequest {
         argv: runner_argv(&prompt),
         prompt: prompt.clone(),
+        cwd: app.dir.clone(),
+        env: env
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), value.clone()))
+            .collect(),
+        addendum: build_addendum(&AddendumFacts {
+            env_names: &env_names,
+            operation_reference: &operation_reference(),
+            song_path: &app.dir.join(&filename),
+            sidecar_path: &super::sidecar::sidecar_path(&app.dir, &filename),
+        }),
     };
     match app.chat_runner.start(&request) {
         Ok(()) => {}
@@ -261,9 +303,6 @@ fn apply_event(app: &mut App, event: ChatEvent) {
                 LineKind::Activity,
                 activity_line(&name, &detail, Some(is_error)),
             );
-        }
-        ChatEvent::OperationSummary(summary) => {
-            record_operation_summary(app, summary);
         }
         ChatEvent::Usage(usage) => app.chat.usage.add(usage),
         ChatEvent::AgentEnd => finish_run(app),

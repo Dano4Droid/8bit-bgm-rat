@@ -2,29 +2,35 @@
 //!
 //! The app owns run state and transcript handling; the runner spawns the
 //! agent, streams mapped events back over a channel, and dies on `stop`.
-//! Ticket 11 supplies the real `omp` implementation; until then the app
-//! carries [`UnavailableChatRunner`], and tests inject a scripted fake
+//! Production is [`super::omp::OmpRunner`]; tests inject a scripted fake
 //! from `test_support` exactly as they inject recording audio.
+
+use std::path::PathBuf;
 
 use super::state::UsageTotals;
 
-/// One chat message handed to a runner: the trimmed prompt plus the exact
-/// argv the real runner would spawn, recorded verbatim by the fake.
+/// One chat message handed to a runner: the trimmed prompt, the base
+/// argv ([`runner_argv`]; the real runner inserts
+/// `--append-system-prompt <file>` before the positional prompt), the
+/// workspace the child runs in, the environment pairs it receives
+/// (the `BGMRAT_API_*` contract — secrets by env, never argv), and the
+/// per-run addendum text the runner writes to a temp file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatRequest {
     pub prompt: String,
     pub argv: Vec<String>,
+    pub cwd: PathBuf,
+    pub env: Vec<(String, String)>,
+    pub addendum: String,
 }
 
 /// A mapped agent event (ticket 01 fixture shapes), already translated
 /// from NDJSON: text/thinking deltas accumulate live in the transcript
 /// until `MessageEnd`, tool activity stays live-only, and `Usage` frames
-/// sum into the run totals shown by the terminal `AgentEnd`.
-///
-/// Variants are constructed by the real runner (ticket 11) and the
-/// scripted fake; the lib alone does not build them all yet.
+/// sum into the run totals shown by the terminal `AgentEnd`. Operation
+/// summaries are recorded by the app's API drain (ticket 10), never
+/// emitted by a runner.
 #[derive(Debug, Clone, PartialEq)]
-#[allow(dead_code)]
 pub enum ChatEvent {
     /// An assistant text fragment of the in-flight message.
     TextDelta(String),
@@ -41,8 +47,6 @@ pub enum ChatEvent {
         detail: String,
         is_error: bool,
     },
-    /// One API mutation performed during the run, already summarised.
-    OperationSummary(String),
     /// Usage of one assistant message; summed across the run.
     Usage(UsageTotals),
     /// The terminal agent frame: the run is complete.
@@ -50,6 +54,23 @@ pub enum ChatEvent {
     /// The run failed (spawn, exit, cost cap, credentials); carrying the
     /// message ends the run.
     Error(String),
+}
+
+/// What the tab shows about the agent binary: still checking, usable
+/// (with its version and whether it predates the supported minimum),
+/// or why there is no usable binary.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub enum RunnerAvailability {
+    #[default]
+    Unknown,
+    Probing,
+    Available {
+        version: String,
+        outdated: bool,
+    },
+    Unavailable {
+        message: String,
+    },
 }
 
 /// Runs one prompt at a time and streams its events to the UI loop, which
@@ -60,33 +81,32 @@ pub trait ChatRunner {
     /// shown in the tab.
     fn start(&mut self, request: &ChatRequest) -> Result<(), String>;
 
-    /// Kill any running agent. The app marks the run interrupted; no
-    /// further events from this run may be applied afterwards.
+    /// Kill any running agent and reap it. The app marks the run
+    /// interrupted; no further events from this run may be applied
+    /// afterwards.
     fn stop(&mut self);
 
     /// Drain every event queued since the last call, in arrival order.
     fn poll_events(&mut self) -> Vec<ChatEvent>;
-}
 
-/// The placeholder runner shipped until ticket 11: sending fails loudly
-/// in the tab instead of pretending a run started.
-pub struct UnavailableChatRunner;
+    /// Start the background binary version probe, if this runner has
+    /// one. The app calls this on Chat activation only, so merely
+    /// drawing other tabs never spawns the agent binary.
+    fn begin_probe(&mut self) {}
 
-impl ChatRunner for UnavailableChatRunner {
-    fn start(&mut self, _request: &ChatRequest) -> Result<(), String> {
-        Err("Chat runner is not available yet".to_owned())
-    }
-
-    fn stop(&mut self) {}
-
-    fn poll_events(&mut self) -> Vec<ChatEvent> {
-        Vec::new()
+    /// The current binary-availability snapshot: `Unknown` until a
+    /// probe begun with [`ChatRunner::begin_probe`] lands, then
+    /// `Probing`, then the cached verdict. The tab polls this every
+    /// loop iteration.
+    fn poll_availability(&mut self) -> RunnerAvailability {
+        RunnerAvailability::Unknown
     }
 }
 
-/// The argv every real run spawns (ticket 11 owns the spawn itself):
-/// one stateless headless `omp` per message, the prompt as the single
-/// positional argument so normal chat text is never shell-interpreted.
+/// The base argv every real run spawns before the addendum flag is
+/// inserted: one stateless headless `omp` per message, the prompt as
+/// the single positional argument so normal chat text is never
+/// shell-interpreted.
 pub fn runner_argv(prompt: &str) -> Vec<String> {
     [
         "omp",

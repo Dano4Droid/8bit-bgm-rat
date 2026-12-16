@@ -9,7 +9,9 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
+use super::RunnerAvailability;
 use super::is_enabled;
+use super::skill::skill_missing_message;
 use super::state::{ChatFocus, LineKind, RunState};
 use crate::ui::App;
 use crate::ui::mouse::{ListId, MouseAction};
@@ -19,12 +21,6 @@ const DISABLED_BANNER: &str = "Chat is disabled: save the song first.";
 
 /// Draw the Chat page into the content area.
 pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
-    let chunks = Layout::vertical([
-        Constraint::Length(1),
-        Constraint::Min(0),
-        Constraint::Length(1),
-    ])
-    .split(area);
     let enabled = is_enabled(app);
 
     let mut header = Line::from(Span::styled(
@@ -42,7 +38,51 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
             Style::default().add_modifier(Modifier::DIM),
         ));
     }
-    frame.render_widget(Paragraph::new(header), chunks[0]);
+    match &app.chat.availability {
+        RunnerAvailability::Available { version, outdated } => {
+            let suffix = if *outdated {
+                format!("  omp {version} (older than 19.4.1 - update recommended)")
+            } else {
+                format!("  omp {version}")
+            };
+            header.spans.push(Span::styled(
+                suffix,
+                Style::default().add_modifier(Modifier::DIM),
+            ));
+        }
+        RunnerAvailability::Probing => {
+            header.spans.push(Span::styled(
+                "  omp: checking...",
+                Style::default().add_modifier(Modifier::DIM),
+            ));
+        }
+        RunnerAvailability::Unknown | RunnerAvailability::Unavailable { .. } => {}
+    }
+    let mut header_lines = vec![header];
+    if let RunnerAvailability::Unavailable { message } = &app.chat.availability {
+        header_lines.push(Line::from(Span::styled(
+            format!("! {message}"),
+            Style::default()
+                .fg(ratatui::style::Color::Red)
+                .add_modifier(Modifier::BOLD),
+        )));
+    }
+    if enabled && app.chat.skill_missing {
+        header_lines.push(Line::from(Span::styled(
+            format!("! {}", skill_missing_message()),
+            Style::default()
+                .fg(ratatui::style::Color::Red)
+                .add_modifier(Modifier::BOLD),
+        )));
+    }
+    let header_height = header_lines.len() as u16;
+    let chunks = Layout::vertical([
+        Constraint::Length(header_height),
+        Constraint::Min(0),
+        Constraint::Length(1),
+    ])
+    .split(area);
+    frame.render_widget(Paragraph::new(header_lines), chunks[0]);
 
     // Committed entries plus the in-flight live items, which the tail
     // follows while the run streams.

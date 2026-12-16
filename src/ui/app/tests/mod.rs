@@ -6,6 +6,7 @@ mod chat_history;
 mod chat_history_files;
 mod chat_operation_summaries;
 mod chat_operation_summaries_files;
+mod chat_runner;
 mod effective_tempo;
 mod generator;
 mod generator_target_navigation;

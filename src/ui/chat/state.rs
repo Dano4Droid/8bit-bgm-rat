@@ -9,6 +9,7 @@
 
 use std::time::Instant;
 
+use super::runner::RunnerAvailability;
 use crate::ui::widgets::TextField;
 
 /// The longest prompt the tab sends, in characters (Windows argv limit).
@@ -158,6 +159,13 @@ pub struct ChatState {
     /// Whether an API start failure was already reported in the tab, so
     /// repeated activations/sends retry quietly instead of spamming.
     pub api_error_reported: bool,
+    /// Agent binary availability from the runner's version probe,
+    /// shown in the tab header/warnings.
+    pub availability: RunnerAvailability,
+    /// Whether `<workspace>/.omp/skills/bgmrat-api/SKILL.md` was
+    /// missing at the last activation/send check; the tab warns and
+    /// sending is refused while it is.
+    pub skill_missing: bool,
 }
 
 impl Default for ChatState {
@@ -183,6 +191,8 @@ impl ChatState {
             transcript_height: 10,
             bound_filename: None,
             api_error_reported: false,
+            availability: RunnerAvailability::Unknown,
+            skill_missing: false,
         }
     }
 

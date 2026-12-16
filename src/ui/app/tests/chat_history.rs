@@ -24,9 +24,18 @@ const SHIFT_CTRL: KeyModifiers = KeyModifiers::CONTROL.union(KeyModifiers::SHIFT
 
 fn chat_app() -> (TempDir, App, FakeChatHandle) {
     let (directory, mut app, _log) = app();
+    install_skill(directory.path());
     let (fake, handle) = FakeChatRunner::new();
     app.chat_runner = Box::new(fake);
     (directory, app, handle)
+}
+
+/// Install a minimal bgmrat-api skill in the workspace so sends pass
+/// the installed-skill gate.
+fn install_skill(directory: &std::path::Path) {
+    let target = crate::ui::chat::skill::skill_path(directory);
+    std::fs::create_dir_all(target.parent().expect("skill parent")).expect("skill dirs");
+    std::fs::write(&target, "# bgmrat-api (test install)\n").expect("skill file");
 }
 
 /// A chat app whose song `name` is saved and open on the Chat tab.
@@ -239,7 +248,7 @@ fn prompt_operation_and_reply_are_persisted_by_the_app_alone() {
             detail: "curl".into(),
         },
     );
-    emit(&handle, ChatEvent::OperationSummary("Set tempo 120".into()));
+    crate::ui::chat::history::record_operation_summary(&mut app, "Set tempo 120".into());
     emit(
         &handle,
         ChatEvent::MessageEnd {
@@ -400,11 +409,8 @@ fn a_blank_operation_summary_is_never_recorded_or_persisted() {
     // A whitespace-only summary must not reach history: the sidecar
     // loader rejects blank payloads, so recording one would make the
     // app's own file load as malformed next time.
-    emit(&handle, ChatEvent::OperationSummary("   ".into()));
-    emit(
-        &handle,
-        ChatEvent::OperationSummary("  Set tempo 120  ".into()),
-    );
+    crate::ui::chat::history::record_operation_summary(&mut app, "   ".into());
+    crate::ui::chat::history::record_operation_summary(&mut app, "  Set tempo 120  ".into());
     emit(&handle, ChatEvent::AgentEnd);
     let _ = frame_text(&mut app);
 

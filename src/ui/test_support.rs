@@ -162,6 +162,9 @@ pub struct FakeChatState {
     pub stops: usize,
     /// When set, `start` fails with this message instead of running.
     pub fail_start: Option<String>,
+    /// What `poll_availability` reports; tests set this to drive the
+    /// tab's availability display.
+    pub availability: crate::ui::chat::RunnerAvailability,
     sender: Option<Sender<ChatEvent>>,
 }
 
@@ -236,6 +239,10 @@ impl ChatRunner for FakeChatRunner {
             }
         }
         events
+    }
+
+    fn poll_availability(&mut self) -> crate::ui::chat::RunnerAvailability {
+        self.state.borrow().availability.clone()
     }
 }
 

@@ -53,7 +53,7 @@ impl SidecarError {
 pub(crate) type SidecarResult<T> = Result<T, SidecarError>;
 
 /// The sidecar path for the song named `name` in `directory`.
-fn sidecar_path(directory: &Path, name: &str) -> PathBuf {
+pub(crate) fn sidecar_path(directory: &Path, name: &str) -> PathBuf {
     directory.join(format!("{name}.{SIDECAR_EXTENSION}"))
 }
 

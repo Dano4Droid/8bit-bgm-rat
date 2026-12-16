@@ -17,13 +17,22 @@ const SHIFT_CTRL: KeyModifiers = KeyModifiers::CONTROL.union(KeyModifiers::SHIFT
 
 fn chat_app() -> (TempDir, App, FakeChatHandle) {
     let (directory, mut app, _log) = app();
+    install_skill(directory.path());
     let (fake, handle) = FakeChatRunner::new();
     app.chat_runner = Box::new(fake);
     (directory, app, handle)
 }
 
+/// Install a minimal bgmrat-api skill in the workspace so sends pass
+/// the installed-skill gate.
+fn install_skill(directory: &std::path::Path) {
+    let target = crate::ui::chat::skill::skill_path(directory);
+    std::fs::create_dir_all(target.parent().expect("skill parent")).expect("skill dirs");
+    std::fs::write(&target, "# bgmrat-api (test install)\n").expect("skill file");
+}
+
 /// A chat app whose song is saved (Chat enabled), already on the tab.
-fn enabled_app() -> (TempDir, App, FakeChatHandle) {
+pub(super) fn enabled_app() -> (TempDir, App, FakeChatHandle) {
     let (directory, mut app, handle) = chat_app();
     assert!(app.save_to("ChatSong", None), "song saves");
     app.set_tab(Tab::Chat);
@@ -36,7 +45,7 @@ fn type_prompt(app: &mut App, text: &str) {
     }
 }
 
-fn send(app: &mut App, text: &str) {
+pub(super) fn send(app: &mut App, text: &str) {
     type_prompt(app, text);
     press(app, KeyCode::Enter);
 }
@@ -46,7 +55,7 @@ fn emit(handle: &FakeChatHandle, event: ChatEvent) {
 }
 
 /// Every row of a 100x30 frame joined, for substring assertions.
-fn frame_text(app: &mut App) -> String {
+pub(super) fn frame_text(app: &mut App) -> String {
     let buffer = draw(app, 100, 30);
     (0..30)
         .map(|y| row_text(&buffer, y))
@@ -55,7 +64,7 @@ fn frame_text(app: &mut App) -> String {
 }
 
 /// The input row of a 100x30 frame (content rows 2..26; input is last).
-fn input_row(app: &mut App) -> String {
+pub(super) fn input_row(app: &mut App) -> String {
     let buffer = draw(app, 100, 30);
     row_text(&buffer, 25)
 }
@@ -271,7 +280,7 @@ fn transcript_renders_every_line_kind_and_records_history() {
             detail: "ls".into(),
         },
     );
-    emit(&handle, ChatEvent::OperationSummary("Set tempo 120".into()));
+    crate::ui::chat::history::record_operation_summary(&mut app, "Set tempo 120".into());
     emit(
         &handle,
         ChatEvent::MessageEnd {
@@ -418,10 +427,7 @@ fn scrolling_follows_the_tail_and_pages_and_wheels_both_ways() {
     let (_directory, mut app, handle) = enabled_app();
     send(&mut app, "seed");
     for i in 0..30 {
-        emit(
-            &handle,
-            ChatEvent::OperationSummary(format!("opline{i:02}")),
-        );
+        crate::ui::chat::history::record_operation_summary(&mut app, format!("opline{i:02}"));
     }
     emit(&handle, ChatEvent::AgentEnd);
 
