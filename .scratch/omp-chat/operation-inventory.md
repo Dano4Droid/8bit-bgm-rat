@@ -47,12 +47,12 @@ first production user).
 |---|---|---|---|
 | List/rescan songs (`F5`, Refresh, startup) | RO | — | **Migrated: `list_songs`**. Unreadable files list with empty metadata |
 | Move song selection (keys, wheel, row click) | UI | — | |
-| Open selected song (`Enter`, Open) | FO | `discard` if dirty | Loads, clears undo/dirty/filename binding; tab switch and all resets stay in the handler. Dirty case prompts first |
-| New song (`Ctrl+N`, New) | FO | `discard` if dirty | Fresh built-in song, dirty=false, undo cleared |
-| Save (`Ctrl+S`, Save) | FO | — (own binding) | Atomic save; asks for a name when untitled. Clears dirty |
-| Save As (prompt, text commit) | FO | `overwrite` if target exists | Sets filename, clears dirty. UI dialog still to gain the overwrite prompt in ticket 04 |
-| Rename song (`F2`, text commit) | FO | `overwrite` if target exists | File-only today: open document/dirty/name unchanged (ticket 04 adds binding+sidecar rules) |
-| Delete song (`Del`, confirm dialog) | FO | `confirm` | File-only today plus list refresh (ticket 04 adds open-song semantics) |
+| Open selected song (`Enter`, Open) | FO | `discard` if dirty | **Migrated: `open_song`** (ticket 04). Loads, clears undo/dirty, binds the name; tab switch and session resets stay in the handler. Dirty case prompts first |
+| New song (`Ctrl+N`, New) | FO | `discard` if dirty | **Migrated: `new_song`** (ticket 04). Fresh built-in song, dirty=false, undo cleared, binding cleared |
+| Save (`Ctrl+S`, Save) | FO | — (own binding) | **Migrated: `save_song`** (ticket 04). Atomic save; asks for a name when untitled. Clears dirty |
+| Save As (prompt, text commit) | FO | `overwrite` if target exists | **Migrated: `save_song_as`** (ticket 04). Sets filename, clears dirty. Existing other target raises the UI overwrite confirm |
+| Rename song (`F2`, text commit) | FO | `overwrite` if target exists | **Migrated: `rename_song`** (ticket 04). File move; renaming the open song updates its binding, document/dirty untouched. UI refuses an existing target inline |
+| Delete song (`Del`, confirm dialog) | FO | `confirm` | **Migrated: `delete_song`** (ticket 04). File delete plus list refresh; deleting the open song clears its binding, document stays open untitled/unsaved |
 
 ## Configs / templates tab (`configs.rs`, `document.rs`)
 
@@ -168,3 +168,22 @@ migrated read family (`list_songs`/`get_song`) or a later family's reads.
   `validate_file_name`/`validate_pattern_name`, structured `OperationError`
   codes (`confirmation_needed`, `not_found`, `validation_failed`, `forbidden`,
   `io_error`), and `OperationOutput::summary` (mutations only).
+
+## Ticket 04 migration summary
+
+- Song file family migrated: new/open/save/save-as/rename/delete
+  (`new_song`, `open_song`, `save_song`, `save_song_as`, `rename_song`,
+  `delete_song`) — `document.rs` wrappers and the `dialog.rs` Save As /
+  rename / delete commits delegate; dirty dialogs, the delete confirm and
+  the new Save As overwrite confirm stay the UI confirmation surface.
+- Binding semantics moved into the operations: open binds the name, new
+  and delete-open clear it (delete-open leaves the document untitled and
+  unsaved), Save As sets it, rename-open moves it. Sidecar hooks land in
+  ticket 09 at the marked seams in `operations/file_ops.rs`.
+- Validation generalized: ticket 02's strict-charset `validate_file_name`
+  is now the single safety validator for creation and on-disk names alike
+  (separators, traversal, Windows-invalid/reserved names rejected), so
+  historically accepted dotted/non-ASCII stems keep working everywhere.
+  Binding comparisons are case-insensitive (Windows filesystem), renaming
+  onto the bound name is refused, and the API drain refreshes the Songs
+  table after API rename/delete like the UI handlers do.
