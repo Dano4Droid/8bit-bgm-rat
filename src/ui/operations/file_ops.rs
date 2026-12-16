@@ -11,8 +11,12 @@
 //! (tab switches, selection/preview/tracker resets, status text, dialogs)
 //! stay in the UI handlers that call these.
 //!
-//! Sidecar move/remove/reset hooks for every binding change here land in
-//! ticket 09; the binding updates below mark the exact seam they hook.
+//! Chat history sidecar hooks live beside those binding updates: opening
+//! or creating a song rebinds the chat (restoring the opened song's
+//! sidecar), Save As onto a new name resets the target's sidecar without
+//! copying history, rename moves the sidecar with its song, and delete
+//! removes it. Each hook runs only after its primary file action has
+//! succeeded.
 
 use std::fs;
 
@@ -35,6 +39,22 @@ fn is_bound(app: &App, name: &str) -> bool {
     app.filename
         .as_deref()
         .is_some_and(|bound| bound.eq_ignore_ascii_case(name))
+}
+
+/// Move `name`'s sidecar onto `new_name`; when the renamed song is the
+/// open one, the saved-file binding and the chat binding follow it.
+fn move_sidecar_with_song(
+    app: &mut App,
+    name: &str,
+    new_name: &str,
+    was_open: bool,
+) -> Result<(), OperationError> {
+    let moved = chat::sidecar::move_sidecar(&app.dir, name, new_name);
+    if was_open {
+        app.filename = Some(new_name.to_owned());
+        chat::rebind_keep_conversation(app);
+    }
+    moved.map_err(|message| io_error(format!("cannot move chat history for {name}: {message}")))
 }
 
 fn song_not_found(name: &str) -> OperationError {
@@ -78,7 +98,7 @@ pub(crate) fn new_song(
     require_discard(app, flags, "creating a new song discards unsaved changes")?;
     let song = fresh_song(&app.builtin);
     replace_document(app, song, None);
-    // Ticket 09: the chat binding follows the cleared filename here.
+    chat::rebind(app);
     Ok(OperationOutput::SongCreated)
 }
 
@@ -102,7 +122,7 @@ pub(crate) fn open_song(
         _ => io_error(error.to_string()),
     })?;
     replace_document(app, song, Some(name.to_owned()));
-    // Ticket 09: restore the opened song's history sidecar here.
+    chat::rebind(app);
     Ok(OperationOutput::SongOpened {
         name: name.to_owned(),
     })
@@ -131,7 +151,8 @@ pub(crate) fn save_song_as(
     let previous_name = app.filename.clone();
     // Saving onto the bound name (in any letter case) is a plain save; onto
     // any other existing file it needs the overwrite flag.
-    if !is_bound(app, name) && song_path(&app.dir, name).exists() {
+    let onto_bound_name = is_bound(app, name);
+    if !onto_bound_name && song_path(&app.dir, name).exists() {
         require_confirmation(
             ConfirmationKind::Overwrite,
             flags,
@@ -139,6 +160,14 @@ pub(crate) fn save_song_as(
         )?;
     }
     write_open_song(app, name)?;
+    // Save As onto a new name starts a fresh conversation there: reset
+    // any existing target sidecar and never copy the old song's history
+    // over. A plain save onto the bound name keeps its conversation.
+    let sidecar_reset = if onto_bound_name {
+        Ok(())
+    } else {
+        chat::sidecar::remove(&app.dir, name)
+    };
     app.filename = Some(name.to_owned());
     app.dirty = false;
     // Ticket 09: reset the target name's sidecar; never copy history over.
@@ -189,9 +218,9 @@ pub(crate) fn rename_song(
         }
         fs::rename(&source, &target)
             .map_err(|error| io_error(format!("cannot rename {name}: {error}")))?;
-        if was_open {
-            app.filename = Some(new_name.to_owned());
-        }
+        // Case-only rename: the sidecar is the same file, so its move is
+        // a no-op; binding name still follows.
+        move_sidecar_with_song(app, name, new_name, was_open)?;
         return Ok(OperationOutput::SongRenamed {
             previous_name: name.to_owned(),
             name: new_name.to_owned(),
@@ -221,9 +250,7 @@ pub(crate) fn rename_song(
     if same_file(&source, &target) {
         fs::rename(&source, &target)
             .map_err(|error| io_error(format!("cannot rename {name}: {error}")))?;
-        if was_open {
-            app.filename = Some(new_name.to_owned());
-        }
+        move_sidecar_with_song(app, name, new_name, was_open)?;
         return Ok(OperationOutput::SongRenamed {
             previous_name: name.to_owned(),
             name: new_name.to_owned(),
@@ -231,7 +258,6 @@ pub(crate) fn rename_song(
             was_open,
         });
     }
-    // Ticket 09: move the song's sidecar with its file below.
     if target.exists() {
         require_confirmation(
             ConfirmationKind::Overwrite,
@@ -243,9 +269,8 @@ pub(crate) fn rename_song(
     }
     fs::rename(&source, &target)
         .map_err(|error| io_error(format!("cannot rename {name}: {error}")))?;
-    if was_open {
-        app.filename = Some(new_name.to_owned());
-    }
+    // The sidecar moves with its song (replacing any stale target file).
+    move_sidecar_with_song(app, name, new_name, was_open)?;
     Ok(OperationOutput::SongRenamed {
         previous_name: name.to_owned(),
         name: new_name.to_owned(),
@@ -268,7 +293,6 @@ pub(crate) fn delete_song(
         format!("deleting song \"{name}\" requires confirmation"),
     )?;
     let path = song_path(&app.dir, name);
-    // Ticket 09: remove the song's sidecar with its file below.
     match fs::remove_file(&path) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -277,10 +301,14 @@ pub(crate) fn delete_song(
         Err(error) => return Err(io_error(format!("cannot delete {name}: {error}"))),
     }
     let was_open = is_bound(app, name);
+    let sidecar_removed = chat::sidecar::remove(&app.dir, name);
     if was_open {
         app.filename = None;
         app.dirty = true;
+        chat::rebind(app);
     }
+    sidecar_removed
+        .map_err(|message| io_error(format!("cannot remove chat history for {name}: {message}")))?;
     Ok(OperationOutput::SongDeleted {
         name: name.to_owned(),
         was_open,

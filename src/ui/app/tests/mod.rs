@@ -2,6 +2,8 @@
 
 mod behaviour;
 mod chat;
+mod chat_history;
+mod chat_history_files;
 mod effective_tempo;
 mod generator;
 mod generator_target_navigation;

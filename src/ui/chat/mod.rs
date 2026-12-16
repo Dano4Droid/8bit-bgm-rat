@@ -3,12 +3,17 @@
 //!
 //! Split by seam: `runner` is the trait and mapped-event vocabulary,
 //! `state` the transcript/history/run model, `input` the run operations
-//! and focus-precedence keys, `render` the page itself.
+//! and focus-precedence keys, `render` the page itself, `sidecar` the
+//! per-song history file store, and `history` the binding/restore/clear
+//! orchestration that keeps the conversation and its sidecar in step.
 
+pub(crate) mod history;
 mod input;
 mod render;
 pub(crate) mod runner;
+pub(crate) mod sidecar;
 pub(crate) mod state;
+pub(crate) mod timestamp;
 
 pub(crate) use input::{activate, clear, is_enabled, key, scroll_by, set_focus};
 pub(crate) use render::draw;

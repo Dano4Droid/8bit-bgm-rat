@@ -1,9 +1,10 @@
 //! Chat tab state: transcript, in-memory history, live run buffers, focus
 //! and scroll.
 //!
-//! History is the in-memory precursor of the ticket 09 sidecar: prompt,
-//! operation and reply entries with timestamps, no file behind it yet.
-//! Live text/thinking/tool activity never enters history; only completed
+//! History is the in-memory copy of the bound song's sidecar (see
+//! [`super::sidecar`]): prompt, operation and reply entries with
+//! ISO-8601 UTC timestamps, persisted on every append. Live
+//! text/thinking/tool activity never enters history; only completed
 //! prompts, operation summaries and replies do.
 
 use std::time::Instant;
@@ -49,7 +50,7 @@ pub struct TranscriptEntry {
     pub at: Instant,
 }
 
-/// The kind of one history entry; mirrors the sidecar schema of ticket 09.
+/// The kind of one history entry; mirrors the sidecar entry kinds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HistoryKind {
     Prompt,
@@ -57,13 +58,34 @@ pub enum HistoryKind {
     Reply,
 }
 
+impl HistoryKind {
+    /// The sidecar `kind` string for this entry kind.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Prompt => "prompt",
+            Self::Operation => "operation",
+            Self::Reply => "reply",
+        }
+    }
+
+    /// The transcript line kind a restored or recorded entry renders as.
+    pub fn line_kind(self) -> LineKind {
+        match self {
+            Self::Prompt => LineKind::Prompt,
+            Self::Operation => LineKind::Operation,
+            Self::Reply => LineKind::Assistant,
+        }
+    }
+}
+
 /// One in-memory history entry, appended at send, per operation summary
-/// and per completed assistant reply.
+/// and per completed assistant reply. `timestamp` is the ISO-8601 UTC
+/// string the sidecar persists verbatim across save/load cycles.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HistoryEntry {
     pub kind: HistoryKind,
     pub text: String,
-    pub at: Instant,
+    pub timestamp: String,
 }
 
 /// Token/cost totals accumulated from `message_end` usage frames.
@@ -111,9 +133,12 @@ pub struct ChatState {
     pub input: TextField,
     /// Committed transcript entries, oldest first.
     pub entries: Vec<TranscriptEntry>,
-    /// Prompt/operation/reply history for the bound song (ticket 09
-    /// persists this vector to the sidecar).
+    /// Prompt/operation/reply history for the bound song; the sidecar
+    /// file holds exactly this vector (see [`super::sidecar`]).
     pub history: Vec<HistoryEntry>,
+    /// Why the bound song's sidecar is malformed, when it is: sending is
+    /// blocked and the file preserved until Clear chat resets it.
+    pub sidecar_error: Option<String>,
     /// In-flight assistant text, cleared at each `message_end`.
     pub live_text: String,
     /// In-flight thinking text, cleared at each `message_end`.
@@ -148,6 +173,7 @@ impl ChatState {
             input: TextField::new(""),
             entries: Vec::new(),
             history: Vec::new(),
+            sidecar_error: None,
             live_text: String::new(),
             live_thinking: String::new(),
             run: RunState::Idle,
@@ -174,8 +200,25 @@ impl ChatState {
         self.history.push(HistoryEntry {
             kind,
             text: text.into(),
-            at: Instant::now(),
+            timestamp: super::timestamp::now_timestamp(),
         });
+    }
+
+    /// Start a fresh conversation in memory: the restored sidecar entries
+    /// (or none, for a missing sidecar) become both the history and the
+    /// visible transcript, oldest first.
+    pub fn replace_conversation(&mut self, entries: Vec<HistoryEntry>) {
+        self.entries.clear();
+        self.clear_live();
+        self.scroll_offset = 0;
+        for entry in &entries {
+            self.entries.push(TranscriptEntry {
+                kind: entry.kind.line_kind(),
+                text: entry.text.clone(),
+                at: Instant::now(),
+            });
+        }
+        self.history = entries;
     }
 
     /// Drop the in-flight live buffers without committing them.
@@ -191,11 +234,13 @@ impl ChatState {
         self.clear_live();
     }
 
-    /// Clear chat: transcript and history reset, follow-tail restored.
-    /// The input text survives, and ticket 09's sidecar reset hooks here.
+    /// Clear chat: transcript and history reset, follow-tail restored,
+    /// and any malformed-sidecar block lifted. The input text survives.
+    /// File removal is the caller's job (see `super::history::clear`).
     pub fn clear_chat(&mut self) {
         self.entries.clear();
         self.history.clear();
+        self.sidecar_error = None;
         self.clear_live();
         self.scroll_offset = 0;
     }

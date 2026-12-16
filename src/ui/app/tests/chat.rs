@@ -447,32 +447,44 @@ fn scrolling_follows_the_tail_and_pages_and_wheels_both_ways() {
 
 #[test]
 fn clear_chat_resets_from_either_focus_but_never_while_running() {
-    let (_directory, mut app, handle) = enabled_app();
+    let (directory, mut app, handle) = enabled_app();
+    let sidecar = directory.path().join("ChatSong.bgmrat-chat");
     send(&mut app, "live prompt");
+    assert!(sidecar.exists(), "the sent prompt reached the sidecar");
     press_with(&mut app, KeyCode::Char('X'), SHIFT_CTRL);
     let text = frame_text(&mut app);
     assert!(
         text.contains("live prompt"),
         "ignored while running: {text}"
     );
+    assert!(app.dialog.is_none(), "no confirmation while running");
 
     press(&mut app, KeyCode::Esc);
     press_with(&mut app, KeyCode::Char('X'), SHIFT_CTRL);
+    // The prompt persisted a sidecar file, so clearing asks first and
+    // Cancelling (the default focus) keeps everything.
+    assert!(app.dialog.is_some(), "clear confirms when a sidecar exists");
     let text = frame_text(&mut app);
     assert!(!text.contains("live prompt"), "cleared: {text}");
     assert!(!text.contains("interrupted"), "{text}");
     assert!(app.chat.history.is_empty(), "history reset too");
+    assert!(!sidecar.exists(), "confirmed clear removes the sidecar");
 
     send(&mut app, "again");
     emit(&handle, ChatEvent::AgentEnd);
     let _ = frame_text(&mut app); // the loop drains the AgentEnd here
+    assert!(sidecar.exists(), "second prompt persisted again");
     press(&mut app, KeyCode::Tab);
     press_with(&mut app, KeyCode::Char('X'), SHIFT_CTRL);
+    assert!(app.dialog.is_some(), "transcript-focus clear also confirms");
+    press(&mut app, KeyCode::Left);
+    press(&mut app, KeyCode::Enter);
     assert!(
         !frame_text(&mut app).contains("again"),
         "transcript-focus clear"
     );
     assert!(app.chat.history.is_empty());
+    assert!(!sidecar.exists());
 }
 
 #[test]

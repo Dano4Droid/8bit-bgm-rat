@@ -1,16 +1,20 @@
 //! Chat run operations and keys: sending through the runner seam, live
-//! event application, Stop/interrupted, scrolling, clearing, lazy API
-//! start on activation, and song-binding sync.
+//! event application, Stop/interrupted, scrolling, lazy API start on
+//! activation, and song-binding sync.
 //!
 //! Focus precedence (spec): with the input focused, printable keys —
 //! `?`, `[`, `]` included — type; Enter sends; Tab toggles to the
 //! transcript; Esc stops a run or moves focus (text kept); Page keys
 //! scroll. With the transcript focused, `?`/`[`/`]` and Ctrl shortcuts
 //! keep their shell meanings and Tab returns to the input. Ctrl+Shift+X
-//! clears from either focus but is ignored while running.
+//! clears from either focus but is ignored while running (see
+//! [`super::history`]). Prompts, operation summaries and replies are
+//! recorded through `super::history` so they also reach the sidecar;
+//! a malformed sidecar blocks sending until Clear chat resets it.
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
+use super::history::{record as record_history, sync_binding};
 use super::runner::{ChatEvent, ChatRequest, runner_argv};
 use super::state::{ChatFocus, HistoryKind, LineKind, MAX_PROMPT_CHARS, RunState};
 use crate::ui::App;
@@ -38,6 +42,7 @@ pub(crate) fn is_enabled(app: &App) -> bool {
 /// First Chat activation: focus the input and lazily start the localhost
 /// API. A start failure surfaces as an error line in the tab.
 pub(crate) fn activate(app: &mut App) {
+    sync_binding(app);
     app.chat.focus = ChatFocus::Input;
     let _ = ensure_api(app);
 }
@@ -71,17 +76,6 @@ fn ensure_api(app: &mut App) -> bool {
 /// Move keyboard focus between the input and the transcript (clicks).
 pub(crate) fn set_focus(app: &mut App, focus: ChatFocus) {
     app.chat.focus = focus;
-}
-
-/// Stop a run whose bound filename changed (save-as, rename, delete,
-/// open/new) and rebind to the current filename.
-fn sync_binding(app: &mut App) {
-    if app.chat.bound_filename != app.filename {
-        if app.chat.run.is_running() {
-            stop_run(app, "Run interrupted: song changed");
-        }
-        app.chat.bound_filename = app.filename.clone();
-    }
 }
 
 /// Handle one Chat-page key; true when the key was consumed here and the
@@ -154,15 +148,18 @@ fn transcript_key(app: &mut App, key: KeyEvent) -> bool {
     }
 }
 
-/// Send the input as the next (single) run. Blank is ignored, over-long
-/// and disabled are refused with a message, and the input text survives
-/// every refusal — only a started run clears it.
+/// Send the input as the next (single) run. Blank is ignored; over-long,
+/// disabled and malformed-sidecar sends are refused with a message, and
+/// the input text survives every refusal — only a started run clears it.
 fn send(app: &mut App) {
     // Blank is ignored before every other refusal, disabled included.
     let prompt = app.chat.input.trimmed();
     if prompt.is_empty() {
         return;
     }
+    // Settle any binding change first so the refusals below (and the
+    // malformed-sidecar block) judge the currently bound song.
+    sync_binding(app);
     if !is_enabled(app) {
         app.chat
             .push_entry(LineKind::Error, "Save the song first to use Chat.");
@@ -180,10 +177,16 @@ fn send(app: &mut App) {
         );
         return;
     }
+    if app.chat.sidecar_error.is_some() {
+        app.chat.push_entry(
+            LineKind::Error,
+            "Chat history is malformed; Clear chat (Ctrl+Shift+X) to reset it before sending.",
+        );
+        return;
+    }
     if !ensure_api(app) {
         return;
     }
-    sync_binding(app);
     let request = ChatRequest {
         argv: runner_argv(&prompt),
         prompt: prompt.clone(),
@@ -201,8 +204,7 @@ fn send(app: &mut App) {
         started_at: std::time::Instant::now(),
     };
     app.chat.scroll_offset = 0;
-    app.chat.push_entry(LineKind::Prompt, prompt.clone());
-    app.chat.push_history(HistoryKind::Prompt, prompt);
+    record_history(app, HistoryKind::Prompt, prompt);
 }
 
 /// Kill the live run and mark it interrupted in the transcript. Live
@@ -243,9 +245,7 @@ fn apply_event(app: &mut App, event: ChatEvent) {
                 text
             };
             if !reply.trim().is_empty() {
-                let reply = reply.trim().to_owned();
-                app.chat.push_entry(LineKind::Assistant, reply.clone());
-                app.chat.push_history(HistoryKind::Reply, reply);
+                record_history(app, HistoryKind::Reply, reply.trim().to_owned());
             }
         }
         ChatEvent::ToolStart { name, detail } => {
@@ -263,8 +263,13 @@ fn apply_event(app: &mut App, event: ChatEvent) {
             );
         }
         ChatEvent::OperationSummary(summary) => {
-            app.chat.push_entry(LineKind::Operation, summary.clone());
-            app.chat.push_history(HistoryKind::Operation, summary);
+            // Recorded summaries must satisfy the sidecar loader, which
+            // rejects blank payloads: trim, and drop an empty summary
+            // instead of persisting a file the next load calls malformed.
+            let summary = summary.trim().to_owned();
+            if !summary.is_empty() {
+                record_history(app, HistoryKind::Operation, summary);
+            }
         }
         ChatEvent::Usage(usage) => app.chat.usage.add(usage),
         ChatEvent::AgentEnd => finish_run(app),
@@ -326,11 +331,3 @@ pub(crate) fn scroll_by(app: &mut App, delta: i32) {
     }
 }
 
-/// Clear chat (Ctrl+Shift+X): transcript and history reset from either
-/// focus, but never while a run is active.
-pub(crate) fn clear(app: &mut App) {
-    if app.chat.run.is_running() {
-        return;
-    }
-    app.chat.clear_chat();
-}

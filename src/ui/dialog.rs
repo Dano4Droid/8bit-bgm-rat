@@ -37,6 +37,8 @@ pub enum ConfirmAction {
     DeleteTemplate(String),
     DeletePattern(PatternId),
     GenerateSong,
+    /// Clear chat confirmed the reset of the bound song's history sidecar.
+    ClearChat,
 }
 
 /// The file action a text prompt performs.
@@ -261,6 +263,7 @@ impl App {
             }
             ConfirmAction::DeletePattern(id) => self.delete_pattern_confirmed(id),
             ConfirmAction::GenerateSong => super::generator::run_generate_song(self),
+            ConfirmAction::ClearChat => super::chat::clear_confirmed(self),
         }
     }
 
