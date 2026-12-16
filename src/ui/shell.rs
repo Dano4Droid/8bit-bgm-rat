@@ -207,10 +207,13 @@ mod tests {
     }
 
     #[test]
-    fn tab_rects_fit_five_labels_in_order() {
-        let rects = tab_rects(Rect::new(0, 1, 100, 1));
-        assert_eq!(rects.len(), 5);
+    fn tab_rects_fit_all_labels_in_order() {
+        let rects = tab_rects(Rect::new(0, 1, 110, 1));
+        assert_eq!(rects.len(), Tab::ALL.len());
         assert_eq!(rects[0].0, Tab::Songs);
+        #[cfg(windows)]
+        assert_eq!(rects[5].0, Tab::Chat);
+        #[cfg(not(windows))]
         assert_eq!(rects[4].0, Tab::Export);
         assert!(
             rects

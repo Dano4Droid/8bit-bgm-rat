@@ -113,6 +113,11 @@ pub struct App {
     /// the UI-side receiver of the server thread's job channel; nothing is
     /// bound until `start_api` runs.
     pub(crate) api: super::api::ApiServer,
+    /// Chat tab state: transcript, history, live run buffers and focus.
+    pub(crate) chat: super::chat::ChatState,
+    /// The injected agent runner (ticket 11's real `omp` process, a
+    /// scripted fake in tests); events drain on every loop iteration.
+    pub(crate) chat_runner: Box<dyn super::chat::ChatRunner>,
 }
 
 impl App {
@@ -174,6 +179,8 @@ impl App {
             library: super::library::LibraryState::default(),
             preview: None,
             api: super::api::ApiServer::new(),
+            chat: super::chat::ChatState::new(),
+            chat_runner: Box::new(super::chat::UnavailableChatRunner),
         };
         songs::refresh(&mut app);
         configs::refresh(&mut app);
@@ -198,6 +205,10 @@ impl App {
         self.tab = tab;
         self.last_strip_note = None;
         super::library::stop_preview(self);
+        if tab == Tab::Chat {
+            // Chat activation focuses the input and lazily starts the API.
+            super::chat::activate(self);
+        }
     }
 
     /// The open document's filename, which the status line always shows.
@@ -282,7 +293,9 @@ impl App {
 
     /// Whether the event loop should keep redrawing.
     pub fn animating(&self) -> bool {
-        self.audio.position().is_some() || self.status.visible(Instant::now()).is_some()
+        self.audio.position().is_some()
+            || self.status.visible(Instant::now()).is_some()
+            || self.chat.run.is_running()
     }
 
     /// Whether a quit was accepted.
@@ -296,6 +309,7 @@ impl App {
     pub fn tick(&mut self) {
         self.status.tick(Instant::now());
         self.drain_api_requests();
+        self.drain_chat_events();
     }
 
     /// The library audition resolves ids from: the open song's, else the built-ins.
@@ -309,6 +323,7 @@ impl App {
     pub fn draw(&mut self, frame: &mut Frame) {
         let shell = ShellLayout::new(frame.area());
         self.mouse.clear();
+        self.drain_chat_events();
         self.refresh_playback_view();
 
         shell::draw_status(frame, self, shell.status);

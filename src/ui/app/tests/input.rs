@@ -29,14 +29,32 @@ fn startup_opens_a_new_unsaved_song_on_the_song_tab() {
 }
 
 #[test]
-fn brackets_wrap_across_all_five_tabs() {
+fn brackets_wrap_across_all_tabs() {
     let (_directory, mut app, _log) = app();
     assert_eq!(app.tab(), Tab::Song);
     let mut seen = vec![app.tab()];
-    for _ in 0..4 {
+    for _ in 0..Tab::ALL.len() - 1 {
+        // On Chat the input owns `]` (it types); Tab to the transcript
+        // first so the bracket cycles again, per the focus table.
+        if app.tab() == Tab::Chat {
+            press(&mut app, KeyCode::Tab);
+        }
         press(&mut app, KeyCode::Char(']'));
         seen.push(app.tab());
     }
+    #[cfg(windows)]
+    assert_eq!(
+        seen,
+        vec![
+            Tab::Song,
+            Tab::Library,
+            Tab::Export,
+            Tab::Chat,
+            Tab::Songs,
+            Tab::Configs
+        ]
+    );
+    #[cfg(not(windows))]
     assert_eq!(
         seen,
         vec![

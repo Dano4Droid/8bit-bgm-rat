@@ -2,12 +2,14 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 
 use super::App;
+use super::chat::runner::{ChatEvent, ChatRequest, ChatRunner};
 use crate::audio::{Audio, AudioState, StepPosition};
 use crate::model::ids::{InstrumentId, ToneId};
 use crate::model::library::Library;
@@ -146,6 +148,94 @@ impl Audio for RecordingAudio {
 
     fn position(&self) -> Option<StepPosition> {
         *self.position.borrow()
+    }
+}
+
+/// What the scripted fake runner recorded, shared with the owning test.
+#[derive(Debug, Default)]
+pub struct FakeChatState {
+    /// Every prompt passed to `start`, in order.
+    pub prompts: Vec<String>,
+    /// Every argv passed to `start`, in order.
+    pub argvs: Vec<Vec<String>>,
+    /// How often `stop` was called.
+    pub stops: usize,
+    /// When set, `start` fails with this message instead of running.
+    pub fail_start: Option<String>,
+    sender: Option<Sender<ChatEvent>>,
+}
+
+impl FakeChatState {
+    /// Queue one mapped event for the UI loop to drain. A no-op before a
+    /// run starts or after `stop` (the channel is gone, as with a killed
+    /// child), so tests emit only while their run is live.
+    pub fn emit(&self, event: ChatEvent) {
+        if let Some(sender) = &self.sender {
+            sender
+                .send(event)
+                .expect("fake chat receiver dropped while its sender lives");
+        }
+    }
+}
+
+/// A handle a test keeps to drive and inspect its [`FakeChatRunner`].
+pub type FakeChatHandle = Rc<RefCell<FakeChatState>>;
+
+/// A scripted chat runner: records prompts/argv, fails on demand, and
+/// streams whatever events the test emits through a real channel.
+pub struct FakeChatRunner {
+    state: FakeChatHandle,
+    receiver: Option<Receiver<ChatEvent>>,
+}
+
+impl FakeChatRunner {
+    /// A fake with its shared handle, boxed into the app by the test.
+    pub fn new() -> (Self, FakeChatHandle) {
+        let state = FakeChatHandle::default();
+        (
+            Self {
+                state: Rc::clone(&state),
+                receiver: None,
+            },
+            state,
+        )
+    }
+}
+
+impl ChatRunner for FakeChatRunner {
+    fn start(&mut self, request: &ChatRequest) -> Result<(), String> {
+        let mut state = self.state.borrow_mut();
+        if let Some(message) = &state.fail_start {
+            return Err(message.clone());
+        }
+        state.prompts.push(request.prompt.clone());
+        state.argvs.push(request.argv.clone());
+        let (tx, rx) = channel();
+        state.sender = Some(tx);
+        drop(state);
+        self.receiver = Some(rx);
+        Ok(())
+    }
+
+    fn stop(&mut self) {
+        self.state.borrow_mut().stops += 1;
+        self.state.borrow_mut().sender = None;
+        // A killed child's undrained events die with it.
+        self.receiver = None;
+    }
+
+    fn poll_events(&mut self) -> Vec<ChatEvent> {
+        let Some(receiver) = &mut self.receiver else {
+            return Vec::new();
+        };
+        let mut events = Vec::new();
+        loop {
+            match receiver.try_recv() {
+                Ok(event) => events.push(event),
+                Err(TryRecvError::Empty | TryRecvError::Disconnected) => break,
+            }
+        }
+        events
     }
 }
 

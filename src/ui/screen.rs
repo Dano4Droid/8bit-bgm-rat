@@ -1,15 +1,16 @@
 //! The screen registry: every renderable screen, its title and its dispatch.
 //!
 //! The shell iterates this table in tests so a screen that forgets the shared chrome
-//! cannot pass. Tabs are the five mode screens; Help is a content-area overlay that the
-//! same table carries.
+//! cannot pass. Tabs are the five mode screens plus Chat on Windows; Help is a
+//! content-area overlay that the same table carries.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
 
-use super::{App, configs, export, generator, help, library, song, songs, tracker};
+use super::{App, chat, configs, export, generator, help, library, song, songs, tracker};
 
-/// One of the five mode tabs, in `[`/`]` order.
+/// One of the mode tabs, in `[`/`]` order. `Chat` is Windows-only and
+/// absent from [`Tab::ALL`] (hence from the tab row and cycling) elsewhere.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
     Songs,
@@ -17,10 +18,23 @@ pub enum Tab {
     Song,
     Library,
     Export,
+    Chat,
 }
 
 impl Tab {
-    /// All tabs in switching order.
+    /// All tabs in switching order: six on Windows, five elsewhere.
+    #[cfg(windows)]
+    pub const ALL: [Self; 6] = [
+        Self::Songs,
+        Self::Configs,
+        Self::Song,
+        Self::Library,
+        Self::Export,
+        Self::Chat,
+    ];
+
+    /// All tabs in switching order: six on Windows, five elsewhere.
+    #[cfg(not(windows))]
     pub const ALL: [Self; 5] = [
         Self::Songs,
         Self::Configs,
@@ -49,6 +63,7 @@ impl Tab {
             Self::Song => "Song",
             Self::Library => "Library",
             Self::Export => "Export",
+            Self::Chat => "Chat",
         }
     }
 
@@ -60,6 +75,7 @@ impl Tab {
             Self::Song => Screen::Song,
             Self::Library => Screen::Library,
             Self::Export => Screen::Export,
+            Self::Chat => Screen::Chat,
         }
     }
 }
@@ -72,6 +88,7 @@ pub enum Screen {
     Song,
     Library,
     Export,
+    Chat,
     Tracker,
     Generator,
     Help,
@@ -85,7 +102,59 @@ pub struct ScreenEntry {
     pub render: fn(&mut App, &mut Frame, Rect),
 }
 
-/// The registry the shell dispatches and the tests iterate.
+/// The registry the shell dispatches and the tests iterate. Nine entries
+/// on Windows (Chat included); eight elsewhere, where Chat is hidden.
+#[cfg(windows)]
+pub const SCREENS: [ScreenEntry; 9] = [
+    ScreenEntry {
+        screen: Screen::Songs,
+        title: "Songs",
+        render: songs::draw,
+    },
+    ScreenEntry {
+        screen: Screen::Configs,
+        title: "Configs",
+        render: configs::draw,
+    },
+    ScreenEntry {
+        screen: Screen::Song,
+        title: "Song",
+        render: song::draw,
+    },
+    ScreenEntry {
+        screen: Screen::Library,
+        title: "Library",
+        render: library::draw,
+    },
+    ScreenEntry {
+        screen: Screen::Export,
+        title: "Export",
+        render: export::draw,
+    },
+    ScreenEntry {
+        screen: Screen::Chat,
+        title: "Chat",
+        render: chat::draw,
+    },
+    ScreenEntry {
+        screen: Screen::Tracker,
+        title: "Tracker",
+        render: tracker::draw,
+    },
+    ScreenEntry {
+        screen: Screen::Generator,
+        title: "Generator",
+        render: generator::draw,
+    },
+    ScreenEntry {
+        screen: Screen::Help,
+        title: "Help",
+        render: help::draw,
+    },
+];
+
+/// The non-Windows registry: no Chat entry, the tab is hidden entirely.
+#[cfg(not(windows))]
 pub const SCREENS: [ScreenEntry; 8] = [
     ScreenEntry {
         screen: Screen::Songs,
@@ -139,6 +208,7 @@ impl Screen {
             Self::Song => Some(Tab::Song),
             Self::Library => Some(Tab::Library),
             Self::Export => Some(Tab::Export),
+            Self::Chat => Some(Tab::Chat),
             Self::Tracker | Self::Generator => Some(Tab::Song),
             Self::Help => None,
         }

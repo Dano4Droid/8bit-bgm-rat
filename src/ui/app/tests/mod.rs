@@ -1,6 +1,7 @@
 //! Shell, page and input tests, split by seam.
 
 mod behaviour;
+mod chat;
 mod effective_tempo;
 mod generator;
 mod generator_target_navigation;

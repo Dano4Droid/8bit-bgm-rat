@@ -16,10 +16,12 @@ pub fn run<B: Backend<Error = io::Error>>(
 ) -> io::Result<()> {
     terminal.draw(|frame| app.draw(frame))?;
     loop {
-        // API jobs drain on every iteration — before and after event
-        // handling and inside `tick` — so continuous input can never starve
-        // a waiting server thread (ticket 03).
+        // API jobs and chat-runner events drain on every iteration —
+        // before and after event handling and inside `tick` — so
+        // continuous input can never starve a waiting server thread
+        // (ticket 03) or a streaming agent run (ticket 08).
         app.drain_api_requests();
+        app.drain_chat_events();
         if !event::poll(Duration::from_millis(16))? {
             app.tick();
             if app.animating() {
@@ -38,6 +40,7 @@ pub fn run<B: Backend<Error = io::Error>>(
             _ => {}
         }
         app.drain_api_requests();
+        app.drain_chat_events();
         terminal.draw(|frame| app.draw(frame))?;
     }
 }

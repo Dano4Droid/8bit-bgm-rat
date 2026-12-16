@@ -49,6 +49,7 @@ pub enum ListId {
     Songs,
     Templates,
     Help,
+    Chat,
 }
 
 /// What a click does.
@@ -76,6 +77,10 @@ pub enum MouseAction {
     LibraryEntry(usize),
     LibraryCell { row: usize, column: usize },
     LibraryAction(usize),
+    /// Clicking the chat transcript area focuses it for scrolling.
+    ChatFocusTranscript,
+    /// Clicking the chat input row focuses it for typing.
+    ChatFocusInput,
 }
 
 /// One registered rectangle.

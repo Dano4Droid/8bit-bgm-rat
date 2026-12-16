@@ -132,13 +132,17 @@ fn an_unavailable_audio_backend_is_named_on_the_status_line() {
 }
 
 #[test]
-fn the_tab_row_lists_all_five_tabs_and_highlight_moves() {
+fn the_tab_row_lists_all_tabs_and_highlight_moves() {
     let (_directory, mut app, _log) = app();
-    let buffer = draw(&mut app, 100, 30);
+    let buffer = draw(&mut app, 110, 30);
     let tabs = row_text(&buffer, 1);
     for label in ["Songs", "Configs", "Song", "Library", "Export"] {
         assert!(tabs.contains(label), "{label} missing from {tabs}");
     }
+    #[cfg(windows)]
+    assert!(tabs.contains("Chat"), "Chat missing from {tabs}");
+    #[cfg(not(windows))]
+    assert!(!tabs.contains("Chat"), "Chat hidden from {tabs}");
     let song_x = tabs.find(" Song ").expect("Song tab") as u16 + 1;
     assert!(buffer[(song_x, 1)].modifier.contains(Modifier::REVERSED));
     assert!(

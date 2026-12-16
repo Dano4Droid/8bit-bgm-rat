@@ -7,6 +7,7 @@
 pub mod api;
 mod app;
 mod audition;
+mod chat;
 mod configs;
 mod dialog;
 mod document;

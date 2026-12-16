@@ -5,6 +5,7 @@ use ratatui::crossterm::event::{
 };
 
 use super::app::{App, Control};
+use super::chat;
 use super::configs;
 use super::export;
 use super::format::move_selection;
@@ -96,6 +97,17 @@ impl App {
             return self.control();
         }
 
+        // Chat input focus owns printable keys (including `?`, `[`, `]`)
+        // before the shell's help/tab handling; transcript focus declines
+        // them so they keep their normal shell meanings.
+        if self.tab == Tab::Chat
+            && self.tracker.is_none()
+            && self.generator.is_none()
+            && chat::key(self, key)
+        {
+            return self.control();
+        }
+
         if key.code == KeyCode::Char('?') {
             self.help_open = true;
             self.help_page = 0;
@@ -154,6 +166,9 @@ impl App {
             Tab::Library => {
                 library::key(self, key);
             }
+            // Chat keys already ran in the focus intercept above; reaching
+            // the page key means they declined, so nothing remains to do.
+            Tab::Chat => {}
         }
     }
 
@@ -234,6 +249,7 @@ impl App {
             MouseAction::Scroll(ListId::Templates) => {
                 move_selection(&mut self.template_selection, self.templates.len(), delta)
             }
+            MouseAction::Scroll(ListId::Chat) => chat::scroll_by(self, delta),
             _ => {}
         }
     }
