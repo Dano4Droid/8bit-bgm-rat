@@ -200,6 +200,91 @@ fn api_open_summary_preserves_stored_session_fields_verbatim() {
 }
 
 #[test]
+fn api_open_summary_skips_a_previous_sidecar_malformed_at_append_time() {
+    let (directory, mut app, _handle) = saved_app("Alpha");
+    seed_song(directory.path(), "Beta");
+    seed_session_sidecar(
+        &directory,
+        "Beta",
+        &format!(r#""omp_session_id":"{SESSION_BETA}""#),
+    );
+    send(&mut app, "alpha work");
+    // The previous song's file turns malformed while the run is in
+    // flight; the append must preserve its bytes and skip the summary.
+    let malformed = r#"{"version":1,"omp_session_id":"not-a-uuid","entries":[]}"#;
+    let path = sidecar_path(&directory, "Alpha");
+    fs::write(&path, malformed).expect("corrupt Alpha's sidecar");
+
+    api(
+        &mut app,
+        OperationRequest::OpenSong {
+            name: "Beta".to_owned(),
+            flags: discard(),
+        },
+    );
+
+    assert_eq!(
+        fs::read_to_string(&path).expect("bytes"),
+        malformed,
+        "malformed previous bytes preserved"
+    );
+    assert_eq!(app.filename(), Some("Beta"));
+    assert_eq!(session_box_text(&mut app), SESSION_BETA);
+    assert_eq!(
+        sidecar_json(&directory, "Beta")["omp_session_id"],
+        SESSION_BETA,
+        "the live binding's sidecar is untouched"
+    );
+}
+
+#[test]
+fn api_open_summary_write_failure_reports_on_the_live_transcript() {
+    let (directory, mut app, _handle) = saved_app("Alpha");
+    seed_song(directory.path(), "Beta");
+    seed_session_sidecar(
+        &directory,
+        "Beta",
+        &format!(r#""omp_session_id":"{SESSION_BETA}""#),
+    );
+    send(&mut app, "alpha work");
+    // Block the atomic temp path so the append's write itself fails
+    // while the previous sidecar still loads as valid.
+    let temporary = directory.path().join("Alpha.bgmrat-chat.tmp");
+    fs::create_dir(&temporary).expect("block Alpha's sidecar temp path");
+
+    api(
+        &mut app,
+        OperationRequest::OpenSong {
+            name: "Beta".to_owned(),
+            flags: discard(),
+        },
+    );
+
+    app.set_tab(crate::ui::screen::Tab::Chat);
+    let text = frame_text(&mut app);
+    assert!(
+        text.contains("Could not save chat history"),
+        "append failure reported on the live transcript: {text}"
+    );
+    assert_eq!(
+        file_entries(&directory, "Alpha"),
+        [("prompt".to_owned(), "alpha work".to_owned())],
+        "the previous sidecar keeps its pre-append entries"
+    );
+    assert_eq!(app.filename(), Some("Beta"));
+    assert_eq!(
+        session_box_text(&mut app),
+        SESSION_BETA,
+        "the live binding is unaffected"
+    );
+    assert_eq!(
+        sidecar_json(&directory, "Beta")["omp_session_id"],
+        SESSION_BETA,
+        "the live binding's sidecar is untouched"
+    );
+}
+
+#[test]
 fn appending_to_a_malformed_previous_sidecar_preserves_its_bytes() {
     let (directory, mut app, _handle) = saved_app("Alpha");
     let malformed = seed_session_sidecar(&directory, "Broken", r#""session_disabled":"yes""#);
