@@ -72,6 +72,20 @@ fn reference_lists_every_implemented_operation_and_the_envelope() {
         "regenerate_pattern",
         "rebuild_pattern",
         "commit_transpose",
+        "start_song_playback",
+        "start_tracker_playback",
+        "stop_playback",
+        "get_playback",
+        "set_song_looping",
+        "get_settings",
+        "set_input_octave",
+        "list_templates",
+        "create_template",
+        "rename_template",
+        "delete_template",
+        "save_template_from_song",
+        "apply_template",
+        "export_song",
     ] {
         assert!(text.contains(name), "reference names {name}:\n{text}");
     }
@@ -94,8 +108,8 @@ fn reference_lists_every_implemented_operation_and_the_envelope() {
     ] {
         assert!(text.contains(needle), "reference contains {needle}");
     }
-    // Later tickets own these; the reference must not invent them.
-    for unimplemented in ["toggle_playback", "export_song", "apply_template"] {
+    // No operation wears this name; the reference must not invent it.
+    for unimplemented in ["toggle_playback"] {
         assert!(
             !text.contains(unimplemented),
             "reference must not mention unimplemented {unimplemented}"
@@ -169,6 +183,20 @@ fn reference_operation_table_matches_the_dispatchable_set() {
             "regenerate_pattern",
             "rebuild_pattern",
             "commit_transpose",
+            "start_song_playback",
+            "start_tracker_playback",
+            "stop_playback",
+            "get_playback",
+            "set_song_looping",
+            "get_settings",
+            "set_input_octave",
+            "list_templates",
+            "create_template",
+            "rename_template",
+            "delete_template",
+            "save_template_from_song",
+            "apply_template",
+            "export_song",
         ]
     );
     for name in operation_names() {
@@ -338,6 +366,26 @@ fn reference_examples_parse_to_their_operations() {
             "commit_transpose",
             "{\"transpose\": 2, \"keep_notes\": true}",
         ),
+        ("start_song_playback", "{}"),
+        ("start_tracker_playback", "{}"),
+        ("stop_playback", "{}"),
+        ("get_playback", "{}"),
+        ("set_song_looping", "{\"looping\": false}"),
+        ("get_settings", "{}"),
+        ("set_input_octave", "{\"input_octave\": 4}"),
+        ("list_templates", "{}"),
+        ("create_template", "{\"name\": \"Kit\"}"),
+        (
+            "rename_template",
+            "{\"name\": \"Kit\", \"new_name\": \"Kit2\"}",
+        ),
+        ("delete_template", "{\"name\": \"Kit\", \"confirm\": true}"),
+        (
+            "save_template_from_song",
+            "{\"name\": \"Kit\", \"overwrite\": true}",
+        ),
+        ("apply_template", "{\"name\": \"Kit\"}"),
+        ("export_song", "{}"),
     ] {
         assert!(text.contains(operation), "example section for {operation}");
         let request = TestRequest::post(&endpoint, operation, body);

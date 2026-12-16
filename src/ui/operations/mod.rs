@@ -6,6 +6,7 @@
 //! undo/dirty semantics and produce a summary, and file operations require
 //! confirm flags instead of dialogs. UI-only view state stays in handlers.
 
+mod app_state_ops;
 mod arrangement_ops;
 pub(crate) mod chord_ops;
 mod generator_ops;
@@ -16,6 +17,7 @@ mod generator_ops;
 pub(crate) mod context_ops;
 mod doc_ops;
 mod execute;
+mod export_ops;
 mod file_ops;
 mod library_cell_ops;
 mod library_create;
@@ -27,6 +29,7 @@ mod requests;
 mod step_ops;
 mod summaries;
 pub(crate) mod support;
+mod template_ops;
 pub(crate) mod timing_ops;
 mod types;
 mod validate;

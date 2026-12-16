@@ -8,7 +8,16 @@ impl OperationRequest {
     /// The side-effect family of this operation.
     pub fn classification(&self) -> OperationClass {
         match self {
-            Self::ListSongs | Self::GetLibrary | Self::GetSongGenerator => OperationClass::Read,
+            Self::ListSongs
+            | Self::GetLibrary
+            | Self::GetSongGenerator
+            | Self::GetPlayback
+            | Self::GetSettings
+            | Self::ListTemplates => OperationClass::Read,
+            Self::StartSongPlayback
+            | Self::StartTrackerPlayback
+            | Self::StopPlayback
+            | Self::SetInputOctave { .. } => OperationClass::AppState,
             Self::SetSongMetadata { .. }
             | Self::NewPattern { .. }
             | Self::CopyPattern { .. }
@@ -60,13 +69,20 @@ impl OperationRequest {
             | Self::GeneratePattern { .. }
             | Self::RegeneratePattern { .. }
             | Self::RebuildPattern { .. }
-            | Self::CommitTranspose { .. } => OperationClass::DocumentMutation,
+            | Self::CommitTranspose { .. }
+            | Self::SetSongLooping { .. }
+            | Self::ApplyTemplate { .. } => OperationClass::DocumentMutation,
             Self::NewSong { .. }
             | Self::OpenSong { .. }
             | Self::SaveSong
             | Self::SaveSongAs { .. }
             | Self::RenameSong { .. }
-            | Self::DeleteSong { .. } => OperationClass::FileOperation,
+            | Self::DeleteSong { .. }
+            | Self::CreateTemplate { .. }
+            | Self::RenameTemplate { .. }
+            | Self::DeleteTemplate { .. }
+            | Self::SaveTemplateFromSong { .. }
+            | Self::ExportSong => OperationClass::FileOperation,
         }
     }
 
@@ -136,6 +152,20 @@ impl OperationRequest {
             Self::SaveSongAs { .. } => "save_song_as",
             Self::RenameSong { .. } => "rename_song",
             Self::DeleteSong { .. } => "delete_song",
+            Self::StartSongPlayback => "start_song_playback",
+            Self::StartTrackerPlayback => "start_tracker_playback",
+            Self::StopPlayback => "stop_playback",
+            Self::GetPlayback => "get_playback",
+            Self::SetSongLooping { .. } => "set_song_looping",
+            Self::GetSettings => "get_settings",
+            Self::SetInputOctave { .. } => "set_input_octave",
+            Self::ListTemplates => "list_templates",
+            Self::CreateTemplate { .. } => "create_template",
+            Self::RenameTemplate { .. } => "rename_template",
+            Self::DeleteTemplate { .. } => "delete_template",
+            Self::SaveTemplateFromSong { .. } => "save_template_from_song",
+            Self::ApplyTemplate { .. } => "apply_template",
+            Self::ExportSong => "export_song",
         }
     }
 }

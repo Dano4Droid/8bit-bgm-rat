@@ -11,10 +11,11 @@ operation layer decisions. Classes:
 - **RO** — read operation: side-effect free, never summarised.
 - **UI** — UI-only view state: stays in handlers, not an API operation.
 
-"Migrated" marks the families ticket 02 moved onto `src/ui/operations/`
-(songs read; pattern rename/delete). Everything else stays direct until its
-own ticket (04 file ops, 05 document edits, 06 libraries/generator,
-07 playback/settings/templates/export), per the spec's per-family cutover.
+"Migrated" marks the families moved onto `src/ui/operations/` (02 songs
+read + pattern rename/delete, 04 song file ops, 05 document edits,
+06 libraries/generator, 07 playback/settings/templates/export), per the
+spec's per-family cutover. What stays direct is noted per row (library
+preview/audition, range copy/paste, internal transport guards).
 
 ## Confirm flags (API surface)
 
@@ -37,7 +38,7 @@ first production user).
 | Quit request (`Ctrl+Q`) | AS | `discard` guard via dirty dialog when dirty; no undo/dirty/summary |
 | Save (`Ctrl+S`), Save As prompt (`Ctrl+Shift+S`), New request (`Ctrl+N`) | FO | See Songs rows below |
 | Undo (`Ctrl+Z`) / Redo (`Ctrl+Y`) | DM | Restores whole-song snapshot, sets dirty, refused while playing; never summarised |
-| Input-octave shift (`Alt+←`/`→`, strip octave buttons) | AS | Settings write; no undo/dirty/summary; refused inside a tracker range selection |
+| Input-octave shift (`Alt+←`/`→`, strip octave buttons) | AS | **Migrated: `set_input_octave`** (ticket 07). Settings write; no undo/dirty/summary; refused inside a tracker range selection |
 | Strip note click / held audition | AS | Audition channel only; no undo/dirty/summary |
 | Mouse-wheel list scrolling, row clicks | UI | Selection/scroll only |
 
@@ -58,13 +59,13 @@ first production user).
 
 | Action | Class | Confirm | Notes |
 |---|---|---|---|
-| List/rescan templates (`F5`) | RO | — | |
+| List/rescan templates (`F5`) | RO | — | **Migrated: `list_templates`** (ticket 07) |
 | Move template selection | UI | — | |
-| New template (`n`, text commit) | FO | `overwrite` if exists (UI refuses inline) | Built-in library snapshot |
-| Rename template (`F2`, text commit) | FO | `overwrite` if exists (UI refuses inline) | File-only |
-| Delete template (`Del`, confirm dialog) | FO | `confirm` | File-only |
-| Save template from song (`s`) | FO | `overwrite` (selected target) | Writes open song's library over the selected template |
-| Apply template to song (`a`) | DM | — | Locked-chord and reference validation first; one undo snapshot, dirty |
+| New template (`n`, text commit) | FO | `overwrite` if exists (UI refuses inline) | **Migrated: `create_template`** (ticket 07). Built-in library snapshot |
+| Rename template (`F2`, text commit) | FO | `overwrite` if exists (UI refuses inline) | **Migrated: `rename_template`** (ticket 07). File-only |
+| Delete template (`Del`, confirm dialog) | FO | `confirm` | **Migrated: `delete_template`** (ticket 07). File-only |
+| Save template from song (`s`) | FO | `overwrite` (selected target) | **Migrated: `save_template_from_song`** (ticket 07). Writes open song's library over the selected template |
+| Apply template to song (`a`) | DM | — | **Migrated: `apply_template`** (ticket 07). Locked-chord and reference validation first; one undo snapshot, dirty; preview stop stays in the handler/API drain |
 
 ## Song page (`song.rs`, `song/ops.rs`, `arrangement.rs`, `range_ops.rs`, `regen_rows.rs`, `info.rs`, `key.rs`)
 
@@ -86,7 +87,7 @@ first production user).
 | Play range set/reset/drag (`Ctrl+←`/`→`, `Ctrl+Shift+⌫`, drag handles) | DM | — | **Migrated: `set_play_range` / `reset_play_range`. Carve-out: marks dirty, takes no undo snapshot.** Changed range stops song playback |
 | Cycle song BPM (`t`/`Shift+T`) | DM | — | **Migrated: `cycle_song_bpm`**. One undo, dirty; clears stored preset; stops song playback; status after the dirty mark |
 | Toggle bass/drums regen row (`b`/`d` in pool) | DM | — | **Migrated: `toggle_regen_row`**. One undo, dirty; hand-made patterns (no origin) no-op |
-| Toggle song looping (`l`) | DM | — | **Carve-out: marks dirty, no undo snapshot** (`playback.looping` is a document field); running song transport picks it up live |
+| Toggle song looping (`l`) | DM | — | **Migrated: `set_song_looping`** (ticket 07). **Carve-out: marks dirty, no undo snapshot, summary on change** (`playback.looping` is a document field); running song transport picks it up live; same-value set is a no-op |
 | Song metadata fields (title/author/notes) | DM | — | **Migrated: `set_song_metadata`** (ticket 05 adds the operation; no UI editor exists). One undo + dirty on change, unchanged is a no-op |
 | Song transport toggle (`Space`) | AS | — | Start/stop; no undo/dirty/summary. Start also focuses the pool pane (handler) |
 
@@ -140,12 +141,14 @@ first production user).
 
 | Action | Class | Notes |
 |---|---|---|
-| Song transport start/stop, tracker transport start/stop | AS | See Song/Tracker rows; transport stop side effects (step view, preview) stay in handlers |
+| Song transport start/stop, tracker transport start/stop | AS | **Migrated: `start_song_playback` / `start_tracker_playback` / `stop_playback`** (ticket 07); no undo/dirty/summary. Start's pool-pane focus stays in the UI wrapper; transport stop side effects (step view, preview) are the shared `stop_transport` |
 | Stop transport on song/pattern replacement, range change, BPM change | AS | Internal guard rails of the DM operations above, not standalone invocables |
-| Settings load at startup | RO | Internal (not invocable) |
-| Input-octave shift (persist settings) | AS | See shell rows |
+| Playback read | RO | **Migrated: `get_playback`** (ticket 07). Transport kind + stored looping flag |
+| Settings load at startup | RO | Internal (not invocable); the persisted value is readable via `get_settings` |
+| Input-octave shift (persist settings) | AS | **Migrated: `set_input_octave`** (ticket 07); see shell rows |
+| Settings read | RO | **Migrated: `get_settings`** (ticket 07). The input octave |
 | Export summary (Export page display) | RO | Internal compile-for-display |
-| Export `music.json` (`Enter`, Export button) | FO | Atomic write; **no undo, does not dirty**; summarised as a file/export mutation |
+| Export `music.json` (`Enter`, Export button) | FO | **Migrated: `export_song`** (ticket 07). Atomic write; **no undo, does not dirty**; summarised as a file/export mutation |
 
 ## Internal reads (rendering only, no operation needed)
 
@@ -273,3 +276,43 @@ migrated read family (`list_songs`/`get_song`) or a later family's reads.
   (ticket 07), and range copy/paste (ticket 05). The tracker tone
   editor and `pattern_actions` now delegate; `pattern_actions`
   remains as thin status-surfacing wrappers over `execute`.
+
+## Ticket 07 migration summary
+
+- Playback, settings, templates and export families migrated (14
+  operations): `start_song_playback`, `start_tracker_playback`,
+  `stop_playback`, `get_playback`, `set_song_looping`, `get_settings`,
+  `set_input_octave` (`operations/app_state_ops.rs`); `list_templates`,
+  `create_template`, `rename_template`, `delete_template`,
+  `save_template_from_song`, `apply_template`
+  (`operations/template_ops.rs`); `export_song`
+  (`operations/export_ops.rs`). API parsing split to
+  `api/parse_app.rs`, result encoding to `api/results_app.rs`,
+  reference specs to `api/reference_app.rs`.
+- Classification preserved: playback start/stop and settings are
+  app-state (no undo snapshot, no dirty marking, no summary — the API
+  result carries `"summary": null`); the input-octave set keeps its
+  tracker-range refusal (`forbidden`) and persists before it mutates
+  in-memory state. Song looping (left by ticket 05) lands with its
+  carve-out: dirty without an undo snapshot, live `set_looped` pickup
+  by a running song transport, summary only on an actual change.
+  Template file ops need `overwrite` (create/rename/save-from-song onto
+  an existing name) and `confirm` (delete) flags; writes use the
+  storage layer's atomic save-template path. `apply_template` is a
+  document mutation (locked-chord `forbidden`, reference
+  `validation_failed`, one snapshot + dirty). Export is the existing
+  atomic `export/music.json` write with a summary on success and the
+  previous file byte-identical on failure.
+- UI handlers delegate with only view effects left behind: song-start
+  pool-pane focus, octave-shift silence, Configs-table refresh and
+  template dialog inline refusals (the operations' refusal messages
+  match the old inline text), preview stop around an apply (handler
+  and API drain), and the Export page's status/last-export text. The
+  API drain refreshes the Configs table after template file changes.
+  Stays direct, deliberately: library preview/audition, internal
+  transport stop guards (`stop_playback_if_*` call the shared
+  `stop_transport`, not the operation), and range copy/paste.
+- This completes the ticket-07 families and with them API coverage of
+  every UI mutation family in the inventory; the remaining direct
+  items are the deliberate ones noted per row (undo/redo snapshots
+  themselves, audition/preview, the quit guard).

@@ -298,4 +298,42 @@ pub enum OperationRequest {
     /// Deleting the open song clears its binding and leaves the document
     /// open untitled and unsaved.
     DeleteSong { name: String, flags: ConfirmFlags },
+    /// Start (or restart) song playback from the play range (app-state).
+    StartSongPlayback,
+    /// Start (or restart) the tracker's one-pattern loop (app-state).
+    StartTrackerPlayback,
+    /// Stop whatever transport is running (app-state).
+    StopPlayback,
+    /// Read the transport kind and the song's stored looping flag (read).
+    GetPlayback,
+    /// Set the song's loop flag. Carve-out: marks dirty, takes no undo
+    /// snapshot, summarises only on an actual change (document mutation).
+    SetSongLooping { looping: bool },
+    /// Read the app settings: the input octave (read).
+    GetSettings,
+    /// Set and persist the input octave (app-state).
+    SetInputOctave { input_octave: u8 },
+    /// List every template file with its library counts (read).
+    ListTemplates,
+    /// Create a template holding the built-in library snapshot. Onto an
+    /// existing name the call needs `flags.overwrite`.
+    CreateTemplate { name: String, flags: ConfirmFlags },
+    /// Rename the template file `name` to `new_name`. Onto an existing
+    /// target the call needs `flags.overwrite`.
+    RenameTemplate {
+        name: String,
+        new_name: String,
+        flags: ConfirmFlags,
+    },
+    /// Delete the template file `name`. Always requires `flags.confirm`.
+    DeleteTemplate { name: String, flags: ConfirmFlags },
+    /// Write the open song's library over template `name`. Onto an
+    /// existing target the call needs `flags.overwrite`.
+    SaveTemplateFromSong { name: String, flags: ConfirmFlags },
+    /// Apply template `name`'s library to the open song (one undo
+    /// snapshot, dirty), after the locked-chord and reference checks.
+    ApplyTemplate { name: String },
+    /// Compile the open song and atomically write `export/music.json`.
+    /// No undo snapshot, does not dirty, summarises on success.
+    ExportSong,
 }

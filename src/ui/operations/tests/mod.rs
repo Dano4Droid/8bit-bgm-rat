@@ -2,6 +2,7 @@
 //! codes and the read family. Mutation semantics live in [`mutations`], song
 //! file semantics in [`file_ops`] and [`rename_delete`].
 
+mod app_family;
 mod arrangement_edits;
 mod file_ops;
 mod generator_tests;
@@ -11,6 +12,7 @@ mod rename_delete;
 mod song_edits;
 mod span_edits;
 mod step_edits;
+mod template_family;
 mod timing_edits;
 
 use super::{

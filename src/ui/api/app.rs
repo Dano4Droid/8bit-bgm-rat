@@ -84,6 +84,21 @@ impl App {
             ) {
                 super::super::songs::refresh(self);
             }
+            // A template file change through the API changes the Configs
+            // table exactly as the UI commits refresh it after theirs.
+            if matches!(
+                &result,
+                Ok(OperationOutput::TemplateSaved { .. })
+                    | Ok(OperationOutput::TemplateDeleted { .. })
+                    | Ok(OperationOutput::TemplateRenamed { changed: true, .. })
+            ) {
+                super::super::configs::refresh(self);
+            }
+            // Applying a template through the API stops a running library
+            // preview, as the Configs Apply handler does.
+            if matches!(&result, Ok(OperationOutput::TemplateApplied { .. })) {
+                super::super::library::stop_preview(self);
+            }
             // A library delete through the API can strand the Library
             // cursor past the shortened list, as the UI handler clamps it.
             if let Ok(OperationOutput::LibraryItemDeleted { kind, .. }) = &result

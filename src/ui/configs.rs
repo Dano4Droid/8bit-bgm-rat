@@ -13,9 +13,9 @@ use ratatui::widgets::Paragraph;
 use super::App;
 use super::format::{draw_buttons, ensure_visible, format_modified, move_selection};
 use super::mouse::{ConfigCommand, ListId, MouseAction};
+use super::operations::{OperationOutput, OperationRequest, execute};
 use super::screen::Tab;
 use super::widgets::{Column, Table, row_at};
-use crate::storage::{list_templates, load_template, template_path};
 
 const BUTTONS: [(ConfigCommand, &str); 6] = [
     (ConfigCommand::New, "New"),
@@ -50,36 +50,11 @@ impl ConfigRow {
     }
 }
 
-/// Rescan the working directory's template files.
+/// Rescan the working directory's template files through the read operation.
 pub fn refresh(app: &mut App) {
-    let mut rows = Vec::new();
-    if let Ok(entries) = list_templates(&app.dir) {
-        for entry in entries {
-            let path = template_path(&app.dir, &entry.name);
-            let counts = load_template(&path).map_or_else(
-                |_| "-".to_owned(),
-                |template| {
-                    let libraries = template.libraries;
-                    format!(
-                        "{}/{}/{}/{}/{}/{}/{}",
-                        libraries.presets.len(),
-                        libraries.chords.len(),
-                        libraries.bass.len(),
-                        libraries.drums.len(),
-                        libraries.rhythms.len(),
-                        libraries.tones.len(),
-                        libraries.instruments.len()
-                    )
-                },
-            );
-            rows.push(ConfigRow {
-                name: entry.name,
-                counts,
-                modified: entry.modified,
-            });
-        }
+    if let Ok(OperationOutput::TemplateList(rows)) = execute(app, OperationRequest::ListTemplates) {
+        app.templates = rows;
     }
-    app.templates = rows;
     if app.template_selection >= app.templates.len() {
         app.template_selection = app.templates.len().saturating_sub(1);
     }

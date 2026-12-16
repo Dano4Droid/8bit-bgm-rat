@@ -8,9 +8,9 @@ use crate::audio::StepPosition;
 use crate::model::ids::PatternId;
 use crate::model::song::{PATTERN_STEPS, Song};
 use crate::model::step::Lane;
-use crate::tracker::compile::compile;
 
 use super::app::App;
+use super::operations::{OperationRequest, execute};
 use super::strip::{StepNote, StepView};
 
 /// What the transport is playing.
@@ -77,93 +77,39 @@ impl App {
     /// finish and then stop, turning it on loops again — while the tracker and
     /// preview transports keep their own always-looping playback untouched.
     pub(crate) fn toggle_song_looping(&mut self) {
-        let looping = self.song.as_mut().map(|song| {
-            song.playback.looping = !song.playback.looping;
-            song.playback.looping
-        });
-        self.mark_edited();
-        if let Some(looping) = looping
-            && self.playing == PlaybackKind::Song
-            && self.is_playing()
-        {
-            self.audio.set_looped(looping);
+        // The loop flag is a document field: the operation flips it with
+        // the dirty-without-undo carve-out. With no open song there is
+        // nothing to flip, keeping the historical mark-edited behaviour.
+        let Some(looping) = self.song.as_ref().map(|song| song.playback.looping) else {
+            self.mark_edited();
+            return;
+        };
+        if let Err(error) = execute(self, OperationRequest::SetSongLooping { looping: !looping }) {
+            self.set_status(error.message());
         }
     }
 
     /// Play the song from `play_start` to `play_end`, or stop it if it is playing.
     pub(crate) fn toggle_song_transport(&mut self) {
         if self.is_playing() {
-            self.stop_transport();
+            let _ = execute(self, OperationRequest::StopPlayback);
             return;
         }
-        let Some(song) = self.song.as_ref() else {
-            self.set_status("open a song to play");
-            return;
-        };
-        if song.arrangement.is_empty() {
-            self.set_status("the arrangement has no slots");
-            return;
-        }
-        match compile(song) {
-            Ok(compiled) => {
-                let len = song.arrangement.len();
-                let start = song.playback.play_start.min(len - 1);
-                let end = song.playback.play_end.min(len - 1).max(start);
-                self.audio
-                    .play(&compiled, start, end, 0, 0, song.playback.looping);
-                self.playing = PlaybackKind::Song;
-                self.song_focus = super::song::SongPane::Pool;
-            }
-            Err(error) => self.set_status(error.to_string()),
+        match execute(self, OperationRequest::StartSongPlayback) {
+            // Focusing the pool pane is a UI-handler effect of starting.
+            Ok(_) => self.song_focus = super::song::SongPane::Pool,
+            Err(error) => self.set_status(error.message()),
         }
     }
 
     /// Toggle the tracker's one-pattern loop.
     pub(crate) fn toggle_tracker_transport(&mut self) {
         if self.is_playing() {
-            self.stop_transport();
+            let _ = execute(self, OperationRequest::StopPlayback);
             return;
         }
-        let Some(tracker) = self.tracker.as_ref() else {
-            return;
-        };
-        let pattern_id = tracker.pattern_id;
-        let cursor = tracker.cursor_step.min(PATTERN_STEPS - 1);
-        let slice_row = tracker
-            .start_row
-            .map_or(0, |start| start.min(cursor).min(PATTERN_STEPS - 1));
-        let Some(song) = self.song.as_ref() else {
-            return;
-        };
-        let Some(pattern) = song.pattern(pattern_id) else {
-            self.set_status("the pattern is missing");
-            return;
-        };
-        let mut one_bar = song.clone();
-        one_bar.patterns = vec![pattern.clone()];
-        one_bar.arrangement = vec![pattern.id];
-        one_bar.playback.play_start = 0;
-        one_bar.playback.play_end = 0;
-        match compile(&one_bar) {
-            Ok(compiled) => {
-                let start_tick = compiled
-                    .step_tick_offsets
-                    .get(slice_row)
-                    .copied()
-                    .unwrap_or(0);
-                let cursor_tick = compiled
-                    .step_tick_offsets
-                    .get(cursor)
-                    .copied()
-                    .unwrap_or(start_tick);
-                let seek = cursor_tick.saturating_sub(start_tick);
-                self.audio.play(&compiled, 0, 0, start_tick, seek, true);
-                self.playing = PlaybackKind::Tracker;
-                if let Some(tracker) = self.tracker.as_mut() {
-                    tracker.last_played_row = Some(cursor);
-                }
-            }
-            Err(error) => self.set_status(error.to_string()),
+        if let Err(error) = execute(self, OperationRequest::StartTrackerPlayback) {
+            self.set_status(error.message());
         }
     }
 

@@ -2,32 +2,29 @@
 
 use crate::model::ids::ToneId;
 use crate::model::library::Library;
-use crate::model::settings::{INPUT_OCTAVE_MAX, SETTINGS_VERSION, Settings};
+use crate::model::settings::INPUT_OCTAVE_MAX;
 
 use super::app::App;
+use super::operations::{OperationRequest, execute};
 
 impl App {
     /// Change the input octave, clamped, and persist it. Refused inside a tracker
     /// range selection, where a shift would desync the range's note-entry anchor.
     pub(crate) fn shift_octave(&mut self, delta: i8) {
-        if self
-            .tracker
-            .as_ref()
-            .is_some_and(|tracker| tracker.range_anchor.is_some())
-        {
-            return;
-        }
         let target = (i16::from(self.input_octave) + i16::from(delta))
             .clamp(0, i16::from(INPUT_OCTAVE_MAX)) as u8;
         if target == self.input_octave {
             return;
         }
-        self.input_octave = target;
-        let settings = Settings {
-            version: SETTINGS_VERSION,
-            input_octave: target,
-        };
-        let _ = self.settings.save(&settings);
+        // The operation owns the range-selection refusal and the settings
+        // persistence; like every strip-arrow failure before, this stays
+        // silent (no status text).
+        let _ = execute(
+            self,
+            OperationRequest::SetInputOctave {
+                input_octave: target,
+            },
+        );
     }
 
     /// Audition `note` through the audio seam, honouring the tone precedence.

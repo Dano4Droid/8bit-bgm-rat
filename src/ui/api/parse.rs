@@ -19,6 +19,9 @@ pub fn parse_operation(operation: &str, body: &Value) -> Result<OperationRequest
     if let Some(result) = super::parse_library::parse_library_operation(operation, body) {
         return result;
     }
+    if let Some(result) = super::parse_app::parse_app_operation(operation, body) {
+        return result;
+    }
     match operation {
         "list_songs" => {
             require_object(operation, body)?;

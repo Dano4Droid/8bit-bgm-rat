@@ -17,8 +17,9 @@ use super::support::{open_song, pattern};
 use super::types::{ConfirmationKind, OperationError, require_confirmation};
 use super::validate::validate_pattern_name;
 use super::{
-    arrangement_ops, chord_ops, context_ops, doc_ops, file_ops, generator_ops, library_cell_ops,
-    library_create, library_edit_ops, library_ops, step_ops, timing_ops,
+    app_state_ops, arrangement_ops, chord_ops, context_ops, doc_ops, export_ops, file_ops,
+    generator_ops, library_cell_ops, library_create, library_edit_ops, library_ops, step_ops,
+    template_ops, timing_ops,
 };
 
 /// Execute one operation against the live app.
@@ -248,6 +249,34 @@ pub fn execute(
             flags,
         } => file_ops::rename_song(app, &name, &new_name, &flags),
         OperationRequest::DeleteSong { name, flags } => file_ops::delete_song(app, &name, &flags),
+        OperationRequest::StartSongPlayback => app_state_ops::start_song_playback(app),
+        OperationRequest::StartTrackerPlayback => app_state_ops::start_tracker_playback(app),
+        OperationRequest::StopPlayback => app_state_ops::stop_playback(app),
+        OperationRequest::GetPlayback => app_state_ops::get_playback(app),
+        OperationRequest::SetSongLooping { looping } => {
+            app_state_ops::set_song_looping(app, looping)
+        }
+        OperationRequest::GetSettings => app_state_ops::get_settings(app),
+        OperationRequest::SetInputOctave { input_octave } => {
+            app_state_ops::set_input_octave(app, input_octave)
+        }
+        OperationRequest::ListTemplates => template_ops::list_templates(app),
+        OperationRequest::CreateTemplate { name, flags } => {
+            template_ops::create_template(app, &name, &flags)
+        }
+        OperationRequest::RenameTemplate {
+            name,
+            new_name,
+            flags,
+        } => template_ops::rename_template(app, &name, &new_name, &flags),
+        OperationRequest::DeleteTemplate { name, flags } => {
+            template_ops::delete_template(app, &name, &flags)
+        }
+        OperationRequest::SaveTemplateFromSong { name, flags } => {
+            template_ops::save_template_from_song(app, &name, &flags)
+        }
+        OperationRequest::ApplyTemplate { name } => template_ops::apply_template(app, &name),
+        OperationRequest::ExportSong => export_ops::export_song(app),
     }
 }
 

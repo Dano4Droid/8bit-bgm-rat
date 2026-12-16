@@ -2,6 +2,7 @@
 //! operation layer, drained through the app exactly as the UI loop does.
 //! Every server binds an ephemeral port; every app lives in a temp dir.
 
+mod app_family;
 mod curl;
 mod doc_edits;
 mod file_ops;

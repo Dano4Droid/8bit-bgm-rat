@@ -3,8 +3,6 @@
 //! A dialog captures all input while it is open; the strip stays visible but its clicks
 //! do nothing. Failures keep the dialog and its state so nothing is lost.
 
-use std::fs;
-
 use ratatui::Frame;
 use ratatui::crossterm::event::KeyEvent;
 use ratatui::layout::Rect;
@@ -16,8 +14,6 @@ use super::App;
 use super::operations::{ConfirmFlags, OperationError, OperationRequest, execute};
 use super::widgets::{Confirm, ConfirmOutcome, TextField, TextFieldOutcome, centered};
 use crate::model::ids::PatternId;
-use crate::model::template::Template;
-use crate::storage::{save_template, template_path};
 
 /// The action a dirty prompt is protecting.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -252,9 +248,15 @@ impl App {
                 }
             }
             ConfirmAction::DeleteTemplate(name) => {
-                match fs::remove_file(template_path(&self.dir, &name)) {
-                    Ok(()) => super::configs::refresh(self),
-                    Err(error) => self.set_status(format!("cannot delete {name}: {error}")),
+                match execute(
+                    self,
+                    OperationRequest::DeleteTemplate {
+                        name,
+                        flags: ConfirmFlags::confirmed(),
+                    },
+                ) {
+                    Ok(_) => super::configs::refresh(self),
+                    Err(error) => self.set_status(error.message()),
                 }
             }
             ConfirmAction::DeletePattern(id) => self.delete_pattern_confirmed(id),
@@ -323,35 +325,46 @@ impl App {
                 }
             }
             TextAction::RenameTemplate(old) => {
-                if value == old {
-                    return true;
+                // No overwrite flag: an existing target refuses inline with
+                // the operation's refusal message, keeping the prompt open.
+                match execute(
+                    self,
+                    OperationRequest::RenameTemplate {
+                        name: old,
+                        new_name: value.to_owned(),
+                        flags: ConfirmFlags::none(),
+                    },
+                ) {
+                    Ok(_) => {
+                        super::configs::refresh(self);
+                        true
+                    }
+                    Err(error) => {
+                        self.set_status(error.message());
+                        false
+                    }
                 }
-                let target = template_path(&self.dir, value);
-                if target.exists() {
-                    self.set_status(format!("a template named {value} already exists"));
-                    return false;
-                }
-                if let Err(error) = fs::rename(template_path(&self.dir, &old), &target) {
-                    self.set_status(format!("cannot rename {old}: {error}"));
-                    return false;
-                }
-                super::configs::refresh(self);
-                true
             }
             TextAction::RenamePattern(id) => self.rename_pattern(id, value),
             TextAction::NewTemplate => {
-                let path = template_path(&self.dir, value);
-                if path.exists() {
-                    self.set_status(format!("a template named {value} already exists"));
-                    return false;
+                // No overwrite flag: an existing name refuses inline with
+                // the operation's refusal message, keeping the prompt open.
+                match execute(
+                    self,
+                    OperationRequest::CreateTemplate {
+                        name: value.to_owned(),
+                        flags: ConfirmFlags::none(),
+                    },
+                ) {
+                    Ok(_) => {
+                        super::configs::refresh(self);
+                        true
+                    }
+                    Err(error) => {
+                        self.set_status(error.message());
+                        false
+                    }
                 }
-                let template = Template::new(self.builtin.clone());
-                if let Err(error) = save_template(&path, &template) {
-                    self.set_status(error.to_string());
-                    return false;
-                }
-                super::configs::refresh(self);
-                true
             }
         }
     }

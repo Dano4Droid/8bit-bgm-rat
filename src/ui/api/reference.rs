@@ -303,6 +303,7 @@ pub fn operation_names() -> Vec<&'static str> {
     OPERATIONS
         .iter()
         .chain(super::reference_library::LIBRARY_OPERATIONS.iter())
+        .chain(super::reference_app::APP_OPERATIONS.iter())
         .map(|spec| spec.name)
         .collect()
 }
@@ -355,6 +356,7 @@ pub fn operation_reference() -> String {
     for spec in OPERATIONS
         .iter()
         .chain(super::reference_library::LIBRARY_OPERATIONS.iter())
+        .chain(super::reference_app::APP_OPERATIONS.iter())
     {
         out.push_str(&format!(
             "\n## {}\n\n{}\n\nRequest JSON:\n\n{}\n\nResult JSON:\n\n{}\n",

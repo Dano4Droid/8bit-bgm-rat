@@ -3,8 +3,6 @@
 //! A refused or failed export names the missing requirement and leaves any previous file
 //! byte-identical, because the only write is the atomic replacement.
 
-use std::path::Path;
-
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style};
@@ -14,8 +12,8 @@ use ratatui::widgets::Paragraph;
 use super::App;
 use super::format::draw_buttons;
 use super::mouse::MouseAction;
+use super::operations::{OperationRequest, execute};
 use crate::model::song::Song;
-use crate::storage::atomic;
 use crate::tracker::compile::compile;
 
 const BUTTON: &str = "Export music.json";
@@ -92,40 +90,20 @@ pub fn key(app: &mut App, key: ratatui::crossterm::event::KeyEvent) -> bool {
     false
 }
 
-/// Compile and atomically write `export/music.json`, reporting through the status line.
+/// Compile and atomically write `export/music.json` through the export
+/// operation, reporting through the status line and the page's last-export text.
 pub fn export(app: &mut App) {
-    let Some(song) = app.song.as_ref() else {
-        app.set_status("open a song to export");
-        return;
-    };
-    match write_export(song, &app.dir) {
-        Ok(()) => {
+    match execute(app, OperationRequest::ExportSong) {
+        Ok(_) => {
             app.export_status = Some("Exported".to_owned());
             app.set_status("Exported");
         }
-        Err(message) => {
+        Err(error) => {
+            let message = error.message();
             app.export_status = Some(message.clone());
             app.set_status(message);
         }
     }
-}
-
-fn write_export(song: &Song, directory: &Path) -> Result<(), String> {
-    if song.arrangement.is_empty() {
-        return Err("arrangement has no slots".to_owned());
-    }
-    if song.patterns.is_empty() {
-        return Err("pool has no patterns".to_owned());
-    }
-    let compiled = compile(song).map_err(|error| error.to_string())?;
-    let mut bytes = serde_json::to_vec_pretty(&compiled)
-        .map_err(|error| format!("cannot serialize export: {error}"))?;
-    bytes.push(b'\n');
-    let export_dir = directory.join("export");
-    std::fs::create_dir_all(&export_dir)
-        .map_err(|error| format!("cannot create export directory: {error}"))?;
-    atomic::write(&export_dir.join("music.json"), &bytes)
-        .map_err(|error| format!("export failed: {error}"))
 }
 
 fn format_duration(seconds: f64) -> String {
