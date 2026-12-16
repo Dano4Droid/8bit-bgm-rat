@@ -109,9 +109,10 @@ pub(super) fn run_waiter(
             Err(_) => break None,
         }
     };
-    if let Ok(mut slot) = exit_code.lock() {
-        *slot = Some(code);
-    }
+    // Recover from poisoning rather than dropping the publication:
+    // the reader's final-event decision depends on this slot.
+    let mut slot = exit_code.lock().unwrap_or_else(|e| e.into_inner());
+    *slot = Some(code);
 }
 
 /// Stderr collector: retain only the tail lines, then mark completion.
@@ -124,18 +125,15 @@ pub(super) fn run_stderr_reader(stderr: ChildStderr, tail: &Arc<Mutex<StderrTail
             Ok(0) | Err(_) => break,
             Ok(_) => {
                 let line = String::from_utf8_lossy(&buffer).trim_end().to_owned();
-                if let Ok(mut tail) = tail.lock() {
-                    tail.lines.push_back(line);
-                    while tail.lines.len() > STDERR_TAIL_LINES {
-                        tail.lines.pop_front();
-                    }
+                let mut tail = tail.lock().unwrap_or_else(|e| e.into_inner());
+                tail.lines.push_back(line);
+                while tail.lines.len() > STDERR_TAIL_LINES {
+                    tail.lines.pop_front();
                 }
             }
         }
     }
-    if let Ok(mut tail) = tail.lock() {
-        tail.done = true;
-    }
+    tail.lock().unwrap_or_else(|e| e.into_inner()).done = true;
 }
 
 /// Stdout reader: map NDJSON lines to events as they arrive (holding
@@ -180,10 +178,9 @@ pub(super) fn run_stdout_reader(
     // can never hang Stop forever).
     let code_deadline = Instant::now() + Duration::from_secs(600);
     let code = loop {
-        if let Ok(slot) = exit_code.lock() {
-            if let Some(code) = *slot {
-                break code;
-            }
+        let slot = exit_code.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(code) = *slot {
+            break code;
         }
         if Instant::now() >= code_deadline {
             break None;
@@ -192,13 +189,13 @@ pub(super) fn run_stdout_reader(
     };
     let tail_deadline = Instant::now() + Duration::from_secs(2);
     loop {
-        let settled = tail.lock().map(|tail| tail.done).unwrap_or(true);
+        let settled = tail.lock().unwrap_or_else(|e| e.into_inner()).done;
         if settled || Instant::now() >= tail_deadline {
             break;
         }
         std::thread::sleep(Duration::from_millis(5));
     }
-    let tail_text = tail.lock().map(|tail| tail.text()).unwrap_or_default();
+    let tail_text = tail.lock().unwrap_or_else(|e| e.into_inner()).text();
     // Exit 0 closes the run even if the terminal frame was never seen
     // (an unknown-but-clean omp shape must not hang the tab forever);
     // any failure reports its mapped error instead of the held AgentEnd.

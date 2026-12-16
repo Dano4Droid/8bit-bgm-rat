@@ -19,7 +19,7 @@ mod threads;
 use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -37,28 +37,16 @@ static ADDENDUM_COUNTER: AtomicU64 = AtomicU64::new(0);
 /// `--append-system-prompt <addendum>` inserted, and the prompt last.
 pub(crate) fn spawn_argv(exe: &Path, base_argv: &[String], addendum_path: &Path) -> Vec<String> {
     let mut argv = vec![exe.display().to_string()];
+    // The caller always passes `runner_argv` output (flags + prompt);
+    // a shorter base argv still gets the flag inserted before its
+    // positional prompt rather than inventing flags here.
     if base_argv.len() >= 2 {
         argv.extend(base_argv[1..base_argv.len() - 1].iter().cloned());
-        let prompt = base_argv.last().cloned().unwrap_or_default();
-        argv.push("--append-system-prompt".to_owned());
-        argv.push(addendum_path.display().to_string());
-        argv.push(prompt);
-    } else {
-        argv.extend(
-            [
-                "-p",
-                "--mode",
-                "json",
-                "--no-session",
-                "--approval-mode",
-                "yolo",
-            ]
-            .iter()
-            .map(|part| (*part).to_owned()),
-        );
-        argv.push("--append-system-prompt".to_owned());
-        argv.push(addendum_path.display().to_string());
-        argv.push(base_argv.last().cloned().unwrap_or_default());
+    }
+    argv.push("--append-system-prompt".to_owned());
+    argv.push(addendum_path.display().to_string());
+    if let Some(prompt) = base_argv.last() {
+        argv.push(prompt.clone());
     }
     argv
 }
@@ -116,7 +104,7 @@ impl OmpRunner {
     /// A runner pinned to `exe` (fake-binary tests and the live test);
     /// environment resolution is bypassed, shim paths still rejected.
     /// Test/live seam only — production always uses [`Self::new`].
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub fn with_executable(exe: impl Into<PathBuf>) -> Self {
         let mut runner = Self::new();
         runner.forced = Some(exe.into());
@@ -169,11 +157,10 @@ impl ChatRunner for OmpRunner {
         if self.run.is_some() {
             return Err("A chat run is already in progress.".to_owned());
         }
-        let exe = self.resolve().map_err(|message| {
+        let exe = self.resolve().inspect_err(|message| {
             self.availability = RunnerAvailability::Unavailable {
                 message: message.clone(),
             };
-            message
         })?;
         let addendum_path = write_addendum(&request.addendum)?;
         let argv = spawn_argv(&exe, &request.argv, &addendum_path);
@@ -206,21 +193,36 @@ impl ChatRunner for OmpRunner {
             let _ = std::fs::remove_file(&addendum_path);
             return Err("Could not start omp: missing child pipes".to_owned());
         };
+        // Hand the child to the waiter thread over a channel so a
+        // waiter-spawn failure still leaves it owned here to kill
+        // and reap, instead of dropping it live with the closure.
+        let (child_tx, child_rx) = mpsc::channel::<Child>();
         let waiter = {
             let exit_code = Arc::clone(&exit_code);
             match std::thread::Builder::new()
                 .name("bgmrat-omp-waiter".into())
                 .spawn(move || {
-                    let mut child = child;
-                    run_waiter(&mut child, &kill_rx, &exit_code);
+                    if let Ok(mut child) = child_rx.recv() {
+                        run_waiter(&mut child, &kill_rx, &exit_code);
+                    }
                 }) {
                 Ok(handle) => handle,
                 Err(error) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
                     let _ = std::fs::remove_file(&addendum_path);
                     return Err(format!("could not start omp monitor: {error}"));
                 }
             }
         };
+        if let Err(send_error) = child_tx.send(child) {
+            let mut child = send_error.0;
+            let _ = child.kill();
+            let _ = child.wait();
+            let _ = waiter.join();
+            let _ = std::fs::remove_file(&addendum_path);
+            return Err("could not start omp monitor: child handover failed".to_owned());
+        }
         let stderr_thread = {
             let tail = Arc::clone(&tail);
             match std::thread::Builder::new()
@@ -272,11 +274,8 @@ impl ChatRunner for OmpRunner {
             return Vec::new();
         };
         let mut events = Vec::new();
-        loop {
-            match run.receiver.try_recv() {
-                Ok(event) => events.push(event),
-                Err(_) => break,
-            }
+        while let Ok(event) = run.receiver.try_recv() {
+            events.push(event);
         }
         let reader_finished = run
             .reader
@@ -284,7 +283,11 @@ impl ChatRunner for OmpRunner {
             .map(|handle| handle.is_finished())
             .unwrap_or(true);
         if reader_finished {
-            self.terminate_run(false);
+            // Always signal kill: the reader can also finish via its
+            // bounded exit-code wait while the child still runs, and
+            // joining its waiter without a kill would block forever.
+            // Signalling an already-exited waiter is a no-op.
+            self.terminate_run(true);
         }
         events
     }
@@ -293,12 +296,10 @@ impl ChatRunner for OmpRunner {
         if self.probe_rx.is_some() {
             return;
         }
-        match &self.availability {
-            RunnerAvailability::Available { .. } | RunnerAvailability::Unavailable { .. } => {
-                return;
-            }
-            _ => {}
-        }
+        // Re-probe on every activation: a transient timeout or an omp
+        // installed while the app runs must not stick for the whole
+        // launch behind a cached verdict.
+        self.availability = RunnerAvailability::Unknown;
         let forced = self.forced.clone();
         let env_override = self.env_override.clone();
         let (tx, rx) = mpsc::channel();
@@ -338,7 +339,13 @@ impl ChatRunner for OmpRunner {
         if self.probe_rx.is_none() {
             return RunnerAvailability::Unknown;
         }
-        match self.probe_rx.as_ref().expect("probe receiver").try_recv() {
+        let outcome = {
+            let Some(rx) = &self.probe_rx else {
+                return self.availability.clone();
+            };
+            rx.try_recv()
+        };
+        match outcome {
             Ok(Ok(version_text)) => {
                 let parsed = parse_omp_version(&version_text);
                 self.availability = RunnerAvailability::Available {

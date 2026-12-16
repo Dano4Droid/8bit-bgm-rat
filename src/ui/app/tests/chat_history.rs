@@ -32,7 +32,7 @@ fn chat_app() -> (TempDir, App, FakeChatHandle) {
 
 /// Install a minimal bgmrat-api skill in the workspace so sends pass
 /// the installed-skill gate.
-fn install_skill(directory: &std::path::Path) {
+pub(super) fn install_skill(directory: &std::path::Path) {
     let target = crate::ui::chat::skill::skill_path(directory);
     std::fs::create_dir_all(target.parent().expect("skill parent")).expect("skill dirs");
     std::fs::write(&target, "# bgmrat-api (test install)\n").expect("skill file");

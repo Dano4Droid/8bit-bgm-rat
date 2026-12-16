@@ -119,7 +119,15 @@ fn error_stop_reason_surfaces_as_error_event() {
     let line = "{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"partial\"}],\"stopReason\":\"error\",\"error\":{\"message\":\"provider exploded\"},\"usage\":{\"input\":5,\"output\":1,\"totalTokens\":6,\"cost\":{\"total\":0.5}}}}";
     assert_eq!(
         mapper.feed_line(line),
-        vec![ChatEvent::Error("provider exploded".to_owned())]
+        vec![
+            ChatEvent::Usage(UsageTotals {
+                input: 5,
+                output: 1,
+                total_tokens: 6,
+                cost_total: 0.5,
+            }),
+            ChatEvent::Error("provider exploded".to_owned()),
+        ]
     );
 }
 

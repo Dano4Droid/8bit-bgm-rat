@@ -39,14 +39,14 @@ pub(super) fn resolve_omp_binary(
         }
         return Ok(path.to_path_buf());
     }
-    if let Some(raw) = env_override {
-        if !raw.is_empty() {
-            let path = PathBuf::from(raw);
-            if is_shim(&path) {
-                return Err(shim_message(&path));
-            }
-            return Ok(path);
+    if let Some(raw) = env_override
+        && !raw.is_empty()
+    {
+        let path = PathBuf::from(raw);
+        if is_shim(&path) {
+            return Err(shim_message(&path));
         }
+        return Ok(path);
     }
     if let Some(base) = local_appdata {
         let candidate = base.join("omp").join("omp.exe");
@@ -99,10 +99,10 @@ pub(super) fn parse_omp_version(text: &str) -> Option<(u32, u32, u32)> {
     let bytes = text.as_bytes();
     let mut start = 0;
     while start < bytes.len() {
-        if bytes[start].is_ascii_digit() {
-            if let Some(version) = parse_version_at(&text[start..]) {
-                return Some(version);
-            }
+        if bytes[start].is_ascii_digit()
+            && let Some(version) = parse_version_at(&text[start..])
+        {
+            return Some(version);
         }
         start += 1;
     }
@@ -194,10 +194,10 @@ pub(super) fn probe_binary(exe: &Path) -> Result<String, String> {
             exe.display()
         ));
     }
-    Ok(output
+    output
         .lines()
         .map(str::trim)
         .find(|line| !line.is_empty())
-        .unwrap_or_default()
-        .to_owned())
+        .map(str::to_owned)
+        .ok_or_else(|| format!("omp --version produced no output at {}", exe.display()))
 }

@@ -135,7 +135,14 @@ impl OmpMapper {
         }
         self.buffers.clear();
         if message.get("stopReason").and_then(Value::as_str) == Some("error") {
-            return vec![ChatEvent::Error(error_message(message))];
+            // The error frame's usage still counts toward the run
+            // totals (summed across assistant message_ends only).
+            let mut events = Vec::new();
+            if let Some(usage) = message.get("usage") {
+                events.push(ChatEvent::Usage(parse_usage(usage)));
+            }
+            events.push(ChatEvent::Error(error_message(message)));
+            return events;
         }
         let mut events = Vec::new();
         if let Some(usage) = message.get("usage") {
@@ -180,10 +187,10 @@ fn content_text(message: &Value) -> String {
     };
     let mut text = String::new();
     for block in blocks {
-        if block.get("type").and_then(Value::as_str) == Some("text") {
-            if let Some(part) = block.get("text").and_then(Value::as_str) {
-                text.push_str(part);
-            }
+        if block.get("type").and_then(Value::as_str) == Some("text")
+            && let Some(part) = block.get("text").and_then(Value::as_str)
+        {
+            text.push_str(part);
         }
     }
     text
@@ -193,15 +200,15 @@ fn content_text(message: &Value) -> String {
 /// `error.message`, a string `error`, or the message's own text.
 fn error_message(message: &Value) -> String {
     if let Some(error) = message.get("error") {
-        if let Some(text) = error.as_str() {
-            if !text.trim().is_empty() {
-                return text.to_owned();
-            }
+        if let Some(text) = error.as_str()
+            && !text.trim().is_empty()
+        {
+            return text.to_owned();
         }
-        if let Some(text) = error.get("message").and_then(Value::as_str) {
-            if !text.trim().is_empty() {
-                return text.to_owned();
-            }
+        if let Some(text) = error.get("message").and_then(Value::as_str)
+            && !text.trim().is_empty()
+        {
+            return text.to_owned();
         }
     }
     let text = content_text(message);
