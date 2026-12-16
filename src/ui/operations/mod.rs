@@ -39,6 +39,7 @@ mod validate;
 pub use outputs::OperationOutput;
 pub use outputs_app::AppOutput;
 pub use requests::OperationRequest;
+pub use summary_recording::{execute, execute_from_api};
 pub use types::{
     ConfirmFlags, ConfirmationKind, InstrumentFields, LibraryKind, OperationClass, OperationError,
     OverrideField, PresetFields, RegenLane, RegenOverrides, ToneFields, require_confirmation,

@@ -14,7 +14,7 @@
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
-use super::history::{record as record_history, sync_binding};
+use super::history::{record as record_history, record_operation_summary, sync_binding};
 use super::runner::{ChatEvent, ChatRequest, runner_argv};
 use super::state::{ChatFocus, HistoryKind, LineKind, MAX_PROMPT_CHARS, RunState};
 use crate::ui::App;
