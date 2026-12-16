@@ -1,0 +1,130 @@
+{
+  "description": "Derived expectations for run-tool-ndjson.jsonl, a trimmed verbatim subset of a real omp 19.7.0 headless run. Every fixture line is an unchanged raw line, in raw order (verified as a subsequence). Only whole lines were pruned; no field was synthesized or edited.",
+  "source": {
+    "omp_version_output": "omp/19.7.0",
+    "binary": "C:\\Users\\dana_\\AppData\\Local\\omp\\omp.exe",
+    "command": "omp -p --mode json --no-session --approval-mode yolo \"Use the bash tool to list the files in the current directory and run pwd. Then report the listing briefly and say done.\"",
+    "cwd": "C:\\Users\\dana_\\AppData\\Local\\Temp\\bgmrat-omp-spike",
+    "exit_code": 0,
+    "stderr_bytes": 0,
+    "captured": "2026-12-16",
+    "raw": { "lines": 84, "bytes": 63006 },
+    "fixture": { "file": "run-tool-ndjson.jsonl", "lines": 77, "bytes": 26420 }
+  },
+  "pruned_from_raw": [
+    {
+      "raw_lines_1_based": "24-27",
+      "what": "4 repeated tool_execution_update frames whose partialResult.details.trace grew on each frame (4.5-5.3 KB each). The first, small tool_execution_update (details {}) is kept."
+    },
+    {
+      "raw_lines_1_based": "29-31",
+      "what": "The toolResult message_start/message_end pair and the first turn_end. Their content duplicates tool_execution_end.result and the assistant message_end already kept."
+    }
+  ],
+  "additional_runs_checked_not_saved_as_fixtures": [
+    {
+      "prompt_summary": "cat input.txt via bash, then wc -c input.txt via bash, then one-sentence answer",
+      "exit_code": 0,
+      "lines": 163,
+      "agent_end_frames": 1,
+      "agent_end_isTerminal_values": [true]
+    },
+    {
+      "prompt_summary": "delegate to a subagent via the task tool, which runs bash 'cat input.txt'",
+      "exit_code": 0,
+      "lines": 185,
+      "agent_end_frames": 1,
+      "agent_end_isTerminal_values": [true],
+      "note": "Subagent tool calls appear nested inside the parent tool_execution frames (toolName task/wait); no separate subagent agent_end frame was emitted."
+    }
+  ],
+  "event_counts_in_fixture": {
+    "session": 1,
+    "agent_start": 1,
+    "turn_start": 2,
+    "message_start": 3,
+    "message_end": 3,
+    "message_update": 62,
+    "tool_execution_start": 1,
+    "tool_execution_update": 1,
+    "tool_execution_end": 1,
+    "turn_end": 1,
+    "agent_end": 1
+  },
+  "message_update_kinds_in_fixture": {
+    "toolcall_start": 1,
+    "toolcall_delta": 12,
+    "toolcall_end": 1,
+    "thinking_start": 1,
+    "thinking_delta": 6,
+    "thinking_end": 1,
+    "text_start": 1,
+    "text_delta": 38,
+    "text_end": 1
+  },
+  "derived": {
+    "session": {
+      "version": 3,
+      "id": "01a27f2b-aab2-7657-bd16-461598cd5c2a"
+    },
+    "text_delta_concatenation": "`pwd` reports `C:\\Users\\dana_\\AppData\\Local\\Temp\\bgmrat-omp-spike`.\n\nListing: three files — `input.txt` (17 bytes, non-empty), `run1.ndjson` and `run1.stderr` (both empty), no subdirectories.\n\nDone.",
+    "thinking_delta_concatenation": "Report briefly, say done. No code changes.\n\n",
+    "toolcall_delta_concatenation": "{\"command\": \"pwd && ls -la\"}",
+    "tool_calls": [
+      {
+        "toolCallId": "call_00_r07ya991camlr8jvr78dg5k2|0f488c0e-239c-31cd-8796-3f809d7cd0b2",
+        "toolName": "bash",
+        "args": { "command": "pwd && ls -la" },
+        "isError": false,
+        "result_content_types": ["text"]
+      }
+    ],
+    "assistant_message_ends": [
+      {
+        "stopReason": "toolUse",
+        "content_types": ["toolCall"],
+        "usage": {
+          "input": 11605,
+          "output": 42,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 11647,
+          "cost": { "input": 0.00174075, "output": 2.52e-05, "cacheRead": 0, "cacheWrite": 0, "total": 0.0017659499999999999 }
+        }
+      },
+      {
+        "stopReason": "stop",
+        "content_types": ["thinking", "text"],
+        "usage": {
+          "input": 285,
+          "output": 78,
+          "cacheRead": 11520,
+          "cacheWrite": 0,
+          "totalTokens": 11883,
+          "reasoningTokens": 10,
+          "cost": { "input": 4.2749999999999996e-05, "output": 4.68e-05, "cacheRead": 3.456e-05, "cacheWrite": 0, "total": 0.00012411 }
+        },
+        "thinking_text": "Report briefly, say done. No code changes.\n\n",
+        "text": "`pwd` reports `C:\\Users\\dana_\\AppData\\Local\\Temp\\bgmrat-omp-spike`.\n\nListing: three files — `input.txt` (17 bytes, non-empty), `run1.ndjson` and `run1.stderr` (both empty), no subdirectories.\n\nDone."
+      }
+    ],
+    "agent_end": {
+      "keys": ["type", "messages", "isTerminal", "yielded"],
+      "isTerminal": true,
+      "yielded": true,
+      "message_count": 4,
+      "message_roles_and_content_types": [
+        ["user", ["text"]],
+        ["assistant", ["toolCall"]],
+        ["toolResult", ["text"]],
+        ["assistant", ["thinking", "text"]]
+      ],
+      "note": "No duration, turns, or result fields are present on the frame; duration/turns must be derived by the mapper (elapsed time, count of assistant message_end or turn_start frames)."
+    }
+  },
+  "notes": [
+    "No malformed NDJSON lines were observed in any of the three runs (every non-empty stdout line parsed as JSON).",
+    "No nonterminal agent_end (isTerminal=false) was observed in any of the three runs, including the subagent-delegation run; each run emitted exactly one terminal agent_end as its last frame. Treat isTerminal=false as a defensive ignore rule, not an observed shape.",
+    "--output-schema was not used and is not needed for this event stream; it is an opt-in yield/schema flag (see ticket Findings)."
+  ]
+}
