@@ -1,0 +1,173 @@
+//! Chat history binding: keeping the in-memory conversation and the
+//! bound song's sidecar in step.
+//!
+//! The conversation is bound to the active saved song. Every binding
+//! change — open, new, Save As onto a new name, deleting the open song —
+//! restores the new song's sidecar (or starts fresh, or surfaces the
+//! malformed error and blocks sending). Renaming the open song keeps the
+//! same conversation under its new name. Prompt, operation-summary and
+//! reply appends persist the whole history vector through
+//! [`super::sidecar`] as they happen; the app is the only writer.
+
+use super::sidecar::{self, LoadOutcome};
+use super::state::{HistoryKind, LineKind, RunState};
+use crate::ui::App;
+use crate::ui::dialog::{ConfirmAction, Dialog};
+
+/// Stop a run in flight for a binding change; true when one was stopped.
+/// The caller shows the interrupted note once the conversation settles.
+fn stop_run_for_rebind(app: &mut App) -> bool {
+    if !app.chat.run.is_running() {
+        return false;
+    }
+    app.chat_runner.stop();
+    app.chat.run = RunState::Idle;
+    app.chat.clear_live();
+    true
+}
+
+/// Rebind the conversation to the current `App::filename`, restoring its
+/// sidecar. A run in flight is stopped first; the interrupted note is
+/// then shown above the restored conversation.
+pub(crate) fn rebind(app: &mut App) {
+    let interrupted = stop_run_for_rebind(app);
+    app.chat.bound_filename = app.filename.clone();
+    match &app.filename {
+        None => {
+            app.chat.replace_conversation(Vec::new());
+            app.chat.sidecar_error = None;
+        }
+        Some(name) => match sidecar::load(&app.dir, name) {
+            LoadOutcome::Missing => {
+                app.chat.replace_conversation(Vec::new());
+                app.chat.sidecar_error = None;
+            }
+            LoadOutcome::Loaded(entries) => {
+                app.chat.replace_conversation(entries);
+                app.chat.sidecar_error = None;
+            }
+            LoadOutcome::Malformed(message) => {
+                app.chat.replace_conversation(Vec::new());
+                app.chat.sidecar_error = Some(message.clone());
+                app.chat.push_entry(
+                    LineKind::Error,
+                    format!(
+                        "Chat history sidecar is malformed: {message}. \
+                         Clear chat (Ctrl+Shift+X) to reset it."
+                    ),
+                );
+            }
+        },
+    }
+    if interrupted {
+        app.chat
+            .push_entry(LineKind::Error, "Run interrupted: song changed");
+    }
+}
+
+/// Rebind keeping the conversation: the bound song was renamed (its
+/// sidecar moved with it) or plain-saved under its bound name. When the
+/// binding name actually changed, a run in flight stops and the same
+/// conversation continues under the new name; an unchanged name (plain
+/// save) leaves a run untouched.
+pub(crate) fn rebind_keep_conversation(app: &mut App) {
+    if app.chat.bound_filename == app.filename {
+        return;
+    }
+    let interrupted = stop_run_for_rebind(app);
+    app.chat.bound_filename = app.filename.clone();
+    if interrupted {
+        app.chat
+            .push_entry(LineKind::Error, "Run interrupted: song changed");
+    }
+}
+
+/// Rebind to the current `App::filename` with a fresh empty conversation,
+/// reading no sidecar. Save As uses this when resetting the target's
+/// sidecar failed: the target's old history must never be adopted as the
+/// new binding's conversation.
+pub(crate) fn rebind_fresh(app: &mut App) {
+    let interrupted = stop_run_for_rebind(app);
+    app.chat.bound_filename = app.filename.clone();
+    app.chat.replace_conversation(Vec::new());
+    app.chat.sidecar_error = None;
+    if interrupted {
+        app.chat
+            .push_entry(LineKind::Error, "Run interrupted: song changed");
+    }
+}
+
+/// Safety net for binding changes that bypass the file-operation hooks
+/// (direct `App::filename` writes): stop any run and rebind when the
+/// filename no longer matches the conversation's binding.
+pub(crate) fn sync_binding(app: &mut App) {
+    if app.chat.bound_filename != app.filename {
+        rebind(app);
+    }
+}
+
+/// Append one history entry to the transcript and the bound song's
+/// sidecar: a sent prompt, an operation summary, or a completed reply.
+pub(crate) fn record(app: &mut App, kind: HistoryKind, text: String) {
+    app.chat.push_entry(kind.line_kind(), text.clone());
+    app.chat.push_history(kind, text);
+    persist(app);
+}
+
+/// Rewrite the bound song's sidecar from the in-memory history. A failure
+/// is shown in the tab; the in-memory conversation stays authoritative
+/// and the next append retries the save.
+fn persist(app: &mut App) {
+    if app.chat.sidecar_error.is_some() {
+        return;
+    }
+    let Some(name) = app.filename.clone() else {
+        return;
+    };
+    if let Err(message) = sidecar::save(&app.dir, &name, &app.chat.history) {
+        app.chat.push_entry(
+            LineKind::Error,
+            format!("Could not save chat history: {message}"),
+        );
+    }
+}
+
+/// Clear chat (Ctrl+Shift+X), from either focus, never while running.
+/// When the bound song's sidecar file exists — malformed included — the
+/// reset asks for confirmation first; without a file there is nothing
+/// to lose and the conversation resets immediately.
+pub(crate) fn clear(app: &mut App) {
+    sync_binding(app);
+    if app.chat.run.is_running() {
+        return;
+    }
+    let Some(name) = app.filename.clone() else {
+        app.chat.clear_chat();
+        return;
+    };
+    if sidecar::exists(&app.dir, &name) {
+        app.dialog = Some(Dialog::confirm(
+            format!("Clear chat history for {name}?"),
+            &["Clear", "Cancel"],
+            ConfirmAction::ClearChat,
+        ));
+    } else {
+        app.chat.clear_chat();
+    }
+}
+
+/// The confirmed Clear chat: remove the bound song's sidecar file and
+/// reset the conversation. A removal failure keeps the conversation
+/// (and any malformed block) and is reported in the tab.
+pub(crate) fn clear_confirmed(app: &mut App) {
+    if let Some(name) = app.filename.clone()
+        && let Err(message) = sidecar::remove(&app.dir, &name)
+    {
+        app.chat.push_entry(
+            LineKind::Error,
+            format!("Could not clear chat history: {message}"),
+        );
+        return;
+    }
+    app.chat.clear_chat();
+}
