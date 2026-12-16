@@ -1,0 +1,178 @@
+//! Payload parsing for the generator operations (ticket 06), split
+//! from [`super::parse_library`] to keep both files within the size
+//! ceiling.
+
+use serde_json::Value;
+
+use crate::generator::Timing;
+use crate::model::song::{GeneratorParams, SongGenerator};
+use crate::model::step::Meter;
+use crate::ui::operations::{OperationRequest, RegenOverrides};
+
+use super::dispatch::ApiRejection;
+use super::fields::{
+    optional_bool, optional_usize, pattern_id, require_object, required_i32, required_u8,
+    required_usize, unsigned_value,
+};
+
+fn optional_u32(
+    object: &serde_json::Map<String, Value>,
+    field: &str,
+) -> Result<Option<u32>, ApiRejection> {
+    match object.get(field) {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => {
+            let value = unsigned_value(value, field)?;
+            u32::try_from(value)
+                .map(Some)
+                .map_err(|_| ApiRejection::validation_failed(format!("{field} is out of range")))
+        }
+    }
+}
+fn required_u16(object: &serde_json::Map<String, Value>, field: &str) -> Result<u16, ApiRejection> {
+    let value = required_usize(object, field)?;
+    u16::try_from(value)
+        .map_err(|_| ApiRejection::validation_failed(format!("{field} must be in 0..=65535")))
+}
+fn timing(object: &serde_json::Map<String, Value>) -> Result<Timing, ApiRejection> {
+    let Value::Object(map) = object.get("timing").cloned().unwrap_or(Value::Null) else {
+        return Err(ApiRejection::validation_failed(
+            "timing is required (object with speed, meter and step)",
+        ));
+    };
+    let speed = required_u16(&map, "speed")?;
+    let meter: Meter = match map.get("meter") {
+        Some(value) => serde_json::from_value(value.clone()).map_err(|error| {
+            ApiRejection::validation_failed(format!("meter is invalid: {error}"))
+        })?,
+        None => {
+            return Err(ApiRejection::validation_failed(
+                "timing.meter is required ({num, den})",
+            ));
+        }
+    };
+    Ok(Timing {
+        speed,
+        meter,
+        step: required_u8(&map, "step")?,
+    })
+}
+
+fn generator(object: &serde_json::Map<String, Value>) -> Result<SongGenerator, ApiRejection> {
+    match object.get("generator") {
+        Some(value) => serde_json::from_value(value.clone()).map_err(|error| {
+            ApiRejection::validation_failed(format!("generator is invalid: {error}"))
+        }),
+        None => Err(ApiRejection::validation_failed(
+            "generator is required (the song generator block)",
+        )),
+    }
+}
+
+fn params(object: &serde_json::Map<String, Value>) -> Result<GeneratorParams, ApiRejection> {
+    match object.get("params") {
+        Some(value) => serde_json::from_value(value.clone()).map_err(|error| {
+            ApiRejection::validation_failed(format!("params is invalid: {error}"))
+        }),
+        None => Err(ApiRejection::validation_failed(
+            "params is required (the generator params block)",
+        )),
+    }
+}
+
+fn overrides(
+    object: &serde_json::Map<String, Value>,
+) -> Result<Option<RegenOverrides>, ApiRejection> {
+    match object.get("overrides") {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Object(map)) => Ok(Some(RegenOverrides {
+            melo_density: required_u8(map, "melo_density")?,
+            melo_use16: optional_bool(map, "melo_use16")?,
+            melo_lowest_note: required_u8(map, "melo_lowest_note")?,
+        })),
+        Some(_) => Err(ApiRejection::validation_failed(
+            "overrides must be an object or null",
+        )),
+    }
+}
+
+fn parse_object(
+    body: &Value,
+    operation: &str,
+    parse: impl FnOnce(&serde_json::Map<String, Value>) -> Result<OperationRequest, ApiRejection>,
+) -> Result<OperationRequest, ApiRejection> {
+    let object = require_object(operation, body)?;
+    parse(object)
+}
+
+/// Parse one generator operation payload, or `None` when the
+/// operation belongs to another family.
+pub(super) fn parse_generator_operation(
+    operation: &str,
+    body: &Value,
+) -> Option<Result<OperationRequest, ApiRejection>> {
+    let result = match operation {
+        "generate_song" => parse_object(body, operation, |object| {
+            Ok(OperationRequest::GenerateSong {
+                generator: generator(object)?,
+                flags: super::fields::confirm_flags(object)?,
+            })
+        }),
+        "generate_pattern" => parse_object(body, operation, |object| {
+            let seed = match object.get("seed") {
+                Some(value) => unsigned_value(value, "seed")?,
+                None => {
+                    return Err(ApiRejection::validation_failed(
+                        "seed is required (unsigned integer)",
+                    ));
+                }
+            };
+            Ok(OperationRequest::GeneratePattern {
+                seed,
+                pattern_chord: optional_u32(object, "pattern_chord")?
+                    .ok_or_else(|| ApiRejection::validation_failed("pattern_chord is required"))?,
+                pattern_entry: required_usize(object, "pattern_entry")?,
+                params: params(object)?,
+                timing: timing(object)?,
+                pool_index: optional_usize(object, "pool_index")?,
+                arrangement_slot: optional_usize(object, "arrangement_slot")?,
+            })
+        }),
+        "regenerate_pattern" => parse_object(body, operation, |object| {
+            Ok(OperationRequest::RegeneratePattern {
+                pattern_id: pattern_id(object)?,
+                keep_seed: optional_bool(object, "keep_seed")?,
+                overrides: overrides(object)?,
+            })
+        }),
+        "rebuild_pattern" => parse_object(body, operation, |object| {
+            Ok(OperationRequest::RebuildPattern {
+                pattern_id: pattern_id(object)?,
+            })
+        }),
+        "commit_transpose" => parse_object(body, operation, |object| {
+            let transpose = i8::try_from(required_i32(object, "transpose")?)
+                .map_err(|_| ApiRejection::validation_failed("transpose must be in -5..=6"))?;
+            let keep_notes = match object.get("keep_notes") {
+                None | Some(Value::Null) => true,
+                Some(Value::Bool(value)) => *value,
+                Some(_) => {
+                    return Err(ApiRejection::validation_failed(
+                        "keep_notes must be a boolean",
+                    ));
+                }
+            };
+            let pattern_id = match object.get("pattern_id") {
+                None | Some(Value::Null) => None,
+                Some(value) => Some(unsigned_value(value, "pattern_id")?),
+            };
+            Ok(OperationRequest::CommitTranspose {
+                transpose,
+                keep_notes,
+                pattern_id,
+            })
+        }),
+        _ => return None,
+    };
+    Some(result)
+}

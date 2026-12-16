@@ -166,3 +166,82 @@ impl RegenLane {
         }
     }
 }
+
+/// One of the song's seven embedded libraries. API callers name it with
+/// [`Self::name`]; UI handlers map their sub-page onto it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LibraryKind {
+    Presets,
+    Chords,
+    Bass,
+    Drums,
+    Rhythms,
+    Tones,
+    Instruments,
+}
+
+impl LibraryKind {
+    /// The stable plural API name of the library.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Presets => "presets",
+            Self::Chords => "chords",
+            Self::Bass => "bass",
+            Self::Drums => "drums",
+            Self::Rhythms => "rhythms",
+            Self::Tones => "tones",
+            Self::Instruments => "instruments",
+        }
+    }
+}
+/// The preset fields an update may set; `None` leaves a field unchanged.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PresetFields {
+    pub speed: Option<u16>,
+    pub chord: Option<u32>,
+    pub bass: Option<u32>,
+    pub bass_quantize: Option<u8>,
+    pub drums: Option<u32>,
+    pub melo_tone: Option<u32>,
+    pub sub_tone: Option<u32>,
+    pub melo_lowest_note: Option<u8>,
+    pub melo_density: Option<u8>,
+    pub melo_use16: Option<bool>,
+    pub layout: Option<crate::model::layout::Layout>,
+}
+
+/// The tone fields an update may set; `None` leaves a field unchanged. The
+/// name rides along because the tracker tone editor edits it in place; the
+/// Library page's name row uses the rename operation instead.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ToneFields {
+    pub name: Option<String>,
+    pub wave: Option<crate::model::tone::Wave>,
+    pub attack: Option<u8>,
+    pub decay: Option<u8>,
+    pub sustain: Option<u8>,
+    pub release: Option<u8>,
+    pub vibrato: Option<u8>,
+}
+
+/// The instrument fields an update may set; `None` leaves a field unchanged.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct InstrumentFields {
+    pub key: Option<u8>,
+    pub abbr: Option<String>,
+    pub name: Option<String>,
+    pub wave: Option<crate::model::tone::Wave>,
+    pub notes: Option<Vec<u8>>,
+    pub decay: Option<u8>,
+    pub sustain: Option<u8>,
+    pub velocity: Option<u8>,
+}
+
+/// The melody fields layered over a pattern's stored settings when the
+/// generator overlay regenerates it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RegenOverrides {
+    pub melo_density: u8,
+    pub melo_use16: bool,
+    pub melo_lowest_note: u8,
+}

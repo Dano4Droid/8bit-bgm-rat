@@ -3,7 +3,7 @@
 mod bars;
 mod entries;
 mod mask;
-mod model;
+pub(crate) mod model;
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
@@ -12,11 +12,12 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
-use self::model::{bar_step, builtin_entry, chord_label, entries_are_valid, entry_summary};
+use self::model::{bar_step, chord_label, entry_summary};
 use super::super::app::App;
 use super::super::mouse::MouseAction;
+use super::super::operations::{OperationRequest, execute};
 use super::LibraryState;
-use super::edit;
+
 use super::rows::Page;
 use super::view;
 use crate::model::chord::{Chord, Role};
@@ -25,10 +26,6 @@ pub(super) use self::mask::cycle_mask;
 
 fn selected<'a>(app: &'a App, state: &LibraryState) -> Option<&'a Chord> {
     app.library().chords.get(state.item)
-}
-
-fn selected_mut<'a>(app: &'a mut App, state: &LibraryState) -> Option<&'a mut Chord> {
-    edit::library_mut(app)?.chords.get_mut(state.item)
 }
 
 /// The message every refused chord-progression edit shows while locked.
@@ -238,99 +235,32 @@ pub(super) fn set_repeat_target(app: &mut App, state: &mut LibraryState, target:
     if refuse_if_locked(app, state) {
         return;
     }
-    let Some(chord) = selected(app, state).cloned() else {
+    let Some(chord) = selected(app, state) else {
         return;
     };
-    let mut changed = chord.clone();
-    let Some(entry) = changed.entries.get_mut(state.entry) else {
-        return;
-    };
-    if entry.repeat.is_none() || target >= state.entry {
-        return;
-    }
-    entry.repeat = Some(target);
-    if !entries_are_valid(&changed) {
-        state.error = Some(format!(
-            "repeat target {} is not a matching span",
-            bar_step(changed.entries.get(target).map_or(0, |entry| entry.loc))
-        ));
+    if chord
+        .entries
+        .get(state.entry)
+        .is_none_or(|entry| entry.repeat.is_none() || target >= state.entry)
+    {
         return;
     }
-    if let Some(selected) = selected_mut(app, state) {
-        *selected = changed;
+    let id = chord.id;
+    match execute(
+        app,
+        OperationRequest::SetChordEntryRepeat {
+            id,
+            index: state.entry,
+            target,
+        },
+    ) {
+        Ok(_) => state.error = None,
+        Err(error) => state.error = Some(error.message()),
     }
-    app.mark_edited();
-    state.error = None;
 }
 
 pub(super) fn control_key(_app: &mut App, _state: &mut LibraryState, _key: KeyEvent) -> bool {
     false
-}
-
-pub(super) fn add(app: &mut App, state: &mut LibraryState) {
-    if refuse_if_locked(app, state) {
-        return;
-    }
-    let builtin_len = app.builtin.chords.len();
-    let (name, id) = {
-        let library = app.library();
-        (
-            edit::unused_number(
-                library.chords.iter().map(|chord| chord.name.as_str()),
-                "Progression ",
-            ),
-            edit::next_id(library.chords.iter().map(|chord| chord.id), builtin_len),
-        )
-    };
-    let entry = builtin_entry(app);
-    edit::snapshot(app);
-    let Some(library) = edit::library_mut(app) else {
-        return;
-    };
-    library.chords.push(Chord {
-        id,
-        name: format!("Progression {name}"),
-        bars: 8,
-        entries: vec![entry],
-    });
-    let index = library.chords.len() - 1;
-    app.mark_edited();
-    state.item = index;
-    state.entry = 0;
-    state.row = 0;
-    state.snapshot_taken = false;
-    edit::leave_name_row(state);
-    state.error = None;
-}
-
-pub(super) fn copy(app: &mut App, state: &mut LibraryState) {
-    if refuse_if_locked(app, state) {
-        return;
-    }
-    let builtin_len = app.builtin.chords.len();
-    let Some(source) = app.library().chords.get(state.item).cloned() else {
-        return;
-    };
-    let id = edit::next_id(
-        app.library().chords.iter().map(|chord| chord.id),
-        builtin_len,
-    );
-    let mut copy = source;
-    copy.id = id;
-    copy.name = format!("{} copy", copy.name);
-    edit::snapshot(app);
-    let Some(library) = edit::library_mut(app) else {
-        return;
-    };
-    library.chords.push(copy);
-    let index = library.chords.len() - 1;
-    app.mark_edited();
-    state.item = index;
-    state.entry = 0;
-    state.row = 0;
-    state.snapshot_taken = false;
-    edit::leave_name_row(state);
-    state.error = None;
 }
 
 /// Mouse: select one entry row.

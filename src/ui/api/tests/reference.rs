@@ -44,6 +44,34 @@ fn reference_lists_every_implemented_operation_and_the_envelope() {
         "transpose_step_range",
         "set_step_timing",
         "set_lane_controls",
+        "get_library",
+        "get_song_generator",
+        "add_library_item",
+        "copy_library_item",
+        "delete_library_item",
+        "move_library_item",
+        "rename_library_item",
+        "reset_library",
+        "update_preset",
+        "update_tone",
+        "update_instrument",
+        "set_bass_cell",
+        "copy_bass_basic_to_final",
+        "set_drum_cell",
+        "set_drum_rows",
+        "set_rhythm_cell",
+        "set_chord_bars",
+        "add_chord_entry",
+        "delete_chord_entry",
+        "set_chord_entry_loc",
+        "toggle_chord_entry_kind",
+        "set_chord_entry_repeat",
+        "set_chord_entry_role",
+        "generate_song",
+        "generate_pattern",
+        "regenerate_pattern",
+        "rebuild_pattern",
+        "commit_transpose",
     ] {
         assert!(text.contains(name), "reference names {name}:\n{text}");
     }
@@ -67,7 +95,7 @@ fn reference_lists_every_implemented_operation_and_the_envelope() {
         assert!(text.contains(needle), "reference contains {needle}");
     }
     // Later tickets own these; the reference must not invent them.
-    for unimplemented in ["generate_song", "toggle_playback", "export_song"] {
+    for unimplemented in ["toggle_playback", "export_song", "apply_template"] {
         assert!(
             !text.contains(unimplemented),
             "reference must not mention unimplemented {unimplemented}"
@@ -113,6 +141,34 @@ fn reference_operation_table_matches_the_dispatchable_set() {
             "set_step_timing",
             "set_lane_controls",
             "cycle_song_bpm",
+            "get_library",
+            "get_song_generator",
+            "add_library_item",
+            "copy_library_item",
+            "delete_library_item",
+            "move_library_item",
+            "rename_library_item",
+            "reset_library",
+            "update_preset",
+            "update_tone",
+            "update_instrument",
+            "set_bass_cell",
+            "copy_bass_basic_to_final",
+            "set_drum_cell",
+            "set_drum_rows",
+            "set_rhythm_cell",
+            "set_chord_bars",
+            "add_chord_entry",
+            "delete_chord_entry",
+            "set_chord_entry_loc",
+            "toggle_chord_entry_kind",
+            "set_chord_entry_repeat",
+            "set_chord_entry_role",
+            "generate_song",
+            "generate_pattern",
+            "regenerate_pattern",
+            "rebuild_pattern",
+            "commit_transpose",
         ]
     );
     for name in operation_names() {
@@ -127,7 +183,7 @@ fn reference_operation_table_matches_the_dispatchable_set() {
             "{name} is listed but not dispatchable"
         );
     }
-    let error = parse_operation("generate_song", &json!({})).expect_err("not implemented");
+    let error = parse_operation("toggle_playback", &json!({})).expect_err("not implemented");
     assert_eq!(error.code(), "unknown_operation");
     assert_eq!(error.status(), 404);
 }
@@ -211,6 +267,76 @@ fn reference_examples_parse_to_their_operations() {
         (
             "set_lane_controls",
             "{\"pattern_id\": 1, \"step\": 0, \"lane\": \"melody\", \"tone\": 3, \"volume\": 6, \"gate\": null}",
+        ),
+        ("get_library", "{}"),
+        ("get_song_generator", "{}"),
+        ("add_library_item", "{\"kind\": \"tones\"}"),
+        ("copy_library_item", "{\"kind\": \"tones\", \"id\": 2}"),
+        ("delete_library_item", "{\"kind\": \"tones\", \"id\": 2}"),
+        (
+            "move_library_item",
+            "{\"kind\": \"tones\", \"id\": 2, \"to_index\": 0}",
+        ),
+        (
+            "rename_library_item",
+            "{\"kind\": \"tones\", \"id\": 2, \"name\": \"Lead square\"}",
+        ),
+        ("reset_library", "{}"),
+        (
+            "update_preset",
+            "{\"id\": 0, \"speed\": 240, \"melo_use16\": false}",
+        ),
+        (
+            "update_tone",
+            "{\"id\": 2, \"wave\": \"S\", \"sustain\": 80}",
+        ),
+        ("update_instrument", "{\"id\": 0, \"velocity\": 90}"),
+        (
+            "set_bass_cell",
+            "{\"id\": 0, \"final_row\": false, \"column\": 0, \"value\": 4}",
+        ),
+        ("copy_bass_basic_to_final", "{\"id\": 0}"),
+        (
+            "set_drum_cell",
+            "{\"id\": 0, \"final_row\": false, \"column\": 0, \"value\": 1}",
+        ),
+        (
+            "set_drum_rows",
+            "{\"id\": 0, \"basic\": [1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null], \"final\": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]}",
+        ),
+        ("set_rhythm_cell", "{\"id\": 0, \"column\": 0, \"cell\": 0}"),
+        ("set_chord_bars", "{\"id\": 0, \"bars\": 4}"),
+        ("add_chord_entry", "{\"id\": 0, \"at_index\": 0}"),
+        ("delete_chord_entry", "{\"id\": 0, \"index\": 1}"),
+        (
+            "set_chord_entry_loc",
+            "{\"id\": 0, \"index\": 1, \"loc\": 16}",
+        ),
+        ("toggle_chord_entry_kind", "{\"id\": 0, \"index\": 1}"),
+        (
+            "set_chord_entry_repeat",
+            "{\"id\": 0, \"index\": 2, \"target\": 0}",
+        ),
+        (
+            "set_chord_entry_role",
+            "{\"id\": 0, \"index\": 0, \"cell\": 0, \"role\": \"3\"}",
+        ),
+        (
+            "generate_song",
+            "{\"generator\": {\"preset\": 0, \"seed\": 123456789, \"bars\": 8, \"share_identical\": true, \"speed\": 216, \"meter\": {\"num\": 4, \"den\": 4}, \"step\": 16, \"chord\": 0, \"bass\": 4, \"bass_quantize\": 14, \"bass_final_bar\": 8, \"drums\": 4, \"drums_final_bar\": 4, \"melo_tone\": 11, \"sub_tone\": 11, \"melo_lowest_note\": 28, \"melo_density\": 2, \"melo_use16\": true, \"transpose\": 0, \"layout\": {\"sub\": true, \"drums\": true, \"reverb\": false}}}",
+        ),
+        (
+            "generate_pattern",
+            "{\"seed\": 42, \"pattern_chord\": 0, \"pattern_entry\": 0, \"params\": {\"preset\": 0, \"share_identical\": true, \"speed\": 216, \"meter\": {\"num\": 4, \"den\": 4}, \"step\": 16, \"chord\": 0, \"bass\": 4, \"bass_quantize\": 14, \"bass_final_bar\": 8, \"drums\": 4, \"drums_final_bar\": 4, \"melo_tone\": 11, \"sub_tone\": 11, \"melo_lowest_note\": 28, \"melo_density\": 2, \"melo_use16\": true, \"transpose\": 0, \"layout\": {\"sub\": true, \"drums\": true, \"reverb\": false}}, \"timing\": {\"speed\": 216, \"meter\": {\"num\": 4, \"den\": 4}, \"step\": 16}}",
+        ),
+        (
+            "regenerate_pattern",
+            "{\"pattern_id\": 1, \"keep_seed\": false}",
+        ),
+        ("rebuild_pattern", "{\"pattern_id\": 1}"),
+        (
+            "commit_transpose",
+            "{\"transpose\": 2, \"keep_notes\": true}",
         ),
     ] {
         assert!(text.contains(operation), "example section for {operation}");

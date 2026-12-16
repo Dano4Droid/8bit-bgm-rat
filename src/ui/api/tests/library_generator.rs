@@ -1,0 +1,338 @@
+//! Ticket 06 families over real loopback TLS: library reads and
+//! edits, grid cells, generator operations and the transpose
+//! carve-out carry summaries exactly when the manual action changes
+//! something, and refusals answer structured errors.
+
+use serde_json::{Value, json};
+
+use super::{HttpResponse, StartedApp, TestRequest, exchange, started_app};
+
+fn post(server: &mut StartedApp, operation: &str, body: Value) -> HttpResponse {
+    let request = TestRequest::post(&server.endpoint, operation, body.to_string());
+    exchange(server, &request.render())
+}
+
+fn ok_result(response: &HttpResponse) -> Value {
+    assert_eq!(response.status, 200, "{response:?}");
+    let body = response.json();
+    assert_eq!(body["ok"], true, "{response:?}");
+    body["result"].clone()
+}
+
+#[test]
+fn library_reads_carry_no_summary_and_touch_nothing() {
+    let mut server = started_app();
+
+    let result = ok_result(&post(&mut server, "get_library", json!({})));
+    assert!(result.get("summary").is_none(), "{result}");
+    assert!(result["library"]["tones"].is_array());
+    assert!(result["library"]["presets"].is_array());
+
+    let result = ok_result(&post(&mut server, "get_song_generator", json!({})));
+    assert!(result.get("summary").is_none(), "{result}");
+    assert!(result["generator"]["seed"].is_number());
+    assert!(server.app.undo.is_empty() && !server.app.dirty);
+}
+
+#[test]
+fn library_item_lifecycle_mutates_with_summaries_and_one_snapshot_each() {
+    let mut server = started_app();
+
+    let added = ok_result(&post(
+        &mut server,
+        "add_library_item",
+        json!({ "kind": "tones" }),
+    ));
+    let id = added["id"].as_u64().expect("new tone id");
+    assert_eq!(added["kind"], "tones");
+    assert!(
+        added["summary"]
+            .as_str()
+            .expect("summary")
+            .starts_with("Added tone \"Tone "),
+        "{added}"
+    );
+    assert_eq!(server.app.undo.len(), 1);
+    assert!(server.app.dirty);
+
+    let copied = ok_result(&post(
+        &mut server,
+        "copy_library_item",
+        json!({ "kind": "tones", "id": id }),
+    ));
+    let copy_id = copied["id"].as_u64().expect("copy id");
+    assert_eq!(copied["source_id"], json!(id));
+    assert!(copied["name"].as_str().expect("name").ends_with(" copy"));
+
+    let renamed = ok_result(&post(
+        &mut server,
+        "rename_library_item",
+        json!({ "kind": "tones", "id": copy_id, "name": "Wire lead" }),
+    ));
+    assert_eq!(renamed["summary"], "Renamed tone \"Wire lead\"");
+
+    let noop = ok_result(&post(
+        &mut server,
+        "rename_library_item",
+        json!({ "kind": "tones", "id": copy_id, "name": "Wire lead" }),
+    ));
+    assert_eq!(noop["changed"], false);
+    assert_eq!(noop["summary"], Value::Null);
+    assert_eq!(server.app.undo.len(), 3, "the no-op took no snapshot");
+
+    let deleted = ok_result(&post(
+        &mut server,
+        "delete_library_item",
+        json!({ "kind": "tones", "id": copy_id }),
+    ));
+    assert_eq!(deleted["summary"], "Deleted tone \"Wire lead\"");
+    assert_eq!(server.app.undo.len(), 4);
+    assert!(
+        server
+            .app
+            .song
+            .as_ref()
+            .expect("song")
+            .libraries
+            .tone(copy_id as u32)
+            .is_none()
+    );
+
+    let response = post(
+        &mut server,
+        "copy_library_item",
+        json!({ "kind": "tones", "id": 999_999 }),
+    );
+    assert_eq!(response.status, 404, "{response:?}");
+    assert_eq!(response.error_code(), "not_found");
+
+    let response = post(&mut server, "add_library_item", json!({ "kind": "bogus" }));
+    assert_eq!(response.status, 400, "{response:?}");
+    assert_eq!(response.error_code(), "validation_failed");
+}
+
+#[test]
+fn referenced_tone_delete_and_bad_updates_answer_structured_errors() {
+    let mut server = started_app();
+    let referenced = server.app.song.as_ref().expect("song").generator.melo_tone;
+
+    let response = post(
+        &mut server,
+        "delete_library_item",
+        json!({ "kind": "tones", "id": referenced }),
+    );
+    assert_eq!(response.status, 400, "{response:?}");
+    assert_eq!(response.error_code(), "validation_failed");
+    assert!(
+        response.json()["error"]["message"]
+            .as_str()
+            .expect("message")
+            .contains("used by"),
+        "{response:?}"
+    );
+    assert!(server.app.undo.is_empty() && !server.app.dirty);
+
+    let response = post(
+        &mut server,
+        "update_tone",
+        json!({ "id": referenced, "sustain": 101 }),
+    );
+    assert_eq!(response.status, 400, "{response:?}");
+    assert_eq!(response.error_code(), "validation_failed");
+
+    let response = post(
+        &mut server,
+        "update_preset",
+        json!({ "id": 0, "speed": 999 }),
+    );
+    assert_eq!(response.status, 400, "{response:?}");
+    assert_eq!(response.error_code(), "validation_failed");
+
+    let current_sustain = server
+        .app
+        .song
+        .as_ref()
+        .expect("song")
+        .libraries
+        .tone(referenced)
+        .expect("tone")
+        .sustain;
+    let updated = ok_result(&post(
+        &mut server,
+        "update_tone",
+        json!({ "id": referenced, "sustain": if current_sustain == 100 { 0 } else { 100 } }),
+    ));
+    assert_eq!(updated["changed"], true);
+    assert_eq!(server.app.undo.len(), 1);
+}
+
+#[test]
+fn grid_cells_and_chord_lock_apply_over_the_wire() {
+    let mut server = started_app();
+
+    let cell = ok_result(&post(
+        &mut server,
+        "set_bass_cell",
+        json!({ "id": 0, "final_row": false, "column": 0, "value": 0 }),
+    ));
+    assert_eq!(cell["changed"], true);
+    let noop = ok_result(&post(
+        &mut server,
+        "set_bass_cell",
+        json!({ "id": 0, "final_row": false, "column": 0, "value": 0 }),
+    ));
+    assert_eq!(noop["changed"], false);
+    assert_eq!(noop["summary"], Value::Null);
+    assert_eq!(server.app.undo.len(), 1);
+
+    let rhythm = ok_result(&post(
+        &mut server,
+        "set_rhythm_cell",
+        json!({ "id": 0, "column": 0, "cell": -1 }),
+    ));
+    assert_eq!(rhythm["cell"], -1);
+
+    // The started app holds a pattern, so chord progressions are locked.
+    let response = post(&mut server, "set_chord_bars", json!({ "id": 0, "bars": 4 }));
+    assert_eq!(response.status, 403, "{response:?}");
+    assert_eq!(response.error_code(), "forbidden");
+}
+
+#[test]
+fn generate_song_needs_confirm_over_the_pool_then_commits() {
+    let mut server = started_app();
+    let generator = serde_json::to_value(server.app.song.as_ref().expect("song").generator.clone())
+        .expect("generator json");
+
+    let response = post(
+        &mut server,
+        "generate_song",
+        json!({ "generator": generator }),
+    );
+    assert_eq!(response.status, 409, "{response:?}");
+    assert_eq!(response.error_code(), "confirmation_needed");
+    assert!(server.app.undo.is_empty() && !server.app.dirty);
+
+    let result = ok_result(&post(
+        &mut server,
+        "generate_song",
+        json!({ "generator": generator, "confirm": true }),
+    ));
+    assert_eq!(result["summary"], "Generated song");
+    assert!(result["patterns"].as_u64().expect("patterns") >= 1);
+    assert_eq!(server.app.undo.len(), 1);
+    assert!(server.app.dirty);
+    assert!(!server.app.song.as_ref().expect("song").patterns.is_empty());
+}
+
+#[test]
+fn generate_regenerate_rebuild_and_transpose_apply_live() {
+    let mut server = started_app();
+    let generator = server.app.song.as_ref().expect("song").generator.clone();
+    let mut params = serde_json::to_value(&generator).expect("generator json");
+    params.as_object_mut().expect("object").remove("seed");
+    params.as_object_mut().expect("object").remove("bars");
+    let timing = json!({
+        "speed": generator.speed,
+        "meter": generator.meter,
+        "step": generator.step,
+    });
+
+    let generated = ok_result(&post(
+        &mut server,
+        "generate_pattern",
+        json!({
+            "seed": 42,
+            "pattern_chord": generator.chord,
+            "pattern_entry": 0,
+            "params": params,
+            "timing": timing,
+        }),
+    ));
+    let new_id = generated["pattern_id"].as_u64().expect("pattern id");
+    assert_eq!(
+        generated["summary"]
+            .as_str()
+            .expect("summary")
+            .starts_with("Generated pattern "),
+        true
+    );
+    assert_eq!(server.app.undo.len(), 1);
+
+    let regenerated = ok_result(&post(
+        &mut server,
+        "regenerate_pattern",
+        json!({ "pattern_id": new_id, "keep_seed": false }),
+    ));
+    assert_eq!(
+        regenerated["summary"],
+        json!(format!(
+            "Regenerated pattern \"{}\"",
+            regenerated["name"].as_str().expect("name")
+        ))
+    );
+
+    let rebuilt = ok_result(&post(
+        &mut server,
+        "rebuild_pattern",
+        json!({ "pattern_id": new_id }),
+    ));
+    assert!(
+        rebuilt["summary"]
+            .as_str()
+            .expect("summary")
+            .starts_with("Rebuilt pattern ")
+    );
+
+    // Transpose carve-out: dirty but no snapshot.
+    let undo_before = server.app.undo.len();
+    let transposed = ok_result(&post(
+        &mut server,
+        "commit_transpose",
+        json!({ "transpose": 1, "keep_notes": true, "pattern_id": new_id }),
+    ));
+    assert_eq!(transposed["changed"], true);
+    assert_eq!(
+        server.app.undo.len(),
+        undo_before,
+        "transpose took no snapshot"
+    );
+    assert!(server.app.dirty);
+    assert_eq!(
+        server.app.song.as_ref().expect("song").generator.transpose,
+        1
+    );
+
+    let response = post(
+        &mut server,
+        "regenerate_pattern",
+        json!({ "pattern_id": 999_999 }),
+    );
+    assert_eq!(response.status, 404, "{response:?}");
+    assert_eq!(response.error_code(), "not_found");
+}
+
+#[test]
+fn reset_library_round_trips_through_the_api() {
+    let mut server = started_app();
+    let added = ok_result(&post(
+        &mut server,
+        "add_library_item",
+        json!({ "kind": "rhythms" }),
+    ));
+    let custom_id = added["id"].as_u64().expect("rhythm id") as u32;
+
+    let result = ok_result(&post(&mut server, "reset_library", json!({})));
+    assert_eq!(result["summary"], "Reset library to built-ins");
+    assert!(
+        server
+            .app
+            .song
+            .as_ref()
+            .expect("song")
+            .libraries
+            .rhythm(custom_id)
+            .is_some(),
+        "custom items survive a reset"
+    );
+}

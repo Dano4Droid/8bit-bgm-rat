@@ -4,6 +4,8 @@
 
 mod arrangement_edits;
 mod file_ops;
+mod generator_tests;
+mod library_generator;
 mod mutations;
 mod rename_delete;
 mod song_edits;

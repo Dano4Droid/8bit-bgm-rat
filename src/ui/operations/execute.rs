@@ -16,7 +16,10 @@ use super::requests::OperationRequest;
 use super::support::{open_song, pattern};
 use super::types::{ConfirmationKind, OperationError, require_confirmation};
 use super::validate::validate_pattern_name;
-use super::{arrangement_ops, context_ops, doc_ops, file_ops, step_ops, timing_ops};
+use super::{
+    arrangement_ops, chord_ops, context_ops, doc_ops, file_ops, generator_ops, library_cell_ops,
+    library_create, library_edit_ops, library_ops, step_ops, timing_ops,
+};
 
 /// Execute one operation against the live app.
 pub fn execute(
@@ -131,6 +134,110 @@ pub fn execute(
             volume,
             gate,
         } => timing_ops::set_lane_controls(app, pattern_id, step, lane, tone, volume, gate),
+        OperationRequest::GetLibrary => library_ops::get_library(app),
+        OperationRequest::GetSongGenerator => library_ops::get_song_generator(app),
+        OperationRequest::AddLibraryItem { kind } => library_create::add_library_item(app, kind),
+        OperationRequest::CopyLibraryItem { kind, id } => {
+            library_create::copy_library_item(app, kind, id)
+        }
+        OperationRequest::DeleteLibraryItem { kind, id } => {
+            library_ops::delete_library_item(app, kind, id)
+        }
+        OperationRequest::MoveLibraryItem { kind, id, to_index } => {
+            library_ops::move_library_item(app, kind, id, to_index)
+        }
+        OperationRequest::RenameLibraryItem { kind, id, name } => {
+            library_ops::rename_library_item(app, kind, id, &name)
+        }
+        OperationRequest::ResetLibrary => library_ops::reset_library(app),
+        OperationRequest::UpdatePreset { id, fields } => {
+            library_edit_ops::update_preset(app, id, fields)
+        }
+        OperationRequest::UpdateTone { id, fields } => {
+            library_edit_ops::update_tone(app, id, fields)
+        }
+        OperationRequest::UpdateInstrument { id, fields } => {
+            library_edit_ops::update_instrument(app, id, fields)
+        }
+        OperationRequest::SetBassCell {
+            id,
+            final_row,
+            column,
+            value,
+        } => library_cell_ops::set_bass_cell(app, id, final_row, column, value),
+        OperationRequest::CopyBassBasicToFinal { id } => {
+            library_cell_ops::copy_bass_basic_to_final(app, id)
+        }
+        OperationRequest::SetDrumCell {
+            id,
+            final_row,
+            column,
+            value,
+        } => library_cell_ops::set_drum_cell(app, id, final_row, column, value),
+        OperationRequest::SetDrumRows {
+            id,
+            basic,
+            final_row,
+        } => library_cell_ops::set_drum_rows(app, id, basic, final_row),
+        OperationRequest::SetRhythmCell { id, column, cell } => {
+            library_cell_ops::set_rhythm_cell(app, id, column, cell)
+        }
+        OperationRequest::SetChordBars { id, bars } => chord_ops::set_chord_bars(app, id, bars),
+        OperationRequest::AddChordEntry { id, at_index } => {
+            chord_ops::add_chord_entry(app, id, at_index)
+        }
+        OperationRequest::DeleteChordEntry { id, index } => {
+            chord_ops::delete_chord_entry(app, id, index)
+        }
+        OperationRequest::SetChordEntryLoc { id, index, loc } => {
+            chord_ops::set_chord_entry_loc(app, id, index, loc)
+        }
+        OperationRequest::ToggleChordEntryKind { id, index } => {
+            chord_ops::toggle_chord_entry_kind(app, id, index)
+        }
+        OperationRequest::SetChordEntryRepeat { id, index, target } => {
+            chord_ops::set_chord_entry_repeat(app, id, index, target)
+        }
+        OperationRequest::SetChordEntryRole {
+            id,
+            index,
+            cell,
+            role,
+        } => chord_ops::set_chord_entry_role(app, id, index, cell, role),
+        OperationRequest::GenerateSong { generator, flags } => {
+            generator_ops::generate_song_op(app, generator, &flags)
+        }
+        OperationRequest::GeneratePattern {
+            seed,
+            pattern_chord,
+            pattern_entry,
+            params,
+            timing,
+            pool_index,
+            arrangement_slot,
+        } => generator_ops::generate_pattern_op(
+            app,
+            seed,
+            pattern_chord,
+            pattern_entry,
+            params,
+            timing,
+            pool_index,
+            arrangement_slot,
+        ),
+        OperationRequest::RegeneratePattern {
+            pattern_id,
+            keep_seed,
+            overrides,
+        } => generator_ops::regenerate_pattern_op(app, pattern_id, keep_seed, overrides),
+        OperationRequest::RebuildPattern { pattern_id } => {
+            generator_ops::rebuild_pattern_op(app, pattern_id)
+        }
+        OperationRequest::CommitTranspose {
+            transpose,
+            keep_notes,
+            pattern_id,
+        } => generator_ops::commit_transpose(app, transpose, keep_notes, pattern_id),
         OperationRequest::NewSong { flags } => file_ops::new_song(app, &flags),
         OperationRequest::OpenSong { name, flags } => file_ops::open_song(app, &name, &flags),
         OperationRequest::SaveSong => file_ops::save_bound_song(app),

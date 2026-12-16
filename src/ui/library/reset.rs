@@ -1,70 +1,34 @@
-//! Deleting one library item and resetting the library to the built-ins.
+//! Resetting the library to the built-ins: the UI wrapper around the
+//! reset operation, plus the pure merge the operation reuses.
 
 use std::collections::HashSet;
 
 use super::super::app::App;
-use super::edit;
-use super::rows::Page;
-use super::{LOCKED_MESSAGE, LibraryState, preview, replacement_edits_progressions};
+use super::super::operations::{OperationRequest, execute};
+use super::LibraryState;
+use super::preview;
 use crate::model::instrument::Instrument;
 use crate::model::library::Library;
-
-/// Delete the selected item after its references were checked.
-pub(super) fn delete(app: &mut App, state: &mut LibraryState) {
-    edit::snapshot(app);
-    let Some(library) = edit::library_mut(app) else {
-        return;
-    };
-    match state.page {
-        Page::Presets => remove(&mut library.presets, state.item),
-        Page::Chords => remove(&mut library.chords, state.item),
-        Page::Bass => remove(&mut library.bass, state.item),
-        Page::Drums => remove(&mut library.drums, state.item),
-        Page::Rhythms => remove(&mut library.rhythms, state.item),
-        Page::Tones => remove(&mut library.tones, state.item),
-        Page::Instruments => remove(&mut library.instruments, state.item),
-    }
-    app.mark_edited();
-    state.snapshot_taken = false;
-    edit::leave_name_row(state);
-    state.row = 0;
-    let len = state.page.len(app.library());
-    state.item = state.item.min(len.saturating_sub(1));
-    state.error = None;
-}
-
-fn remove<T>(items: &mut Vec<T>, index: usize) {
-    if index < items.len() {
-        items.remove(index);
-    }
-}
 
 /// Restore the built-ins at ids `0..n-1`, keeping custom items at ids `>= n`.
 pub(super) fn reset(app: &mut App, state: &mut LibraryState) {
     preview::stop(app);
-    let (Some(song), builtin) = (app.song.as_ref(), &app.builtin) else {
+    if app.song.is_none() {
         state.error = Some("open a song to edit its library".to_owned());
         return;
-    };
-    let library = song.libraries.clone();
-    let merged = merge_library(&library, builtin);
-    if replacement_edits_progressions(app, &merged.chords) {
-        state.error = Some(LOCKED_MESSAGE.to_owned());
-        return;
     }
-    edit::snapshot(app);
-    if let Some(song) = app.song.as_mut() {
-        song.libraries = merged.clone();
+    match execute(app, OperationRequest::ResetLibrary) {
+        Ok(_) => {
+            state.snapshot_taken = false;
+            state.error = None;
+            let len = state.page.len(app.library());
+            state.item = state.item.min(len.saturating_sub(1));
+        }
+        Err(error) => state.error = Some(error.message()),
     }
-    app.audio.set_library(&merged);
-    app.mark_edited();
-    state.snapshot_taken = false;
-    state.error = None;
-    let len = state.page.len(app.library());
-    state.item = state.item.min(len.saturating_sub(1));
 }
 
-fn merge_library(current: &Library, builtin: &Library) -> Library {
+pub(crate) fn merge_library(current: &Library, builtin: &Library) -> Library {
     Library {
         presets: merge(&builtin.presets, &current.presets, |item| item.id),
         chords: merge(&builtin.chords, &current.chords, |item| item.id),

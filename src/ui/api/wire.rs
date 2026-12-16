@@ -175,9 +175,9 @@ fn serve_one(reader: &mut BufReader<TlsStream>, context: &ConnectionContext) -> 
         )));
     };
     // Unknown operations are rejected here, before any body is read.
-    if !super::reference::OPERATIONS
+    if !super::operation_names()
         .iter()
-        .any(|spec| spec.name == operation)
+        .any(|name| *name == operation)
     {
         return reject(ApiRejection::unknown_operation(operation));
     }

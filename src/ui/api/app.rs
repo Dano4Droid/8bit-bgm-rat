@@ -84,6 +84,23 @@ impl App {
             ) {
                 super::super::songs::refresh(self);
             }
+            // A library delete through the API can strand the Library
+            // cursor past the shortened list, as the UI handler clamps it.
+            if let Ok(OperationOutput::LibraryItemDeleted { kind, .. }) = &result
+                && self.library.page == kind.page()
+            {
+                let len = self.library.page.len(self.library());
+                self.library.item = self.library.item.min(len.saturating_sub(1));
+            }
+            // A transpose commit shifts steps in place; the tracker
+            // shows the shifted pitches, as the manual commit refreshes.
+            if matches!(
+                &result,
+                Ok(OperationOutput::TransposeCommitted { changed: true, .. })
+            ) && self.tracker.is_some()
+            {
+                super::super::tracker::refresh_lanes(self);
+            }
             let _ = job.reply.send(result);
             drained += 1;
         }

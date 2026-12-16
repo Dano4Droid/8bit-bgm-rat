@@ -12,9 +12,11 @@ use ratatui::text::Line;
 use ratatui::widgets::{Block, Paragraph};
 
 use crate::model::ids::ToneId;
-use crate::model::tone::{TONE_SUSTAIN_MAX, TONE_TIME_MAX, Tone, Wave};
+use crate::model::tone::{TONE_SUSTAIN_MAX, TONE_TIME_MAX, Wave};
 
 use super::super::app::App;
+use super::super::operations::ToneFields;
+use super::super::operations::library_edit_ops::update_tone_session;
 use super::resolve::{self};
 use super::{dim, popup_area};
 
@@ -168,7 +170,14 @@ fn cycle_wave(app: &mut App, tone_id: ToneId, delta: i32) {
         .position(|candidate| *candidate == wave)
         .unwrap_or(0);
     let next = (index as i32 + delta).rem_euclid(WAVES.len() as i32) as usize;
-    mutate(app, tone_id, |tone| tone.wave = WAVES[next]);
+    mutate(
+        app,
+        tone_id,
+        ToneFields {
+            wave: Some(WAVES[next]),
+            ..ToneFields::default()
+        },
+    );
     reaudition(app);
 }
 
@@ -181,7 +190,20 @@ fn edit_name(app: &mut App, tone_id: ToneId, character: char) {
     if too_long {
         return;
     }
-    mutate(app, tone_id, |tone| tone.name.push(character));
+    let mut name = app
+        .song
+        .as_ref()
+        .and_then(|song| song.libraries.tone(tone_id))
+        .map_or_else(String::new, |tone| tone.name.clone());
+    name.push(character);
+    mutate(
+        app,
+        tone_id,
+        ToneFields {
+            name: Some(name),
+            ..ToneFields::default()
+        },
+    );
 }
 
 fn erase(app: &mut App, tone_id: ToneId) {
@@ -202,10 +224,24 @@ fn erase(app: &mut App, tone_id: ToneId) {
             let mut chars: Vec<char> = name.chars().collect();
             chars.pop();
             let name: String = chars.into_iter().collect();
-            mutate(app, tone_id, |tone| tone.name = name);
+            mutate(
+                app,
+                tone_id,
+                ToneFields {
+                    name: Some(name),
+                    ..ToneFields::default()
+                },
+            );
         }
         1 => {
-            mutate(app, tone_id, |tone| tone.wave = Wave::Pulse);
+            mutate(
+                app,
+                tone_id,
+                ToneFields {
+                    wave: Some(Wave::Pulse),
+                    ..ToneFields::default()
+                },
+            );
             reaudition(app);
         }
         _ => {
@@ -270,17 +306,33 @@ fn set_field(app: &mut App, tone_id: ToneId, row: usize, value: i32) {
     } else {
         clamped
     };
-    mutate(app, tone_id, |tone| match row {
-        2 => tone.attack = clamped,
-        3 => tone.decay = clamped,
-        4 => tone.sustain = clamped,
-        5 => tone.release = clamped,
-        6 => tone.vibrato = clamped,
-        _ => {}
-    });
+    let fields = match row {
+        2 => ToneFields {
+            attack: Some(clamped),
+            ..ToneFields::default()
+        },
+        3 => ToneFields {
+            decay: Some(clamped),
+            ..ToneFields::default()
+        },
+        4 => ToneFields {
+            sustain: Some(clamped),
+            ..ToneFields::default()
+        },
+        5 => ToneFields {
+            release: Some(clamped),
+            ..ToneFields::default()
+        },
+        6 => ToneFields {
+            vibrato: Some(clamped),
+            ..ToneFields::default()
+        },
+        _ => ToneFields::default(),
+    };
+    mutate(app, tone_id, fields);
 }
 
-fn mutate(app: &mut App, tone_id: ToneId, edit: impl FnOnce(&mut Tone)) {
+fn mutate(app: &mut App, tone_id: ToneId, fields: ToneFields) {
     if app
         .tracker
         .as_ref()
@@ -291,14 +343,7 @@ fn mutate(app: &mut App, tone_id: ToneId, edit: impl FnOnce(&mut Tone)) {
             tracker.tone.pushed = true;
         }
     }
-    if let Some(tone) = app.song.as_mut().and_then(|song| {
-        song.libraries
-            .tones
-            .iter_mut()
-            .find(|tone| tone.id == tone_id)
-    }) {
-        edit(tone);
-    }
+    let _ = update_tone_session(app, tone_id, fields);
     app.mark_edited();
     app.tracker_lane_tone = Some(tone_id);
 }

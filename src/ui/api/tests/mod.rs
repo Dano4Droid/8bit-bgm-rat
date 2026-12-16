@@ -6,6 +6,7 @@ mod curl;
 mod doc_edits;
 mod file_ops;
 mod guards;
+mod library_generator;
 mod lifecycle;
 mod operations;
 mod reference;

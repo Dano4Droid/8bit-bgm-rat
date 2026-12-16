@@ -10,11 +10,12 @@ use super::super::app::App;
 use super::super::format::layout_text;
 use super::super::generator::{GeneratorForm, GeneratorTarget, Row};
 use super::super::mouse::MouseAction;
+use super::super::operations::PresetFields;
+use super::super::operations::library_edit_ops::update_preset_session;
 use super::LibraryState;
 use super::edit;
 use super::rows::Page;
 use super::view;
-use crate::model::ids::PresetId;
 use crate::model::preset::Preset;
 use crate::model::song::SongGenerator;
 use crate::model::step::Meter;
@@ -60,38 +61,6 @@ fn form_for(preset: &Preset) -> GeneratorForm {
         transpose: 0,
         layout: preset.layout,
     })
-}
-
-fn write_preset(preset: &mut Preset, form: &GeneratorForm) {
-    preset.speed = form.speed;
-    preset.chord = form.chord;
-    preset.bass = form.bass;
-    preset.bass_quantize = form.bass_quantize;
-    preset.drums = form.drums;
-    preset.melo_tone = form.melo_tone;
-    preset.sub_tone = form.sub_tone;
-    preset.melo_lowest_note = form.melo_lowest_note;
-    preset.melo_density = form.melo_density;
-    preset.melo_use16 = form.melo_use16;
-    preset.layout = form.layout;
-}
-
-fn preset_from_form(id: PresetId, name: String, form: &GeneratorForm) -> Preset {
-    Preset {
-        id,
-        name,
-        speed: form.speed,
-        chord: form.chord,
-        bass: form.bass,
-        bass_quantize: form.bass_quantize,
-        drums: form.drums,
-        melo_tone: form.melo_tone,
-        sub_tone: form.sub_tone,
-        melo_lowest_note: form.melo_lowest_note,
-        melo_density: form.melo_density,
-        melo_use16: form.melo_use16,
-        layout: form.layout,
-    }
 }
 
 /// The value column for every field row.
@@ -191,92 +160,21 @@ fn adjust(app: &mut App, state: &mut LibraryState, delta: i32) {
     form.cycle(row, delta, &library);
     edit::snapshot(app);
     edit::begin_edit(app, state);
-    let Some(library) = edit::library_mut(app) else {
-        return;
+    let fields = PresetFields {
+        speed: Some(form.speed),
+        chord: Some(form.chord),
+        bass: Some(form.bass),
+        bass_quantize: Some(form.bass_quantize),
+        drums: Some(form.drums),
+        melo_tone: Some(form.melo_tone),
+        sub_tone: Some(form.sub_tone),
+        melo_lowest_note: Some(form.melo_lowest_note),
+        melo_density: Some(form.melo_density),
+        melo_use16: Some(form.melo_use16),
+        layout: Some(form.layout),
     };
-    if let Some(target) = library.presets.get_mut(state.item) {
-        write_preset(target, &form);
-    }
+    let _ = update_preset_session(app, preset.id, fields);
     edit::touched(app, state);
-}
-
-pub(super) fn add(app: &mut App, state: &mut LibraryState) {
-    let builtin_len = app.builtin.presets.len();
-    let (name, id) = {
-        let library = app.library();
-        (
-            edit::unused_number(
-                library.presets.iter().map(|preset| preset.name.as_str()),
-                "Preset ",
-            ),
-            edit::next_id(library.presets.iter().map(|preset| preset.id), builtin_len),
-        )
-    };
-    let form = app
-        .generator
-        .as_ref()
-        .map(|open| open.form.clone())
-        .or_else(|| {
-            app.song
-                .as_ref()
-                .map(|song| GeneratorForm::from_generator(&song.generator))
-        })
-        .unwrap_or_else(|| {
-            form_for(&Preset {
-                id,
-                name: String::new(),
-                speed: 216,
-                chord: 0,
-                bass: 0,
-                bass_quantize: 14,
-                drums: 0,
-                melo_tone: 0,
-                sub_tone: 0,
-                melo_lowest_note: 28,
-                melo_density: 2,
-                melo_use16: true,
-                layout: crate::model::layout::Layout::SUB_DRUMS,
-            })
-        });
-    let preset = preset_from_form(id, format!("Preset {name}"), &form);
-    edit::snapshot(app);
-    let Some(library) = edit::library_mut(app) else {
-        return;
-    };
-    library.presets.push(preset);
-    let index = library.presets.len() - 1;
-    app.mark_edited();
-    state.item = index;
-    state.snapshot_taken = false;
-    state.row = 0;
-    edit::leave_name_row(state);
-    state.error = None;
-}
-
-pub(super) fn copy(app: &mut App, state: &mut LibraryState) {
-    let builtin_len = app.builtin.presets.len();
-    let Some(source) = app.library().presets.get(state.item).cloned() else {
-        return;
-    };
-    let id = edit::next_id(
-        app.library().presets.iter().map(|preset| preset.id),
-        builtin_len,
-    );
-    let mut copy = source;
-    copy.id = id;
-    copy.name = format!("{} copy", copy.name);
-    edit::snapshot(app);
-    let Some(library) = edit::library_mut(app) else {
-        return;
-    };
-    library.presets.push(copy);
-    let index = library.presets.len() - 1;
-    app.mark_edited();
-    state.item = index;
-    state.snapshot_taken = false;
-    state.row = 0;
-    edit::leave_name_row(state);
-    state.error = None;
 }
 
 pub(super) fn apply(app: &mut App, state: &mut LibraryState) {

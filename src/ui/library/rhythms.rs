@@ -9,7 +9,7 @@ use ratatui::widgets::Paragraph;
 
 use super::super::app::App;
 use super::super::mouse::MouseAction;
-use super::edit;
+use super::super::operations::{OperationOutput, OperationRequest, execute};
 use super::grid;
 use super::rows::Page;
 use super::view;
@@ -18,10 +18,6 @@ use crate::model::rhythm::{RHYTHM_STEPS, Rhythm, RhythmCell};
 
 fn selected<'a>(app: &'a App, state: &LibraryState) -> Option<&'a Rhythm> {
     app.library().rhythms.get(state.item)
-}
-
-fn selected_mut<'a>(app: &'a mut App, state: &LibraryState) -> Option<&'a mut Rhythm> {
-    edit::library_mut(app)?.rhythms.get_mut(state.item)
 }
 
 pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame, area: Rect) {
@@ -154,14 +150,23 @@ fn write(app: &mut App, state: &mut LibraryState, value: RhythmCell) {
     if current.steps[column] == value {
         return;
     }
-    edit::snapshot(app);
-    let Some(rhythm) = selected_mut(app, state) else {
-        return;
-    };
-    rhythm.steps[column] = value;
-    app.mark_edited();
-    state.error = None;
-    preview::reload(app, state);
+    let id = current.id;
+    match execute(
+        app,
+        OperationRequest::SetRhythmCell {
+            id,
+            column,
+            cell: value,
+        },
+    ) {
+        Ok(OperationOutput::RhythmCellSet { changed, .. }) => {
+            if changed {
+                state.error = None;
+                preview::reload(app, state);
+            }
+        }
+        Ok(_) | Err(_) => {}
+    }
 }
 
 pub(super) fn cycle_cell(app: &mut App, state: &mut LibraryState) {
@@ -178,61 +183,4 @@ pub(super) fn cycle_cell(app: &mut App, state: &mut LibraryState) {
 
 pub(super) fn clear_cell(app: &mut App, state: &mut LibraryState) {
     write(app, state, RhythmCell::Hold);
-}
-
-pub(super) fn add(app: &mut App, state: &mut LibraryState) {
-    let builtin_len = app.builtin.rhythms.len();
-    let (name, id) = {
-        let library = app.library();
-        (
-            edit::unused_number(
-                library.rhythms.iter().map(|rhythm| rhythm.name.as_str()),
-                "Rhythm ",
-            ),
-            edit::next_id(library.rhythms.iter().map(|rhythm| rhythm.id), builtin_len),
-        )
-    };
-    edit::snapshot(app);
-    let Some(library) = edit::library_mut(app) else {
-        return;
-    };
-    library.rhythms.push(Rhythm {
-        id,
-        name: format!("Rhythm {name}"),
-        steps: [RhythmCell::Hold; RHYTHM_STEPS],
-    });
-    let index = library.rhythms.len() - 1;
-    app.mark_edited();
-    state.item = index;
-    state.row = 1;
-    state.column = 0;
-    state.snapshot_taken = false;
-    edit::leave_name_row(state);
-    state.error = None;
-}
-
-pub(super) fn copy(app: &mut App, state: &mut LibraryState) {
-    let builtin_len = app.builtin.rhythms.len();
-    let Some(source) = app.library().rhythms.get(state.item).cloned() else {
-        return;
-    };
-    let id = edit::next_id(
-        app.library().rhythms.iter().map(|rhythm| rhythm.id),
-        builtin_len,
-    );
-    let mut copy = source;
-    copy.id = id;
-    copy.name = format!("{} copy", copy.name);
-    edit::snapshot(app);
-    let Some(library) = edit::library_mut(app) else {
-        return;
-    };
-    library.rhythms.push(copy);
-    let index = library.rhythms.len() - 1;
-    app.mark_edited();
-    state.item = index;
-    state.row = 1;
-    state.snapshot_taken = false;
-    edit::leave_name_row(state);
-    state.error = None;
 }

@@ -1,15 +1,15 @@
 //! The Chords entry table: loc, kind and repeat target. Mask-role writes
 //! live in [`super::mask`].
 
-use crate::model::chord::{Chord, ChordEntry, Role};
+use crate::model::chord::{Chord, Role};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use super::super::super::app::App;
+use super::super::super::operations::{OperationOutput, OperationRequest, execute};
 use super::super::LibraryState;
 use super::super::edit;
 use super::mask;
-use super::model::{builtin_entry, builtin_mask, end_step, entries_are_valid};
-use super::{refuse_if_locked, selected, selected_mut, set_repeat_target};
+use super::{refuse_if_locked, selected, set_repeat_target};
 
 pub(super) fn entries_key(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
     if key.code == KeyCode::Esc {
@@ -38,15 +38,15 @@ pub(super) fn entries_key(app: &mut App, state: &mut LibraryState, key: KeyEvent
         KeyCode::Left => move_column(app, state, &chord, -1),
         KeyCode::Right => move_column(app, state, &chord, 1),
         KeyCode::Char('a') | KeyCode::Char('A') => {
-            add_entry(app, state, &chord);
+            add_entry(app, state);
             true
         }
         KeyCode::Delete => {
-            delete_entry(app, state, &chord);
+            delete_entry(app, state);
             true
         }
         KeyCode::Enter => {
-            activate_entry(app, state, &chord);
+            activate_entry(app, state);
             true
         }
         KeyCode::Char(' ') => {
@@ -135,7 +135,7 @@ fn cycle_repeat(app: &mut App, state: &mut LibraryState, delta: i32) -> bool {
     true
 }
 
-fn activate_entry(app: &mut App, state: &mut LibraryState, chord: &Chord) {
+fn activate_entry(app: &mut App, state: &mut LibraryState) {
     match state.column {
         0 => {
             if state.loc_draft.is_some() {
@@ -144,7 +144,7 @@ fn activate_entry(app: &mut App, state: &mut LibraryState, chord: &Chord) {
                 state.loc_draft = Some(0);
             }
         }
-        1 => toggle_kind(app, state, chord),
+        1 => toggle_kind(app, state),
         _ => {}
     }
 }
@@ -156,153 +156,86 @@ fn commit_loc(app: &mut App, state: &mut LibraryState) {
     if refuse_if_locked(app, state) {
         return;
     }
-    let Some(chord) = selected(app, state).cloned() else {
+    let Some(chord) = selected(app, state) else {
         return;
     };
-    if value >= end_step(chord.bars) {
-        state.error = Some(format!(
-            "step {value} is outside 0..{}",
-            end_step(chord.bars)
-        ));
-        return;
+    let id = chord.id;
+    match execute(
+        app,
+        OperationRequest::SetChordEntryLoc {
+            id,
+            index: state.entry,
+            loc: value,
+        },
+    ) {
+        Ok(_) => state.error = None,
+        Err(error) => state.error = Some(error.message()),
     }
-    let mut changed = chord.clone();
-    let Some(entry) = changed.entries.get_mut(state.entry) else {
-        return;
-    };
-    entry.loc = value;
-    changed.entries.sort_by_key(|entry| entry.loc);
-    if !entries_are_valid(&changed) {
-        state.error = Some(format!("step {value} leaves an empty or unordered span"));
-        return;
-    }
-    edit::snapshot(app);
-    if let Some(target) = selected_mut(app, state) {
-        *target = changed;
-    }
-    app.mark_edited();
-    state.error = None;
 }
 
-fn toggle_kind(app: &mut App, state: &mut LibraryState, chord: &Chord) {
+fn toggle_kind(app: &mut App, state: &mut LibraryState) {
     if refuse_if_locked(app, state) {
         return;
     }
-    let Some(entry) = chord.entries.get(state.entry).cloned() else {
+    let Some(chord) = selected(app, state) else {
         return;
     };
-    let mut changed = chord.clone();
-    let Some(target) = changed.entries.get_mut(state.entry) else {
-        return;
-    };
-    if entry.notes.is_some() {
-        if state.entry == 0 {
-            state.error = Some("a repeat needs an earlier entry".to_owned());
-            return;
-        }
-        target.notes = None;
-        target.repeat = Some(0);
-        target.base = None;
-    } else {
-        target.notes = Some(builtin_mask(app));
-        target.repeat = None;
-        target.base = None;
+    let id = chord.id;
+    match execute(
+        app,
+        OperationRequest::ToggleChordEntryKind {
+            id,
+            index: state.entry,
+        },
+    ) {
+        Ok(_) => state.error = None,
+        Err(error) => state.error = Some(error.message()),
     }
-    if !entries_are_valid(&changed) {
-        state.error = Some("that entry kind is not valid here".to_owned());
-        return;
-    }
-    edit::snapshot(app);
-    if let Some(target) = selected_mut(app, state) {
-        *target = changed;
-    }
-    app.mark_edited();
-    state.error = None;
 }
 
-fn add_entry(app: &mut App, state: &mut LibraryState, chord: &Chord) {
+fn add_entry(app: &mut App, state: &mut LibraryState) {
     if refuse_if_locked(app, state) {
         return;
     }
-    let start_bar = chord
-        .entries
-        .get(state.entry)
-        .map_or(0, |entry| usize::from(entry.loc / 16));
-    let mut loc = None;
-    for bar in start_bar..usize::from(chord.bars) {
-        let candidate = (bar * 16) as u16;
-        if !chord.entries.iter().any(|entry| entry.loc == candidate) {
-            loc = Some(candidate);
-            break;
-        }
-    }
-    let Some(loc) = loc else {
-        state.error = Some("no free bar boundary before the progression end".to_owned());
+    let Some(chord) = selected(app, state) else {
         return;
     };
-    let mut changed = chord.clone();
-    let new_entry = builtin_entry(app);
-    let entry = ChordEntry::notes(loc, new_entry.notes.expect("built-in entry"), None);
-    let insert = changed
-        .entries
-        .iter()
-        .position(|candidate| candidate.loc > loc)
-        .unwrap_or(changed.entries.len());
-    for candidate in &mut changed.entries {
-        if let Some(target) = candidate.repeat
-            && target >= insert
-        {
-            candidate.repeat = Some(target + 1);
+    let id = chord.id;
+    match execute(
+        app,
+        OperationRequest::AddChordEntry {
+            id,
+            at_index: state.entry,
+        },
+    ) {
+        Ok(OperationOutput::ChordEntryAdded { index, .. }) => {
+            state.entry = index;
+            state.error = None;
         }
+        Ok(_) => {}
+        Err(error) => state.error = Some(error.message()),
     }
-    changed.entries.insert(insert, entry);
-    if !entries_are_valid(&changed) {
-        state.error = Some("the new entry would break a span".to_owned());
-        return;
-    }
-    edit::snapshot(app);
-    if let Some(target) = selected_mut(app, state) {
-        *target = changed;
-    }
-    app.mark_edited();
-    state.entry = insert;
-    state.error = None;
 }
 
-fn delete_entry(app: &mut App, state: &mut LibraryState, chord: &Chord) {
+fn delete_entry(app: &mut App, state: &mut LibraryState) {
     if refuse_if_locked(app, state) {
         return;
     }
-    if chord.entries.len() <= 1 {
-        state.error = Some("a progression needs at least one entry".to_owned());
+    let Some(chord) = selected(app, state) else {
         return;
-    }
-    if chord
-        .entries
-        .iter()
-        .any(|entry| entry.repeat == Some(state.entry))
-    {
-        state.error = Some("another entry repeats this one".to_owned());
-        return;
-    }
-    let mut changed = chord.clone();
-    changed.entries.remove(state.entry);
-    for candidate in &mut changed.entries {
-        if let Some(target) = candidate.repeat
-            && target > state.entry
-        {
-            candidate.repeat = Some(target - 1);
+    };
+    let id = chord.id;
+    match execute(
+        app,
+        OperationRequest::DeleteChordEntry {
+            id,
+            index: state.entry,
+        },
+    ) {
+        Ok(_) => {
+            state.entry = state.entry.saturating_sub(1);
+            state.error = None;
         }
+        Err(error) => state.error = Some(error.message()),
     }
-    if !entries_are_valid(&changed) {
-        state.error = Some("deleting that entry would break a span".to_owned());
-        return;
-    }
-    edit::snapshot(app);
-    if let Some(target) = selected_mut(app, state) {
-        *target = changed;
-    }
-    app.mark_edited();
-    state.entry = state.entry.saturating_sub(1);
-    state.error = None;
 }

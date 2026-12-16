@@ -9,9 +9,13 @@ mod certificates;
 mod dispatch;
 mod fields;
 mod parse;
+mod parse_generator;
+mod parse_library;
 mod reference;
+mod reference_library;
 mod request;
 mod results;
+mod results_library;
 mod server;
 mod wire;
 

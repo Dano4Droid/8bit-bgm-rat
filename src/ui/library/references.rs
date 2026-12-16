@@ -8,7 +8,7 @@ use crate::model::step::Lane;
 use super::rows::Page;
 
 /// Every reference the guards name for one library item.
-pub(super) fn blockers(song: Option<&Song>, page: Page, id: u32) -> Vec<String> {
+pub(crate) fn blockers(song: Option<&Song>, page: Page, id: u32) -> Vec<String> {
     let Some(song) = song else {
         return Vec::new();
     };
@@ -135,7 +135,7 @@ pub(super) fn blockers(song: Option<&Song>, page: Page, id: u32) -> Vec<String> 
 }
 
 /// Every open-song place that addresses an instrument by `key`.
-pub(super) fn instrument_key_refs(song: Option<&Song>, key: u8) -> Vec<String> {
+pub(crate) fn instrument_key_refs(song: Option<&Song>, key: u8) -> Vec<String> {
     let Some(song) = song else {
         return Vec::new();
     };

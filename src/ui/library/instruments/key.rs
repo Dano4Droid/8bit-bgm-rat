@@ -3,13 +3,13 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use super::super::super::app::App;
+use super::super::super::operations::InstrumentFields;
+use super::super::super::operations::library_edit_ops::update_instrument_session;
 use super::super::LibraryState;
 use super::super::edit;
 use super::super::references;
-use super::{selected, selected_mut};
-use crate::model::instrument::{
-    INSTRUMENT_KEY_MAX, INSTRUMENT_KEY_MIN, INSTRUMENT_VELOCITY_MAX, Instrument,
-};
+use super::selected;
+use crate::model::instrument::{INSTRUMENT_KEY_MAX, INSTRUMENT_KEY_MIN, INSTRUMENT_VELOCITY_MAX};
 use crate::model::tone::{TONE_SUSTAIN_MAX, TONE_TIME_MAX, Wave};
 
 pub(crate) fn key(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
@@ -107,11 +107,19 @@ fn next_free_key(app: &App, current: u8, delta: i32) -> Option<u8> {
 }
 
 fn set_key(app: &mut App, state: &mut LibraryState, value: u8) {
-    edit::begin_edit(app, state);
-    let Some(instrument) = selected_mut(app, state) else {
+    let Some(instrument) = selected(app, state) else {
         return;
     };
-    instrument.key = value;
+    let id = instrument.id;
+    edit::begin_edit(app, state);
+    let _ = update_instrument_session(
+        app,
+        id,
+        InstrumentFields {
+            key: Some(value),
+            ..InstrumentFields::default()
+        },
+    );
     edit::touched(app, state);
 }
 
@@ -123,12 +131,26 @@ fn wave_row(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
             };
             let delta = if key.code == KeyCode::Left { -1 } else { 1 };
             let wave = edit::cycle_wave(instrument.wave, delta);
-            write(app, state, |instrument| instrument.wave = wave);
+            write(
+                app,
+                state,
+                InstrumentFields {
+                    wave: Some(wave),
+                    ..InstrumentFields::default()
+                },
+            );
             audition(app, state);
             true
         }
         KeyCode::Backspace => {
-            write(app, state, |instrument| instrument.wave = Wave::Pulse);
+            write(
+                app,
+                state,
+                InstrumentFields {
+                    wave: Some(Wave::Pulse),
+                    ..InstrumentFields::default()
+                },
+            );
             audition(app, state);
             true
         }
@@ -159,10 +181,18 @@ fn sweep_row(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
             let old_len = instrument.notes.len();
             let note = instrument.notes[state.column.min(old_len - 1)];
             let column = state.column;
+            let id = instrument.id;
+            let mut notes = instrument.notes.clone();
+            notes.insert((column + 1).min(old_len), note);
             edit::begin_edit(app, state);
-            if let Some(target) = selected_mut(app, state) {
-                target.notes.insert((column + 1).min(old_len), note);
-            }
+            let _ = update_instrument_session(
+                app,
+                id,
+                InstrumentFields {
+                    notes: Some(notes),
+                    ..InstrumentFields::default()
+                },
+            );
             state.column = (column + 1).min(old_len);
             edit::touched(app, state);
             audition(app, state);
@@ -174,10 +204,18 @@ fn sweep_row(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
                 return true;
             }
             let column = state.column;
+            let id = instrument.id;
+            let mut notes = instrument.notes.clone();
+            notes.remove(column.min(notes.len() - 1));
             edit::begin_edit(app, state);
-            if let Some(target) = selected_mut(app, state) {
-                target.notes.remove(column.min(target.notes.len() - 1));
-            }
+            let _ = update_instrument_session(
+                app,
+                id,
+                InstrumentFields {
+                    notes: Some(notes),
+                    ..InstrumentFields::default()
+                },
+            );
             state.column = state.column.saturating_sub(1);
             edit::touched(app, state);
             audition(app, state);
@@ -209,10 +247,20 @@ fn sweep_row(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
 
 fn write_note(app: &mut App, state: &mut LibraryState, column: usize, value: u8) {
     edit::begin_edit(app, state);
-    if let Some(target) = selected_mut(app, state)
-        && let Some(note) = target.notes.get_mut(column)
+    if let Some(instrument) = selected(app, state)
+        && column < instrument.notes.len()
     {
-        *note = value;
+        let id = instrument.id;
+        let mut notes = instrument.notes.clone();
+        notes[column] = value;
+        let _ = update_instrument_session(
+            app,
+            id,
+            InstrumentFields {
+                notes: Some(notes),
+                ..InstrumentFields::default()
+            },
+        );
     }
     edit::touched(app, state);
     audition(app, state);
@@ -260,22 +308,30 @@ fn numeric_row(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
 
 fn set_numeric(app: &mut App, state: &mut LibraryState, value: u8) {
     let row = state.row;
-    write(app, state, |instrument| match row {
-        5 => instrument.decay = value,
-        6 => instrument.sustain = value,
-        _ => instrument.velocity = value,
-    });
+    let fields = match row {
+        5 => InstrumentFields {
+            decay: Some(value),
+            ..InstrumentFields::default()
+        },
+        6 => InstrumentFields {
+            sustain: Some(value),
+            ..InstrumentFields::default()
+        },
+        _ => InstrumentFields {
+            velocity: Some(value),
+            ..InstrumentFields::default()
+        },
+    };
+    write(app, state, fields);
 }
 
-fn write(app: &mut App, state: &mut LibraryState, edit_instrument: impl FnOnce(&mut Instrument)) {
-    if selected(app, state).is_none() {
-        return;
-    }
-    edit::begin_edit(app, state);
-    let Some(instrument) = selected_mut(app, state) else {
+fn write(app: &mut App, state: &mut LibraryState, fields: InstrumentFields) {
+    let Some(instrument) = selected(app, state) else {
         return;
     };
-    edit_instrument(instrument);
+    let id = instrument.id;
+    edit::begin_edit(app, state);
+    let _ = update_instrument_session(app, id, fields);
     edit::touched(app, state);
 }
 

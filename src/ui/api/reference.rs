@@ -298,9 +298,13 @@ pub const OPERATIONS: &[OperationSpec] = &[
 ];
 
 /// The names of every operation the API dispatches, in reference order,
-/// derived from the table so the two can never drift apart.
+/// derived from the tables so the two can never drift apart.
 pub fn operation_names() -> Vec<&'static str> {
-    OPERATIONS.iter().map(|spec| spec.name).collect()
+    OPERATIONS
+        .iter()
+        .chain(super::reference_library::LIBRARY_OPERATIONS.iter())
+        .map(|spec| spec.name)
+        .collect()
 }
 
 const ERROR_TABLE: &str = "\
@@ -348,7 +352,10 @@ pub fn operation_reference() -> String {
     );
     out.push_str(ERROR_TABLE);
     out.push_str("\nOperations (POST /op/<operation>):\n");
-    for spec in OPERATIONS {
+    for spec in OPERATIONS
+        .iter()
+        .chain(super::reference_library::LIBRARY_OPERATIONS.iter())
+    {
         out.push_str(&format!(
             "\n## {}\n\n{}\n\nRequest JSON:\n\n{}\n\nResult JSON:\n\n{}\n",
             spec.name, spec.description, spec.request_example, spec.response_example

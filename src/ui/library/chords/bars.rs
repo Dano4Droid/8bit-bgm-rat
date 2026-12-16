@@ -4,10 +4,9 @@ use crate::model::song::{BARS_MAX, BARS_MIN};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use super::super::super::app::App;
+use super::super::super::operations::{OperationRequest, execute};
 use super::super::LibraryState;
-use super::super::edit;
-use super::model::change_bars;
-use super::{refuse_if_locked, selected, selected_mut};
+use super::{refuse_if_locked, selected};
 
 pub(super) fn bars_key(app: &mut App, state: &mut LibraryState, key: KeyEvent) -> bool {
     if key.code == KeyCode::Esc {
@@ -61,19 +60,18 @@ fn commit_bars(app: &mut App, state: &mut LibraryState) {
     if refuse_if_locked(app, state) {
         return;
     }
-    let Some(chord) = selected(app, state).cloned() else {
+    let Some(chord) = selected(app, state) else {
         return;
     };
-    let mut changed = chord.clone();
-    match change_bars(&mut changed, draft.max(BARS_MIN)) {
-        Ok(()) => {
-            edit::snapshot(app);
-            if let Some(target) = selected_mut(app, state) {
-                target.bars = changed.bars;
-            }
-            app.mark_edited();
-            state.error = None;
-        }
-        Err(message) => state.error = Some(message),
+    let id = chord.id;
+    match execute(
+        app,
+        OperationRequest::SetChordBars {
+            id,
+            bars: draft.max(BARS_MIN),
+        },
+    ) {
+        Ok(_) => state.error = None,
+        Err(error) => state.error = Some(error.message()),
     }
 }

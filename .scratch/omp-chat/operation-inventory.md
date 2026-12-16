@@ -101,25 +101,25 @@ first production user).
 | Range paste | DM | One undo, dirty; refused without compatible clipboard data. **Stays handler-side**: the clipboard is session UI state with no API surface (ticket 05) |
 | Range delete block | DM | **Migrated: `delete_step_range`**. One undo (always, as the handler pushed unconditionally), dirty |
 | Range transpose (`Ctrl`+arrows in range) | DM | **Migrated: `transpose_step_range`. Carve-out: dirty only when a pitch actually changes, no undo snapshot**; refused while playing |
-| Tone editor (open, cycle tone/wave, name edit, field adjust/digit accumulate, erase) | DM | Snapshot once per editor session (`pushed`), dirty on touch; re-audition is AS. **Stays direct**: it edits library tone definitions (ticket 06) |
+| Tone editor (open, cycle tone/wave, name edit, field adjust/digit accumulate, erase) | DM | **Migrated: `update_tone`** (ticket 06). Snapshot once per editor session (`pushed`, handler-owned) via the session apply; dirty on touch; re-audition is AS |
 | Step/lane params popup (timing set/clear/adjust/accumulate) | DM | **Migrated: `set_step_timing` / `set_lane_controls` / `set_pattern_layout`** via session applies. Snapshot once per popup session (`ensure_push`, handler-owned), dirty on writes |
 | Chord-span editor (focus move, cycle fields, write, delete span) | DM | **Migrated: `set_chord_span` / `delete_chord_span`** via session applies. Snapshot once per editor session, dirty on writes; deleting the step-0 span is refused |
 | Tracker transport toggle (`Space`) | AS | One-pattern loop; stop snaps cursor to last played row (handler) |
 | Close tracker (`Esc`) | UI | Stops tracker transport (AS side effect) |
-| Regenerate / rebuild accompaniment (from grid/generator) | DM | Generator family below; one undo, dirty |
+| Regenerate / rebuild accompaniment (from grid/generator) | DM | **Migrated: `regenerate_pattern` / `rebuild_pattern`** (ticket 06). One undo, dirty; stale transport stopped |
 
 ## Library tab (`library/mod.rs`, `keys.rs`, `edit.rs`, page editors, `reset.rs`, `preview.rs`, `mouse.rs`)
 
 | Action | Class | Notes |
 |---|---|---|
 | Switch subtab, select item, move row/field focus, clicks | UI | Stops preview, clears tone/instrument selection (handler side effects) |
-| Name-row typing for an item | DM | Snapshot once per edit session (`snapshot_taken`), dirty on touch |
-| Cell/field edits per page (presets, chords/bars/entries/mask, bass, drums, rhythms, tones, instruments) | DM | Snapshot-on-first-touch per edit session (`begin_edit`/`snapshot`), dirty on touch. Chords page refuses edits while progressions are referenced (validation, no confirm flag) |
-| Add item (action button / key) | DM | Snapshot + dirty via `begin_edit`; preview stopped by handler |
-| Copy item | DM | Snapshot + dirty |
-| Delete item | DM | Reference blockers refuse with an error (no confirm flag); snapshot + dirty when allowed |
-| Reorder item (`Ctrl+↑`/`↓` in list) | DM | Snapshot + dirty |
-| Reset library to built-ins | DM | Snapshot + dirty; locked-chord refusal first; no confirm dialog today |
+| Name-row typing for an item | DM | **Migrated: `rename_library_item`** (ticket 06). Snapshot once per edit session (`snapshot_taken`, handler-owned) via the session apply; instrument abbreviation row writes through `update_instrument` |
+| Cell/field edits per page (presets, chords/bars/entries/mask, bass, drums, rhythms, tones, instruments) | DM | **Migrated: `update_preset` / `update_tone` / `update_instrument` / `set_bass_cell` / `copy_bass_basic_to_final` / `set_drum_cell` / `set_drum_rows` / `set_rhythm_cell` / `set_chord_bars` / `add_chord_entry` / `delete_chord_entry` / `set_chord_entry_loc` / `toggle_chord_entry_kind` / `set_chord_entry_repeat` / `set_chord_entry_role`** (ticket 06). Snapshot rules per page preserved (session applies for tones/instruments/mask/presets, fresh snapshots for grids/bars/entries); dirty on touch. Chords lock refuses (forbidden) while the pool is non-empty |
+| Add item (action button / key) | DM | **Migrated: `add_library_item`**. Snapshot + dirty; preview stopped by handler |
+| Copy item | DM | **Migrated: `copy_library_item`**. Snapshot + dirty |
+| Delete item | DM | **Migrated: `delete_library_item`**. Reference blockers refuse with an error (no confirm flag); snapshot + dirty when allowed |
+| Reorder item (`Ctrl+↑`/`↓` in list) | DM | **Migrated: `move_library_item`**. Snapshot + dirty on change; clamped-end move is a no-op |
+| Reset library to built-ins | DM | **Migrated: `reset_library`**. Snapshot + dirty; locked-chord refusal first; no confirm dialog today |
 | Apply preset (action) | UI | Stages the preset into the generator form only; the document change happens at Generate-song commit (DM there) |
 | Preview toggle / preview playhead | AS | Preview transport; no undo/dirty/summary |
 | Audition while editing (notes, tones, instruments) | AS | Audition channel only |
@@ -130,10 +130,10 @@ first production user).
 |---|---|---|---|
 | Open overlay (`g`/`Shift+G`, Generate buttons) | UI | — | Form seeded from the song generator block |
 | Move rows, cycle fields, toggle booleans, digit typing, zero row, reroll seed | UI | — | Staged form state only, except transpose commit below |
-| Transpose commit with keep-notes | DM | — | **Carve-out: dirty, no undo snapshot**; out-of-range pitches refused atomically |
-| Generate song (action row/`Ctrl+G`) | DM | `confirm` if pool non-empty | One undo, dirty; replaces pool/arrangement/generator block; stops replaced transport; closes overlay (handler) |
-| Generate pattern (action row/`Ctrl+G`) | DM | — | One undo, dirty; inserts pattern + arrangement reference; selection fix in handler |
-| Regenerate pattern (keep/new seed) / rebuild accompaniment (`Ctrl+R`/`Ctrl+B`) | DM | — | Via `pattern_actions`: one undo, dirty; stale transport stopped |
+| Transpose commit with keep-notes | DM | — | **Migrated: `commit_transpose`** (ticket 06). **Carve-out: dirty, no undo snapshot**; out-of-range pitches refused atomically |
+| Generate song (action row/`Ctrl+G`) | DM | `confirm` if pool non-empty | **Migrated: `generate_song`**. One undo, dirty; replaces pool/arrangement/generator block; stops replaced transport; closes overlay (handler) |
+| Generate pattern (action row/`Ctrl+G`) | DM | — | **Migrated: `generate_pattern`**. One undo, dirty; inserts pattern + arrangement reference; selection fix in handler |
+| Regenerate pattern (keep/new seed) / rebuild accompaniment (`Ctrl+R`/`Ctrl+B`) | DM | — | **Migrated: `regenerate_pattern` / `rebuild_pattern`** via `pattern_actions` wrappers. One undo, dirty; stale transport stopped |
 | Close overlay (`Esc`) | UI | — | Form discarded |
 
 ## Playback, settings, export (`playback.rs`, `audition.rs`, `export.rs`, `app.rs`)
@@ -230,3 +230,46 @@ migrated read family (`list_songs`/`get_song`) or a later family's reads.
   sets stay bar-start-only with the popup's exact refusal message, and
   pattern/slot/step targets answer `not_found`/`validation_failed`
   structurally. Undo itself stays refused while playing (`App::undo`).
+
+## Ticket 06 migration summary
+
+- Library and generator families migrated (28 operations):
+  `get_library`, `get_song_generator` (reads);
+  `add_library_item`, `copy_library_item`, `delete_library_item`,
+  `move_library_item`, `rename_library_item`, `reset_library`
+  (`operations/library_ops.rs` + `library_create.rs`);
+  `update_preset`, `update_tone`, `update_instrument`
+  (`operations/library_edit_ops.rs`);
+  `set_bass_cell`, `copy_bass_basic_to_final`, `set_drum_cell`,
+  `set_drum_rows`, `set_rhythm_cell` (`operations/library_cell_ops.rs`);
+  `set_chord_bars`, `add_chord_entry`, `delete_chord_entry`,
+  `set_chord_entry_loc`, `toggle_chord_entry_kind`,
+  `set_chord_entry_repeat`, `set_chord_entry_role`
+  (`operations/chord_ops.rs`);
+  `generate_song`, `generate_pattern`, `regenerate_pattern`,
+  `rebuild_pattern`, `commit_transpose` (`operations/generator_ops.rs`).
+  API parsing split to `api/parse_library.rs` + `api/parse_generator.rs`,
+  result encoding to `api/results_library.rs`, reference specs to
+  `api/reference_library.rs`; the wire gate now consults the chained
+  `operation_names()`.
+- Undo/dirty preserved per handler, including the carve-outs: transpose
+  commits and chord repeat-target writes mark dirty with no snapshot
+  (repeat-target summaries only on an actual target change); session
+  editors (Library tones/instruments/mask/presets, tracker tone editor,
+  name rows) keep handler-owned one-snapshot-per-session applies that
+  never push; grid/bars/entry writes snapshot only on change.
+  Clamped-end library reorders and same-value bars commits are no-ops
+  (no snapshot/dirty) where the old handlers pushed unconditionally.
+- Generator parity: operations feed the pure generator the identical
+  params/library/chord/seed/timing the overlay handlers fed it;
+  operation tests pin generate-song, generate-pattern, regenerate and
+  rebuild outputs field-for-field against direct generator calls.
+  The transpose commit refuses atomically out of range, exactly like
+  the form handler. `generate_song` over a non-empty pool requires
+  `confirm` (the overlay's dialog proves the flag in the UI path).
+- Stays direct, deliberately: library preview/audition and preset
+  Apply staging (UI-only effects), generator form staging (rows,
+  cycling, digit typing), playback/settings/templates/export
+  (ticket 07), and range copy/paste (ticket 05). The tracker tone
+  editor and `pattern_actions` now delegate; `pattern_actions`
+  remains as thin status-surfacing wrappers over `execute`.

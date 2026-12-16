@@ -10,20 +10,17 @@ use ratatui::widgets::Paragraph;
 use super::super::app::App;
 use super::super::drums_grid::{self, DrumsKey, Reduced};
 use super::super::mouse::MouseAction;
+use super::super::operations::{OperationOutput, OperationRequest, execute};
 use super::edit;
 use super::grid;
 use super::rows::Page;
 use super::view;
 use super::{LibraryState, preview};
-use crate::model::drum::{DRUM_CELLS, DrumPattern, DrumRow};
+use crate::model::drum::{DrumPattern, DrumRow};
 use crate::model::note::DrumKey;
 
 fn selected<'a>(app: &'a App, state: &LibraryState) -> Option<&'a DrumPattern> {
     app.library().drums.get(state.item)
-}
-
-fn selected_mut<'a>(app: &'a mut App, state: &LibraryState) -> Option<&'a mut DrumPattern> {
-    edit::library_mut(app)?.drums.get_mut(state.item)
 }
 
 fn row_of(pattern: &DrumPattern, row: usize) -> DrumRow {
@@ -187,16 +184,24 @@ fn reduce(app: &App, state: &LibraryState, action: DrumsKey) -> Option<Reduced> 
 
 /// Write the reduced rows as one undo step and move the page cursor.
 fn apply(app: &mut App, state: &mut LibraryState, reduced: Reduced) -> bool {
-    let changed = selected(app, state).is_some_and(|pattern| {
-        pattern.basic != reduced.basic || pattern.final_row != reduced.final_row
-    });
-    if changed {
-        edit::snapshot(app);
-        if let Some(pattern) = selected_mut(app, state) {
-            pattern.basic = reduced.basic;
-            pattern.final_row = reduced.final_row;
+    let changed = match selected(app, state) {
+        Some(pattern) => {
+            let id = pattern.id;
+            matches!(
+                execute(
+                    app,
+                    OperationRequest::SetDrumRows {
+                        id,
+                        basic: reduced.basic,
+                        final_row: reduced.final_row,
+                    },
+                ),
+                Ok(OperationOutput::DrumRowsSet { changed: true, .. })
+            )
         }
-        app.mark_edited();
+        None => false,
+    };
+    if changed {
         state.error = None;
         preview::reload(app, state);
     }
@@ -245,22 +250,24 @@ fn write(app: &mut App, state: &mut LibraryState, value: Option<u8>) {
     if row_of(current, row)[column] == value {
         return;
     }
-    edit::snapshot(app);
-    let Some(pattern) = selected_mut(app, state) else {
-        return;
-    };
-    let target = if row == 2 {
-        &mut pattern.final_row
-    } else {
-        &mut pattern.basic
-    };
-    if target[column] == value {
-        return;
+    let id = current.id;
+    match execute(
+        app,
+        OperationRequest::SetDrumCell {
+            id,
+            final_row: row == 2,
+            column,
+            value,
+        },
+    ) {
+        Ok(OperationOutput::DrumCellSet { changed, .. }) => {
+            if changed {
+                state.error = None;
+                preview::reload(app, state);
+            }
+        }
+        Ok(_) | Err(_) => {}
     }
-    target[column] = value;
-    app.mark_edited();
-    state.error = None;
-    preview::reload(app, state);
 }
 
 pub(super) fn cycle_cell(app: &mut App, state: &mut LibraryState) {
@@ -290,62 +297,4 @@ pub(super) fn cycle_cell(app: &mut App, state: &mut LibraryState) {
 
 pub(super) fn clear_cell(app: &mut App, state: &mut LibraryState) {
     write(app, state, None);
-}
-
-pub(super) fn add(app: &mut App, state: &mut LibraryState) {
-    let builtin_len = app.builtin.drums.len();
-    let (name, id) = {
-        let library = app.library();
-        (
-            edit::unused_number(
-                library.drums.iter().map(|pattern| pattern.name.as_str()),
-                "Drums ",
-            ),
-            edit::next_id(library.drums.iter().map(|pattern| pattern.id), builtin_len),
-        )
-    };
-    edit::snapshot(app);
-    let Some(library) = edit::library_mut(app) else {
-        return;
-    };
-    library.drums.push(DrumPattern {
-        id,
-        name: format!("Drums {name}"),
-        basic: [None; DRUM_CELLS],
-        final_row: [None; DRUM_CELLS],
-    });
-    let index = library.drums.len() - 1;
-    app.mark_edited();
-    state.item = index;
-    state.row = 1;
-    state.column = 0;
-    state.snapshot_taken = false;
-    edit::leave_name_row(state);
-    state.error = None;
-}
-
-pub(super) fn copy(app: &mut App, state: &mut LibraryState) {
-    let builtin_len = app.builtin.drums.len();
-    let Some(source) = app.library().drums.get(state.item).cloned() else {
-        return;
-    };
-    let id = edit::next_id(
-        app.library().drums.iter().map(|pattern| pattern.id),
-        builtin_len,
-    );
-    let mut copy = source;
-    copy.id = id;
-    copy.name = format!("{} copy", copy.name);
-    edit::snapshot(app);
-    let Some(library) = edit::library_mut(app) else {
-        return;
-    };
-    library.drums.push(copy);
-    let index = library.drums.len() - 1;
-    app.mark_edited();
-    state.item = index;
-    state.row = 1;
-    state.snapshot_taken = false;
-    edit::leave_name_row(state);
-    state.error = None;
 }

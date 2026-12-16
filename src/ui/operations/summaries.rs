@@ -5,6 +5,23 @@ use crate::model::note::LaneNote;
 use crate::model::song::RowChoice;
 
 use super::outputs::OperationOutput;
+use super::types::LibraryKind;
+
+fn kind_singular(kind: LibraryKind) -> &'static str {
+    match kind {
+        LibraryKind::Presets => "preset",
+        LibraryKind::Chords => "chord progression",
+        LibraryKind::Bass => "bass pattern",
+        LibraryKind::Drums => "drum pattern",
+        LibraryKind::Rhythms => "rhythm",
+        LibraryKind::Tones => "tone",
+        LibraryKind::Instruments => "instrument",
+    }
+}
+
+fn bass_value(value: Option<u8>) -> String {
+    value.map_or_else(|| "hold".to_owned(), |value| value.to_string())
+}
 
 impl OperationOutput {
     /// The concise history summary for a mutation, or `None` for reads and
@@ -191,6 +208,154 @@ impl OperationOutput {
                     lane.name()
                 )
             }),
+            Self::LibrarySnapshot(_) | Self::SongGeneratorSnapshot(_) => None,
+            Self::LibraryItemAdded { kind, name, .. } => {
+                Some(format!("Added {} \"{name}\"", kind_singular(*kind)))
+            }
+            Self::LibraryItemCopied {
+                kind,
+                name,
+                source_name,
+                ..
+            } => Some(format!(
+                "Copied {} \"{source_name}\" to \"{name}\"",
+                kind_singular(*kind)
+            )),
+            Self::LibraryItemDeleted { kind, name, .. } => {
+                Some(format!("Deleted {} \"{name}\"", kind_singular(*kind)))
+            }
+            Self::LibraryItemMoved {
+                kind,
+                name,
+                from,
+                to,
+                changed,
+                ..
+            } => changed.then(|| {
+                format!(
+                    "Moved {} \"{name}\" from {from} to {to}",
+                    kind_singular(*kind)
+                )
+            }),
+            Self::LibraryItemRenamed {
+                kind,
+                name,
+                changed,
+                ..
+            } => changed.then(|| format!("Renamed {} \"{name}\"", kind_singular(*kind))),
+            Self::LibraryReset => Some("Reset library to built-ins".to_owned()),
+            Self::PresetUpdated { preset, changed } => {
+                changed.then(|| format!("Updated preset \"{}\"", preset.name))
+            }
+            Self::ToneUpdated { tone, changed } => {
+                changed.then(|| format!("Updated tone \"{}\"", tone.name))
+            }
+            Self::InstrumentUpdated {
+                instrument,
+                changed,
+            } => changed.then(|| format!("Updated instrument \"{}\"", instrument.name)),
+            Self::BassCellSet {
+                name,
+                final_row,
+                column,
+                value,
+                changed,
+                ..
+            } => changed.then(|| {
+                format!(
+                    "Set {} cell {column} of bass pattern \"{name}\" to {}",
+                    if *final_row { "final" } else { "basic" },
+                    bass_value(*value)
+                )
+            }),
+            Self::BassBasicCopied { name, changed, .. } => {
+                changed.then(|| format!("Copied basic row to final row of bass pattern \"{name}\""))
+            }
+            Self::DrumCellSet {
+                name,
+                final_row,
+                column,
+                value,
+                changed,
+                ..
+            } => changed.then(|| {
+                format!(
+                    "Set {} cell {column} of drum pattern \"{name}\" to {}",
+                    if *final_row { "final" } else { "basic" },
+                    value.map_or_else(|| "hold".to_owned(), |value| format!("key {value:X}"))
+                )
+            }),
+            Self::DrumRowsSet { name, changed, .. } => {
+                changed.then(|| format!("Updated rows of drum pattern \"{name}\""))
+            }
+            Self::RhythmCellSet {
+                name,
+                column,
+                cell,
+                changed,
+                ..
+            } => changed.then(|| {
+                let description = match cell {
+                    crate::model::rhythm::RhythmCell::Hold => "hold",
+                    crate::model::rhythm::RhythmCell::Onset => "onset",
+                    crate::model::rhythm::RhythmCell::Rest => "rest",
+                };
+                format!("Set rhythm cell {column} of \"{name}\" to {description}")
+            }),
+            Self::ChordBarsSet {
+                name,
+                bars,
+                changed,
+                ..
+            } => changed.then(|| format!("Set bars of chord progression \"{name}\" to {bars}")),
+            Self::ChordEntryAdded { name, index, .. } => Some(format!(
+                "Added entry {index} to chord progression \"{name}\""
+            )),
+            Self::ChordEntryDeleted { name, index, .. } => Some(format!(
+                "Deleted entry {index} from chord progression \"{name}\""
+            )),
+            Self::ChordEntryLocSet {
+                name, loc, changed, ..
+            } => changed
+                .then(|| format!("Moved entry to step {loc} in chord progression \"{name}\"")),
+            Self::ChordEntryKindToggled {
+                name,
+                index,
+                to_repeat,
+                ..
+            } => Some(format!(
+                "Set entry {index} of chord progression \"{name}\" to {}",
+                if *to_repeat { "repeat" } else { "notes" }
+            )),
+            Self::ChordEntryRepeatSet {
+                name,
+                index,
+                target,
+                changed,
+                ..
+            } => changed.then(|| {
+                format!(
+                    "Set repeat target of entry {index} in chord progression \"{name}\" to {target}"
+                )
+            }),
+            Self::ChordEntryRoleSet {
+                name,
+                index,
+                cell,
+                changed,
+                ..
+            } => changed.then(|| {
+                format!("Set role of cell {cell} in entry {index} of chord progression \"{name}\"")
+            }),
+            Self::SongGenerated { .. } => Some("Generated song".to_owned()),
+            Self::PatternGenerated { name, .. } => Some(format!("Generated pattern \"{name}\"")),
+            Self::PatternRegenerated { name, .. } => {
+                Some(format!("Regenerated pattern \"{name}\""))
+            }
+            Self::PatternRebuilt { name, .. } => Some(format!("Rebuilt pattern \"{name}\"")),
+            Self::TransposeCommitted {
+                transpose, changed, ..
+            } => changed.then(|| format!("Set transpose to {transpose:+}")),
             Self::SongCreated => Some("Created a new song".to_owned()),
             Self::SongOpened { name } => Some(format!("Opened song \"{name}\"")),
             Self::SongSaved { name } => Some(format!("Saved song \"{name}\"")),

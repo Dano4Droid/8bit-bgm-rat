@@ -2,43 +2,47 @@
 //! facts a handler or summary needs, never UI-only state (selection, cursor
 //! movement and status text stay in the calling handler).
 
+use crate::model::chord::Role;
+use crate::model::drum::DrumRow;
 use crate::model::ids::{PatternId, ToneId};
+use crate::model::instrument::Instrument;
 use crate::model::layout::Layout;
+use crate::model::library::Library;
 use crate::model::note::LaneNote;
-use crate::model::song::RowChoice;
+use crate::model::preset::Preset;
+use crate::model::rhythm::RhythmCell;
+use crate::model::song::{RowChoice, SongGenerator};
 use crate::model::step::{Lane, Meter};
+use crate::model::tone::Tone;
 
 use super::super::songs::SongRow;
-use super::types::RegenLane;
+use super::types::{LibraryKind, RegenLane};
 
 /// The typed result of one operation.
 #[derive(Debug, Clone, PartialEq)]
 pub enum OperationOutput {
-    /// Every song file in the workspace, in table order.
     SongList(Vec<SongRow>),
-    /// A pattern rename; `changed` is false for an unchanged-name no-op.
     PatternRenamed {
         pattern_id: PatternId,
         previous_name: String,
         name: String,
         changed: bool,
     },
-    /// A pattern deletion and how many arrangement slots it removed.
     PatternDeleted {
         pattern_id: PatternId,
         name: String,
         removed_slots: usize,
     },
-    /// A song metadata update; `changed` is false when every field already
-    /// held the requested value.
     SongMetadataUpdated {
         title: String,
         author: String,
         notes: String,
         changed: bool,
     },
-    /// A new empty pattern joined the pool.
-    PatternCreated { pattern_id: PatternId, name: String },
+    PatternCreated {
+        pattern_id: PatternId,
+        name: String,
+    },
     /// A pool pattern was cloned under a new id.
     PatternCopied {
         pattern_id: PatternId,
@@ -214,13 +218,167 @@ pub enum OperationOutput {
         gate: Option<u8>,
         changed: bool,
     },
-    /// A fresh untitled song replaced the open document; it has no binding.
+    LibrarySnapshot(Library),
+    SongGeneratorSnapshot(SongGenerator),
+    LibraryItemAdded {
+        kind: LibraryKind,
+        id: u32,
+        name: String,
+        index: usize,
+    },
+    LibraryItemCopied {
+        kind: LibraryKind,
+        id: u32,
+        source_id: u32,
+        name: String,
+        source_name: String,
+        index: usize,
+    },
+    LibraryItemDeleted {
+        kind: LibraryKind,
+        id: u32,
+        name: String,
+        index: usize,
+    },
+    LibraryItemMoved {
+        kind: LibraryKind,
+        id: u32,
+        name: String,
+        from: usize,
+        to: usize,
+        changed: bool,
+    },
+    LibraryItemRenamed {
+        kind: LibraryKind,
+        id: u32,
+        previous_name: String,
+        name: String,
+        changed: bool,
+    },
+    LibraryReset,
+    PresetUpdated {
+        preset: Preset,
+        changed: bool,
+    },
+    ToneUpdated {
+        tone: Tone,
+        changed: bool,
+    },
+    InstrumentUpdated {
+        instrument: Instrument,
+        changed: bool,
+    },
+    BassCellSet {
+        id: u32,
+        name: String,
+        final_row: bool,
+        column: usize,
+        value: Option<u8>,
+        changed: bool,
+    },
+    BassBasicCopied {
+        id: u32,
+        name: String,
+        changed: bool,
+    },
+    DrumCellSet {
+        id: u32,
+        name: String,
+        final_row: bool,
+        column: usize,
+        value: Option<u8>,
+        changed: bool,
+    },
+    DrumRowsSet {
+        id: u32,
+        name: String,
+        basic: DrumRow,
+        final_row: DrumRow,
+        changed: bool,
+    },
+    RhythmCellSet {
+        id: u32,
+        name: String,
+        column: usize,
+        cell: RhythmCell,
+        changed: bool,
+    },
+    ChordBarsSet {
+        id: u32,
+        name: String,
+        bars: u16,
+        changed: bool,
+    },
+    ChordEntryAdded {
+        id: u32,
+        name: String,
+        index: usize,
+    },
+    ChordEntryDeleted {
+        id: u32,
+        name: String,
+        index: usize,
+    },
+    ChordEntryLocSet {
+        id: u32,
+        name: String,
+        index: usize,
+        loc: u16,
+        changed: bool,
+    },
+    ChordEntryKindToggled {
+        id: u32,
+        name: String,
+        index: usize,
+        to_repeat: bool,
+    },
+    ChordEntryRepeatSet {
+        id: u32,
+        name: String,
+        index: usize,
+        target: usize,
+        changed: bool,
+    },
+    ChordEntryRoleSet {
+        id: u32,
+        name: String,
+        index: usize,
+        cell: usize,
+        role: Role,
+        changed: bool,
+    },
+    SongGenerated {
+        patterns: usize,
+        bars: u16,
+    },
+    PatternGenerated {
+        pattern_id: PatternId,
+        name: String,
+        pool_index: usize,
+        arrangement_slot: usize,
+    },
+    PatternRegenerated {
+        pattern_id: PatternId,
+        name: String,
+        keep_seed: bool,
+    },
+    PatternRebuilt {
+        pattern_id: PatternId,
+        name: String,
+    },
+    TransposeCommitted {
+        transpose: i8,
+        pattern_id: Option<PatternId>,
+        shifted_patterns: usize,
+        changed: bool,
+    },
     SongCreated,
-    /// A song file became the open document under its bound name.
-    SongOpened { name: String },
-    /// The open song was saved to its bound name.
-    SongSaved { name: String },
-    /// The open song was saved under a new bound name.
+    SongOpened {
+        name: String,
+    },
+    SongSaved {
+        name: String,
+    },
     SongSavedAs {
         previous_name: Option<String>,
         name: String,
@@ -235,5 +393,8 @@ pub enum OperationOutput {
     },
     /// A song file was deleted; `was_open` says the open binding was
     /// cleared and the document left untitled.
-    SongDeleted { name: String, was_open: bool },
+    SongDeleted {
+        name: String,
+        was_open: bool,
+    },
 }

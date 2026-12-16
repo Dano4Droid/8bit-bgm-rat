@@ -12,15 +12,15 @@ const NOTE_NAMES: [&str; 12] = [
     "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
 ];
 
-pub(super) fn end_step(bars: u16) -> u16 {
+pub(crate) fn end_step(bars: u16) -> u16 {
     bars.saturating_mul(16)
 }
 
-pub(super) fn bar_step(loc: u16) -> String {
+pub(crate) fn bar_step(loc: u16) -> String {
     format!("{}.{}", loc / 16 + 1, loc % 16)
 }
 
-pub(super) fn entries_are_valid(chord: &Chord) -> bool {
+pub(crate) fn entries_are_valid(chord: &Chord) -> bool {
     let end = end_step(chord.bars);
     let mut previous: Option<u16> = None;
     for (index, entry) in chord.entries.iter().enumerate() {
@@ -146,7 +146,7 @@ pub(crate) fn change_bars(chord: &mut Chord, bars: u16) -> Result<(), String> {
     Ok(())
 }
 
-pub(super) fn builtin_mask(app: &App) -> ChordMask {
+pub(crate) fn builtin_mask(app: &App) -> ChordMask {
     app.builtin
         .chords
         .first()
@@ -155,7 +155,7 @@ pub(super) fn builtin_mask(app: &App) -> ChordMask {
         .unwrap_or_else(|| ChordMask::parse("209019030909").expect("built-in mask"))
 }
 
-pub(super) fn builtin_entry(app: &App) -> ChordEntry {
+pub(crate) fn builtin_entry(app: &App) -> ChordEntry {
     ChordEntry::notes(0, builtin_mask(app), None)
 }
 

@@ -9,6 +9,8 @@ use ratatui::widgets::Paragraph;
 
 use super::super::app::App;
 use super::super::mouse::MouseAction;
+use super::super::operations::ToneFields;
+use super::super::operations::library_edit_ops::update_tone_session;
 use super::LibraryState;
 use super::edit;
 use super::view;
@@ -16,10 +18,6 @@ use crate::model::tone::{TONE_SUSTAIN_MAX, TONE_TIME_MAX, Tone, Wave};
 
 fn selected<'a>(app: &'a App, state: &LibraryState) -> Option<&'a Tone> {
     app.library().tones.get(state.item)
-}
-
-fn selected_mut<'a>(app: &'a mut App, state: &LibraryState) -> Option<&'a mut Tone> {
-    edit::library_mut(app)?.tones.get_mut(state.item)
 }
 
 pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame, area: Rect) {
@@ -137,7 +135,14 @@ fn adjust(app: &mut App, state: &mut LibraryState, delta: i32) {
             return;
         };
         let wave = edit::cycle_wave(tone.wave, delta);
-        write(app, state, |tone| tone.wave = wave);
+        write(
+            app,
+            state,
+            ToneFields {
+                wave: Some(wave),
+                ..ToneFields::default()
+            },
+        );
         audition(app, state);
         return;
     }
@@ -157,7 +162,14 @@ fn adjust(app: &mut App, state: &mut LibraryState, delta: i32) {
 
 fn erase(app: &mut App, state: &mut LibraryState) {
     if state.row == 1 {
-        write(app, state, |tone| tone.wave = Wave::Pulse);
+        write(
+            app,
+            state,
+            ToneFields {
+                wave: Some(Wave::Pulse),
+                ..ToneFields::default()
+            },
+        );
         audition(app, state);
         return;
     }
@@ -189,24 +201,38 @@ fn field_value(tone: &Tone, row: usize) -> u8 {
 
 fn set_value(app: &mut App, state: &mut LibraryState, value: u8) {
     let row = state.row;
-    write(app, state, |tone| match row {
-        2 => tone.attack = value,
-        3 => tone.decay = value,
-        4 => tone.sustain = value,
-        5 => tone.release = value,
-        _ => tone.vibrato = value,
-    });
+    let fields = match row {
+        2 => ToneFields {
+            attack: Some(value),
+            ..ToneFields::default()
+        },
+        3 => ToneFields {
+            decay: Some(value),
+            ..ToneFields::default()
+        },
+        4 => ToneFields {
+            sustain: Some(value),
+            ..ToneFields::default()
+        },
+        5 => ToneFields {
+            release: Some(value),
+            ..ToneFields::default()
+        },
+        _ => ToneFields {
+            vibrato: Some(value),
+            ..ToneFields::default()
+        },
+    };
+    write(app, state, fields);
 }
 
-fn write(app: &mut App, state: &mut LibraryState, edit_tone: impl FnOnce(&mut Tone)) {
-    if selected(app, state).is_none() {
-        return;
-    }
-    edit::begin_edit(app, state);
-    let Some(tone) = selected_mut(app, state) else {
+fn write(app: &mut App, state: &mut LibraryState, fields: ToneFields) {
+    let Some(tone) = selected(app, state) else {
         return;
     };
-    edit_tone(tone);
+    let id = tone.id;
+    edit::begin_edit(app, state);
+    let _ = update_tone_session(app, id, fields);
     edit::touched(app, state);
 }
 
@@ -217,59 +243,4 @@ fn audition(app: &mut App, state: &mut LibraryState) {
     let id = tone.id;
     app.selected_tone = Some(id);
     edit::audition_tone(app, id);
-}
-
-pub(super) fn add(app: &mut App, state: &mut LibraryState) {
-    let builtin_len = app.builtin.tones.len();
-    let (name, id) = {
-        let library = app.library();
-        (
-            edit::unused_number(library.tones.iter().map(|tone| tone.name.as_str()), "Tone "),
-            edit::next_id(library.tones.iter().map(|tone| tone.id), builtin_len),
-        )
-    };
-    edit::snapshot(app);
-    let Some(library) = edit::library_mut(app) else {
-        return;
-    };
-    library.tones.push(Tone {
-        id,
-        name: format!("Tone {name}"),
-        wave: Wave::Triangle,
-        attack: 0,
-        decay: 0,
-        sustain: 100,
-        release: 0,
-        vibrato: 0,
-    });
-    let index = library.tones.len() - 1;
-    app.mark_edited();
-    state.item = index;
-    state.row = 0;
-    state.snapshot_taken = false;
-    edit::leave_name_row(state);
-    state.error = None;
-}
-
-pub(super) fn copy(app: &mut App, state: &mut LibraryState) {
-    let builtin_len = app.builtin.tones.len();
-    let Some(source) = app.library().tones.get(state.item).cloned() else {
-        return;
-    };
-    let id = edit::next_id(app.library().tones.iter().map(|tone| tone.id), builtin_len);
-    let mut copy = source;
-    copy.id = id;
-    copy.name = format!("{} copy", copy.name);
-    edit::snapshot(app);
-    let Some(library) = edit::library_mut(app) else {
-        return;
-    };
-    library.tones.push(copy);
-    let index = library.tones.len() - 1;
-    app.mark_edited();
-    state.item = index;
-    state.row = 0;
-    state.snapshot_taken = false;
-    edit::leave_name_row(state);
-    state.error = None;
 }

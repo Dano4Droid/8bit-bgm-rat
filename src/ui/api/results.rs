@@ -390,5 +390,7 @@ pub(super) fn result_json(output: &OperationOutput) -> Value {
             "was_open": was_open,
             "summary": output.summary(),
         }),
+        // Library and generator outputs encode in `results_library`.
+        other => super::results_library::result_json_library(other).unwrap_or(Value::Null),
     }
 }

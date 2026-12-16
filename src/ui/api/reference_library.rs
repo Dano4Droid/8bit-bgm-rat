@@ -1,0 +1,253 @@
+//! The library and generator section of the generated operation
+//! reference (ticket 06), split from [`super::reference`] to keep both
+//! files within the size ceiling. `operation_names` and the reference
+//! builder chain this table after the older one.
+
+use super::reference::OperationSpec;
+
+/// Every library/generator operation the API dispatches today.
+pub const LIBRARY_OPERATIONS: &[OperationSpec] = &[
+    OperationSpec {
+        name: "get_library",
+        description: "Read the open song's whole embedded library (presets, chords, \
+            bass, drums, rhythms, tones, instruments) in the file format's \
+            spelling. Read-only: no summary, no state change.",
+        request_example: "{}",
+        response_example: r#"{"library": {"presets": [{"id": 0, "name": "Preset 1", "speed": 216, "chord": 0, "bass": 4, "bass_quantize": 14, "drums": 4, "melo_tone": 11, "sub_tone": 11, "melo_lowest_note": 28, "melo_density": 2, "melo_use16": true, "layout": {"sub": true, "drums": true, "reverb": false}}], "chords": [], "bass": [], "drums": [], "rhythms": [], "tones": [], "instruments": []}}"#,
+    },
+    OperationSpec {
+        name: "get_song_generator",
+        description: "Read the open song's generator block (seed, bars, tempo and the \
+            library ids the generator uses). Read-only: no summary.",
+        request_example: "{}",
+        response_example: r#"{"generator": {"preset": 0, "seed": 123456789, "bars": 8, "share_identical": true, "speed": 216, "meter": {"num": 4, "den": 4}, "step": 16, "chord": 0, "bass": 4, "bass_quantize": 14, "bass_final_bar": 8, "drums": 4, "drums_final_bar": 4, "melo_tone": 11, "sub_tone": 11, "melo_lowest_note": 28, "melo_density": 2, "melo_use16": true, "transpose": 0, "layout": {"sub": true, "drums": true, "reverb": false}}}"#,
+    },
+    OperationSpec {
+        name: "add_library_item",
+        description: "Append a new item built with the Library page's own defaults to \
+            kind (presets|chords|bass|drums|rhythms|tones|instruments). Chord \
+            progressions refuse (forbidden) while the pattern pool is \
+            non-empty; instruments refuse when all fifteen drum keys are taken. \
+            One undo snapshot and dirty.",
+        request_example: r#"{"kind": "tones"}"#,
+        response_example: r#"{"kind": "tones", "id": 12, "name": "Tone 3", "index": 12, "summary": "Added tone \"Tone 3\""}"#,
+    },
+    OperationSpec {
+        name: "copy_library_item",
+        description: "Clone the item id of kind under a fresh id, named \"<name> copy\" \
+            (instruments also take the smallest free drum key). One undo \
+            snapshot and dirty; a missing id answers not_found.",
+        request_example: r#"{"kind": "tones", "id": 2}"#,
+        response_example: r#"{"kind": "tones", "id": 12, "source_id": 2, "name": "pure triangle copy", "source_name": "pure triangle", "index": 12, "summary": "Copied tone \"pure triangle\" to \"pure triangle copy\""}"#,
+    },
+    OperationSpec {
+        name: "delete_library_item",
+        description: "Delete the item id of kind. An item the song still references \
+            refuses with validation_failed naming every blocker (nothing \
+            changes, no snapshot); chord progressions refuse (forbidden) \
+            while the pattern pool is non-empty. One undo snapshot and dirty.",
+        request_example: r#"{"kind": "tones", "id": 2}"#,
+        response_example: r#"{"kind": "tones", "id": 2, "name": "pure triangle", "index": 2, "summary": "Deleted tone \"pure triangle\""}"#,
+    },
+    OperationSpec {
+        name: "move_library_item",
+        description: "Move the item id of kind to to_index in list order. Same-index \
+            is a no-op (changed: false, no snapshot, no summary); an index \
+            past the list end answers validation_failed.",
+        request_example: r#"{"kind": "tones", "id": 2, "to_index": 0}"#,
+        response_example: r#"{"kind": "tones", "id": 2, "name": "pure triangle", "from": 2, "to": 0, "changed": true, "summary": "Moved tone \"pure triangle\" from 2 to 0"}"#,
+    },
+    OperationSpec {
+        name: "rename_library_item",
+        description: "Rename the item id of kind. Renaming to the current name is a \
+            no-op (changed: false, no snapshot, no summary). Chord \
+            progressions refuse (forbidden) while the pool is non-empty.",
+        request_example: r#"{"kind": "tones", "id": 2, "name": "Lead square"}"#,
+        response_example: r#"{"kind": "tones", "id": 2, "previous_name": "pure triangle", "name": "Lead square", "changed": true, "summary": "Renamed tone \"Lead square\""}"#,
+    },
+    OperationSpec {
+        name: "reset_library",
+        description: "Restore the built-in library items at their built-in ids, \
+            keeping custom items. Refused (forbidden) while replacing the \
+            chord progressions would edit them over a non-empty pattern pool. \
+            One undo snapshot and dirty.",
+        request_example: "{}",
+        response_example: r#"{"summary": "Reset library to built-ins"}"#,
+    },
+    OperationSpec {
+        name: "update_preset",
+        description: "Set fields of preset id (absent or null leaves a field): speed \
+            (one of the eight song speeds), chord, bass, bass_quantize \
+            (12..15), drums, melo_tone, sub_tone, melo_lowest_note (28..33), \
+            melo_density (0, 2 or 4), melo_use16, layout. Referenced ids must \
+            exist in the library. One undo snapshot when anything changes; \
+            the result carries the resulting preset.",
+        request_example: r#"{"id": 0, "speed": 240, "melo_use16": false}"#,
+        response_example: r#"{"preset": {"id": 0, "name": "Preset 1", "speed": 240, "chord": 0, "bass": 4, "bass_quantize": 14, "drums": 4, "melo_tone": 11, "sub_tone": 11, "melo_lowest_note": 28, "melo_density": 2, "melo_use16": false, "layout": {"sub": true, "drums": true, "reverb": false}}, "changed": true, "summary": "Updated preset \"Preset 1\""}"#,
+    },
+    OperationSpec {
+        name: "update_tone",
+        description: "Set fields of tone id (absent or null leaves a field): name, \
+            wave (\"P\", \"S\", \"T\" or \"N\"), attack/decay/release/vibrato \
+            (0..240), sustain (0..100). One undo snapshot when anything \
+            changes; the result carries the resulting tone.",
+        request_example: r#"{"id": 2, "wave": "S", "sustain": 80}"#,
+        response_example: r#"{"tone": {"id": 2, "name": "pure triangle", "wave": "S", "attack": 0, "decay": 0, "sustain": 80, "release": 0, "vibrato": 0}, "changed": true, "summary": "Updated tone \"pure triangle\""}"#,
+    },
+    OperationSpec {
+        name: "update_instrument",
+        description: "Set fields of instrument id (absent or null leaves a field): key \
+            (1..15, free and unreferenced when changed), abbr, name, wave, \
+            notes (non-empty pitches 0..59), decay (0..240), sustain (0..100), \
+            velocity (0..100). One undo snapshot when anything changes; the \
+            result carries the resulting instrument.",
+        request_example: r#"{"id": 0, "velocity": 90}"#,
+        response_example: r#"{"instrument": {"id": 0, "key": 1, "abbr": "BD", "name": "Bass Drum", "wave": "N", "notes": [36, 24], "decay": 8, "sustain": 0, "velocity": 90}, "changed": true, "summary": "Updated instrument \"Bass Drum\""}"#,
+    },
+    OperationSpec {
+        name: "set_bass_cell",
+        description: "Write one bass cell: value null (hold) or a degree 0..4, at \
+            column 0..15 of the basic row (final_row false) or the final row. \
+            One undo snapshot only when the cell changes.",
+        request_example: r#"{"id": 0, "final_row": false, "column": 0, "value": 4}"#,
+        response_example: r#"{"id": 0, "name": "Bass 1", "final_row": false, "column": 0, "value": 4, "changed": true, "summary": "Set basic cell 0 of bass pattern \"Bass 1\" to 4"}"#,
+    },
+    OperationSpec {
+        name: "copy_bass_basic_to_final",
+        description: "Copy a bass pattern's basic row over its final row. A no-op \
+            (changed: false) when the rows already match.",
+        request_example: r#"{"id": 0}"#,
+        response_example: r#"{"id": 0, "name": "Bass 1", "changed": true, "summary": "Copied basic row to final row of bass pattern \"Bass 1\""}"#,
+    },
+    OperationSpec {
+        name: "set_drum_cell",
+        description: "Write one drum cell: value null (hold) or a drum key 1..15 that \
+            an instrument maps, at column 0..15 of the basic row (final_row \
+            false) or the final row. One undo snapshot only when it changes.",
+        request_example: r#"{"id": 0, "final_row": false, "column": 0, "value": 1}"#,
+        response_example: r#"{"id": 0, "name": "Drums 1", "final_row": false, "column": 0, "value": 1, "changed": true, "summary": "Set basic cell 0 of drum pattern \"Drums 1\" to key 1"}"#,
+    },
+    OperationSpec {
+        name: "set_drum_rows",
+        description: "Replace both 16-cell rows of drum pattern id (\"basic\" and \
+            \"final\" arrays of nulls and mapped drum keys 1..15). One undo \
+            snapshot when either row changes.",
+        request_example: r#"{"id": 0, "basic": [1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null], "final": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]}"#,
+        response_example: r#"{"id": 0, "name": "Drums 1", "basic": [1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null], "final": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null], "changed": true, "summary": "Updated rows of drum pattern \"Drums 1\""}"#,
+    },
+    OperationSpec {
+        name: "set_rhythm_cell",
+        description: "Write one rhythm cell: cell null (hold), 0 (onset) or -1 (rest) \
+            at column 0..15. One undo snapshot only when it changes.",
+        request_example: r#"{"id": 0, "column": 0, "cell": 0}"#,
+        response_example: r#"{"id": 0, "name": "Rhythm 1", "column": 0, "cell": 0, "changed": true, "summary": "Set rhythm cell 0 of \"Rhythm 1\" to onset"}"#,
+    },
+    OperationSpec {
+        name: "set_chord_bars",
+        description: "Set a chord progression's bars (1..256) with the bars-row rules: \
+            a shrink or grow that would cut a span refuses with the page's \
+            message. Chord edits refuse (forbidden) while the pattern pool \
+            is non-empty. One undo snapshot when bars change.",
+        request_example: r#"{"id": 0, "bars": 4}"#,
+        response_example: r#"{"id": 0, "name": "Progression 1", "bars": 4, "changed": true, "summary": "Set bars of chord progression \"Progression 1\" to 4"}"#,
+    },
+    OperationSpec {
+        name: "add_chord_entry",
+        description: "Append a notes entry at the first free bar boundary at or after \
+            entry at_index's bar, with the built-in mask. Refuses when no \
+            boundary is free or the result would break a span.",
+        request_example: r#"{"id": 0, "at_index": 0}"#,
+        response_example: r#"{"id": 0, "name": "Progression 1", "index": 1, "summary": "Added entry 1 to chord progression \"Progression 1\""}"#,
+    },
+    OperationSpec {
+        name: "delete_chord_entry",
+        description: "Delete entry index of a chord progression. Refuses the last \
+            entry and entries another entry repeats, with the page's \
+            messages. One undo snapshot and dirty.",
+        request_example: r#"{"id": 0, "index": 1}"#,
+        response_example: r#"{"id": 0, "name": "Progression 1", "index": 1, "summary": "Deleted entry 1 from chord progression \"Progression 1\""}"#,
+    },
+    OperationSpec {
+        name: "set_chord_entry_loc",
+        description: "Move entry index to step loc (entries stay sorted; the result's \
+            index is its new place). A loc outside the progression or one \
+            leaving an empty/unordered span refuses with the page's message.",
+        request_example: r#"{"id": 0, "index": 1, "loc": 16}"#,
+        response_example: r#"{"id": 0, "name": "Progression 1", "index": 1, "loc": 16, "changed": true, "summary": "Moved entry to step 16 in chord progression \"Progression 1\""}"#,
+    },
+    OperationSpec {
+        name: "toggle_chord_entry_kind",
+        description: "Flip entry index between a notes mask (the built-in mask) and a \
+            repeat of entry 0. Entry 0 cannot become a repeat.",
+        request_example: r#"{"id": 0, "index": 1}"#,
+        response_example: r#"{"id": 0, "name": "Progression 1", "index": 1, "to_repeat": true, "summary": "Set entry 1 of chord progression \"Progression 1\" to repeat"}"#,
+    },
+    OperationSpec {
+        name: "set_chord_entry_repeat",
+        description: "Point repeat entry index at entry target (an earlier entry with \
+            a matching whole-bar span). Carve-out inherited from the page: \
+            marks dirty, takes NO undo snapshot, summarises only when the \
+            target actually changes.",
+        request_example: r#"{"id": 0, "index": 2, "target": 0}"#,
+        response_example: r#"{"id": 0, "name": "Progression 1", "index": 2, "target": 0, "changed": true, "summary": "Set repeat target of entry 2 in chord progression \"Progression 1\" to 0"}"#,
+    },
+    OperationSpec {
+        name: "set_chord_entry_role",
+        description: "Set one cell (0..11) of entry index's notes mask to a role \
+            digit (\"0\" unused, \"1\" required, \"2\" root, \"3\" tone, \"9\" \
+            extension), adjusting the entry base like the mask strip. One \
+            undo snapshot when the mask or base changes.",
+        request_example: r#"{"id": 0, "index": 0, "cell": 0, "role": "3"}"#,
+        response_example: r#"{"id": 0, "name": "Progression 1", "index": 0, "cell": 0, "role": "3", "changed": true, "summary": "Set role of cell 0 in entry 0 of chord progression \"Progression 1\""}"#,
+    },
+    OperationSpec {
+        name: "generate_song",
+        description: "Generate the whole song from the given generator block (read it \
+            with get_song_generator, change fields, send it back) and commit \
+            it as the song defaults, replacing the pattern pool and \
+            arrangement exactly like the overlay's Generate song. Over a \
+            non-empty pool the call needs \"confirm\": true. One undo \
+            snapshot and dirty; generator failures answer validation_failed \
+            with the generator's message and change nothing.",
+        request_example: r#"{"generator": {"preset": 0, "seed": 123456789, "bars": 8, "share_identical": true, "speed": 216, "meter": {"num": 4, "den": 4}, "step": 16, "chord": 0, "bass": 4, "bass_quantize": 14, "bass_final_bar": 8, "drums": 4, "drums_final_bar": 4, "melo_tone": 11, "sub_tone": 11, "melo_lowest_note": 28, "melo_density": 2, "melo_use16": true, "transpose": 0, "layout": {"sub": true, "drums": true, "reverb": false}}}"#,
+        response_example: r#"{"patterns": 4, "bars": 8, "summary": "Generated song"}"#,
+    },
+    OperationSpec {
+        name: "generate_pattern",
+        description: "Generate one bar from progression pattern_chord entry \
+            pattern_entry with params (a GeneratorParams block) at seed, \
+            inserting a new pool pattern named \"Pattern {n+1}\" and an \
+            arrangement reference. pool_index and arrangement_slot default \
+            to appending. One undo snapshot and dirty.",
+        request_example: r#"{"seed": 42, "pattern_chord": 0, "pattern_entry": 0, "params": {"preset": 0, "share_identical": true, "speed": 216, "meter": {"num": 4, "den": 4}, "step": 16, "chord": 0, "bass": 4, "bass_quantize": 14, "bass_final_bar": 8, "drums": 4, "drums_final_bar": 4, "melo_tone": 11, "sub_tone": 11, "melo_lowest_note": 28, "melo_density": 2, "melo_use16": true, "transpose": 0, "layout": {"sub": true, "drums": true, "reverb": false}}, "timing": {"speed": 216, "meter": {"num": 4, "den": 4}, "step": 16}}"#,
+        response_example: r#"{"pattern_id": 2, "name": "Pattern 2", "pool_index": 1, "arrangement_slot": 1, "summary": "Generated pattern \"Pattern 2\""}"#,
+    },
+    OperationSpec {
+        name: "regenerate_pattern",
+        description: "Regenerate pattern_id from its stored spans and origin settings \
+            (a pattern without an origin starts from the song generator). \
+            keep_seed false re-rolls the seed (origin seed + 1), true reuses \
+            it. overrides optionally layers melo_density, melo_use16 and \
+            melo_lowest_note over the stored settings. One undo snapshot.",
+        request_example: r#"{"pattern_id": 1, "keep_seed": false}"#,
+        response_example: r#"{"pattern_id": 1, "name": "Pattern 1", "keep_seed": false, "summary": "Regenerated pattern \"Pattern 1\""}"#,
+    },
+    OperationSpec {
+        name: "rebuild_pattern",
+        description: "Keep pattern_id's melody and re-roll its accompaniment from its \
+            stored settings at origin seed + 1. One undo snapshot and dirty.",
+        request_example: r#"{"pattern_id": 1}"#,
+        response_example: r#"{"pattern_id": 1, "name": "Pattern 1", "summary": "Rebuilt pattern \"Pattern 1\""}"#,
+    },
+    OperationSpec {
+        name: "commit_transpose",
+        description: "Commit transpose (-5..6): with keep_notes true (the default) \
+            shift pitches in place — pattern_id's pattern, or every distinct \
+            arrangement pattern when pattern_id is null/absent — refusing \
+            atomically when a pitch would leave 0..59. With keep_notes \
+            false, or the value already stored, nothing changes. Carve-out: \
+            dirty, NO undo snapshot.",
+        request_example: r#"{"transpose": 2, "keep_notes": true}"#,
+        response_example: r#"{"transpose": 2, "pattern_id": null, "shifted_patterns": 3, "changed": true, "summary": "Set transpose to +2"}"#,
+    },
+];

@@ -4,12 +4,11 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::super::app::App;
 use super::super::format::move_selection;
+use super::super::operations::{LibraryKind, OperationOutput, OperationRequest, execute};
 use super::edit;
 use super::rows::{self, Action, Page};
 use super::state::{LibraryFocus, LibraryState};
-use super::{
-    bass, chords, drums, instruments, presets, preview, references, reset, rhythms, tones,
-};
+use super::{bass, chords, drums, instruments, presets, preview, reset, rhythms, tones};
 
 pub(crate) fn key(app: &mut App, key: KeyEvent) -> bool {
     let mut state = std::mem::take(&mut app.library);
@@ -276,27 +275,70 @@ fn toggle_preview(app: &mut App, state: &mut LibraryState) {
 
 fn add_item(app: &mut App, state: &mut LibraryState) {
     preview::stop(app);
-    match state.page {
-        Page::Presets => presets::add(app, state),
-        Page::Chords => chords::add(app, state),
-        Page::Bass => bass::add(app, state),
-        Page::Drums => drums::add(app, state),
-        Page::Rhythms => rhythms::add(app, state),
-        Page::Tones => tones::add(app, state),
-        Page::Instruments => instruments::add(app, state),
+    match execute(
+        app,
+        OperationRequest::AddLibraryItem {
+            kind: LibraryKind::from_page(state.page),
+        },
+    ) {
+        Ok(OperationOutput::LibraryItemAdded { index, .. }) => {
+            state.item = index;
+            state.snapshot_taken = false;
+            edit::leave_name_row(state);
+            state.error = None;
+            match state.page {
+                Page::Bass | Page::Drums | Page::Rhythms => {
+                    state.row = 1;
+                    state.column = 0;
+                }
+                Page::Chords => {
+                    state.entry = 0;
+                    state.row = 0;
+                }
+                Page::Instruments => {
+                    state.row = 0;
+                    state.column = 0;
+                }
+                _ => state.row = 0,
+            }
+        }
+        Ok(_) => {}
+        Err(error) => state.error = Some(error.message()),
     }
 }
 
 fn copy_item(app: &mut App, state: &mut LibraryState) {
     preview::stop(app);
-    match state.page {
-        Page::Presets => presets::copy(app, state),
-        Page::Chords => chords::copy(app, state),
-        Page::Bass => bass::copy(app, state),
-        Page::Drums => drums::copy(app, state),
-        Page::Rhythms => rhythms::copy(app, state),
-        Page::Tones => tones::copy(app, state),
-        Page::Instruments => instruments::copy(app, state),
+    let Some(id) = selected_id(app, state) else {
+        return;
+    };
+    match execute(
+        app,
+        OperationRequest::CopyLibraryItem {
+            kind: LibraryKind::from_page(state.page),
+            id,
+        },
+    ) {
+        Ok(OperationOutput::LibraryItemCopied { index, .. }) => {
+            state.item = index;
+            state.snapshot_taken = false;
+            edit::leave_name_row(state);
+            state.error = None;
+            match state.page {
+                Page::Bass | Page::Drums | Page::Rhythms => state.row = 1,
+                Page::Chords => {
+                    state.entry = 0;
+                    state.row = 0;
+                }
+                Page::Instruments => {
+                    state.row = 0;
+                    state.column = 0;
+                }
+                _ => state.row = 0,
+            }
+        }
+        Ok(_) => {}
+        Err(error) => state.error = Some(error.message()),
     }
 }
 
@@ -308,16 +350,23 @@ fn delete_item(app: &mut App, state: &mut LibraryState) {
     let Some(id) = selected_id(app, state) else {
         return;
     };
-    let blockers = references::blockers(app.song.as_ref(), state.page, id);
-    if !blockers.is_empty() {
-        state.error = Some(format!(
-            "cannot delete {} {id}: used by {}",
-            state.page.label().to_lowercase(),
-            blockers.join(", ")
-        ));
-        return;
+    match execute(
+        app,
+        OperationRequest::DeleteLibraryItem {
+            kind: LibraryKind::from_page(state.page),
+            id,
+        },
+    ) {
+        Ok(_) => {
+            state.snapshot_taken = false;
+            edit::leave_name_row(state);
+            state.row = 0;
+            let len = state.page.len(app.library());
+            state.item = state.item.min(len.saturating_sub(1));
+            state.error = None;
+        }
+        Err(error) => state.error = Some(error.message()),
     }
-    reset::delete(app, state);
 }
 
 fn selected_id(app: &App, state: &LibraryState) -> Option<u32> {
@@ -329,11 +378,7 @@ fn reorder(app: &mut App, state: &mut LibraryState, delta: i32) {
     if chords::refuse_page_edit(app, state) {
         return;
     }
-    edit::snapshot(app);
-    let Some(library) = edit::library_mut(app) else {
-        return;
-    };
-    let len = state.page.len(library);
+    let len = state.page.len(app.library());
     if len < 2 {
         return;
     }
@@ -342,21 +387,25 @@ fn reorder(app: &mut App, state: &mut LibraryState, delta: i32) {
     if target == index {
         return;
     }
-    swap(library, state.page, index, target);
-    app.mark_edited();
-    state.item = target;
-    state.snapshot_taken = false;
-}
-
-fn swap(library: &mut crate::model::library::Library, page: Page, a: usize, b: usize) {
-    match page {
-        Page::Presets => library.presets.swap(a, b),
-        Page::Chords => library.chords.swap(a, b),
-        Page::Bass => library.bass.swap(a, b),
-        Page::Drums => library.drums.swap(a, b),
-        Page::Rhythms => library.rhythms.swap(a, b),
-        Page::Tones => library.tones.swap(a, b),
-        Page::Instruments => library.instruments.swap(a, b),
+    let Some(id) = selected_id(app, state) else {
+        return;
+    };
+    match execute(
+        app,
+        OperationRequest::MoveLibraryItem {
+            kind: LibraryKind::from_page(state.page),
+            id,
+            to_index: target,
+        },
+    ) {
+        Ok(OperationOutput::LibraryItemMoved { changed, .. }) => {
+            if changed {
+                state.item = target;
+                state.snapshot_taken = false;
+            }
+        }
+        Ok(_) => {}
+        Err(error) => state.error = Some(error.message()),
     }
 }
 

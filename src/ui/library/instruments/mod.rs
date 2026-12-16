@@ -14,20 +14,12 @@ use super::super::mouse::MouseAction;
 use super::LibraryState;
 use super::edit;
 use super::view;
-use crate::model::instrument::{INSTRUMENT_KEY_MAX, INSTRUMENT_KEY_MIN, Instrument};
-use crate::model::tone::Wave;
+use crate::model::instrument::Instrument;
 
 pub(super) use self::key::key;
 
 pub(super) fn selected<'a>(app: &'a App, state: &LibraryState) -> Option<&'a Instrument> {
     app.library().instruments.get(state.item)
-}
-
-pub(super) fn selected_mut<'a>(
-    app: &'a mut App,
-    state: &LibraryState,
-) -> Option<&'a mut Instrument> {
-    edit::library_mut(app)?.instruments.get_mut(state.item)
 }
 
 pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame, area: Rect) {
@@ -127,91 +119,4 @@ pub(super) fn draw_editor(app: &mut App, state: &LibraryState, frame: &mut Frame
 
 pub(super) fn control_key(_app: &mut App, _state: &mut LibraryState, _key: KeyEvent) -> bool {
     false
-}
-
-fn smallest_free_key(app: &App) -> Option<u8> {
-    (INSTRUMENT_KEY_MIN..=INSTRUMENT_KEY_MAX)
-        .find(|key| app.library().instrument_by_key(*key).is_none())
-}
-
-pub(super) fn add(app: &mut App, state: &mut LibraryState) {
-    let Some(key) = smallest_free_key(app) else {
-        state.error = Some("all fifteen drum keys are taken".to_owned());
-        return;
-    };
-    let builtin_len = app.builtin.instruments.len();
-    let (number, id) = {
-        let library = app.library();
-        (
-            edit::unused_number(
-                library
-                    .instruments
-                    .iter()
-                    .map(|instrument| instrument.name.as_str()),
-                "Drum ",
-            ),
-            edit::next_id(
-                library.instruments.iter().map(|instrument| instrument.id),
-                builtin_len,
-            ),
-        )
-    };
-    edit::snapshot(app);
-    let Some(library) = edit::library_mut(app) else {
-        return;
-    };
-    library.instruments.push(Instrument {
-        id,
-        key,
-        abbr: "DR".into(),
-        name: format!("Drum {number}"),
-        wave: Wave::Noise,
-        notes: vec![36],
-        decay: 16,
-        sustain: 0,
-        velocity: 100,
-    });
-    let index = library.instruments.len() - 1;
-    app.mark_edited();
-    state.item = index;
-    state.row = 0;
-    state.column = 0;
-    state.snapshot_taken = false;
-    edit::leave_name_row(state);
-    state.error = None;
-}
-
-pub(super) fn copy(app: &mut App, state: &mut LibraryState) {
-    let Some(key) = smallest_free_key(app) else {
-        state.error = Some("all fifteen drum keys are taken".to_owned());
-        return;
-    };
-    let builtin_len = app.builtin.instruments.len();
-    let Some(source) = app.library().instruments.get(state.item).cloned() else {
-        return;
-    };
-    let id = edit::next_id(
-        app.library()
-            .instruments
-            .iter()
-            .map(|instrument| instrument.id),
-        builtin_len,
-    );
-    let mut copy = source;
-    copy.id = id;
-    copy.key = key;
-    copy.name = format!("{} copy", copy.name);
-    edit::snapshot(app);
-    let Some(library) = edit::library_mut(app) else {
-        return;
-    };
-    library.instruments.push(copy);
-    let index = library.instruments.len() - 1;
-    app.mark_edited();
-    state.item = index;
-    state.row = 0;
-    state.column = 0;
-    state.snapshot_taken = false;
-    edit::leave_name_row(state);
-    state.error = None;
 }

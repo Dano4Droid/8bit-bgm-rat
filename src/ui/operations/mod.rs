@@ -7,6 +7,8 @@
 //! confirm flags instead of dialogs. UI-only view state stays in handlers.
 
 mod arrangement_ops;
+pub(crate) mod chord_ops;
+mod generator_ops;
 // `context_ops` and `timing_ops` are crate-visible because the tracker
 // session editors (params popup, chord-span editor) call their `*_session`
 // applies directly after taking the session snapshot; every other family
@@ -15,7 +17,12 @@ pub(crate) mod context_ops;
 mod doc_ops;
 mod execute;
 mod file_ops;
+mod library_cell_ops;
+mod library_create;
+pub(crate) mod library_edit_ops;
+pub(crate) mod library_ops;
 mod outputs;
+mod request_meta;
 mod requests;
 mod step_ops;
 mod summaries;
@@ -28,8 +35,8 @@ pub use execute::execute;
 pub use outputs::OperationOutput;
 pub use requests::OperationRequest;
 pub use types::{
-    ConfirmFlags, ConfirmationKind, OperationClass, OperationError, OverrideField, RegenLane,
-    require_confirmation,
+    ConfirmFlags, ConfirmationKind, InstrumentFields, LibraryKind, OperationClass, OperationError,
+    OverrideField, PresetFields, RegenLane, RegenOverrides, ToneFields, require_confirmation,
 };
 pub use validate::{validate_file_name, validate_pattern_name};
 

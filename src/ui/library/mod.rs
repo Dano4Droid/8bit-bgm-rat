@@ -6,7 +6,9 @@
 //! keyboard-edited without a caret. Page modules own their field schemes.
 
 mod bass;
-mod chords;
+// The chord page's pure model helpers are crate-visible: the shared
+// operation layer reuses their validation instead of restating it.
+pub(crate) mod chords;
 mod drums;
 mod edit;
 mod grid;
@@ -16,7 +18,7 @@ mod mouse;
 mod presets;
 mod preview;
 pub(crate) mod references;
-mod reset;
+pub(crate) mod reset;
 mod rhythms;
 mod rows;
 mod state;

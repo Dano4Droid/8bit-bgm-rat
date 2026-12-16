@@ -3,13 +3,20 @@
 //! UI actions stay direct until their own slice. UI-only view state (tab
 //! focus, cursor/selection, dialogs, help) has no variant here by design.
 
-use crate::model::chord::ChordMask;
-use crate::model::ids::{PatternId, ToneId};
+use crate::generator::Timing;
+use crate::model::chord::{ChordMask, Role};
+use crate::model::drum::DrumRow;
+use crate::model::ids::{ChordId, PatternId, ToneId};
 use crate::model::layout::Layout;
 use crate::model::note::LaneNote;
+use crate::model::rhythm::RhythmCell;
+use crate::model::song::{GeneratorParams, SongGenerator};
 use crate::model::step::{Lane, Meter};
 
-use super::types::{ConfirmFlags, OperationClass, OverrideField, RegenLane};
+use super::types::{
+    ConfirmFlags, InstrumentFields, LibraryKind, OverrideField, PresetFields, RegenLane,
+    RegenOverrides, ToneFields,
+};
 
 /// The shared operation requests.
 #[derive(Debug, Clone, PartialEq)]
@@ -146,6 +153,126 @@ pub enum OperationRequest {
         volume: OverrideField<u8>,
         gate: OverrideField<u8>,
     },
+    /// Read the open song's whole embedded library (read family). With no
+    /// song open it reads the built-in library the Library tab shows.
+    GetLibrary,
+    /// Read the open song's generator block (read family).
+    GetSongGenerator,
+    /// Append a new item with the Library page's own defaults to `kind`.
+    AddLibraryItem { kind: LibraryKind },
+    /// Clone the item `id` of `kind` under a fresh id, named `"<name> copy"`.
+    CopyLibraryItem { kind: LibraryKind, id: u32 },
+    /// Delete the item `id` of `kind`. Referenced items refuse with the
+    /// Library page's blocker message; chord progressions refuse while the
+    /// pattern pool is non-empty.
+    DeleteLibraryItem { kind: LibraryKind, id: u32 },
+    /// Move the item `id` of `kind` to `to_index` in list order.
+    MoveLibraryItem {
+        kind: LibraryKind,
+        id: u32,
+        to_index: usize,
+    },
+    /// Rename the item `id` of `kind`.
+    RenameLibraryItem {
+        kind: LibraryKind,
+        id: u32,
+        name: String,
+    },
+    /// Restore the built-in library items, keeping custom items.
+    ResetLibrary,
+    /// Set fields of the preset `id`; `None` fields stay unchanged.
+    UpdatePreset { id: u32, fields: PresetFields },
+    /// Set fields of the tone `id`; `None` fields stay unchanged.
+    UpdateTone { id: u32, fields: ToneFields },
+    /// Set fields of the instrument `id`; `None` fields stay unchanged.
+    UpdateInstrument { id: u32, fields: InstrumentFields },
+    /// Write one bass cell (`value` `None` is a hold).
+    SetBassCell {
+        id: u32,
+        final_row: bool,
+        column: usize,
+        value: Option<u8>,
+    },
+    /// Copy a bass pattern's basic row over its final row.
+    CopyBassBasicToFinal { id: u32 },
+    /// Write one drum cell (`value` `None` is a hold).
+    SetDrumCell {
+        id: u32,
+        final_row: bool,
+        column: usize,
+        value: Option<u8>,
+    },
+    /// Replace both drum rows of one drum pattern.
+    SetDrumRows {
+        id: u32,
+        basic: DrumRow,
+        final_row: DrumRow,
+    },
+    /// Write one rhythm cell.
+    SetRhythmCell {
+        id: u32,
+        column: usize,
+        cell: RhythmCell,
+    },
+    /// Set a chord progression's `bars` (the bars-row commit rules).
+    SetChordBars { id: u32, bars: u16 },
+    /// Append a progression entry after the bar holding entry `at_index`,
+    /// exactly like the Chords page's add-entry key.
+    AddChordEntry { id: u32, at_index: usize },
+    /// Delete entry `index` of a chord progression.
+    DeleteChordEntry { id: u32, index: usize },
+    /// Move entry `index` of a chord progression to step `loc`.
+    SetChordEntryLoc { id: u32, index: usize, loc: u16 },
+    /// Flip entry `index` between a notes mask and a repeat of entry 0.
+    ToggleChordEntryKind { id: u32, index: usize },
+    /// Point repeat entry `index` at entry `target`. Carve-out: marks
+    /// dirty, takes no undo snapshot.
+    SetChordEntryRepeat {
+        id: u32,
+        index: usize,
+        target: usize,
+    },
+    /// Set one cell role of entry `index`'s notes mask.
+    SetChordEntryRole {
+        id: u32,
+        index: usize,
+        cell: usize,
+        role: Role,
+    },
+    /// Generate a whole song from `generator` and commit it as the song
+    /// defaults. Over a non-empty pool the call needs `flags.confirm`.
+    GenerateSong {
+        generator: SongGenerator,
+        flags: ConfirmFlags,
+    },
+    /// Generate one bar into a new pool pattern. `pool_index` and
+    /// `arrangement_slot` default to appending at the ends.
+    GeneratePattern {
+        seed: u64,
+        pattern_chord: ChordId,
+        pattern_entry: usize,
+        params: GeneratorParams,
+        timing: Timing,
+        pool_index: Option<usize>,
+        arrangement_slot: Option<usize>,
+    },
+    /// Regenerate pattern `pattern_id` from its stored spans and origin
+    /// settings, optionally layering the overlay's melody fields over them.
+    RegeneratePattern {
+        pattern_id: PatternId,
+        keep_seed: bool,
+        overrides: Option<RegenOverrides>,
+    },
+    /// Keep a pattern's melody and re-roll its accompaniment.
+    RebuildPattern { pattern_id: PatternId },
+    /// Commit a transpose: with `keep_notes`, shift the target's pitches in
+    /// place. `pattern_id: None` targets the song's distinct arrangement
+    /// patterns. Carve-out: dirty, no undo snapshot.
+    CommitTranspose {
+        transpose: i8,
+        keep_notes: bool,
+        pattern_id: Option<PatternId>,
+    },
     /// Create a fresh untitled song, discarding a dirty open song only when
     /// `flags.discard` is set.
     NewSong { flags: ConfirmFlags },
@@ -171,86 +298,4 @@ pub enum OperationRequest {
     /// Deleting the open song clears its binding and leaves the document
     /// open untitled and unsaved.
     DeleteSong { name: String, flags: ConfirmFlags },
-}
-
-impl OperationRequest {
-    /// The side-effect family of this operation.
-    pub fn classification(&self) -> OperationClass {
-        match self {
-            Self::ListSongs => OperationClass::Read,
-            Self::SetSongMetadata { .. }
-            | Self::NewPattern { .. }
-            | Self::CopyPattern { .. }
-            | Self::MovePattern { .. }
-            | Self::ToggleRegenRow { .. }
-            | Self::SetPatternLayout { .. }
-            | Self::SetChordSpan { .. }
-            | Self::DeleteChordSpan { .. }
-            | Self::InsertArrangementReference { .. }
-            | Self::ReplaceArrangementReference { .. }
-            | Self::DuplicateArrangementSlot { .. }
-            | Self::DuplicateArrangementSlotAsPattern { .. }
-            | Self::RemoveArrangementSlot { .. }
-            | Self::MoveArrangementSlot { .. }
-            | Self::SetPlayRange { .. }
-            | Self::ResetPlayRange
-            | Self::CycleSongBpm { .. }
-            | Self::SetStepLaneNote { .. }
-            | Self::ClearStepLane { .. }
-            | Self::ClearStepTiming { .. }
-            | Self::DeleteStepRange { .. }
-            | Self::TransposeStepRange { .. }
-            | Self::SetStepTiming { .. }
-            | Self::SetLaneControls { .. }
-            | Self::RenamePattern { .. }
-            | Self::DeletePattern { .. } => OperationClass::DocumentMutation,
-            Self::NewSong { .. }
-            | Self::OpenSong { .. }
-            | Self::SaveSong
-            | Self::SaveSongAs { .. }
-            | Self::RenameSong { .. }
-            | Self::DeleteSong { .. } => OperationClass::FileOperation,
-        }
-    }
-
-    /// The stable operation name used by the API surface.
-    pub fn name(&self) -> &'static str {
-        match self {
-            Self::ListSongs => "list_songs",
-            Self::RenamePattern { .. } => "rename_pattern",
-            Self::DeletePattern { .. } => "delete_pattern",
-            Self::SetSongMetadata { .. } => "set_song_metadata",
-            Self::NewPattern { .. } => "new_pattern",
-            Self::CopyPattern { .. } => "copy_pattern",
-            Self::MovePattern { .. } => "move_pattern",
-            Self::ToggleRegenRow { .. } => "toggle_regen_row",
-            Self::SetPatternLayout { .. } => "set_pattern_layout",
-            Self::SetChordSpan { .. } => "set_chord_span",
-            Self::DeleteChordSpan { .. } => "delete_chord_span",
-            Self::InsertArrangementReference { .. } => "insert_arrangement_reference",
-            Self::ReplaceArrangementReference { .. } => "replace_arrangement_reference",
-            Self::DuplicateArrangementSlot { .. } => "duplicate_arrangement_slot",
-            Self::DuplicateArrangementSlotAsPattern { .. } => {
-                "duplicate_arrangement_slot_as_pattern"
-            }
-            Self::RemoveArrangementSlot { .. } => "remove_arrangement_slot",
-            Self::MoveArrangementSlot { .. } => "move_arrangement_slot",
-            Self::SetPlayRange { .. } => "set_play_range",
-            Self::ResetPlayRange => "reset_play_range",
-            Self::CycleSongBpm { .. } => "cycle_song_bpm",
-            Self::SetStepLaneNote { .. } => "set_step_lane_note",
-            Self::ClearStepLane { .. } => "clear_step_lane",
-            Self::ClearStepTiming { .. } => "clear_step_timing",
-            Self::DeleteStepRange { .. } => "delete_step_range",
-            Self::TransposeStepRange { .. } => "transpose_step_range",
-            Self::SetStepTiming { .. } => "set_step_timing",
-            Self::SetLaneControls { .. } => "set_lane_controls",
-            Self::NewSong { .. } => "new_song",
-            Self::OpenSong { .. } => "open_song",
-            Self::SaveSong => "save_song",
-            Self::SaveSongAs { .. } => "save_song_as",
-            Self::RenameSong { .. } => "rename_song",
-            Self::DeleteSong { .. } => "delete_song",
-        }
-    }
 }

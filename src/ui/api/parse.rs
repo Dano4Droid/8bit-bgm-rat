@@ -13,6 +13,12 @@ use crate::ui::operations::OperationRequest;
 /// Parse one operation payload. `operation` is the URL segment; `body` is the
 /// already-parsed JSON value (`null` for an absent/empty body).
 pub fn parse_operation(operation: &str, body: &Value) -> Result<OperationRequest, ApiRejection> {
+    if let Some(result) = super::parse_generator::parse_generator_operation(operation, body) {
+        return result;
+    }
+    if let Some(result) = super::parse_library::parse_library_operation(operation, body) {
+        return result;
+    }
     match operation {
         "list_songs" => {
             require_object(operation, body)?;

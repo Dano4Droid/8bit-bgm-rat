@@ -6,6 +6,9 @@ use crate::model::library::Library;
 use crate::model::tone::Wave;
 
 use super::super::app::App;
+use super::super::operations::library_edit_ops::update_instrument_session;
+use super::super::operations::library_ops::rename_library_item_session;
+use super::super::operations::{InstrumentFields, LibraryKind};
 use super::super::widgets::{TextField, TextFieldOutcome};
 use super::LibraryState;
 use super::chords;
@@ -30,33 +33,10 @@ pub(super) fn touched(app: &mut App, state: &mut LibraryState) {
     state.error = None;
 }
 
-/// The open song's library, which is the only library editing may touch.
-pub(super) fn library_mut(app: &mut App) -> Option<&mut Library> {
-    app.song.as_mut().map(|song| &mut song.libraries)
-}
-
 /// The selected item index, clamped into the page's list.
 pub(super) fn selected_index(state: &LibraryState, library: &Library) -> Option<usize> {
     let len = state.page.len(library);
     (len > 0).then(|| state.item.min(len - 1))
-}
-
-/// The next id: one past the largest current id, and never below the built-in count.
-pub(super) fn next_id(ids: impl Iterator<Item = u32>, builtin_len: usize) -> u32 {
-    let max = ids.max();
-    let floor = builtin_len.saturating_sub(1) as u32;
-    max.unwrap_or(floor).max(floor).saturating_add(1)
-}
-
-/// The smallest unused positive number among names of the form `<prefix> <n>`.
-pub(super) fn unused_number<'a>(names: impl Iterator<Item = &'a str>, prefix: &str) -> usize {
-    let used: Vec<usize> = names
-        .filter_map(|name| name.strip_prefix(prefix))
-        .filter_map(|suffix| suffix.trim().parse::<usize>().ok())
-        .collect();
-    (1..)
-        .find(|candidate| !used.contains(candidate))
-        .unwrap_or(1)
 }
 
 /// The note names the instrument sweep and previews display.
@@ -144,7 +124,6 @@ pub(super) fn name_row_key(app: &mut App, state: &mut LibraryState, key: KeyEven
                 } else {
                     begin_edit(app, state);
                     set_item_name(app, state, &value);
-                    app.mark_edited();
                 }
             }
             true
@@ -206,57 +185,29 @@ pub(super) fn item_name(app: &App, state: &LibraryState) -> String {
     .unwrap_or_default()
 }
 
-/// Write the selected item's name.
+/// Write the selected item's name through the operation layer's
+/// session apply (the caller owns the session snapshot). The
+/// Instruments abbreviation row writes `abbr` instead of the name.
 pub(super) fn set_item_name(app: &mut App, state: &LibraryState, value: &str) {
-    let Some(library) = library_mut(app) else {
+    let library = app.library();
+    let Some(index) = selected_index(state, library) else {
         return;
     };
-    let len = state.page.len(library);
-    if len == 0 {
+    let Some(id) = state.page.ids(library).get(index).copied() else {
+        return;
+    };
+    if state.page == Page::Instruments && state.row == 1 {
+        let _ = update_instrument_session(
+            app,
+            id,
+            InstrumentFields {
+                abbr: Some(value.to_owned()),
+                ..InstrumentFields::default()
+            },
+        );
         return;
     }
-    let index = state.item.min(len - 1);
-    match state.page {
-        Page::Presets => {
-            if let Some(item) = library.presets.get_mut(index) {
-                item.name = value.to_owned();
-            }
-        }
-        Page::Chords => {
-            if let Some(item) = library.chords.get_mut(index) {
-                item.name = value.to_owned();
-            }
-        }
-        Page::Bass => {
-            if let Some(item) = library.bass.get_mut(index) {
-                item.name = value.to_owned();
-            }
-        }
-        Page::Drums => {
-            if let Some(item) = library.drums.get_mut(index) {
-                item.name = value.to_owned();
-            }
-        }
-        Page::Rhythms => {
-            if let Some(item) = library.rhythms.get_mut(index) {
-                item.name = value.to_owned();
-            }
-        }
-        Page::Tones => {
-            if let Some(item) = library.tones.get_mut(index) {
-                item.name = value.to_owned();
-            }
-        }
-        Page::Instruments => {
-            if let Some(item) = library.instruments.get_mut(index) {
-                if state.row == 1 {
-                    item.abbr = value.to_owned();
-                } else {
-                    item.name = value.to_owned();
-                }
-            }
-        }
-    }
+    let _ = rename_library_item_session(app, LibraryKind::from_page(state.page), id, value);
 }
 
 /// Accumulate one digit into a clamped numeric value.

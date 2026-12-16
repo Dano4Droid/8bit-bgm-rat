@@ -9,7 +9,7 @@ use ratatui::widgets::Paragraph;
 
 use super::super::app::App;
 use super::super::mouse::MouseAction;
-use super::edit;
+use super::super::operations::{OperationOutput, OperationRequest, execute};
 use super::grid;
 use super::rows::Page;
 use super::view;
@@ -18,10 +18,6 @@ use crate::model::bass::{BASS_DEGREE_MAX, BassPattern, BassRow, PATTERN_CELLS};
 
 fn selected<'a>(app: &'a App, state: &LibraryState) -> Option<&'a BassPattern> {
     app.library().bass.get(state.item)
-}
-
-fn selected_mut<'a>(app: &'a mut App, state: &LibraryState) -> Option<&'a mut BassPattern> {
-    edit::library_mut(app)?.bass.get_mut(state.item)
 }
 
 fn row_of(pattern: &BassPattern, row: usize) -> BassRow {
@@ -174,37 +170,41 @@ fn write(app: &mut App, state: &mut LibraryState, value: Option<u8>) {
     if row_of(current, row)[column] == value {
         return;
     }
-    edit::snapshot(app);
-    let Some(pattern) = selected_mut(app, state) else {
-        return;
-    };
-    let target = if row == 2 {
-        &mut pattern.final_row
-    } else {
-        &mut pattern.basic
-    };
-    if target[column] == value {
-        return;
+    let id = current.id;
+    match execute(
+        app,
+        OperationRequest::SetBassCell {
+            id,
+            final_row: row == 2,
+            column,
+            value,
+        },
+    ) {
+        Ok(OperationOutput::BassCellSet { changed, .. }) => {
+            if changed {
+                state.error = None;
+                state.snapshot_taken = false;
+                preview::reload(app, state);
+            }
+        }
+        Ok(_) | Err(_) => {}
     }
-    target[column] = value;
-    app.mark_edited();
-    state.error = None;
-    state.snapshot_taken = false;
-    preview::reload(app, state);
 }
 
 fn copy_basic_to_final(app: &mut App, state: &mut LibraryState) {
-    let copy = selected(app, state).is_some_and(|pattern| pattern.basic != pattern.final_row);
-    if !copy {
-        return;
-    }
-    edit::snapshot(app);
-    let Some(pattern) = selected_mut(app, state) else {
+    let Some(pattern) = selected(app, state) else {
         return;
     };
-    pattern.final_row = pattern.basic;
-    app.mark_edited();
-    state.error = None;
+    if pattern.basic == pattern.final_row {
+        return;
+    }
+    let id = pattern.id;
+    if let Ok(OperationOutput::BassBasicCopied { changed, .. }) =
+        execute(app, OperationRequest::CopyBassBasicToFinal { id })
+        && changed
+    {
+        state.error = None;
+    }
 }
 
 pub(super) fn cycle_cell(app: &mut App, state: &mut LibraryState) {
@@ -223,62 +223,4 @@ pub(super) fn cycle_cell(app: &mut App, state: &mut LibraryState) {
 
 pub(super) fn clear_cell(app: &mut App, state: &mut LibraryState) {
     write(app, state, None);
-}
-
-pub(super) fn add(app: &mut App, state: &mut LibraryState) {
-    let builtin_len = app.builtin.bass.len();
-    let (name, id) = {
-        let library = app.library();
-        (
-            edit::unused_number(
-                library.bass.iter().map(|pattern| pattern.name.as_str()),
-                "Bass ",
-            ),
-            edit::next_id(library.bass.iter().map(|pattern| pattern.id), builtin_len),
-        )
-    };
-    edit::snapshot(app);
-    let Some(library) = edit::library_mut(app) else {
-        return;
-    };
-    library.bass.push(BassPattern {
-        id,
-        name: format!("Bass {name}"),
-        basic: [None; PATTERN_CELLS],
-        final_row: [None; PATTERN_CELLS],
-    });
-    let index = library.bass.len() - 1;
-    app.mark_edited();
-    state.item = index;
-    state.row = 1;
-    state.column = 0;
-    state.snapshot_taken = false;
-    edit::leave_name_row(state);
-    state.error = None;
-}
-
-pub(super) fn copy(app: &mut App, state: &mut LibraryState) {
-    let builtin_len = app.builtin.bass.len();
-    let Some(source) = app.library().bass.get(state.item).cloned() else {
-        return;
-    };
-    let id = edit::next_id(
-        app.library().bass.iter().map(|pattern| pattern.id),
-        builtin_len,
-    );
-    let mut copy = source;
-    copy.id = id;
-    copy.name = format!("{} copy", copy.name);
-    edit::snapshot(app);
-    let Some(library) = edit::library_mut(app) else {
-        return;
-    };
-    library.bass.push(copy);
-    let index = library.bass.len() - 1;
-    app.mark_edited();
-    state.item = index;
-    state.row = 1;
-    state.snapshot_taken = false;
-    edit::leave_name_row(state);
-    state.error = None;
 }
