@@ -105,31 +105,11 @@ impl App {
     /// Duplicate a pool pattern under a new id with `"*"` appended to its name,
     /// through the operation layer; the pool selection follows the copy here.
     pub(crate) fn copy_pattern(&mut self, id: PatternId) {
-        let Some(source) = self
-            .song
-            .as_ref()
-            .and_then(|song| song.pattern(id))
-            .cloned()
-        else {
-            return;
-        };
-        self.push_undo();
-        let Some(song) = self.song.as_mut() else {
-            return;
-        };
-        let new_id = song
-            .patterns
-            .iter()
-            .map(|pattern| pattern.id)
-            .max()
-            .unwrap_or(0)
-            + 1;
-        let mut copy = source;
-        copy.id = new_id;
-        copy.name = format!("{}*", copy.name);
-        song.patterns.push(copy);
-        self.pool_selection = Some(new_id);
-        self.mark_edited();
+        if let Ok(OperationOutput::PatternCopied { pattern_id, .. }) =
+            execute(self, OperationRequest::CopyPattern { pattern_id: id })
+        {
+            self.pool_selection = Some(pattern_id);
+        }
     }
 
     /// Open the rename prompt for the selected pool pattern, whichever pane is focused.
@@ -191,19 +171,12 @@ impl App {
     pub(crate) fn cycle_song_bpm(&mut self, delta: i32) {
         if self.song.is_none() {
             return;
-        };
-        let next_speed =
-            super::super::format::cycle_value(song.generator.speed, &SONG_SPEEDS, delta);
-        let bpm = super::super::tracker::bpm(next_speed);
-        self.push_undo();
-        let Some(song) = self.song.as_mut() else {
-            return;
-        };
-        song.generator.speed = next_speed;
-        song.generator.preset = None;
-        self.mark_edited();
-        self.stop_playback_if_song();
-        self.set_status(format!("BPM {bpm}"));
+        }
+        if let Ok(OperationOutput::SongBpmCycled { bpm, .. }) =
+            execute(self, OperationRequest::CycleSongBpm { delta })
+        {
+            self.set_status(format!("BPM {bpm}"));
+        }
     }
 
     /// Append a new empty pattern to the pool, through the operation layer;

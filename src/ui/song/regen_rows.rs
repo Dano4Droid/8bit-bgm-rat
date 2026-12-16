@@ -8,6 +8,7 @@
 use crate::model::song::RowChoice;
 
 use super::super::app::App;
+use super::super::operations::{OperationOutput, OperationRequest, RegenLane, execute};
 
 /// The popup/status wording for a stored row choice.
 pub(crate) fn row_label(row: RowChoice) -> &'static str {

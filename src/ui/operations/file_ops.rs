@@ -23,9 +23,8 @@ use crate::model::song::{
 use crate::storage::{LoadError, load_song, save_song, song_path};
 
 use super::super::app::App;
-use super::types::{
-    ConfirmFlags, ConfirmationKind, OperationError, OperationOutput, require_confirmation,
-};
+use super::outputs::OperationOutput;
+use super::types::{ConfirmFlags, ConfirmationKind, OperationError, require_confirmation};
 use super::validate::validate_file_name;
 
 /// Whether the open song is bound to `name`. The workspace filesystem is

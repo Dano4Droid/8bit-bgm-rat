@@ -11,11 +11,12 @@ use crate::storage::{list_songs, load_song, song_path};
 
 use super::super::app::App;
 use super::super::songs::SongRow;
-use super::file_ops;
-use super::types::{
-    ConfirmationKind, OperationError, OperationOutput, OperationRequest, require_confirmation,
-};
+use super::outputs::OperationOutput;
+use super::requests::OperationRequest;
+use super::support::{open_song, pattern};
+use super::types::{ConfirmationKind, OperationError, require_confirmation};
 use super::validate::validate_pattern_name;
+use super::{arrangement_ops, context_ops, doc_ops, file_ops, step_ops, timing_ops};
 
 /// Execute one operation against the live app.
 pub fn execute(
@@ -30,6 +31,106 @@ pub fn execute(
         OperationRequest::DeletePattern { pattern_id, flags } => {
             delete_pattern(app, pattern_id, &flags)
         }
+        OperationRequest::SetSongMetadata {
+            title,
+            author,
+            notes,
+        } => doc_ops::set_song_metadata(app, title, author, notes),
+        OperationRequest::NewPattern { name } => doc_ops::new_pattern(app, name),
+        OperationRequest::CopyPattern { pattern_id } => doc_ops::copy_pattern(app, pattern_id),
+        OperationRequest::MovePattern {
+            pattern_id,
+            to_index,
+        } => doc_ops::move_pattern(app, pattern_id, to_index),
+        OperationRequest::ToggleRegenRow { pattern_id, lane } => {
+            doc_ops::toggle_regen_row(app, pattern_id, lane)
+        }
+        OperationRequest::SetPatternLayout { pattern_id, layout } => {
+            context_ops::set_pattern_layout(app, pattern_id, layout)
+        }
+        OperationRequest::SetChordSpan {
+            pattern_id,
+            loc,
+            notes,
+            base,
+        } => context_ops::set_chord_span(app, pattern_id, loc, notes, base),
+        OperationRequest::DeleteChordSpan { pattern_id, loc } => {
+            context_ops::delete_chord_span(app, pattern_id, loc)
+        }
+        OperationRequest::InsertArrangementReference { pattern_id, slot } => {
+            arrangement_ops::insert_arrangement_reference(app, pattern_id, slot)
+        }
+        OperationRequest::ReplaceArrangementReference { pattern_id, slot } => {
+            arrangement_ops::replace_arrangement_reference(app, pattern_id, slot)
+        }
+        OperationRequest::DuplicateArrangementSlot { slot } => {
+            arrangement_ops::duplicate_arrangement_slot(app, slot)
+        }
+        OperationRequest::DuplicateArrangementSlotAsPattern { slot } => {
+            arrangement_ops::duplicate_arrangement_slot_as_pattern(app, slot)
+        }
+        OperationRequest::RemoveArrangementSlot { slot } => {
+            arrangement_ops::remove_arrangement_slot(app, slot)
+        }
+        OperationRequest::MoveArrangementSlot { slot, to } => {
+            arrangement_ops::move_arrangement_slot(app, slot, to)
+        }
+        OperationRequest::SetPlayRange {
+            play_start,
+            play_end,
+        } => arrangement_ops::set_play_range(app, play_start, play_end),
+        OperationRequest::ResetPlayRange => arrangement_ops::reset_play_range(app),
+        OperationRequest::CycleSongBpm { delta } => arrangement_ops::cycle_song_bpm(app, delta),
+        OperationRequest::SetStepLaneNote {
+            pattern_id,
+            step,
+            lane,
+            note,
+        } => step_ops::set_step_lane_note(app, pattern_id, step, lane, note),
+        OperationRequest::ClearStepLane {
+            pattern_id,
+            step,
+            lane,
+        } => step_ops::clear_step_lane(app, pattern_id, step, lane),
+        OperationRequest::ClearStepTiming { pattern_id, step } => {
+            step_ops::clear_step_timing(app, pattern_id, step)
+        }
+        OperationRequest::DeleteStepRange {
+            pattern_id,
+            start_step,
+            end_step,
+            lanes,
+            include_timing,
+        } => step_ops::delete_step_range(
+            app,
+            pattern_id,
+            start_step,
+            end_step,
+            &lanes,
+            include_timing,
+        ),
+        OperationRequest::TransposeStepRange {
+            pattern_id,
+            start_step,
+            end_step,
+            lanes,
+            delta,
+        } => step_ops::transpose_step_range(app, pattern_id, start_step, end_step, &lanes, delta),
+        OperationRequest::SetStepTiming {
+            pattern_id,
+            step,
+            speed,
+            meter,
+            step_denominator,
+        } => timing_ops::set_step_timing(app, pattern_id, step, speed, meter, step_denominator),
+        OperationRequest::SetLaneControls {
+            pattern_id,
+            step,
+            lane,
+            tone,
+            volume,
+            gate,
+        } => timing_ops::set_lane_controls(app, pattern_id, step, lane, tone, volume, gate),
         OperationRequest::NewSong { flags } => file_ops::new_song(app, &flags),
         OperationRequest::OpenSong { name, flags } => file_ops::open_song(app, &name, &flags),
         OperationRequest::SaveSong => file_ops::save_bound_song(app),

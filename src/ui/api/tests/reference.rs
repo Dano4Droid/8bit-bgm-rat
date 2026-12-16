@@ -160,6 +160,10 @@ fn reference_examples_parse_to_their_operations() {
         ("copy_pattern", "{\"pattern_id\": 1}"),
         ("move_pattern", "{\"pattern_id\": 1, \"to_index\": 2}"),
         (
+            "toggle_regen_row",
+            "{\"pattern_id\": 1, \"lane\": \"bass\"}",
+        ),
+        (
             "set_pattern_layout",
             "{\"pattern_id\": 1, \"layout\": {\"sub\": true, \"drums\": true, \"reverb\": false}}",
         ),

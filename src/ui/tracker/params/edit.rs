@@ -151,10 +151,7 @@ fn control_adjust(app: &mut App, row: usize, delta: i32) {
                 .unwrap_or(0);
             let next = (index as i32 + delta).rem_euclid(Layout::ALL.len() as i32) as usize;
             super::ensure_push(app);
-            if let Some(pattern) = pattern_mut(app, pattern_id) {
-                pattern.layout = Some(Layout::ALL[next]);
-            }
-            app.mark_edited();
+            apply_layout(app, pattern_id, Some(Layout::ALL[next]));
             refresh_lanes(app);
         }
     }
@@ -256,37 +253,54 @@ pub(super) fn clear_field(app: &mut App) {
     if column == 0 {
         if row == 3 {
             super::ensure_push(app);
-            if let Some(pattern) = pattern_mut(app, pattern_id) {
-                pattern.layout = None;
-            }
-            app.mark_edited();
+            apply_layout(app, pattern_id, None);
             refresh_lanes(app);
             return;
         }
         super::ensure_push(app);
-        if let Some(cell) = step_mut(app, pattern_id, step) {
-            match row {
-                0 => cell.speed = None,
-                1 => cell.meter = None,
-                _ => cell.step = None,
-            }
-        }
-        app.mark_edited();
+        let (speed, meter, denominator) = match row {
+            0 => (
+                OverrideField::Clear,
+                OverrideField::Unchanged,
+                OverrideField::Unchanged,
+            ),
+            1 => (
+                OverrideField::Unchanged,
+                OverrideField::Clear,
+                OverrideField::Unchanged,
+            ),
+            _ => (
+                OverrideField::Unchanged,
+                OverrideField::Unchanged,
+                OverrideField::Clear,
+            ),
+        };
+        let _ =
+            timing_ops::set_step_timing_session(app, pattern_id, step, speed, meter, denominator);
         return;
     }
     let Some(lane) = lane else {
         return;
     };
     super::ensure_push(app);
-    if let Some(cell) = step_mut(app, pattern_id, step) {
-        let cell = cell.lane_mut(lane);
-        match row {
-            0 => cell.tone = None,
-            1 => cell.volume = None,
-            _ => cell.gate = None,
-        }
-    }
-    app.mark_edited();
+    let (tone, volume, gate) = match row {
+        0 => (
+            OverrideField::Clear,
+            OverrideField::Unchanged,
+            OverrideField::Unchanged,
+        ),
+        1 => (
+            OverrideField::Unchanged,
+            OverrideField::Clear,
+            OverrideField::Unchanged,
+        ),
+        _ => (
+            OverrideField::Unchanged,
+            OverrideField::Unchanged,
+            OverrideField::Clear,
+        ),
+    };
+    apply_controls(app, pattern_id, step, lane, tone, volume, gate);
 }
 
 pub(super) fn accumulate(app: &mut App, digit: u32) {

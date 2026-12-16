@@ -8,6 +8,7 @@ use crate::model::step::Lane;
 
 use super::super::super::app::App;
 use super::super::range;
+use crate::ui::operations::{OperationOutput, OperationRequest, execute};
 
 fn tracker_pattern(app: &App) -> Option<crate::model::ids::PatternId> {
     app.tracker.as_ref().map(|tracker| tracker.pattern_id)
@@ -59,6 +60,17 @@ fn clear_lane(app: &mut App, lane: Lane, step: usize) -> bool {
         }
         _ => false,
     }
+}
+
+/// Clear a step's timing overrides. Returns whether anything was cleared.
+fn clear_timing(app: &mut App, step: usize) -> bool {
+    let Some(pattern_id) = tracker_pattern(app) else {
+        return false;
+    };
+    matches!(
+        execute(app, OperationRequest::ClearStepTiming { pattern_id, step },),
+        Ok(OperationOutput::StepTimingCleared { changed: true, .. })
+    )
 }
 
 pub(super) fn backspace(app: &mut App) {

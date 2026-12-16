@@ -7,6 +7,7 @@
 
 use super::super::super::app::App;
 use super::super::super::operations::OperationOutput;
+use super::super::super::operations::context_ops;
 use super::{SpanFocus, editor, ensure_push, pattern_id, source, spans_of, state_mut, uses_of};
 
 /// Write the chosen source at the chosen step, silently replacing any span
@@ -39,43 +40,18 @@ pub(super) fn write(app: &mut App) {
     };
     let uses = uses_of(app, pattern_id);
     ensure_push(app);
-    let Some(pattern) = app
-        .song
-        .as_mut()
-        .and_then(|song| song.patterns.iter_mut().find(|p| p.id == pattern_id))
-    else {
-        return;
-    };
-    if pattern.chord_spans.is_empty() {
-        pattern.chord_spans.push(ChordSpan {
-            loc: 0,
-            notes: mask,
-            base,
-        });
-    } else if let Some(existing) = pattern
-        .chord_spans
-        .iter_mut()
-        .find(|span| span.loc == actual)
-    {
-        existing.notes = mask;
-        existing.base = base;
-    } else {
-        let at = pattern
-            .chord_spans
-            .iter()
-            .position(|span| span.loc > actual)
-            .unwrap_or(pattern.chord_spans.len());
-        pattern.chord_spans.insert(
-            at,
-            ChordSpan {
-                loc: actual,
-                notes: mask,
-                base,
-            },
-        );
-    }
-    let after = pattern.chord_spans.clone();
-    app.mark_edited();
+    let (actual, verb) =
+        match context_ops::set_chord_span_session(app, pattern_id, chosen, mask, base) {
+            Ok(OperationOutput::ChordSpanSet { loc, updated, .. }) => {
+                (loc, if updated { "updated" } else { "added" })
+            }
+            Ok(_) => return,
+            Err(error) => {
+                app.set_status(error.message());
+                return;
+            }
+        };
+    let after = spans_of(app, pattern_id);
     app.set_status(format!("span {actual} {verb} · pattern used {uses}x"));
     let highlight = after
         .iter()
