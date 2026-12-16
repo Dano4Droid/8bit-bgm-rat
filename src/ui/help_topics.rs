@@ -214,8 +214,8 @@ pub const EXPORT_TOPIC: Topic = Topic {
     ],
 };
 
-/// The Chat topic: the save-first gate, input and transcript keys, runs,
-/// the history sidecar, and the localhost API plus the skill install.
+/// The Chat topic: save-first gate, input/Session id/transcript
+/// keys, runs, sidecar session fields, API and skill install.
 pub const CHAT_TOPIC: Topic = Topic {
     title: "Chat",
     blocks: &[
@@ -235,20 +235,46 @@ pub const CHAT_TOPIC: Topic = Topic {
             "editing",
             "Backspace/Delete erase; Left/Right/Home/End move in the input",
         ),
-        TopicBlock::entry("Tab", "toggle focus between the input and the transcript"),
+        TopicBlock::entry(
+            "Tab",
+            "cycle focus Input, Session id, then Transcript, then back to Input",
+        ),
         TopicBlock::entry(
             "Esc",
-            "stop a running omp; in input focus otherwise move to the transcript (text kept)",
+            "stop a running omp (focus stays); idle in Session id returns to the input, idle in the input moves to the transcript",
         ),
-        TopicBlock::entry("PageUp/PageDown", "scroll the transcript"),
+        TopicBlock::entry(
+            "PageUp/PageDown",
+            "scroll the transcript (from input, Session id or transcript focus)",
+        ),
         TopicBlock::entry("wheel", "scroll the transcript"),
         TopicBlock::entry(
             "click",
-            "the input row or the transcript focuses that surface",
+            "the input row, the Session id box or the transcript focuses that surface",
+        ),
+        TopicBlock::entry(
+            "Session id:",
+            "header box with this song's omp session id; the app generates a fresh lowercase UUID for each song conversation",
+        ),
+        TopicBlock::entry(
+            "Session id editing",
+            "draft only until a send or Ctrl+R commits it; same text keys as the input; Enter ignored (sending needs input focus); edits inert while running or unsaved",
+        ),
+        TopicBlock::entry(
+            "empty Session id",
+            "sending with an empty box generates a fresh UUID, fills the box and uses it for that run",
+        ),
+        TopicBlock::entry(
+            "invalid Session id",
+            "text is trimmed and ASCII-lowercased, then must be a canonical 8-4-4-4-12 hex UUID (format only, version/variant not enforced); invalid refuses with an Error, keeps the text, sends nothing, never falls back to stateless or the stored id",
+        ),
+        TopicBlock::entry(
+            "Ctrl+R",
+            "toggle disabled stateless mode from any Chat focus; a valid draft is committed, an empty or invalid draft is dropped and the stored id restored; disabled shows (disabled — no session) dimmed and disabled sends ignore the box; re-enabling resumes the stored id; inert while running or unsaved",
         ),
         TopicBlock::entry(
             "Ctrl+Shift+X",
-            "clear chat from either focus; ignored while running; confirms when a history file exists",
+            "clear chat from any focus (session resets to enabled with a fresh UUID); ignored while running; confirms when a history file exists",
         ),
         TopicBlock::entry(
             "Ctrl+Q/S/N/Z/Y",
@@ -262,11 +288,11 @@ pub const CHAT_TOPIC: Topic = Topic {
         TopicBlock::subheading("Chat runs"),
         TopicBlock::entry(
             "one run",
-            "one stateless omp run per message; Enter refused while running; header shows elapsed time",
+            "one omp run per message; Enter refused while running; header shows elapsed time",
         ),
         TopicBlock::entry(
             "omp",
-            "headless per message (omp -p --mode json --no-session --approval-mode yolo --append-system-prompt <file>); no session resume",
+            "headless per message (omp -p --mode json --approval-mode yolo --append-system-prompt <file>); enabled adds --session-id <uuid> so omp creates then resumes the session, disabled adds --no-session stateless",
         ),
         TopicBlock::entry(
             "BGMRAT_OMP_BIN",
@@ -291,7 +317,19 @@ pub const CHAT_TOPIC: Topic = Topic {
         TopicBlock::subheading("History sidecar"),
         TopicBlock::entry(
             ".bgmrat-chat",
-            "plain-JSON history beside the song (version 1); missing means a fresh conversation",
+            "plain-JSON history beside the song (version 1); missing means a fresh conversation; optional top-level omp_session_id and session_disabled fields store the session state",
+        ),
+        TopicBlock::entry(
+            "omp_session_id",
+            "canonical lowercase UUID of this song's omp session; missing loads a fresh UUID in memory",
+        ),
+        TopicBlock::entry(
+            "session_disabled",
+            "boolean disabled flag; missing means enabled; true keeps the stored id but runs stateless with --no-session",
+        ),
+        TopicBlock::entry(
+            "session persistence",
+            "opening Chat never creates the sidecar; with no sidecar the toggle stays memory-only until the first history save, and a malformed load shows a fresh enabled UUID whose edits and Ctrl+R toggles stay memory-only with the bytes untouched until Clear chat",
         ),
         TopicBlock::entry(
             "prompt/op/reply",
@@ -299,11 +337,11 @@ pub const CHAT_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "malformed",
-            "reported in the tab; blocks sending until Clear chat resets it (file kept until then)",
+            "reported in the tab; blocks sending until Clear chat resets it (file kept until then); an invalid omp_session_id or a non-boolean session_disabled makes the whole sidecar malformed",
         ),
         TopicBlock::entry(
             "rename",
-            "moves the sidecar with the song; open song keeps its conversation",
+            "moves the sidecar (with its session id and disabled flag) with the song; open song keeps its conversation",
         ),
         TopicBlock::entry(
             "delete",
@@ -311,7 +349,7 @@ pub const CHAT_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "Save As",
-            "fresh empty history for the new file (target sidecar reset); old history never copied",
+            "fresh empty history and a fresh enabled session id for the new file (target sidecar reset); old history and session id never copied",
         ),
         TopicBlock::entry(
             "reads/manual",

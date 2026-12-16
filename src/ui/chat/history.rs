@@ -225,7 +225,7 @@ fn write_history_file(
     sidecar::save(directory, name, entries, session).map_err(|error| error.to_string())
 }
 
-/// Clear chat (Ctrl+Shift+X), from either focus, never while running.
+/// Clear chat (Ctrl+Shift+X), from any focus, never while running.
 /// When the bound song's sidecar file exists — malformed included — the
 /// reset asks for confirmation first; without a file there is nothing
 /// to lose and the conversation resets immediately.

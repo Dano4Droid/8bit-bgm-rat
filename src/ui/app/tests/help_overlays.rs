@@ -98,7 +98,7 @@ fn the_complete_keymap_covers_every_topic_subheading_and_representative_binding(
         "Enter commit the trimmed text",
         "wheel over the Songs and Configs tables moves the selection by three rows; over help, pages backward / forward one page",
         "Enter send the prompt",
-        "Ctrl+Shift+X clear chat from either focus",
+        "Ctrl+Shift+X clear chat from any focus",
         ".bgmrat-chat plain-JSON history beside the song",
         "BGMRAT_API_TOKEN bearer token required on every call",
         "BGMRAT_API_CLI absolute path of the Python CLI materialized for this run",
@@ -231,6 +231,49 @@ fn the_tracker_topic_lists_effective_timing_and_step_zero_clearing() {
         tracker.contains("or the step timing on the control block including step 0"),
         "Tracker topic documents step-0 grid clearing: {tracker}"
     );
+}
+
+#[test]
+fn the_chat_topic_lists_the_session_id_box_and_no_longer_claims_stateless_only_runs() {
+    let (_directory, mut app, _log) = app();
+    open_help(&mut app, 100, 30);
+    let flat = flatten(&walk_pages(&mut app, 100, 30));
+    let text = trimmed(&flat);
+    let chat = normalized(section(&text, "Chat", "Tracker"));
+    for binding in [
+        "Tab cycle focus Input, Session id, then Transcript, then back to Input",
+        "idle in Session id returns to the input",
+        "PageUp/PageDown scroll the transcript (from input, Session id or transcript focus)",
+        "click the input row, the Session id box or the transcript focuses that surface",
+        "Session id: header box with this song's omp session id",
+        "empty Session id sending with an empty box generates a fresh UUID",
+        "invalid Session id text is trimmed and ASCII-lowercased",
+        "Ctrl+R toggle disabled stateless mode from any Chat focus",
+        "(disabled — no session)",
+        "one omp run per message",
+        "--session-id <uuid> so omp creates then resumes the session",
+        "omp_session_id canonical lowercase UUID of this song's omp session",
+        "session_disabled boolean disabled flag; missing means enabled",
+        "session persistence opening Chat never creates the sidecar",
+        "an invalid omp_session_id or a non-boolean session_disabled makes the whole sidecar malformed",
+    ] {
+        assert!(
+            chat.contains(binding),
+            "Chat topic lists {binding:?}: {chat}"
+        );
+    }
+    for stale in [
+        "one stateless omp run per message",
+        "no session resume",
+        "toggle focus between the input and the transcript",
+        "clear chat from either focus",
+        "the input row or the transcript focuses",
+    ] {
+        assert!(
+            !chat.contains(stale),
+            "Chat topic drops stale wording {stale:?}: {chat}"
+        );
+    }
 }
 
 #[test]

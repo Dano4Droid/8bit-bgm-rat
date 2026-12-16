@@ -318,12 +318,15 @@ export leaves any previous `music.json` untouched.
 ### Chat
 
 On Windows (the Chat tab is hidden on other platforms), the Chat tab lets you ask the
-headless `omp` agent to work on the open song. Each message starts one stateless run —
-`omp -p --mode json --no-session --approval-mode yolo --append-system-prompt <file>` in
-the app's working directory, stdin closed, no console window — so there is no omp
-session to resume; context between
-messages comes from the history sidecar below, which each run is told to read first. The
-app adds no model or thinking selector and imposes no time or cost cap of its own (an
+headless `omp` agent to work on the open song. Each message starts one run —
+`omp -p --mode json --approval-mode yolo --append-system-prompt <file>` in the app's
+working directory, stdin closed, no console window. Session resume is on by default:
+while the song's session is enabled (see Session id below), the run passes
+`--session-id <uuid>` instead of `--no-session`, so the first message creates the omp
+session under that id and later messages — including after app restarts and song
+reopenings — resume it. The history sidecar below is still read first by every run and
+remains the app's readable record, with the resumed omp context as additional
+continuity. The app adds no model or thinking selector and imposes no time or cost cap of its own (an
 omp-side cost limit can still stop a run; see Errors). omp never edits the
 gzip-compressed song files directly: it works through the app's localhost operation API
 (below), so its changes land on the live document exactly like manual edits — same dirty
@@ -333,7 +336,46 @@ Chat is enabled only while the open song has a saved file. While it has none, th
 shows `Chat is disabled: save the song first.` and sending does nothing; saving a new
 song enables Chat at once, and a saved-but-dirty song stays enabled. Opening, creating
 or deleting the open song rebinds or disables Chat, and reopening a song restores that
-song's conversation.
+song's conversation (including its session id and disabled flag).
+
+#### Session id and resume
+
+The Chat header shows `Session id: <uuid>` directly beneath the title, holding this
+song conversation's omp session id. The app generates and populates a fresh lowercase
+UUID (v4 layout) for each song conversation automatically; switching songs switches
+the value with the conversation. The box is editable, but edits are drafts only and
+are never written to the sidecar until committed (by a successful send or by `Ctrl+R`
+below), so partial or invalid text cannot corrupt the stored id.
+
+- **Empty box:** clear all the text and send, and the app generates a fresh lowercase
+  UUID, fills the box with it, persists it with that run's history, and uses it for
+  that run — a new session.
+- **Validation:** non-empty box text is trimmed and ASCII-lowercased, then must be a
+  canonical lowercase `8-4-4-4-12` hex UUID — format only, with no version/variant
+  nibble enforcement, so a pasted omp id with non-v4 nibbles is accepted. An invalid
+  id refuses the send with an Error line in the transcript, keeps the invalid text in
+  the box for editing, starts no run, and never falls back to `--no-session` or to the
+  previously stored id. A valid edited id resumes the existing omp session under that
+  id when omp has it, or starts one under it when it does not.
+- **`Ctrl+R` (disabled toggle):** a Chat-only shortcut, working from any Chat focus,
+  that toggles this song's disabled state. Disabled runs pass `--no-session`
+  (stateless: no omp session is saved or resumed), the box renders dimmed with a
+  `(disabled — no session)` hint, and the stored id is preserved, so re-enabling
+  resumes that same session. On toggle, a valid non-empty draft is trimmed,
+  ASCII-lowercased and committed (the box then shows the normalized id); an empty or
+  invalid draft is abandoned and the box is restored to the stored id. A disabled
+  send ignores the box draft entirely — no validation, generation or commit — and
+  the stored id stays unchanged. `Ctrl+R` and box edits are inert while a run is in
+  flight (focus may still enter the box) and while the song is unsaved; an unsaved
+  song's box shows a fresh UUID dimmed and inert.
+- **Persistence timing:** opening Chat or visiting a song never creates a sidecar by
+  itself. With no sidecar file, the generated id and disabled state stay in memory
+  only until the first history save, which writes both fields with the entries. With
+  a non-malformed sidecar, committed session changes (a successful send, a `Ctrl+R`
+  commit/toggle) persist immediately through the same atomic write as history.
+  Clear chat instead removes the sidecar, and its fresh enabled state stays in
+  memory until the next send. A malformed sidecar suppresses those writes (see
+  History sidecar).
 
 #### Setup: omp and the bgmrat-api skill
 
@@ -353,21 +395,32 @@ song's conversation.
 #### Keys
 
 The single-line input is focused by default when you open the tab; clicking the input
-row focuses it again, and clicking the transcript area focuses the transcript.
+row focuses it again, clicking the Session id box focuses it, and clicking the
+transcript area focuses the transcript. `Tab` cycles focus Input → Session id →
+Transcript → Input.
 
 - **Input focused:** printable characters type, including `?`, `[` and `]` (they do not
   open help or switch tabs from here). `Backspace` / `Delete` erase, `Left` / `Right` /
   `Home` / `End` move in the text. `Enter` sends: a blank prompt is ignored, a prompt
   over 4000 characters is refused with a message, and your text survives every refusal.
-  `Tab` moves focus to the transcript. `Esc` stops a running omp (the input text is
-  kept), or, when no run is active, moves focus to the transcript. `PageUp` /
-  `PageDown` scroll the transcript.
+  `Tab` moves focus to the Session id box. `Esc` stops a running omp (the input text
+  is kept, focus stays), or, when no run is active, moves focus to the transcript.
+  `PageUp` / `PageDown` scroll the transcript.
+- **Session id focused:** the same printable and text-field editing keys as the input
+  edit the draft id. `Enter` is ignored here — sending requires Input focus. `Tab`
+  moves focus to the transcript. `Esc` stops a running omp without moving focus, or,
+  when idle, returns focus to the input. `PageUp` / `PageDown` scroll the transcript,
+  as they do from the other focuses; mouse-wheel scrolling stays transcript scrolling.
 - **Transcript focused:** `Tab` returns focus to the input. `Esc` stops a running omp.
   `PageUp` / `PageDown` and mouse-wheel scrolling move through the transcript. `?`, `[`
   and `]` keep their normal shell meanings (help, tab switching).
-- `Ctrl+Shift+X` clears the chat from either focus, except while a run is active (then
-  it is ignored). When a history sidecar file exists — a malformed one included — a
-  confirmation comes first; with no file the conversation resets at once.
+- `Ctrl+R` toggles the per-song disabled (stateless) session state from any Chat
+  focus (see Session id above); it is inert while a run is active or the song is
+  unsaved.
+- `Ctrl+Shift+X` clears the chat from any focus, except while a run is active (then
+  it is ignored), and resets the session to enabled with a fresh UUID. When a
+  history sidecar file exists — a malformed one included — a confirmation comes
+  first; with no file the conversation resets at once.
 - `Ctrl+Q`, `Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+N`, `Ctrl+Z` / `Ctrl+Y` and `Alt+Left` /
   `Alt+Right` stay global even while the input is focused.
 
@@ -401,24 +454,34 @@ status line as usual):
 
 Each saved song can have a plain-JSON history file beside it, `<stem>.bgmrat-chat`
 (schema version 1: entries with kind `prompt` / `operation` / `reply`, a `text` or
-`summary` payload, and an ISO-8601 UTC timestamp). A missing file means a fresh
-conversation. The app is its only writer (omp only reads it) and writes it atomically
+`summary` payload, and an ISO-8601 UTC timestamp, plus two optional top-level fields,
+`omp_session_id` and `session_disabled`, storing the session state above). A missing
+`omp_session_id` loads as a fresh UUID in memory and a missing `session_disabled`
+means enabled; unknown extra top-level fields are ignored within version 1. A missing
+file means a fresh conversation. The app is its only writer (omp only reads it) and writes it atomically
 through a temporary file and rename, so a crash cannot truncate history. The app
 appends your prompt when you send, one app-generated summary per API document, file or
 export mutation executed during the active run, and one reply per assistant message
 with non-empty text. Read operations, transport start/stop and settings changes, manual
 edits and undo never add entries.
 
-- Renaming a song moves its sidecar with it; renaming the open song keeps the same
-  conversation under the new name.
+- Renaming a song moves its sidecar with it (session id and disabled flag included);
+  renaming the open song keeps the same conversation under the new name.
 - Deleting a song removes its sidecar. Deleting the open song clears its file binding
   (the document stays open untitled) and disables Chat.
 - Save As onto a new name starts a fresh, empty history for the new file — an existing
-  sidecar at the target name is reset, and the old song's history is never copied. A
-  plain save under the bound name keeps the conversation.
-- A malformed sidecar (anything that does not match the schema) is reported in the
-  tab, blocks sending, and keeps its bytes untouched until Clear chat
-  (`Ctrl+Shift+X`, with confirmation) resets it. It is never silently overwritten.
+  sidecar at the target name is reset, and the old song's history is never copied. Its
+  session state resets to enabled with a fresh UUID; the source conversation's id is
+  never copied. A plain save under the bound name keeps the conversation, its session
+  state and any box draft.
+- A malformed sidecar (anything that does not match the schema — including a present
+  `omp_session_id` that is not a canonical lowercase UUID or a non-boolean
+  `session_disabled`) is reported in the tab, blocks sending, and keeps its bytes
+  untouched until Clear chat (`Ctrl+Shift+X`, with confirmation) resets it. It is
+  never silently overwritten. A malformed load shows a fresh UUID with resume enabled
+  in memory: the box stays editable and `Ctrl+R` still toggles, but those changes are
+  memory-only — persistence is suppressed and the file's bytes stay untouched until
+  Clear chat resets the conversation (and the session, to enabled with a fresh UUID).
 
 #### Localhost API
 
@@ -717,11 +780,14 @@ These bindings apply everywhere; per-page keys are in the sections above.
 | `Ctrl+Q` | quit |
 | `Ctrl+Z` / `Ctrl+Y` | undo / redo |
 | `Ctrl+Shift+X` | clear chat history (Chat tab only; ignored while a run is active) |
+| `Ctrl+R` | toggle Chat session disabled/stateless mode (Chat tab only; ignored while a run is active or the song is unsaved) |
 
 `Ctrl+Q`, `Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+N` and `Ctrl+Z` / `Ctrl+Y` stay global even while
-the tracker or generator overlay is open. `Ctrl+Shift+X` in the table above is the
-exception: it works on the Chat tab only. While the Chat input is focused, printable keys
-(including `?`, `[` and `]`) type into the prompt instead, and those Ctrl shortcuts plus
+the tracker or generator overlay is open. `Ctrl+Shift+X` and `Ctrl+R` in the table above
+are the exceptions: they work on the Chat tab only (and `Ctrl+R` keeps its
+regenerate meaning on the Song tab and in the tracker/generator). While the Chat
+input or Session id box is focused, printable keys
+(including `?`, `[` and `]`) type into that field instead, and those Ctrl shortcuts plus
 `Alt+Left` / `Alt+Right` stay global there too (see Chat). `Up` / `Down` page through help
 only while the help overlay is open; they are not global bindings, and the wheel over the
 help content pages the same way. A dialog captures every key, then the
@@ -734,7 +800,7 @@ form rows, grid cells and action buttons. Clicking a Bass, Drums or Rhythms grid
 it; right-clicking one clears it. Wheel scrolling moves the Songs and Configs selections by
 three rows; over the help overlay it pages backward / forward one page at a time instead of
 scrolling the list beneath; over the Chat transcript it scrolls the transcript, and clicking
-the Chat input row or transcript area focuses that surface. Dialogs and the pattern-info
+the Chat input row, Session id box or transcript area focuses that surface. Dialogs and the pattern-info
 popup block all mouse input, strip clicks included; the tracker, generator and help
 overlays block content and tab clicks while the piano strip stays live.
 
