@@ -326,8 +326,9 @@ while the song's session is enabled (see Session id below), the run passes
 session under that id and later messages — including after app restarts and song
 reopenings — resume it. The history sidecar below is still read first by every run and
 remains the app's readable record, with the resumed omp context as additional
-continuity. The app adds no model or thinking selector and imposes no time or cost cap of its own (an
-omp-side cost limit can still stop a run; see Errors). omp never edits the
+continuity. The app adds no model or thinking selector and imposes no time or cost
+cap of its own (an omp-side cost limit can still stop a run; see Errors). omp never
+edits the
 gzip-compressed song files directly: it works through the app's localhost operation API
 (below), so its changes land on the live document exactly like manual edits — same dirty
 flag and undo semantics — and nothing reaches disk until a save operation runs.
@@ -406,8 +407,9 @@ Transcript → Input.
   `Tab` moves focus to the Session id box. `Esc` stops a running omp (the input text
   is kept, focus stays), or, when no run is active, moves focus to the transcript.
   `PageUp` / `PageDown` scroll the transcript.
-- **Session id focused:** the same printable and text-field editing keys as the input
-  edit the draft id. `Enter` is ignored here — sending requires Input focus. `Tab`
+- **Session id focused:** while resume is enabled, the same printable and text-field
+  editing keys as the input edit the draft id; while disabled, running or unsaved
+  those edits are inert. `Enter` is ignored here — sending requires Input focus. `Tab`
   moves focus to the transcript. `Esc` stops a running omp without moving focus, or,
   when idle, returns focus to the input. `PageUp` / `PageDown` scroll the transcript,
   as they do from the other focuses; mouse-wheel scrolling stays transcript scrolling.
@@ -458,9 +460,10 @@ Each saved song can have a plain-JSON history file beside it, `<stem>.bgmrat-cha
 `omp_session_id` and `session_disabled`, storing the session state above). A missing
 `omp_session_id` loads as a fresh UUID in memory and a missing `session_disabled`
 means enabled; unknown extra top-level fields are ignored within version 1. A missing
-file means a fresh conversation. The app is its only writer (omp only reads it) and writes it atomically
-through a temporary file and rename, so a crash cannot truncate history. The app
-appends your prompt when you send, one app-generated summary per API document, file or
+file means a fresh conversation. The app is its only writer (omp only reads it) and
+writes it atomically through a temporary file and rename, so a crash cannot truncate
+history. The app appends your prompt when you send, one app-generated summary per API
+document, file or
 export mutation executed during the active run, and one reply per assistant message
 with non-empty text. Read operations, transport start/stop and settings changes, manual
 edits and undo never add entries.
@@ -785,9 +788,10 @@ These bindings apply everywhere; per-page keys are in the sections above.
 `Ctrl+Q`, `Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+N` and `Ctrl+Z` / `Ctrl+Y` stay global even while
 the tracker or generator overlay is open. `Ctrl+Shift+X` and `Ctrl+R` in the table above
 are the exceptions: they work on the Chat tab only (and `Ctrl+R` keeps its
-regenerate meaning on the Song tab and in the tracker/generator). While the Chat
+regenerate meaning in the tracker/generator overlays). While the Chat
 input or Session id box is focused, printable keys
-(including `?`, `[` and `]`) type into that field instead, and those Ctrl shortcuts plus
+(including `?`, `[` and `]`) type into that field instead (in the Session id box,
+only while resume is enabled), and those Ctrl shortcuts plus
 `Alt+Left` / `Alt+Right` stay global there too (see Chat). `Up` / `Down` page through help
 only while the help overlay is open; they are not global bindings, and the wheel over the
 help content pages the same way. A dialog captures every key, then the
@@ -800,8 +804,8 @@ form rows, grid cells and action buttons. Clicking a Bass, Drums or Rhythms grid
 it; right-clicking one clears it. Wheel scrolling moves the Songs and Configs selections by
 three rows; over the help overlay it pages backward / forward one page at a time instead of
 scrolling the list beneath; over the Chat transcript it scrolls the transcript, and clicking
-the Chat input row, Session id box or transcript area focuses that surface. Dialogs and the pattern-info
-popup block all mouse input, strip clicks included; the tracker, generator and help
+the Chat input row, Session id box or transcript area focuses that surface. Dialogs
+and the pattern-info popup block all mouse input, strip clicks included; the tracker, generator and help
 overlays block content and tab clicks while the piano strip stays live.
 
 ### Piano strip

@@ -255,6 +255,15 @@ fn the_chat_topic_lists_the_session_id_box_and_no_longer_claims_stateless_only_r
         "omp_session_id canonical lowercase UUID of this song's omp session",
         "session_disabled boolean disabled flag; missing means enabled",
         "session persistence opening Chat never creates the sidecar",
+        "Session id editing draft only until a send or Ctrl+R commits it",
+        "Enter ignored (sending needs input focus)",
+        "edits inert while disabled, running or unsaved",
+        "must be a canonical 8-4-4-4-12 hex UUID (format only, version/variant not enforced)",
+        "invalid refuses with an Error, keeps the text, sends nothing, never falls back to stateless or the stored id",
+        "a valid draft is committed, an empty or invalid draft is dropped and the stored id restored",
+        "disabled sends ignore the box; re-enabling resumes the stored id",
+        "with no sidecar the toggle stays memory-only until the first history save",
+        "a malformed load shows a fresh enabled UUID whose edits and Ctrl+R toggles stay memory-only with the bytes untouched until Clear chat",
         "an invalid omp_session_id or a non-boolean session_disabled makes the whole sidecar malformed",
     ] {
         assert!(
@@ -268,6 +277,7 @@ fn the_chat_topic_lists_the_session_id_box_and_no_longer_claims_stateless_only_r
         "toggle focus between the input and the transcript",
         "clear chat from either focus",
         "the input row or the transcript focuses",
+        "in input focus otherwise move to the transcript",
     ] {
         assert!(
             !chat.contains(stale),

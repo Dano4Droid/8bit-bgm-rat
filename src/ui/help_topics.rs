@@ -258,7 +258,7 @@ pub const CHAT_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "Session id editing",
-            "draft only until a send or Ctrl+R commits it; same text keys as the input; Enter ignored (sending needs input focus); edits inert while running or unsaved",
+            "draft only until a send or Ctrl+R commits it; same text keys as the input while enabled; Enter ignored (sending needs input focus); edits inert while disabled, running or unsaved",
         ),
         TopicBlock::entry(
             "empty Session id",
