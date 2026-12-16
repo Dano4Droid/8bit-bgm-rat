@@ -1,4 +1,4 @@
-"""Behaviour tests for the BGMrat API CLI (ticket 01: delivery + op passthrough).
+"""Behaviour tests for the BGMrat API CLI (tickets 01-02: delivery, op, reads).
 
 Every case drives the real argument parser in ``bgmrat_api.main`` through
 an injected transport: no TLS, no sockets, no fixed ports. Assertions
@@ -318,6 +318,31 @@ class HelpAndCallHelperTests(unittest.TestCase):
         self.assertEqual(err, "")
         for needle in ("--url", "--token", "--cacert", "--json", "op"):
             self.assertIn(needle, out)
+
+    def test_help_states_the_display_spelling_mapping(self):
+        transport = FakeTransport()
+        code, out, err = run_cli(["--help"], transport)
+        self.assertEqual((code, err), (0, ""))
+        collapsed = " ".join(out.split())
+        for needle in (
+            "'.' hold -> null",
+            "'-' rest -> -1",
+            "'<int>' pitch -> same integer",
+            "':<lowerhex>' drum key -> same string",
+            "song",
+            "patterns",
+            "pattern",
+        ):
+            self.assertIn(needle, collapsed)
+        readme = (MODULE_PATH.parent / "README.md").read_text(encoding="utf-8")
+        collapsed_readme = " ".join(readme.split())
+        for needle in (
+            "'.' hold -> null",
+            "'-' rest -> -1",
+            "'<int>' pitch -> same integer",
+            "':<lowerhex>' drum key -> same string",
+        ):
+            self.assertIn(needle, collapsed_readme)
 
     def test_call_helper_returns_the_envelope(self):
         transport = FakeTransport({"get_song": OK_SONG})

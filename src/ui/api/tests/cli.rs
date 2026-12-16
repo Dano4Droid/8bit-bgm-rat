@@ -18,8 +18,8 @@ fn read_ops_extraction_reads_the_single_line_literal() {
 #[test]
 fn embedded_read_ops_are_real_operations() {
     // Exactly one single-line literal, one-directional by
-    // construction: every declared name exists in the API. The
-    // non-empty assertion arrives with the shaped reads (ticket 02).
+    // construction: every declared name exists in the API, and the
+    // tuple is non-empty now the shaped reads name it.
     let declarations: Vec<&str> = API_CLI_SOURCE
         .lines()
         .filter(|line| line.starts_with("READ_OPS = ("))
@@ -30,8 +30,10 @@ fn embedded_read_ops_are_real_operations() {
         "READ_OPS stays on one line: {}",
         declarations[0]
     );
+    let names = read_ops_names(API_CLI_SOURCE);
+    assert!(!names.is_empty(), "READ_OPS names the shaped reads");
     let operations = operation_names();
-    for name in read_ops_names(API_CLI_SOURCE) {
+    for name in names {
         assert!(
             operations.iter().any(|operation| *operation == name),
             "READ_OPS names {name}, which is not an API operation"
@@ -93,19 +95,29 @@ fn python_suite_runs_when_a_python3_interpreter_exists() {
         // No qualifying interpreter: the suite is skipped, not failed.
         return;
     };
-    let test_file =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/api/tests/test_bgmrat_api.py");
-    assert!(test_file.is_file(), "python suite at {test_file:?}");
-    let output = Command::new(command)
-        .args(&prefix)
-        .arg("-B")
-        .arg(&test_file)
-        .output()
-        .expect("python suite runs");
-    let mut combined = String::from_utf8_lossy(&output.stdout).into_owned();
-    combined.push_str(&String::from_utf8_lossy(&output.stderr));
-    assert!(output.status.success(), "python suite failed:\n{combined}");
-    let count = ran_test_count(&combined)
-        .unwrap_or_else(|| panic!("unittest reported no test count:\n{combined}"));
-    assert!(count > 0, "python suite ran zero tests:\n{combined}");
+    // Two files by behavior family: delivery/op + shaped reads. Each
+    // must run a non-zero number of tests so an empty run cannot pass.
+    let tests_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/api/tests");
+    let mut total_tests = 0_usize;
+    for name in ["test_bgmrat_api.py", "test_song_reads.py"] {
+        let test_file = tests_dir.join(name);
+        assert!(test_file.is_file(), "python suite at {test_file:?}");
+        let output = Command::new(command)
+            .args(&prefix)
+            .arg("-B")
+            .arg(&test_file)
+            .output()
+            .expect("python suite runs");
+        let mut combined = String::from_utf8_lossy(&output.stdout).into_owned();
+        combined.push_str(&String::from_utf8_lossy(&output.stderr));
+        assert!(
+            output.status.success(),
+            "python suite {name} failed:\n{combined}"
+        );
+        let count = ran_test_count(&combined)
+            .unwrap_or_else(|| panic!("unittest reported no test count:\n{combined}"));
+        assert!(count > 0, "python suite {name} ran zero tests:\n{combined}");
+        total_tests += count;
+    }
+    assert!(total_tests > 0, "python suite ran zero tests in total");
 }

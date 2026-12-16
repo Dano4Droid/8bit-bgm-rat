@@ -27,9 +27,9 @@ import urllib.request
 from dataclasses import dataclass
 
 # Every operation named by a literal ``call("...", ...)`` here. The op
-# passthrough uses a variable, so this stays empty until the shaped
-# reads land (tickets 02/03); Python AST + Rust drift tests pin it.
-READ_OPS = ()
+# passthrough uses a variable, so this list stays read-only; the
+# Python AST + Rust drift tests pin it against the API's operations.
+READ_OPS = ("get_song",)
 
 REQUEST_TIMEOUT_SECONDS = 15
 
@@ -209,9 +209,47 @@ def build_parser():
     parser = _Parser(
         prog="bgmrat_api",
         description="BGMrat operation API CLI (see docs/api/README.md).",
+        epilog=(
+            "Pattern display spelling (display -> JSON): '.' hold -> null; "
+            "'-' rest -> -1; '<int>' pitch -> same integer; "
+            "':<lowerhex>' drum key -> same string (e.g. ':a'). "
+            "The display form is for reading; payloads take JSON values."
+        ),
     )
     _add_global_options(parser, suppress_defaults=False)
     subcommands = parser.add_subparsers(dest="command", required=True, parser_class=_Parser)
+    for name, help_text in (
+        ("song", "show the open song: file, playback, patterns, arrangement"),
+        ("patterns", "show the pattern table alone"),
+    ):
+        sub = subcommands.add_parser(name, help=help_text)
+        _add_global_options(sub, suppress_defaults=True)
+    pattern = subcommands.add_parser(
+        "pattern",
+        help="show one pattern: pattern <id> [--from A] [--to B]",
+        description=(
+            "One pattern's step grid. Display spelling: '.' hold (JSON null), "
+            "'-' rest (JSON -1), '<int>' pitch, ':<lowerhex>' drum key."
+        ),
+    )
+    _add_global_options(pattern, suppress_defaults=True)
+    pattern.add_argument("pattern_id", type=int, metavar="ID", help="pattern id")
+    pattern.add_argument(
+        "--from",
+        dest="from_step",
+        type=int,
+        default=None,
+        metavar="A",
+        help="first visible step, 0-based inclusive (default 0)",
+    )
+    pattern.add_argument(
+        "--to",
+        dest="to_step",
+        type=int,
+        default=None,
+        metavar="B",
+        help="last visible step, 0-based inclusive (default 15)",
+    )
     op = subcommands.add_parser(
         "op", help="call any operation: op <name> [payload|-]"
     )
@@ -223,6 +261,110 @@ def build_parser():
         help='JSON object payload; "-" reads stdin; omitted means {}',
     )
     return parser
+
+
+def _pattern_table_lines(patterns):
+    rows = [["id", "name", "spans", "layout"]]
+    for pattern in patterns:
+        rows.append(
+            [
+                str(pattern.get("id")),
+                str(pattern.get("name", "")),
+                str(len(pattern.get("chord_spans", []))),
+                "override" if pattern.get("layout") is not None else "default",
+            ]
+        )
+    widths = [max(len(row[i]) for row in rows) for i in range(3)]
+    return [
+        " ".join(
+            row[i].ljust(widths[i]) if i < 3 else row[i] for i in range(4)
+        )
+        for row in rows
+    ]
+
+
+def _song_lines(result):
+    document = result["document"]
+    playback = document.get("playback", {})
+    generator = document.get("generator", {})
+    arrangement = document.get("arrangement", [])
+    lines = [
+        f"file {result.get('filename') or '-'} "
+        f"({'dirty' if result.get('dirty') else 'clean'})",
+        f"playback loop={'on' if playback.get('loop') else 'off'} "
+        f"range={playback.get('play_start', 0)}..{playback.get('play_end', 0)}",
+    ]
+    lines += _pattern_table_lines(document.get("patterns", []))
+    lines.append(
+        "arrangement: " + (", ".join(str(i) for i in arrangement) or "-")
+    )
+    lines.append(
+        f"generator: seed={generator.get('seed')} bars={generator.get('bars')} "
+        f"chord={generator.get('chord')} bass={generator.get('bass')} "
+        f"drums={generator.get('drums')}"
+    )
+    return lines
+
+
+_LANES = ("melody", "bass", "sub", "drums", "reverb")
+
+
+def _display_cell(note):
+    if note is None:
+        return "."
+    if isinstance(note, str):
+        return note
+    return "-" if note == -1 else str(note)
+
+
+def _slice_bounds(from_step, to_step, step_count):
+    start = 0 if from_step is None else from_step
+    end = step_count - 1 if to_step is None else to_step
+    if start < 0 or end < start or end >= step_count:
+        raise CliFailure(
+            "usage",
+            f"invalid step range {start}..{end} for a {step_count}-step pattern",
+        )
+    return start, end
+
+
+def _pattern_lines(pattern, start, end):
+    steps = pattern.get("steps", [])
+    spans = pattern.get("chord_spans", [])
+    locs = ", ".join(str(span.get("loc")) for span in spans) or "-"
+    lines = [
+        f"pattern {pattern.get('id')} {pattern.get('name', '')} | "
+        f"{len(steps)} steps | chord spans: {len(spans)} (loc {locs})"
+    ]
+    visible = list(range(start, end + 1))
+    cells = {
+        lane: [
+            _display_cell((steps[i].get(lane) or {}).get("note")) for i in visible
+        ]
+        for lane in _LANES
+    }
+    widths = [
+        max([len(str(i))] + [len(cells[lane][j]) for lane in _LANES])
+        for j, i in enumerate(visible)
+    ]
+    label_width = max(len(lane) for lane in _LANES)
+    ruler = " ".join(str(i).ljust(w) for i, w in zip(visible, widths))
+    lines.append(" " * (label_width + 1) + ruler.rstrip())
+    for lane in _LANES:
+        row = " ".join(cell.ljust(w) for cell, w in zip(cells[lane], widths))
+        lines.append(f"{lane.ljust(label_width)} {row}".rstrip())
+    timing = []
+    for i in visible:
+        step = steps[i]
+        if step.get("speed") is not None:
+            timing.append(f"{i} speed={step['speed']}")
+        meter = step.get("meter")
+        if meter is not None:
+            timing.append(f"{i} meter={meter.get('num')}/{meter.get('den')}")
+        if step.get("step") is not None:
+            timing.append(f"{i} step={step['step']}")
+    lines.append("timing: " + ("; ".join(timing) or "-"))
+    return lines
 
 
 def _parse_payload(raw, stdin):
@@ -283,6 +425,43 @@ def main(argv=None, *, transport=None, env=None, stdin=None):
             )
             envelope = call(args.name, payload, endpoint=endpoint, transport=transport)
             print(_compact(envelope if json_mode else envelope["result"]), file=out)
+            return 0
+        if args.command in ("song", "patterns", "pattern"):
+            endpoint = resolve_endpoint(
+                url=args.url, token=args.token, cacert=args.cacert, env=env
+            )
+            envelope = call("get_song", {}, endpoint=endpoint, transport=transport)
+            if json_mode and args.command != "pattern":
+                print(_compact(envelope), file=out)
+                return 0
+            result = envelope["result"]
+            if args.command == "song":
+                lines = _song_lines(result)
+            elif args.command == "patterns":
+                lines = _pattern_table_lines(result["document"].get("patterns", []))
+            else:
+                pattern = next(
+                    (
+                        item
+                        for item in result["document"].get("patterns", [])
+                        if item.get("id") == args.pattern_id
+                    ),
+                    None,
+                )
+                if pattern is None:
+                    raise CliFailure(
+                        "not_found", f"no pattern {args.pattern_id}"
+                    )
+                start, end = _slice_bounds(
+                    args.from_step,
+                    args.to_step,
+                    len(pattern.get("steps", [])),
+                )
+                if json_mode:
+                    print(_compact(pattern), file=out)
+                    return 0
+                lines = _pattern_lines(pattern, start, end)
+            print("\n".join(lines), file=out)
             return 0
         raise CliFailure("usage", f"unknown subcommand: {args.command}")
     except ApiFailure as failure:
