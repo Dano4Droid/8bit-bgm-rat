@@ -9,6 +9,7 @@
 //! reply appends persist the whole history vector through
 //! [`super::sidecar`] as they happen; the app is the only writer.
 
+use super::session::SessionState;
 use super::sidecar::{self, LoadOutcome};
 use super::state::{HistoryEntry, HistoryKind, LineKind, RunState};
 use crate::ui::App;
@@ -36,18 +37,24 @@ pub(crate) fn rebind(app: &mut App) {
         None => {
             app.chat.replace_conversation(Vec::new());
             app.chat.sidecar_error = None;
+            app.chat.session = SessionState::fresh();
         }
         Some(name) => match sidecar::load(&app.dir, name) {
             LoadOutcome::Missing => {
                 app.chat.replace_conversation(Vec::new());
                 app.chat.sidecar_error = None;
+                app.chat.session = SessionState::fresh();
             }
-            LoadOutcome::Loaded(entries) => {
-                app.chat.replace_conversation(entries);
+            LoadOutcome::Loaded(loaded) => {
+                app.chat.replace_conversation(loaded.entries);
                 app.chat.sidecar_error = None;
+                app.chat.session = loaded.session;
             }
             LoadOutcome::Malformed(message) => {
                 app.chat.replace_conversation(Vec::new());
+                // A malformed load still shows coherent session state in
+                // memory (fresh + enabled) while the file stays preserved.
+                app.chat.session = SessionState::fresh();
                 app.chat.sidecar_error = Some(message.clone());
                 app.chat.push_entry(
                     LineKind::Error,
@@ -91,6 +98,7 @@ pub(crate) fn rebind_fresh(app: &mut App) {
     app.chat.bound_filename = app.filename.clone();
     app.chat.replace_conversation(Vec::new());
     app.chat.sidecar_error = None;
+    app.chat.session = SessionState::fresh();
     if interrupted {
         app.chat
             .push_entry(LineKind::Error, "Run interrupted: song changed");
@@ -150,7 +158,17 @@ pub(crate) fn append_operation_to_sidecar(
         text: summary,
         timestamp: super::timestamp::now_timestamp(),
     });
-    if let Err(message) = write_history_file(&app.dir, name, &entries) {
+    // The summary lands on the *previous* song's sidecar: preserve that
+    // song's stored session fields verbatim from disk, never stamp the
+    // live binding's session state onto another song's file. A missing
+    // file has no stored fields to preserve; a malformed file keeps its
+    // bytes and is skipped, exactly like the preserve_malformed path.
+    let session = match sidecar::load(&app.dir, name) {
+        LoadOutcome::Loaded(loaded) => loaded.session,
+        LoadOutcome::Missing => SessionState::fresh(),
+        LoadOutcome::Malformed(_) => return,
+    };
+    if let Err(message) = write_history_file(&app.dir, name, &entries, &session) {
         app.chat.push_entry(
             LineKind::Error,
             format!("Could not save chat history: {message}"),
@@ -168,7 +186,8 @@ fn persist(app: &mut App) {
     let Some(name) = app.filename.clone() else {
         return;
     };
-    if let Err(message) = write_history_file(&app.dir, &name, &app.chat.history) {
+    if let Err(message) = write_history_file(&app.dir, &name, &app.chat.history, &app.chat.session)
+    {
         app.chat.push_entry(
             LineKind::Error,
             format!("Could not save chat history: {message}"),
@@ -182,8 +201,9 @@ fn write_history_file(
     directory: &std::path::Path,
     name: &str,
     entries: &[HistoryEntry],
+    session: &SessionState,
 ) -> Result<(), String> {
-    sidecar::save(directory, name, entries).map_err(|error| error.to_string())
+    sidecar::save(directory, name, entries, session).map_err(|error| error.to_string())
 }
 
 /// Clear chat (Ctrl+Shift+X), from either focus, never while running.

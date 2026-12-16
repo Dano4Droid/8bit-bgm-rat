@@ -138,7 +138,7 @@ fn confirm_clear(app: &mut App) {
     press(app, KeyCode::Enter);
 }
 
-const ALPHA_HISTORY: &str = r#"{"version":1,"entries":[
+pub(super) const ALPHA_HISTORY: &str = r#"{"version":1,"entries":[
   {"kind":"prompt","text":"alpha old prompt","timestamp":"2026-12-16T09:00:00Z"},
   {"kind":"operation","summary":"Set tempo 120","timestamp":"2026-12-16T09:01:00Z"},
   {"kind":"reply","text":"alpha old reply","timestamp":"2026-12-16T09:02:00Z"}

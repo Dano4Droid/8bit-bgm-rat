@@ -7,7 +7,8 @@
 //! NDJSON mapping, `addendum` the per-run prompt assembly, `state`
 //! the transcript/history/run model, `input` the run operations and
 //! focus-precedence keys, `render` the page itself, `sidecar` the
-//! per-song history file store, and `history` the binding/restore/clear
+//! per-song history file store, `session` the per-song omp session
+//! id/disabled state, and `history` the binding/restore/clear
 //! orchestration that keeps the conversation and its sidecar in step.
 
 pub(crate) mod addendum;
@@ -17,6 +18,7 @@ pub(crate) mod mapper;
 pub(crate) mod omp;
 mod render;
 pub(crate) mod runner;
+pub(crate) mod session;
 pub(crate) mod sidecar;
 pub(crate) mod skill;
 pub(crate) mod state;

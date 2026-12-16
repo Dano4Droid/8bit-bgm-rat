@@ -61,6 +61,19 @@ pub(super) fn input_row(app: &mut App) -> String {
     row_text(&buffer, 25)
 }
 
+/// Independent canonical-UUID check (lowercase 8-4-4-4-12 hex), so tests
+/// never just re-ask the production validator.
+pub(super) fn is_canonical_uuid(value: &str) -> bool {
+    value.len() == 36
+        && value.bytes().enumerate().all(|(index, byte)| {
+            if [8, 13, 18, 23].contains(&index) {
+                byte == b'-'
+            } else {
+                byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)
+            }
+        })
+}
+
 #[test]
 fn unsaved_song_shows_the_save_first_banner_and_refuses_to_send() {
     let (_directory, mut app, handle) = chat_app();
@@ -144,19 +157,18 @@ fn input_focus_types_question_and_brackets_and_records_the_argv() {
     press(&mut app, KeyCode::Enter);
     let state = handle.borrow();
     assert_eq!(state.prompts, ["what? [x]"]);
-    assert_eq!(
-        state.argvs[0],
-        [
-            "omp",
-            "-p",
-            "--mode",
-            "json",
-            "--no-session",
-            "--approval-mode",
-            "yolo",
-            "what? [x]"
-        ]
+    let argv = &state.argvs[0];
+    assert_eq!(argv.len(), 9, "enabled argv shape: {argv:?}");
+    assert_eq!(argv[..4], ["omp", "-p", "--mode", "json"]);
+    assert_eq!(argv[4], "--session-id", "enabled runs resume a session");
+    assert!(
+        is_canonical_uuid(&argv[5]),
+        "session id canonical: {argv:?}"
     );
+    assert!(!argv.iter().any(|part| part == "--no-session"), "{argv:?}");
+    assert_eq!(argv[6], "--approval-mode");
+    assert_eq!(argv[7], "yolo");
+    assert_eq!(argv[8], "what? [x]", "prompt stays positional last");
     assert!(!input_row(&mut app).contains("what? [x]"), "input cleared");
 }
 

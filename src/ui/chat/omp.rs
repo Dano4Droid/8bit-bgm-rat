@@ -1,7 +1,9 @@
 //! The real headless omp runner: binary resolution, a worker-thread
-//! `--version` probe, one stateless `omp -p --mode json --no-session
-//! --approval-mode yolo` spawn per message with stdin null, hidden
-//! no-console Windows behaviour, piped stdout/stderr, an NDJSON line
+//! `--version` probe, one `omp -p --mode json` spawn per message
+//! (base argv from [`super::runner::runner_argv`]: `--session-id
+//! <uuid>` when the song's session is enabled, else `--no-session`),
+//! stdin null, hidden no-console Windows behaviour, piped
+//! stdout/stderr, an NDJSON line
 //! reader feeding mapped [`ChatEvent`]s, and stop/drop cleanup that
 //! kills and reaps the child and removes the per-run directory
 //! (addendum + materialized API CLI) through one drop guard.

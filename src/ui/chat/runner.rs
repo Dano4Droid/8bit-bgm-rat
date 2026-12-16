@@ -106,21 +106,25 @@ pub trait ChatRunner {
 }
 
 /// The base argv every real run spawns before the addendum flag is
-/// inserted: one stateless headless `omp` per message, the prompt as
-/// the single positional argument so normal chat text is never
-/// shell-interpreted.
-pub fn runner_argv(prompt: &str) -> Vec<String> {
-    [
-        "omp",
-        "-p",
-        "--mode",
-        "json",
-        "--no-session",
-        "--approval-mode",
-        "yolo",
-    ]
-    .iter()
-    .map(|part| (*part).to_owned())
-    .chain(std::iter::once(prompt.to_owned()))
-    .collect()
+/// inserted: one headless `omp` per message, the prompt as the single
+/// positional argument so normal chat text is never shell-interpreted.
+/// An enabled session passes `--session-id <uuid>` (omp creates the
+/// session on the first run and resumes it after); no session (the
+/// disabled state) keeps `--no-session`.
+pub fn runner_argv(prompt: &str, session_id: Option<&str>) -> Vec<String> {
+    let mut argv: Vec<String> = ["omp", "-p", "--mode", "json"]
+        .iter()
+        .map(|part| (*part).to_owned())
+        .collect();
+    match session_id {
+        Some(id) => {
+            argv.push("--session-id".to_owned());
+            argv.push(id.to_owned());
+        }
+        None => argv.push("--no-session".to_owned()),
+    }
+    argv.push("--approval-mode".to_owned());
+    argv.push("yolo".to_owned());
+    argv.push(prompt.to_owned());
+    argv
 }

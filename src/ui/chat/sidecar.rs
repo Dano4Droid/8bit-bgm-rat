@@ -4,12 +4,18 @@
 //! the same stem and the `.bgmrat-chat` extension. Schema version 1:
 //!
 //! ```json
-//! {"version": 1, "entries": [
+//! {"version": 1, "omp_session_id": "<uuid>", "session_disabled": false,
+//!  "entries": [
 //!   {"kind": "prompt", "text": "...", "timestamp": "2026-12-16T00:00:00Z"},
 //!   {"kind": "operation", "summary": "...", "timestamp": "...Z"},
 //!   {"kind": "reply", "text": "...", "timestamp": "...Z"}
 //! ]}
 //! ```
+//!
+//! The two session fields are optional for backward compatibility: a
+//! missing `omp_session_id` loads as a fresh UUID in memory and a
+//! missing `session_disabled` means enabled, while a present invalid
+//! id or a non-boolean disabled flag makes the whole sidecar malformed.
 //!
 //! The app is the sole writer (this module's `save`/`remove`/`move_sidecar`
 //! are its only call sites); an agent run only reads the file. Writes go
@@ -25,6 +31,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
+use super::session::{SessionState, is_canonical_uuid};
 use super::state::{HistoryEntry, HistoryKind};
 use super::timestamp::parse_timestamp;
 use crate::storage::atomic;
@@ -69,12 +76,20 @@ pub(crate) fn exists(directory: &Path, name: &str) -> bool {
     }
 }
 
+/// A valid sidecar's contents: its history plus its committed session
+/// state (fresh/enabled defaults already applied for missing fields).
+#[derive(Debug)]
+pub(crate) struct LoadedSidecar {
+    pub entries: Vec<HistoryEntry>,
+    pub session: SessionState,
+}
+
 /// What a load found: no file, a valid history, or a malformed file whose
 /// bytes must be preserved until the user clears the chat.
 #[derive(Debug)]
 pub(crate) enum LoadOutcome {
     Missing,
-    Loaded(Vec<HistoryEntry>),
+    Loaded(LoadedSidecar),
     Malformed(String),
 }
 
@@ -84,7 +99,7 @@ pub(crate) fn load(directory: &Path, name: &str) -> LoadOutcome {
     let path = sidecar_path(directory, name);
     match fs::read_to_string(&path) {
         Ok(text) => match parse(&text) {
-            Ok(entries) => LoadOutcome::Loaded(entries),
+            Ok(loaded) => LoadOutcome::Loaded(loaded),
             Err(message) => LoadOutcome::Malformed(message),
         },
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => LoadOutcome::Missing,
@@ -95,10 +110,16 @@ pub(crate) fn load(directory: &Path, name: &str) -> LoadOutcome {
     }
 }
 
-/// Save the whole history for `name` atomically (temp file + rename).
-pub(crate) fn save(directory: &Path, name: &str, entries: &[HistoryEntry]) -> SidecarResult<()> {
+/// Save the whole history for `name` atomically (temp file + rename),
+/// serializing the given committed session state alongside the entries.
+pub(crate) fn save(
+    directory: &Path,
+    name: &str,
+    entries: &[HistoryEntry],
+    session: &SessionState,
+) -> SidecarResult<()> {
     let path = sidecar_path(directory, name);
-    let text = serde_json::to_string_pretty(&to_json(entries))
+    let text = serde_json::to_string_pretty(&to_json(entries, session))
         .map_err(|error| SidecarError::io(format!("cannot serialize chat history: {error}")))?;
     atomic::write(&path, text.as_bytes()).map_err(|error| {
         SidecarError::io(format!(
@@ -171,7 +192,7 @@ fn payload_key(kind: HistoryKind) -> &'static str {
     }
 }
 
-fn to_json(entries: &[HistoryEntry]) -> Value {
+fn to_json(entries: &[HistoryEntry], session: &SessionState) -> Value {
     let entries: Vec<Value> = entries
         .iter()
         .map(|entry| {
@@ -182,13 +203,42 @@ fn to_json(entries: &[HistoryEntry]) -> Value {
             })
         })
         .collect();
-    json!({ "version": SCHEMA_VERSION, "entries": entries })
+    json!({
+        "version": SCHEMA_VERSION,
+        "omp_session_id": session.id,
+        "session_disabled": session.disabled,
+        "entries": entries,
+    })
+}
+
+/// Validate the optional session fields. Missing means defaults (fresh
+/// UUID in memory, enabled); a present invalid id or non-boolean flag
+/// makes the whole sidecar malformed.
+fn parse_session(object: &serde_json::Map<String, Value>) -> Result<SessionState, String> {
+    let id = match object.get("omp_session_id") {
+        None => super::session::generate_id(),
+        Some(value) => match value.as_str() {
+            Some(text) if is_canonical_uuid(text) => text.to_owned(),
+            _ => {
+                return Err(
+                    "sidecar \"omp_session_id\" must be a canonical lowercase UUID".to_owned(),
+                );
+            }
+        },
+    };
+    let disabled = match object.get("session_disabled") {
+        None => false,
+        Some(value) => value
+            .as_bool()
+            .ok_or_else(|| "sidecar \"session_disabled\" must be a boolean".to_owned())?,
+    };
+    Ok(SessionState { id, disabled })
 }
 
 /// Parse and validate one sidecar document. The version, entry kinds,
 /// payloads and timestamps must match schema version 1 exactly; unknown
 /// extra fields are ignored so the format can grow within the version.
-fn parse(text: &str) -> Result<Vec<HistoryEntry>, String> {
+fn parse(text: &str) -> Result<LoadedSidecar, String> {
     let root: Value =
         serde_json::from_str(text).map_err(|error| format!("not valid JSON: {error}"))?;
     let object = root
@@ -202,12 +252,17 @@ fn parse(text: &str) -> Result<Vec<HistoryEntry>, String> {
             "unsupported sidecar version {version} (expected {SCHEMA_VERSION})"
         ));
     }
+    let session = parse_session(object)?;
     let entries = object
         .get("entries")
         .ok_or_else(|| "sidecar is missing \"entries\"".to_owned())?
         .as_array()
         .ok_or_else(|| "sidecar \"entries\" must be an array".to_owned())?;
-    entries.iter().map(parse_entry).collect()
+    let entries = entries
+        .iter()
+        .map(parse_entry)
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(LoadedSidecar { entries, session })
 }
 
 fn parse_entry(value: &Value) -> Result<HistoryEntry, String> {

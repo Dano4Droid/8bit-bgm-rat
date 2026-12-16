@@ -173,7 +173,10 @@ pub(super) fn test_request(directory: &Path, mode: Option<&str>) -> ChatRequest 
     }
     ChatRequest {
         prompt: "say hello".to_owned(),
-        argv: crate::ui::chat::runner::runner_argv("say hello"),
+        argv: crate::ui::chat::runner::runner_argv(
+            "say hello",
+            Some("123e4567-e89b-42d3-a456-426614174000"),
+        ),
         cwd: directory.to_path_buf(),
         env,
         addendum: "ADDENDUM SENTINEL\n".to_owned(),
@@ -309,7 +312,8 @@ fn fake_run_streams_events_env_cwd_and_argv_then_cleans_the_run_directory() {
         "-p",
         "--mode",
         "json",
-        "--no-session",
+        "--session-id",
+        "123e4567-e89b-42d3-a456-426614174000",
         "--approval-mode",
         "yolo",
         "--append-system-prompt",
@@ -317,6 +321,10 @@ fn fake_run_streams_events_env_cwd_and_argv_then_cleans_the_run_directory() {
     ] {
         assert!(info.contains(expected), "argv missing {expected}:\n{info}");
     }
+    assert!(
+        !info.contains("--no-session"),
+        "enabled runs carry no stateless flag:\n{info}"
+    );
     // The prompt is the last argv element.
     let args_section = info.split("cwd=").next().expect("info sections");
     assert!(args_section.trim_end().ends_with("say hello"), "{info}");

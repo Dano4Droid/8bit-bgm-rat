@@ -81,7 +81,10 @@ fn version_parsing_and_the_outdated_floor() {
 fn spawn_argv_inserts_the_addendum_flag_before_the_positional_prompt() {
     let argv = spawn_argv(
         Path::new("C:/tools/omp.exe"),
-        &crate::ui::chat::runner::runner_argv("hello there"),
+        &crate::ui::chat::runner::runner_argv(
+            "hello there",
+            Some("123e4567-e89b-42d3-a456-426614174000"),
+        ),
         Path::new("C:/tmp/addendum.md"),
     );
     assert_eq!(
@@ -91,11 +94,30 @@ fn spawn_argv_inserts_the_addendum_flag_before_the_positional_prompt() {
             "-p",
             "--mode",
             "json",
-            "--no-session",
+            "--session-id",
+            "123e4567-e89b-42d3-a456-426614174000",
             "--approval-mode",
             "yolo",
             "--append-system-prompt",
             "C:/tmp/addendum.md",
+            "hello there",
+        ]
+    );
+}
+
+#[test]
+fn runner_argv_without_a_session_id_stays_stateless() {
+    let argv = crate::ui::chat::runner::runner_argv("hello there", None);
+    assert_eq!(
+        argv,
+        [
+            "omp",
+            "-p",
+            "--mode",
+            "json",
+            "--no-session",
+            "--approval-mode",
+            "yolo",
             "hello there",
         ]
     );

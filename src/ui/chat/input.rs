@@ -223,7 +223,7 @@ fn send(app: &mut App) {
     let mut env_names: Vec<&str> = env.iter().map(|(name, _)| *name).collect();
     env_names.push(ENV_API_CLI);
     let request = ChatRequest {
-        argv: runner_argv(&prompt),
+        argv: runner_argv(&prompt, app.chat.session.argv_id()),
         prompt: prompt.clone(),
         cwd: app.dir.clone(),
         env: env

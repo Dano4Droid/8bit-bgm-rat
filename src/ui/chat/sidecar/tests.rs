@@ -8,6 +8,7 @@ use serde_json::json;
 use tempfile::TempDir;
 
 use super::*;
+use crate::ui::chat::session::SessionState;
 use crate::ui::chat::state::{HistoryEntry, HistoryKind};
 use crate::ui::chat::timestamp::parse_timestamp;
 
@@ -38,10 +39,22 @@ fn kinds_and_texts(entries: &[HistoryEntry]) -> Vec<(HistoryKind, String, String
         .collect()
 }
 
+const STORED_SESSION_ID: &str = "123e4567-e89b-42d3-a456-426614174000";
+
+fn stored_session() -> SessionState {
+    SessionState {
+        id: STORED_SESSION_ID.to_owned(),
+        disabled: true,
+    }
+}
+
 #[test]
 fn schema_round_trips_through_json_with_the_documented_shape() {
-    let value = to_json(&sample_entries());
+    let session = stored_session();
+    let value = to_json(&sample_entries(), &session);
     assert_eq!(value["version"], 1);
+    assert_eq!(value["omp_session_id"], STORED_SESSION_ID);
+    assert_eq!(value["session_disabled"], true);
     let entries = value["entries"].as_array().expect("entries array");
     assert_eq!(entries[0]["kind"], "prompt");
     assert_eq!(entries[0]["text"], "make it sad");
@@ -57,7 +70,41 @@ fn schema_round_trips_through_json_with_the_documented_shape() {
 
     let text = serde_json::to_string_pretty(&value).expect("serializes");
     let parsed = parse(&text).expect("parses back");
-    assert_eq!(kinds_and_texts(&parsed), kinds_and_texts(&sample_entries()));
+    assert_eq!(
+        kinds_and_texts(&parsed.entries),
+        kinds_and_texts(&sample_entries())
+    );
+    assert_eq!(parsed.session, session);
+}
+
+#[test]
+fn session_fields_default_when_missing_and_accept_any_canonical_uuid() {
+    // A pre-feature sidecar (no session fields) loads enabled with a
+    // fresh canonical v4-layout UUID in memory.
+    let parsed = parse(r#"{"version":1,"entries":[]}"#).expect("missing fields default");
+    assert!(!parsed.session.disabled, "missing disabled means enabled");
+    let id = &parsed.session.id;
+    assert_eq!(id.len(), 36, "canonical length: {id}");
+    assert!(crate::ui::chat::session::is_canonical_uuid(id), "{id}");
+    assert_eq!(&id[14..15], "4", "generated ids use v4 layout: {id}");
+    assert!(
+        ["8", "9", "a", "b"].contains(&&id[19..20]),
+        "generated ids set variant bits: {id}"
+    );
+    let again = parse(r#"{"version":1,"entries":[]}"#).expect("parses again");
+    assert_ne!(
+        again.session.id, parsed.session.id,
+        "each load generates fresh"
+    );
+
+    // Validation is format-only: a canonical id with non-v4 nibbles is
+    // accepted verbatim (pasted omp ids are not necessarily v4).
+    let parsed = parse(
+        r#"{"version":1,"omp_session_id":"00000000-0000-0000-0000-000000000000","entries":[]}"#,
+    )
+    .expect("non-v4 canonical id accepted");
+    assert_eq!(parsed.session.id, "00000000-0000-0000-0000-000000000000");
+    assert!(!parsed.session.disabled);
 }
 
 #[test]
@@ -86,6 +133,15 @@ fn schema_rejects_everything_outside_version_1() {
         r#"{"version":1,"entries":[{"kind":"reply","text":"  ","timestamp":"2024-01-01T00:00:00Z"}]}"#
             .to_owned(),
         r#"{"version":1,"entries":["prompt"]}"#.to_owned(),
+        r#"{"version":1,"omp_session_id":"not-a-uuid","entries":[]}"#.to_owned(),
+        r#"{"version":1,"omp_session_id":"123E4567-E89B-42D3-A456-426614174000","entries":[]}"#
+            .to_owned(),
+        r#"{"version":1,"omp_session_id":"123e4567e89b42d3a456426614174000","entries":[]}"#
+            .to_owned(),
+        r#"{"version":1,"omp_session_id":42,"entries":[]}"#.to_owned(),
+        r#"{"version":1,"omp_session_id":null,"entries":[]}"#.to_owned(),
+        r#"{"version":1,"session_disabled":"yes","entries":[]}"#.to_owned(),
+        r#"{"version":1,"session_disabled":1,"entries":[]}"#.to_owned(),
     ];
     for text in &malformed {
         assert!(parse(text).is_err(), "must reject: {text}");
@@ -94,6 +150,7 @@ fn schema_rejects_everything_outside_version_1() {
     assert_eq!(
         parse(r#"{"version":1,"entries":[]}"#)
             .expect("empty ok")
+            .entries
             .len(),
         0
     );
@@ -113,7 +170,7 @@ fn schema_ignores_unknown_extra_fields_within_version_1() {
     ]}"#;
     let parsed = parse(text).expect("extra fields tolerated");
     assert_eq!(
-        kinds_and_texts(&parsed),
+        kinds_and_texts(&parsed.entries),
         [(
             HistoryKind::Prompt,
             "hi".to_owned(),
@@ -126,7 +183,8 @@ fn schema_ignores_unknown_extra_fields_within_version_1() {
 fn save_load_round_trip_is_atomic_and_leaves_no_temp_file() {
     let directory = TempDir::new().expect("tempdir");
     let entries = sample_entries();
-    save(directory.path(), "Song", &entries).expect("saves");
+    let session = stored_session();
+    save(directory.path(), "Song", &entries, &session).expect("saves");
 
     let path = sidecar_path(directory.path(), "Song");
     assert_eq!(path.file_name().unwrap(), "Song.bgmrat-chat");
@@ -141,7 +199,8 @@ fn save_load_round_trip_is_atomic_and_leaves_no_temp_file() {
 
     match load(directory.path(), "Song") {
         LoadOutcome::Loaded(loaded) => {
-            assert_eq!(kinds_and_texts(&loaded), kinds_and_texts(&entries));
+            assert_eq!(kinds_and_texts(&loaded.entries), kinds_and_texts(&entries));
+            assert_eq!(loaded.session, session, "session fields round-trip");
         }
         other => panic!("expected Loaded, got {other:?}"),
     }
@@ -150,9 +209,9 @@ fn save_load_round_trip_is_atomic_and_leaves_no_temp_file() {
     // saves the full vector each time).
     let mut grown = entries.clone();
     grown.push(entry(HistoryKind::Reply, "again", "2026-12-16T10:01:00Z"));
-    save(directory.path(), "Song", &grown).expect("second save");
+    save(directory.path(), "Song", &grown, &session).expect("second save");
     match load(directory.path(), "Song") {
-        LoadOutcome::Loaded(loaded) => assert_eq!(loaded.len(), 4),
+        LoadOutcome::Loaded(loaded) => assert_eq!(loaded.entries.len(), 4),
         other => panic!("expected Loaded(len 4), got {other:?}"),
     }
     assert!(
@@ -171,7 +230,13 @@ fn missing_sidecar_loads_as_missing_and_remove_is_idempotent() {
     assert!(!exists(directory.path(), "Nope"));
     remove(directory.path(), "Nope").expect("removing a missing sidecar is Ok");
 
-    save(directory.path(), "Song", &sample_entries()).expect("saves");
+    save(
+        directory.path(),
+        "Song",
+        &sample_entries(),
+        &SessionState::fresh(),
+    )
+    .expect("saves");
     assert!(exists(directory.path(), "Song"));
     remove(directory.path(), "Song").expect("removes");
     assert!(!exists(directory.path(), "Song"));
@@ -213,11 +278,15 @@ fn malformed_sidecar_is_reported_and_its_bytes_are_preserved() {
 #[test]
 fn move_sidecar_transfers_replaces_and_cleans_up() {
     let directory = TempDir::new().expect("tempdir");
-    save(directory.path(), "Old", &sample_entries()).expect("seed old");
+    let session = stored_session();
+    save(directory.path(), "Old", &sample_entries(), &session).expect("seed old");
     move_sidecar(directory.path(), "Old", "New").expect("moves");
     assert!(!exists(directory.path(), "Old"), "source gone");
     match load(directory.path(), "New") {
-        LoadOutcome::Loaded(entries) => assert_eq!(entries.len(), 3),
+        LoadOutcome::Loaded(loaded) => {
+            assert_eq!(loaded.entries.len(), 3);
+            assert_eq!(loaded.session, session, "session fields move with the file");
+        }
         other => panic!("expected Loaded at target, got {other:?}"),
     }
 
@@ -226,12 +295,18 @@ fn move_sidecar_transfers_replaces_and_cleans_up() {
         directory.path(),
         "Other",
         &[entry(HistoryKind::Prompt, "stale", "2026-12-16T11:00:00Z")],
+        &SessionState::fresh(),
     )
     .expect("seed target");
     move_sidecar(directory.path(), "New", "Other").expect("replaces target");
     match load(directory.path(), "Other") {
-        LoadOutcome::Loaded(entries) => {
-            assert_eq!(entries.len(), 3, "source history won over stale target");
+        LoadOutcome::Loaded(loaded) => {
+            assert_eq!(
+                loaded.entries.len(),
+                3,
+                "source history won over stale target"
+            );
+            assert_eq!(loaded.session, session);
         }
         other => panic!("expected Loaded, got {other:?}"),
     }
@@ -242,7 +317,13 @@ fn move_sidecar_transfers_replaces_and_cleans_up() {
 
     // A case-only rename is the same file on the workspace filesystem:
     // nothing moves and nothing is lost.
-    save(directory.path(), "CaseSong", &sample_entries()).expect("seed case song");
+    save(
+        directory.path(),
+        "CaseSong",
+        &sample_entries(),
+        &SessionState::fresh(),
+    )
+    .expect("seed case song");
     move_sidecar(directory.path(), "CaseSong", "casesong").expect("case-only move is a no-op");
     assert!(exists(directory.path(), "CaseSong"), "file intact");
 }

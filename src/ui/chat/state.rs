@@ -10,6 +10,7 @@
 use std::time::Instant;
 
 use super::runner::RunnerAvailability;
+use super::session::SessionState;
 use crate::ui::widgets::TextField;
 
 /// The longest prompt the tab sends, in characters (Windows argv limit).
@@ -140,6 +141,10 @@ pub struct ChatState {
     /// Why the bound song's sidecar is malformed, when it is: sending is
     /// blocked and the file preserved until Clear chat resets it.
     pub sidecar_error: Option<String>,
+    /// The bound conversation's omp session state (id + disabled flag),
+    /// restored from its sidecar on binding and held in memory until the
+    /// first history save when no sidecar exists yet.
+    pub session: SessionState,
     /// In-flight assistant text, cleared at each `message_end`.
     pub live_text: String,
     /// In-flight thinking text, cleared at each `message_end`.
@@ -182,6 +187,7 @@ impl ChatState {
             entries: Vec::new(),
             history: Vec::new(),
             sidecar_error: None,
+            session: SessionState::fresh(),
             live_text: String::new(),
             live_thinking: String::new(),
             run: RunState::Idle,
@@ -245,12 +251,16 @@ impl ChatState {
     }
 
     /// Clear chat: transcript and history reset, follow-tail restored,
-    /// and any malformed-sidecar block lifted. The input text survives.
-    /// File removal is the caller's job (see `super::history::clear`).
+    /// any malformed-sidecar block lifted, and the session state reset
+    /// to enabled with a fresh id (the fresh state persists only when
+    /// the next history save writes a new sidecar). The input text
+    /// survives. File removal is the caller's job (see
+    /// `super::history::clear`).
     pub fn clear_chat(&mut self) {
         self.entries.clear();
         self.history.clear();
         self.sidecar_error = None;
+        self.session = SessionState::fresh();
         self.clear_live();
         self.scroll_offset = 0;
     }

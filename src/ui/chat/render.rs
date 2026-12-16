@@ -59,6 +59,18 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
         RunnerAvailability::Unknown | RunnerAvailability::Unavailable { .. } => {}
     }
     let mut header_lines = vec![header];
+    // The session id line sits directly beneath the title, above any
+    // warning lines; restyling/editing it is a later ticket's surface.
+    let mut session_line = format!("Session id: {}", app.chat.session.id);
+    if app.chat.session.disabled {
+        session_line.push_str("  (disabled — no session)");
+    }
+    let session_style = if app.chat.session.disabled || !enabled {
+        Style::default().add_modifier(Modifier::DIM)
+    } else {
+        Style::default()
+    };
+    header_lines.push(Line::from(Span::styled(session_line, session_style)));
     if let RunnerAvailability::Unavailable { message } = &app.chat.availability {
         header_lines.push(Line::from(Span::styled(
             format!("! {message}"),
