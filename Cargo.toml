@@ -13,6 +13,10 @@ rand_xoshiro = "0.8"
 thiserror = "2"
 anyhow = "1"
 pyxel = { git = "https://github.com/kitao/pyxel", rev = "66c3a9f48fa9038f9bde0278f0b44f28bd9af47b", package = "pyxel-core", features = ["sdl2_static"] }
+# Localhost HTTPS operation API (ticket 03): blocking TLS server + per-launch
+# self-signed certificate. `ring` is the crypto provider rustls and rcgen share.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rcgen = { version = "0.13", features = ["ring"] }
 
 [dev-dependencies]
 tempfile = "3"

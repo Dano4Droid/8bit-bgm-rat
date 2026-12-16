@@ -80,20 +80,28 @@ impl App {
             },
         ) {
             Ok(OperationOutput::PatternDeleted { .. }) => {
-                if self.pool_selection == Some(id) {
-                    self.pool_selection = self
-                        .song
-                        .as_ref()
-                        .and_then(|song| song.patterns.first())
-                        .map(|pattern| pattern.id);
-                }
-                let len = self.song.as_ref().map_or(0, |song| song.arrangement.len());
-                self.arrangement_selection = self.arrangement_selection.min(len.saturating_sub(1));
+                self.repair_after_pattern_deleted(id);
             }
             Ok(_) => {}
             Err(OperationError::NotFound { .. }) => {}
             Err(error) => self.set_status(error.to_string()),
         }
+    }
+
+    /// UI-only follow-up after a pattern deletion (handler or API drain):
+    /// a dangling pool selection falls back to the first pattern and the
+    /// arrangement selection clamps into range. The operation layer owns
+    /// the document change; this owns the view state, as before.
+    pub(crate) fn repair_after_pattern_deleted(&mut self, id: PatternId) {
+        if self.pool_selection == Some(id) {
+            self.pool_selection = self
+                .song
+                .as_ref()
+                .and_then(|song| song.patterns.first())
+                .map(|pattern| pattern.id);
+        }
+        let len = self.song.as_ref().map_or(0, |song| song.arrangement.len());
+        self.arrangement_selection = self.arrangement_selection.min(len.saturating_sub(1));
     }
 
     /// Duplicate a pool pattern under a new id with `"*"` appended to its name.

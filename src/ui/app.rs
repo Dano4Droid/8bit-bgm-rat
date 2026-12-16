@@ -109,6 +109,10 @@ pub struct App {
     pub(crate) library: super::library::LibraryState,
     /// The running Library pattern preview, if any.
     pub(crate) preview: Option<super::library::PreviewState>,
+    /// The lazily started localhost HTTPS operation API (ticket 03). Holds
+    /// the UI-side receiver of the server thread's job channel; nothing is
+    /// bound until `start_api` runs.
+    pub(crate) api: super::api::ApiServer,
 }
 
 impl App {
@@ -169,6 +173,7 @@ impl App {
             range_strip: None,
             library: super::library::LibraryState::default(),
             preview: None,
+            api: super::api::ApiServer::new(),
         };
         songs::refresh(&mut app);
         configs::refresh(&mut app);
@@ -286,8 +291,11 @@ impl App {
     }
 
     /// Expire the transient message; the event loop calls this between inputs.
+    /// Also drains queued API jobs so replies are never starved between
+    /// inputs (the loop drains again before/after event handling).
     pub fn tick(&mut self) {
         self.status.tick(Instant::now());
+        self.drain_api_requests();
     }
 
     /// The library audition resolves ids from: the open song's, else the built-ins.

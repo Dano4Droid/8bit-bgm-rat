@@ -16,6 +16,10 @@ pub fn run<B: Backend<Error = io::Error>>(
 ) -> io::Result<()> {
     terminal.draw(|frame| app.draw(frame))?;
     loop {
+        // API jobs drain on every iteration — before and after event
+        // handling and inside `tick` — so continuous input can never starve
+        // a waiting server thread (ticket 03).
+        app.drain_api_requests();
         if !event::poll(Duration::from_millis(16))? {
             app.tick();
             if app.animating() {
@@ -26,12 +30,14 @@ pub fn run<B: Backend<Error = io::Error>>(
         match event::read()? {
             Event::Key(key) => {
                 if app.handle_key(key) == Control::Quit {
+                    app.stop_api();
                     return Ok(());
                 }
             }
             Event::Mouse(mouse) => app.handle_mouse(mouse),
             _ => {}
         }
+        app.drain_api_requests();
         terminal.draw(|frame| app.draw(frame))?;
     }
 }

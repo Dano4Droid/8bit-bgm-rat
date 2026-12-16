@@ -4,6 +4,7 @@
 //! receives an [`App`] with injected audio and working-directory paths, so tests render
 //! through `TestBackend` and click the same registry the real terminal uses.
 
+pub mod api;
 mod app;
 mod audition;
 mod configs;
