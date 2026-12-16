@@ -1,0 +1,14 @@
+# 04: Per-song isolation across file operations and operation summaries
+
+**What to build:** Session state follows the exact sidecar binding rules everywhere and is isolated per song. Renaming the open or another song moves the session id and disabled flag with the `.bgmrat-chat` sidecar, and renaming the open song keeps any draft in the box. Save As onto a new name resets the target to enabled with a fresh UUID and never copies the source conversation's id. New/delete drop the binding and its session state, with delete removing the sidecar; plain save under the bound name keeps the conversation, state, and draft. Clear chat resets the conversation to enabled with a fresh UUID and removes the sidecar, with the fresh in-memory state waiting for the next send to persist. Existing pre-feature sidecars load as fresh UUID + enabled. Most critically, the API-driven operation-summary append to a previous song's sidecar (Open/New/Save As rebind paths) preserves that old song's `omp_session_id` and `session_disabled` verbatim from the pre-operation snapshot and never stamps the live binding's session state onto another song's file; malformed pre-operation sidecars stay byte-preserved and skipped. Persistence timing (no sidecar before first history write, in-memory until then, immediate persistence when a sidecar exists) and write-failure Error-line/retry behavior are proven end-to-end across these paths.
+
+**Blocked by:** 03
+
+**Status:** resolved
+
+- [x] Rename of the open or another song moves session id and disabled state with the sidecar; open-song rename keeps any session-id box draft; plain save under the bound name keeps conversation, state, and draft.
+- [x] Save As onto a new name resets the target to enabled with a fresh UUID and never copies the source id; New/delete drop the binding and session state, with delete removing the sidecar; Clear chat resets to enabled + fresh UUID and removes the sidecar (fresh state persists only on the next send).
+- [x] Pre-feature sidecars missing session fields load as fresh UUID + enabled; malformed sidecars preserve bytes and stay blocked through these operations.
+- [x] The pre-operation operation-summary snapshot captures the old conversation's session id and disabled flag; appending a summary to a previous song's sidecar after Open/New/Save As preserves that old song's session fields verbatim and never writes the live binding's state; malformed pre-operation sidecars remain preserved and skipped.
+- [x] Persistence timing and immediate-write failure/retry behavior are verified across send, toggle, Clear chat, and file-operation paths with real temporary sidecars.
+- [x] Tests at the app file-operation seam and operation-summary/API seam cover all lifecycle transitions, draft rules, pre-feature defaults, malformed preservation, and previous-song session-field isolation.

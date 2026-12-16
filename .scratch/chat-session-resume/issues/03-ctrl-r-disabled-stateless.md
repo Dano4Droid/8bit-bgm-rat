@@ -1,0 +1,15 @@
+# 03: Ctrl+R disabled stateless mode
+
+**What to build:** A chat-only `Ctrl+R` shortcut toggles the per-song `disabled` state, turning session resume off in favour of stateless runs. It is accepted case-insensitively including Shift-reported uppercase R, works from any Chat focus, is gated to the Chat tab when no tracker/generator overlay owns input, and is preempted by existing dialog, song-info, and help-open early returns. Toggling persists per song: with a non-malformed sidecar existing the change persists immediately; without a sidecar (or while malformed) it stays memory-only, and a persistence write failure shows an Error transcript line while in-memory state stays authoritative and retries on the next save. On toggle a valid non-empty draft id is trimmed/lowercased, committed, and the box replaced with the normalized id; an empty or invalid draft is abandoned and the box restores the stored id. Re-enabling resumes the same stored id. Disabled runs pass `--no-session` and no session id, ignore any box draft entirely (no validation, generation, or commit), keep the stored id unchanged, and history saves write committed state. The disabled box renders dimmed with a `(disabled — no session)` hint, is inert for editing with no cursor, and `Ctrl+R` still re-enables it. `Ctrl+R` and edits are inert while a run is in flight and while Chat is disabled for an unsaved song; the Chat header hint mentions `Ctrl+R`. While the sidecar is malformed the toggle and edits operate in memory only with bytes untouched until Clear chat.
+
+**Blocked by:** 02
+
+**Status:** resolved
+
+- [x] `Ctrl+R` toggles per-song disabled from any Chat focus, accepted case-insensitively (including Shift/uppercase encoding), chat-tab-only when no tracker/generator overlay owns input, and preempted by dialog/song-info/help-open early returns; inert while running and while the song is unsaved.
+- [x] Disabled state persists per song: immediate persist when a non-malformed sidecar exists, memory-only without one or while malformed, Error line with in-memory-authoritative retry on write failure, and restore/re-enable resumes the same stored id.
+- [x] Toggling commits a valid non-empty draft (trimmed/lowercased) and replaces the box with the normalized id, or abandons an empty/invalid draft and restores the stored id.
+- [x] Disabled chat sends hand the runner `--no-session` with no session id, ignore box drafts (no validation/generation/commit), leave the stored id unchanged, and history saves write committed state.
+- [x] The disabled box renders dimmed with `(disabled — no session)`, is inert for editing with no cursor, and can still be re-enabled with `Ctrl+R`; the Chat header hint mentions `Ctrl+R`.
+- [x] While the sidecar is malformed, toggle/edits stay memory-only and bytes remain untouched until Clear chat; running and unsaved-box inertness holds.
+- [x] Tests at the app seam cover Ctrl+R gating/encoding/preemption, toggle/persistence/draft rules, malformed memory-only behavior, re-enable resuming the id, disabled runner argv, disabled send ignoring drafts, box rendering/inertness, and Error-line retry.
