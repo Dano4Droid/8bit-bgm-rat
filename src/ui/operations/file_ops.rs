@@ -1,0 +1,321 @@
+//! Song file operations: new, open, save, save-as, rename and delete.
+//!
+//! These are the shared mutations behind both the Songs-tab UI and the
+//! HTTPS API. Each one validates its names before any path is joined,
+//! writes through the storage layer's atomic temp+rename path, and updates
+//! the saved-file binding (`App::filename`) coherently: opening binds the
+//! opened name, creating and deleting the open song clear it, Save As and
+//! renaming the open song move it. Document content, dirty flag and undo
+//! history change only where the operation says so — rename and delete of
+//! a non-open song never touch the open document, and UI-only effects
+//! (tab switches, selection/preview/tracker resets, status text, dialogs)
+//! stay in the UI handlers that call these.
+//!
+//! Sidecar move/remove/reset hooks for every binding change here land in
+//! ticket 09; the binding updates below mark the exact seam they hook.
+
+use std::fs;
+
+use crate::model::library::Library;
+use crate::model::song::{
+    FORMAT_VERSION, Playback, SONG_FORMAT, Song, SongGenerator, SongMetadata,
+};
+use crate::storage::{LoadError, load_song, save_song, song_path};
+
+use super::super::app::App;
+use super::types::{
+    ConfirmFlags, ConfirmationKind, OperationError, OperationOutput, require_confirmation,
+};
+use super::validate::validate_file_name;
+
+/// Whether the open song is bound to `name`. The workspace filesystem is
+/// case-insensitive (Windows), so binding comparisons must be too: deleting
+/// `"open"` while bound to `"Open"` deletes the bound file.
+fn is_bound(app: &App, name: &str) -> bool {
+    app.filename
+        .as_deref()
+        .is_some_and(|bound| bound.eq_ignore_ascii_case(name))
+}
+
+fn io(message: impl Into<String>) -> OperationError {
+    OperationError::Io {
+        message: message.into(),
+    }
+}
+
+fn song_not_found(name: &str) -> OperationError {
+    OperationError::NotFound {
+        resource: format!("song \"{name}\""),
+    }
+}
+
+fn require_discard(
+    app: &App,
+    flags: &ConfirmFlags,
+    message: impl Into<String>,
+) -> Result<(), OperationError> {
+    if app.dirty {
+        require_confirmation(ConfirmationKind::Discard, flags, message)?;
+    }
+    Ok(())
+}
+
+/// Swap the live document and its binding, clearing the state that belongs
+/// to the previous document. View/session resets (selections, preview,
+/// tracker, library page) are UI-handler effects and deliberately not
+/// touched here.
+fn replace_document(app: &mut App, song: Song, filename: Option<String>) {
+    app.audio.set_library(&song.libraries);
+    app.song = Some(song);
+    app.filename = filename;
+    app.dirty = false;
+    app.undo.clear();
+    app.redo.clear();
+    app.export_summary = None;
+    app.playing = super::super::playback::PlaybackKind::Stopped;
+    app.audio.stop();
+}
+
+/// Create a fresh untitled song from the built-in library.
+pub(crate) fn new_song(
+    app: &mut App,
+    flags: &ConfirmFlags,
+) -> Result<OperationOutput, OperationError> {
+    require_discard(app, flags, "creating a new song discards unsaved changes")?;
+    let song = fresh_song(&app.builtin);
+    replace_document(app, song, None);
+    // Ticket 09: the chat binding follows the cleared filename here.
+    Ok(OperationOutput::SongCreated)
+}
+
+/// Open the song file `name` from the workspace.
+pub(crate) fn open_song(
+    app: &mut App,
+    name: &str,
+    flags: &ConfirmFlags,
+) -> Result<OperationOutput, OperationError> {
+    validate_file_name(name)?;
+    require_discard(
+        app,
+        flags,
+        format!("opening song \"{name}\" discards unsaved changes"),
+    )?;
+    let path = song_path(&app.dir, name);
+    let song = load_song(&path).map_err(|error| match &error {
+        LoadError::Io { source, .. } if source.kind() == std::io::ErrorKind::NotFound => {
+            song_not_found(name)
+        }
+        _ => io(error.to_string()),
+    })?;
+    replace_document(app, song, Some(name.to_owned()));
+    // Ticket 09: restore the opened song's history sidecar here.
+    Ok(OperationOutput::SongOpened {
+        name: name.to_owned(),
+    })
+}
+
+/// Save the open song to its bound filename through the atomic write path.
+pub(crate) fn save_bound_song(app: &mut App) -> Result<OperationOutput, OperationError> {
+    let Some(name) = app.filename.clone() else {
+        return Err(OperationError::ValidationFailed {
+            message: "song has no filename to save to; use save_song_as with a name".to_owned(),
+        });
+    };
+    write_open_song(app, &name)?;
+    app.dirty = false;
+    Ok(OperationOutput::SongSaved { name })
+}
+
+/// Save the open song under `name` and bind to it. Saving onto the bound
+/// name is a plain save; onto any other existing file it needs `overwrite`.
+pub(crate) fn save_song_as(
+    app: &mut App,
+    name: &str,
+    flags: &ConfirmFlags,
+) -> Result<OperationOutput, OperationError> {
+    validate_file_name(name)?;
+    let previous_name = app.filename.clone();
+    // Saving onto the bound name (in any letter case) is a plain save; onto
+    // any other existing file it needs the overwrite flag.
+    if !is_bound(app, name) && song_path(&app.dir, name).exists() {
+        require_confirmation(
+            ConfirmationKind::Overwrite,
+            flags,
+            format!("a song named {name} already exists"),
+        )?;
+    }
+    write_open_song(app, name)?;
+    app.filename = Some(name.to_owned());
+    app.dirty = false;
+    // Ticket 09: reset the target name's sidecar; never copy history over.
+    Ok(OperationOutput::SongSavedAs {
+        previous_name,
+        name: name.to_owned(),
+    })
+}
+
+/// Write the open song to `name` atomically; the song stays bound and dirty
+/// exactly as it was when the write fails.
+fn write_open_song(app: &App, name: &str) -> Result<(), OperationError> {
+    let song = app.song.as_ref().ok_or_else(|| OperationError::NotFound {
+        resource: "open song".to_owned(),
+    })?;
+    let path = song_path(&app.dir, name);
+    save_song(&path, song).map_err(|error| io(error.to_string()))
+}
+
+/// Rename the song file `name` to `new_name`. The open document, its dirty
+/// flag and undo state are untouched; renaming the open song moves its
+/// saved-file binding to the new name.
+pub(crate) fn rename_song(
+    app: &mut App,
+    name: &str,
+    new_name: &str,
+    flags: &ConfirmFlags,
+) -> Result<OperationOutput, OperationError> {
+    validate_file_name(name)?;
+    let was_open = is_bound(app, name);
+    if name.eq_ignore_ascii_case(new_name) {
+        // Same name, or a case-only rename of the same file on the
+        // case-insensitive workspace filesystem: never remove-then-rename,
+        // which would lose the file when the target is the source itself.
+        if name == new_name {
+            return Ok(OperationOutput::SongRenamed {
+                previous_name: name.to_owned(),
+                name: new_name.to_owned(),
+                changed: false,
+                was_open,
+            });
+        }
+        validate_file_name(new_name)?;
+        let source = song_path(&app.dir, name);
+        let target = song_path(&app.dir, new_name);
+        if !source.is_file() {
+            return Err(song_not_found(name));
+        }
+        fs::rename(&source, &target)
+            .map_err(|error| io(format!("cannot rename {name}: {error}")))?;
+        if was_open {
+            app.filename = Some(new_name.to_owned());
+        }
+        return Ok(OperationOutput::SongRenamed {
+            previous_name: name.to_owned(),
+            name: new_name.to_owned(),
+            changed: true,
+            was_open,
+        });
+    }
+    validate_file_name(new_name)?;
+    // Renaming another song onto the bound name would replace the open
+    // song's file underneath its live document; the UI refuses existing
+    // targets outright, and the operation refuses this one even with the
+    // overwrite flag so the binding can never point at foreign content.
+    if is_bound(app, new_name) {
+        return Err(OperationError::ValidationFailed {
+            message: format!(
+                "cannot rename song \"{name}\" onto \"{new_name}\": it is the open song"
+            ),
+        });
+    }
+    let source = song_path(&app.dir, name);
+    let target = song_path(&app.dir, new_name);
+    if !source.is_file() {
+        return Err(song_not_found(name));
+    }
+    // Ticket 09: move the song's sidecar with its file below.
+    if target.exists() {
+        require_confirmation(
+            ConfirmationKind::Overwrite,
+            flags,
+            format!("a song named {new_name} already exists"),
+        )?;
+        fs::remove_file(&target).map_err(|error| io(format!("cannot rename {name}: {error}")))?;
+    }
+    fs::rename(&source, &target).map_err(|error| io(format!("cannot rename {name}: {error}")))?;
+    if was_open {
+        app.filename = Some(new_name.to_owned());
+    }
+    Ok(OperationOutput::SongRenamed {
+        previous_name: name.to_owned(),
+        name: new_name.to_owned(),
+        changed: true,
+        was_open,
+    })
+}
+
+/// Delete the song file `name`; requires `confirm`. Deleting the open song
+/// clears its binding and leaves the document open untitled and unsaved.
+pub(crate) fn delete_song(
+    app: &mut App,
+    name: &str,
+    flags: &ConfirmFlags,
+) -> Result<OperationOutput, OperationError> {
+    validate_file_name(name)?;
+    require_confirmation(
+        ConfirmationKind::Confirm,
+        flags,
+        format!("deleting song \"{name}\" requires confirmation"),
+    )?;
+    let path = song_path(&app.dir, name);
+    // Ticket 09: remove the song's sidecar with its file below.
+    match fs::remove_file(&path) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Err(song_not_found(name));
+        }
+        Err(error) => return Err(io(format!("cannot delete {name}: {error}"))),
+    }
+    let was_open = is_bound(app, name);
+    if was_open {
+        app.filename = None;
+        app.dirty = true;
+    }
+    Ok(OperationOutput::SongDeleted {
+        name: name.to_owned(),
+        was_open,
+    })
+}
+
+/// A fresh song from the built-ins with preset 0's generator block, exactly
+/// as `App::new_song` has always built it.
+fn fresh_song(builtin: &Library) -> Song {
+    let preset = builtin.presets.first();
+    let generator = SongGenerator {
+        preset: Some(0),
+        seed: rand::random::<u64>(),
+        bars: 8,
+        share_identical: true,
+        speed: preset.map_or(216, |preset| preset.speed),
+        meter: crate::model::step::Meter::COMMON,
+        step: 16,
+        chord: preset.map_or(0, |preset| preset.chord),
+        bass: preset.map_or(0, |preset| preset.bass),
+        bass_quantize: preset.map_or(14, |preset| preset.bass_quantize),
+        bass_final_bar: 8,
+        drums: preset.map_or(0, |preset| preset.drums),
+        drums_final_bar: 4,
+        melo_tone: preset.map_or(0, |preset| preset.melo_tone),
+        sub_tone: preset.map_or(0, |preset| preset.sub_tone),
+        melo_lowest_note: preset.map_or(28, |preset| preset.melo_lowest_note),
+        melo_density: preset.map_or(2, |preset| preset.melo_density),
+        melo_use16: preset.is_none_or(|preset| preset.melo_use16),
+        transpose: 0,
+        layout: preset.map_or(crate::model::layout::Layout::SUB_DRUMS, |preset| {
+            preset.layout
+        }),
+    };
+    Song {
+        format: SONG_FORMAT.to_owned(),
+        version: FORMAT_VERSION,
+        libraries: builtin.clone(),
+        metadata: SongMetadata::default(),
+        generator,
+        patterns: Vec::new(),
+        arrangement: Vec::new(),
+        playback: Playback {
+            looping: true,
+            play_start: 0,
+            play_end: 0,
+        },
+    }
+}

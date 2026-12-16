@@ -13,10 +13,11 @@ use ratatui::text::Line;
 use ratatui::widgets::{Block, Clear, Paragraph};
 
 use super::App;
+use super::operations::{ConfirmFlags, OperationError, OperationRequest, execute};
 use super::widgets::{Confirm, ConfirmOutcome, TextField, TextFieldOutcome, centered};
 use crate::model::ids::PatternId;
 use crate::model::template::Template;
-use crate::storage::{save_template, song_path, template_path};
+use crate::storage::{save_template, template_path};
 
 /// The action a dirty prompt is protecting.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,6 +32,12 @@ pub enum Intent {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConfirmAction {
     DeleteSong(String),
+    /// Save As chose a name that already exists (and is not the bound name);
+    /// confirming runs the save-as operation with the overwrite flag.
+    OverwriteSongAs {
+        name: String,
+        after: Option<Intent>,
+    },
     DeleteTemplate(String),
     DeletePattern(PatternId),
     GenerateSong,
@@ -217,10 +224,33 @@ impl App {
 
     fn run_confirm(&mut self, action: ConfirmAction) {
         match action {
-            ConfirmAction::DeleteSong(name) => match fs::remove_file(song_path(&self.dir, &name)) {
-                Ok(()) => super::songs::refresh(self),
-                Err(error) => self.set_status(format!("cannot delete {name}: {error}")),
-            },
+            ConfirmAction::DeleteSong(name) => {
+                match execute(
+                    self,
+                    OperationRequest::DeleteSong {
+                        name,
+                        flags: ConfirmFlags::confirmed(),
+                    },
+                ) {
+                    Ok(_) => super::songs::refresh(self),
+                    Err(error) => self.set_status(error.message()),
+                }
+            }
+            ConfirmAction::OverwriteSongAs { name, after } => {
+                match execute(
+                    self,
+                    OperationRequest::SaveSongAs {
+                        name,
+                        flags: ConfirmFlags {
+                            overwrite: true,
+                            ..ConfirmFlags::none()
+                        },
+                    },
+                ) {
+                    Ok(_) => self.finish_save(after),
+                    Err(error) => self.set_status(error.message()),
+                }
+            }
             ConfirmAction::DeleteTemplate(name) => {
                 match fs::remove_file(template_path(&self.dir, &name)) {
                     Ok(()) => super::configs::refresh(self),
@@ -239,23 +269,58 @@ impl App {
             return false;
         }
         match action {
-            TextAction::SaveAs { after } => self.save_to(value, after),
+            TextAction::SaveAs { after } => {
+                // No overwrite flag yet: an existing target raises the
+                // confirm dialog instead of being silently replaced. The
+                // dialog takes over from this text prompt on confirmation.
+                match execute(
+                    self,
+                    OperationRequest::SaveSongAs {
+                        name: value.to_owned(),
+                        flags: ConfirmFlags::none(),
+                    },
+                ) {
+                    Ok(_) => {
+                        self.finish_save(after);
+                        true
+                    }
+                    Err(OperationError::ConfirmationNeeded { .. }) => {
+                        self.dialog = Some(Dialog::confirm(
+                            format!("Overwrite existing song {value}?"),
+                            &["Overwrite", "Cancel"],
+                            ConfirmAction::OverwriteSongAs {
+                                name: value.to_owned(),
+                                after,
+                            },
+                        ));
+                        true
+                    }
+                    Err(error) => {
+                        self.set_status(error.message());
+                        false
+                    }
+                }
+            }
             TextAction::RenameSong(old) => {
-                if value == old {
-                    return true;
+                // The operation owns the file move and the open-song binding
+                // update; an existing target refuses inline, as before.
+                match execute(
+                    self,
+                    OperationRequest::RenameSong {
+                        name: old,
+                        new_name: value.to_owned(),
+                        flags: ConfirmFlags::none(),
+                    },
+                ) {
+                    Ok(_) => {
+                        super::songs::refresh(self);
+                        true
+                    }
+                    Err(error) => {
+                        self.set_status(error.message());
+                        false
+                    }
                 }
-                let target = song_path(&self.dir, value);
-                if target.exists() {
-                    self.set_status(format!("a song named {value} already exists"));
-                    return false;
-                }
-                if let Err(error) = fs::rename(song_path(&self.dir, &old), &target) {
-                    self.set_status(format!("cannot rename {old}: {error}"));
-                    return false;
-                }
-                // File actions never mutate the open document, its dirty flag or its name.
-                super::songs::refresh(self);
-                true
             }
             TextAction::RenameTemplate(old) => {
                 if value == old {

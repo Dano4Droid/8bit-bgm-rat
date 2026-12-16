@@ -42,6 +42,17 @@ impl App {
             if let Ok(OperationOutput::PatternDeleted { pattern_id, .. }) = &result {
                 self.repair_after_pattern_deleted(*pattern_id);
             }
+            // A rename/delete through the API changes the song files the
+            // Songs table shows, exactly as the UI handlers refresh it
+            // after their rename/delete commits; without this the table
+            // would offer ghost rows until a manual refresh.
+            if matches!(
+                &result,
+                Ok(OperationOutput::SongRenamed { changed: true, .. })
+                    | Ok(OperationOutput::SongDeleted { .. })
+            ) {
+                super::super::songs::refresh(self);
+            }
             let _ = job.reply.send(result);
             drained += 1;
         }

@@ -3,6 +3,7 @@
 //! Every server binds an ephemeral port; every app lives in a temp dir.
 
 mod curl;
+mod file_ops;
 mod guards;
 mod lifecycle;
 mod operations;

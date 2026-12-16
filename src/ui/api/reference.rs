@@ -30,6 +30,62 @@ pub const OPERATIONS: &[OperationSpec] = &[
         response_example: r#"{"pattern_id": 1, "previous_name": "Pattern 1", "name": "Lead", "changed": true, "summary": "Renamed pattern \"Lead\""}"#,
     },
     OperationSpec {
+        name: "new_song",
+        description: "Replace the open song with a fresh untitled song. Over a \
+            dirty song the call needs \"discard\": true, otherwise it answers \
+            confirmation_needed and changes nothing. The new song has no \
+            saved-file binding (filename: null).",
+        request_example: r#"{"discard": true}"#,
+        response_example: r#"{"filename": null, "summary": "Created a new song"}"#,
+    },
+    OperationSpec {
+        name: "open_song",
+        description: "Open the named song file as the live document and bind \
+            to it. Over a dirty song the call needs \"discard\": true, \
+            otherwise confirmation_needed; a missing file answers not_found \
+            and a corrupt one io_error, leaving the open document untouched. \
+            Names with separators or traversal answer validation_failed.",
+        request_example: r#"{"name": "anthem", "discard": true}"#,
+        response_example: r#"{"name": "anthem", "filename": "anthem", "summary": "Opened song \"anthem\""}"#,
+    },
+    OperationSpec {
+        name: "save_song",
+        description: "Save the open song to its bound filename with the same \
+            atomic write as the UI Save, clearing the dirty flag. An \
+            untitled song answers validation_failed: give it a name with \
+            save_song_as first.",
+        request_example: "{}",
+        response_example: r#"{"name": "anthem", "filename": "anthem", "summary": "Saved song \"anthem\""}"#,
+    },
+    OperationSpec {
+        name: "save_song_as",
+        description: "Save the open song under a new name and bind to it. \
+            Onto an existing file other than the bound name the call needs \
+            \"overwrite\": true, otherwise confirmation_needed and nothing \
+            changes; the write is atomic (temp file plus rename).",
+        request_example: r#"{"name": "anthem2", "overwrite": true}"#,
+        response_example: r#"{"previous_name": "anthem", "name": "anthem2", "filename": "anthem2", "summary": "Saved song as \"anthem2\""}"#,
+    },
+    OperationSpec {
+        name: "rename_song",
+        description: "Rename the song file \"name\" to \"new_name\". Renaming \
+            the open song moves its binding; the document and dirty flag are \
+            untouched. Onto an existing target the call needs \
+            \"overwrite\": true, otherwise confirmation_needed. Renaming to \
+            the same name is a no-op (changed: false, no summary).",
+        request_example: r#"{"name": "anthem", "new_name": "anthem2"}"#,
+        response_example: r#"{"previous_name": "anthem", "name": "anthem2", "changed": true, "was_open": true, "summary": "Renamed song \"anthem\" to \"anthem2\""}"#,
+    },
+    OperationSpec {
+        name: "delete_song",
+        description: "Delete the named song file. Always needs \
+            \"confirm\": true, otherwise confirmation_needed and nothing \
+            changes. Deleting the open song clears its binding and leaves \
+            the document open untitled and unsaved (was_open: true).",
+        request_example: r#"{"name": "anthem", "confirm": true}"#,
+        response_example: r#"{"name": "anthem", "was_open": false, "summary": "Deleted song \"anthem\""}"#,
+    },
+    OperationSpec {
         name: "delete_pattern",
         description: "Delete one pool pattern and its arrangement slots. When the \
             pattern is still referenced by the arrangement the call needs \

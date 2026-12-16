@@ -10,6 +10,7 @@ use crate::storage::{list_songs, load_song, song_path};
 
 use super::super::app::App;
 use super::super::songs::SongRow;
+use super::file_ops;
 use super::types::{
     ConfirmationKind, OperationError, OperationOutput, OperationRequest, require_confirmation,
 };
@@ -28,6 +29,16 @@ pub fn execute(
         OperationRequest::DeletePattern { pattern_id, flags } => {
             delete_pattern(app, pattern_id, &flags)
         }
+        OperationRequest::NewSong { flags } => file_ops::new_song(app, &flags),
+        OperationRequest::OpenSong { name, flags } => file_ops::open_song(app, &name, &flags),
+        OperationRequest::SaveSong => file_ops::save_bound_song(app),
+        OperationRequest::SaveSongAs { name, flags } => file_ops::save_song_as(app, &name, &flags),
+        OperationRequest::RenameSong {
+            name,
+            new_name,
+            flags,
+        } => file_ops::rename_song(app, &name, &new_name, &flags),
+        OperationRequest::DeleteSong { name, flags } => file_ops::delete_song(app, &name, &flags),
     }
 }
 

@@ -43,7 +43,7 @@ fn renaming_and_deleting_a_song_file_updates_the_list_without_touching_state() {
 }
 
 #[test]
-fn renaming_the_open_song_keeps_the_document_and_its_name_untouched() {
+fn renaming_the_open_song_rebinds_it_without_touching_the_document() {
     let (directory, mut app, _log) = app();
     super::seed_song(directory.path(), "Open");
     crate::ui::songs::refresh(&mut app);
@@ -55,9 +55,71 @@ fn renaming_the_open_song_keeps_the_document_and_its_name_untouched() {
     retype(&mut app, "moved");
     assert!(song_path(directory.path(), "moved").exists());
     assert!(!song_path(directory.path(), "Open").exists());
-    assert_eq!(app.song, before);
-    assert_eq!(app.filename(), Some("Open"), "file actions touch no state");
+    assert_eq!(app.song, before, "the document itself is untouched");
+    assert_eq!(
+        app.filename(),
+        Some("moved"),
+        "renaming the open song updates its saved-file binding"
+    );
+    assert!(!app.is_dirty());
     assert!(load_song(&song_path(directory.path(), "moved")).is_ok());
+}
+
+#[test]
+fn deleting_the_open_song_leaves_it_open_untitled_and_unsaved() {
+    let (directory, mut app, _log) = app();
+    super::seed_song(directory.path(), "Open");
+    crate::ui::songs::refresh(&mut app);
+    app.open_song_name("Open");
+    app.set_tab(Tab::Songs);
+    let before = app.song.clone();
+    assert!(!app.is_dirty());
+
+    press(&mut app, KeyCode::Delete);
+    assert!(app.dialog.is_some(), "delete asks for confirmation");
+    press(&mut app, KeyCode::Left);
+    press(&mut app, KeyCode::Enter);
+    assert!(!song_path(directory.path(), "Open").exists());
+    assert_eq!(app.song, before, "the document stays open");
+    assert_eq!(app.filename(), None, "the binding is cleared");
+    assert!(app.is_dirty(), "an untitled document is unsaved");
+}
+
+#[test]
+fn save_as_onto_an_existing_song_asks_before_overwriting() {
+    let (directory, mut app, _log) = app();
+    super::seed_song(directory.path(), "Target");
+    let target_before = std::fs::read(song_path(directory.path(), "Target")).unwrap();
+
+    app.prompt_save_as(None);
+    type_text(&mut app, "Target");
+    assert!(
+        app.dialog.is_some(),
+        "an existing target raises the overwrite confirm"
+    );
+    assert_eq!(
+        std::fs::read(song_path(directory.path(), "Target")).unwrap(),
+        target_before,
+        "nothing is overwritten before confirmation"
+    );
+    assert_eq!(app.filename(), None);
+
+    press(&mut app, KeyCode::Esc);
+    assert!(app.dialog.is_none(), "cancel closes the confirm");
+    assert_eq!(
+        std::fs::read(song_path(directory.path(), "Target")).unwrap(),
+        target_before,
+        "cancel overwrites nothing"
+    );
+
+    app.prompt_save_as(None);
+    type_text(&mut app, "Target");
+    press(&mut app, KeyCode::Left); // Overwrite
+    press(&mut app, KeyCode::Enter);
+    assert!(app.dialog.is_none(), "confirm closes the dialog");
+    assert_eq!(app.filename(), Some("Target"));
+    assert!(!app.is_dirty());
+    assert_eq!(app.status_message(), Some("Saved"));
 }
 
 #[test]

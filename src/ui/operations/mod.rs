@@ -7,6 +7,7 @@
 //! confirm flags instead of dialogs. UI-only view state stays in handlers.
 
 mod execute;
+mod file_ops;
 mod types;
 mod validate;
 

@@ -1,7 +1,10 @@
 //! Operation-seam tests: classification, validation, confirm flags, structured
-//! codes and the read family. Mutation semantics live in [`mutations`].
+//! codes and the read family. Mutation semantics live in [`mutations`], song
+//! file semantics in [`file_ops`] and [`rename_delete`].
 
+mod file_ops;
 mod mutations;
+mod rename_delete;
 
 use super::{
     ConfirmFlags, ConfirmationKind, OperationClass, OperationError, OperationOutput,
@@ -28,6 +31,44 @@ fn app_with_pattern() -> (tempfile::TempDir, App, PatternId) {
     app.redo.clear();
     app.dirty = false;
     (directory, app, id)
+}
+
+/// The `discard` confirm flag, as a confirmed UI dialog or API caller sets it.
+pub(crate) fn discard_flag() -> ConfirmFlags {
+    ConfirmFlags {
+        discard: true,
+        overwrite: false,
+        confirm: false,
+    }
+}
+
+/// The `overwrite` confirm flag.
+pub(crate) fn overwrite_flag() -> ConfirmFlags {
+    ConfirmFlags {
+        discard: false,
+        overwrite: true,
+        confirm: false,
+    }
+}
+
+/// Seed a saved song file directly through storage, bypassing the app, so a
+/// test can also seed names the app's own creation validation would refuse
+/// (a historically accepted dotted stem).
+pub(crate) fn seed_song_file(directory: &std::path::Path, app: &App, name: &str) {
+    let song = app.song.as_ref().expect("open song").clone();
+    crate::storage::save_song(&crate::storage::song_path(directory, name), &song)
+        .expect("seed writes");
+}
+
+/// Fail if any atomic-write temp file was left behind in `directory`.
+pub(crate) fn assert_no_temp_files(directory: &std::path::Path) {
+    for entry in std::fs::read_dir(directory).expect("dir") {
+        let name = entry.expect("entry").file_name();
+        assert!(
+            !name.to_string_lossy().ends_with(".tmp"),
+            "leftover temp file {name:?}"
+        );
+    }
 }
 
 fn pattern_name(app: &App, id: PatternId) -> String {
@@ -72,25 +113,40 @@ fn requests_carry_their_classification_and_operation_name() {
 
 #[test]
 fn file_names_reject_separators_traversal_and_absurd_names() {
-    for valid in ["Demo", "My Song-1_x", "a"] {
+    // Ticket 04 generalized the ticket-02 charset validator: names the
+    // free-text Save As prompt has always accepted (dots, non-ASCII,
+    // over-64 stems) stay valid; only unsafe names refuse.
+    let sixty_five = "a".repeat(65);
+    for valid in [
+        "Demo",
+        "My Song-1_x",
+        "a",
+        "a..b",
+        "song.bgmrat",
+        "café",
+        "Song (1)",
+        sixty_five.as_str(),
+    ] {
         assert!(validate_file_name(valid).is_ok(), "{valid:?} must pass");
     }
-    let sixty_five = "a".repeat(65);
+    let absurd = "a".repeat(300);
     for invalid in [
         "",
         "   ",
         "../evil",
         "..",
+        ".",
         "a/b",
         r"a\b",
-        "a..b",
-        "song.bgmrat",
         " leading",
         "trailing ",
-        "café",
+        "trailingdot.",
         "bad:name",
+        "bad*name",
         "tab\tname",
-        sixty_five.as_str(),
+        "CON",
+        "con.txt",
+        absurd.as_str(),
     ] {
         let error = validate_file_name(invalid).expect_err("must reject");
         assert_eq!(error.code(), "validation_failed", "{invalid:?}");

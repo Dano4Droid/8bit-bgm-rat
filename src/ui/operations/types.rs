@@ -115,6 +115,19 @@ pub enum OperationError {
 }
 
 impl OperationError {
+    /// The bare human message, without the `code:` display prefix. UI
+    /// handlers show this as the status line text, exactly as the storage
+    /// errors read before the operation layer existed.
+    pub fn message(&self) -> String {
+        match self {
+            Self::ConfirmationNeeded { message }
+            | Self::ValidationFailed { message }
+            | Self::Forbidden { message }
+            | Self::Io { message } => message.clone(),
+            Self::NotFound { resource } => format!("not found: {resource}"),
+        }
+    }
+
     /// The stable structured code for this failure.
     pub fn code(&self) -> &'static str {
         match self {
@@ -141,6 +154,31 @@ pub enum OperationRequest {
         pattern_id: PatternId,
         flags: ConfirmFlags,
     },
+    /// Create a fresh untitled song, discarding a dirty open song only when
+    /// `flags.discard` is set.
+    NewSong { flags: ConfirmFlags },
+    /// Open the song file `name`, discarding a dirty open song only when
+    /// `flags.discard` is set.
+    OpenSong { name: String, flags: ConfirmFlags },
+    /// Save the open song to its bound filename. An untitled song has no
+    /// binding to save to and fails validation; use `SaveSongAs`.
+    SaveSong,
+    /// Save the open song as `name`, replacing an existing other file only
+    /// when `flags.overwrite` is set. Saving onto the bound name needs no
+    /// flag.
+    SaveSongAs { name: String, flags: ConfirmFlags },
+    /// Rename the song file `name` to `new_name`, replacing an existing
+    /// target only when `flags.overwrite` is set. Renaming the open song
+    /// updates its saved-file binding; the document is untouched.
+    RenameSong {
+        name: String,
+        new_name: String,
+        flags: ConfirmFlags,
+    },
+    /// Delete the song file `name`. Always requires `flags.confirm`.
+    /// Deleting the open song clears its binding and leaves the document
+    /// open untitled and unsaved.
+    DeleteSong { name: String, flags: ConfirmFlags },
 }
 
 impl OperationRequest {
@@ -151,6 +189,12 @@ impl OperationRequest {
             Self::RenamePattern { .. } | Self::DeletePattern { .. } => {
                 OperationClass::DocumentMutation
             }
+            Self::NewSong { .. }
+            | Self::OpenSong { .. }
+            | Self::SaveSong
+            | Self::SaveSongAs { .. }
+            | Self::RenameSong { .. }
+            | Self::DeleteSong { .. } => OperationClass::FileOperation,
         }
     }
 
@@ -160,6 +204,12 @@ impl OperationRequest {
             Self::ListSongs => "list_songs",
             Self::RenamePattern { .. } => "rename_pattern",
             Self::DeletePattern { .. } => "delete_pattern",
+            Self::NewSong { .. } => "new_song",
+            Self::OpenSong { .. } => "open_song",
+            Self::SaveSong => "save_song",
+            Self::SaveSongAs { .. } => "save_song_as",
+            Self::RenameSong { .. } => "rename_song",
+            Self::DeleteSong { .. } => "delete_song",
         }
     }
 }
@@ -183,6 +233,28 @@ pub enum OperationOutput {
         name: String,
         removed_slots: usize,
     },
+    /// A fresh untitled song replaced the open document; it has no binding.
+    SongCreated,
+    /// A song file became the open document under its bound name.
+    SongOpened { name: String },
+    /// The open song was saved to its bound name.
+    SongSaved { name: String },
+    /// The open song was saved under a new bound name.
+    SongSavedAs {
+        previous_name: Option<String>,
+        name: String,
+    },
+    /// A song file was renamed; `was_open` says the open binding followed.
+    /// `changed` is false for a same-name no-op.
+    SongRenamed {
+        previous_name: String,
+        name: String,
+        changed: bool,
+        was_open: bool,
+    },
+    /// A song file was deleted; `was_open` says the open binding was
+    /// cleared and the document left untitled.
+    SongDeleted { name: String, was_open: bool },
 }
 
 impl OperationOutput {
@@ -204,6 +276,17 @@ impl OperationOutput {
             } else {
                 format!("Deleted pattern \"{name}\"")
             }),
+            Self::SongCreated => Some("Created a new song".to_owned()),
+            Self::SongOpened { name } => Some(format!("Opened song \"{name}\"")),
+            Self::SongSaved { name } => Some(format!("Saved song \"{name}\"")),
+            Self::SongSavedAs { name, .. } => Some(format!("Saved song as \"{name}\"")),
+            Self::SongRenamed {
+                previous_name,
+                name,
+                changed,
+                ..
+            } => changed.then(|| format!("Renamed song \"{previous_name}\" to \"{name}\"")),
+            Self::SongDeleted { name, .. } => Some(format!("Deleted song \"{name}\"")),
         }
     }
 }

@@ -1,51 +1,42 @@
 //! Document actions: open, new, save, save as, and the prompts that protect them.
+//!
+//! The song file mutations themselves live in the shared operation layer
+//! (`super::operations`); the wrappers here own only the UI-only effects —
+//! dirty dialogs, tab switches, selection/preview/tracker resets and status
+//! text — and delegate every write, binding change and validation to the
+//! same operations the API executes.
 
-use crate::model::song::{
-    FORMAT_VERSION, Playback, SONG_FORMAT, Song, SongGenerator, SongMetadata,
-};
 use crate::model::template::Template;
-use crate::storage::{
-    load_song, load_template, save_song, save_template, song_path, template_path,
-};
+use crate::storage::{load_template, save_template, template_path};
 
 use super::app::App;
 use super::dialog::{Dialog, Intent};
+use super::operations::{ConfirmFlags, OperationRequest, execute};
 use super::screen::Tab;
 
 impl App {
     /// Load the song named `name` from the working directory.
+    ///
+    /// Internal callers (the dirty dialog's Discard/Save choices) have
+    /// already confirmed, so the operation runs with the discard flag; the
+    /// Song-tab switch and session resets stay here as UI effects.
     pub(crate) fn open_song_name(&mut self, name: &str) {
-        let path = song_path(&self.dir, name);
-        match load_song(&path) {
-            Ok(song) => {
-                self.audio.set_library(&song.libraries);
-                self.song = Some(song);
-                self.filename = Some(name.to_owned());
-                self.dirty = false;
-                self.markers.clear();
-                self.held_key = None;
-                self.cursor = None;
-                self.step_view = None;
-                self.export_summary = None;
-                self.undo.clear();
-                self.redo.clear();
-                self.tracker = None;
-                self.tracker_clipboard = None;
-                self.generator = None;
-                self.playing = super::playback::PlaybackKind::Stopped;
-                self.audio.stop();
-                self.arrangement_selection = 0;
-                self.song_focus = super::song::SongPane::Pool;
-                self.pool_selection = None;
-                self.song_info = false;
-                self.library = super::library::LibraryState::default();
-                self.preview = None;
-                self.selected_tone = None;
-                self.selected_instrument = None;
+        match execute(
+            self,
+            OperationRequest::OpenSong {
+                name: name.to_owned(),
+                flags: ConfirmFlags {
+                    discard: true,
+                    ..ConfirmFlags::none()
+                },
+            },
+        ) {
+            Ok(_) => {
+                self.reset_after_song_replaced();
                 self.set_tab(Tab::Song);
                 self.set_status("Loaded");
             }
-            Err(error) => self.set_status(error.to_string()),
+            Err(error) => self.set_status(error.message()),
         }
     }
 
@@ -63,64 +54,35 @@ impl App {
     }
 
     /// Create a new song from the built-ins with preset 0's generator block.
+    ///
+    /// Callers that must confirm first (`request_new`, the dirty dialog)
+    /// already have; the operation clears the binding and dirty state.
     pub(crate) fn new_song(&mut self) {
-        let preset = self.builtin.presets.first().cloned();
-        let generator = SongGenerator {
-            preset: Some(0),
-            seed: rand::random::<u64>(),
-            bars: 8,
-            share_identical: true,
-            speed: preset.as_ref().map_or(216, |preset| preset.speed),
-            meter: crate::model::step::Meter::COMMON,
-            step: 16,
-            chord: preset.as_ref().map_or(0, |preset| preset.chord),
-            bass: preset.as_ref().map_or(0, |preset| preset.bass),
-            bass_quantize: preset.as_ref().map_or(14, |preset| preset.bass_quantize),
-            bass_final_bar: 8,
-            drums: preset.as_ref().map_or(0, |preset| preset.drums),
-            drums_final_bar: 4,
-            melo_tone: preset.as_ref().map_or(0, |preset| preset.melo_tone),
-            sub_tone: preset.as_ref().map_or(0, |preset| preset.sub_tone),
-            melo_lowest_note: preset.as_ref().map_or(28, |preset| preset.melo_lowest_note),
-            melo_density: preset.as_ref().map_or(2, |preset| preset.melo_density),
-            melo_use16: preset.as_ref().is_none_or(|preset| preset.melo_use16),
-            transpose: 0,
-            layout: preset
-                .as_ref()
-                .map_or(crate::model::layout::Layout::SUB_DRUMS, |preset| {
-                    preset.layout
-                }),
-        };
-        let song = Song {
-            format: SONG_FORMAT.to_owned(),
-            version: FORMAT_VERSION,
-            libraries: self.builtin.clone(),
-            metadata: SongMetadata::default(),
-            generator,
-            patterns: Vec::new(),
-            arrangement: Vec::new(),
-            playback: Playback {
-                looping: true,
-                play_start: 0,
-                play_end: 0,
+        match execute(
+            self,
+            OperationRequest::NewSong {
+                flags: ConfirmFlags {
+                    discard: true,
+                    ..ConfirmFlags::none()
+                },
             },
-        };
-        self.audio.set_library(&song.libraries);
-        self.song = Some(song);
-        self.filename = None;
-        self.dirty = false;
+        ) {
+            Ok(_) => self.reset_after_song_replaced(),
+            Err(error) => self.set_status(error.message()),
+        }
+    }
+
+    /// The UI-only session resets after the operation layer replaced the
+    /// open document: selections, overlays and page state described the old
+    /// song and must not leak into the new one.
+    fn reset_after_song_replaced(&mut self) {
         self.markers.clear();
         self.held_key = None;
         self.cursor = None;
         self.step_view = None;
-        self.export_summary = None;
-        self.undo.clear();
-        self.redo.clear();
         self.tracker = None;
         self.tracker_clipboard = None;
         self.generator = None;
-        self.playing = super::playback::PlaybackKind::Stopped;
-        self.audio.stop();
         self.arrangement_selection = 0;
         self.song_focus = super::song::SongPane::Pool;
         self.pool_selection = None;
@@ -160,6 +122,8 @@ impl App {
 
     pub(crate) fn prompt_save_as(&mut self, after: Option<Intent>) {
         let initial = self.filename.clone().unwrap_or_default();
+        // Free text as before: the operation validates the committed name,
+        // so historically accepted names (dots, non-ASCII) still type here.
         self.dialog = Some(Dialog::text(
             "Save song as",
             &initial,
@@ -167,24 +131,38 @@ impl App {
         ));
     }
 
+    /// The UI follow-up after a successful save through any save path:
+    /// report it, then run the intent the dirty dialog was protecting.
+    pub(crate) fn finish_save(&mut self, after: Option<Intent>) {
+        self.set_status("Saved");
+        if let Some(intent) = after {
+            self.proceed(intent);
+        }
+    }
+
+    /// Save the open song under `name` through the save-as operation.
+    ///
+    /// This is the confirmed-caller seam (the dirty dialog's Save choice
+    /// and the plain Save shortcut): the name was explicitly chosen, so the
+    /// operation runs with the overwrite flag. The Save As text prompt
+    /// instead asks first when the target is another existing file.
     pub(crate) fn save_to(&mut self, name: &str, after: Option<Intent>) -> bool {
-        let Some(song) = self.song.as_ref() else {
-            self.set_status("no song open");
-            return false;
-        };
-        let path = song_path(&self.dir, name);
-        match save_song(&path, song) {
-            Ok(()) => {
-                self.filename = Some(name.to_owned());
-                self.dirty = false;
-                self.set_status("Saved");
-                if let Some(intent) = after {
-                    self.proceed(intent);
-                }
+        match execute(
+            self,
+            OperationRequest::SaveSongAs {
+                name: name.to_owned(),
+                flags: ConfirmFlags {
+                    overwrite: true,
+                    ..ConfirmFlags::none()
+                },
+            },
+        ) {
+            Ok(_) => {
+                self.finish_save(after);
                 true
             }
             Err(error) => {
-                self.set_status(error.to_string());
+                self.set_status(error.message());
                 false
             }
         }

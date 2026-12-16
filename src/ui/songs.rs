@@ -1,7 +1,9 @@
 //! The Songs tab: the `<name>.bgmrat` table and its file actions.
 //!
-//! Renaming and deleting touch only files and the refresh list; they never mutate the
-//! open document, its dirty flag or its undo state.
+//! File mutations run through the shared operation layer, which owns the
+//! saved-file binding rules (renaming the open song rebinds it, deleting it
+//! clears the binding); this module owns only the table, its selection and
+//! the list refresh after a file change.
 
 use std::time::SystemTime;
 

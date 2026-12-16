@@ -159,6 +159,46 @@ fn result_json(output: &OperationOutput) -> Value {
             "removed_slots": removed_slots,
             "summary": output.summary(),
         }),
+        OperationOutput::SongCreated => json!({
+            "filename": null,
+            "summary": output.summary(),
+        }),
+        OperationOutput::SongOpened { name } => json!({
+            "name": name,
+            "filename": name,
+            "summary": output.summary(),
+        }),
+        OperationOutput::SongSaved { name } => json!({
+            "name": name,
+            "filename": name,
+            "summary": output.summary(),
+        }),
+        OperationOutput::SongSavedAs {
+            previous_name,
+            name,
+        } => json!({
+            "previous_name": previous_name,
+            "name": name,
+            "filename": name,
+            "summary": output.summary(),
+        }),
+        OperationOutput::SongRenamed {
+            previous_name,
+            name,
+            changed,
+            was_open,
+        } => json!({
+            "previous_name": previous_name,
+            "name": name,
+            "changed": changed,
+            "was_open": was_open,
+            "summary": output.summary(),
+        }),
+        OperationOutput::SongDeleted { name, was_open } => json!({
+            "name": name,
+            "was_open": was_open,
+            "summary": output.summary(),
+        }),
     }
 }
 
@@ -182,6 +222,45 @@ pub fn parse_operation(operation: &str, body: &Value) -> Result<OperationRequest
             let object = require_object(operation, body)?;
             Ok(OperationRequest::DeletePattern {
                 pattern_id: pattern_id(object)?,
+                flags: confirm_flags(object)?,
+            })
+        }
+        "new_song" => {
+            let object = require_object(operation, body)?;
+            Ok(OperationRequest::NewSong {
+                flags: confirm_flags(object)?,
+            })
+        }
+        "open_song" => {
+            let object = require_object(operation, body)?;
+            Ok(OperationRequest::OpenSong {
+                name: required_string(object, "name")?,
+                flags: confirm_flags(object)?,
+            })
+        }
+        "save_song" => {
+            require_object(operation, body)?;
+            Ok(OperationRequest::SaveSong)
+        }
+        "save_song_as" => {
+            let object = require_object(operation, body)?;
+            Ok(OperationRequest::SaveSongAs {
+                name: required_string(object, "name")?,
+                flags: confirm_flags(object)?,
+            })
+        }
+        "rename_song" => {
+            let object = require_object(operation, body)?;
+            Ok(OperationRequest::RenameSong {
+                name: required_string(object, "name")?,
+                new_name: required_string(object, "new_name")?,
+                flags: confirm_flags(object)?,
+            })
+        }
+        "delete_song" => {
+            let object = require_object(operation, body)?;
+            Ok(OperationRequest::DeleteSong {
+                name: required_string(object, "name")?,
                 flags: confirm_flags(object)?,
             })
         }

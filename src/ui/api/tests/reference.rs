@@ -10,7 +10,17 @@ use crate::ui::api::{ApiRejection, operation_names, operation_reference};
 #[test]
 fn reference_lists_every_implemented_operation_and_the_envelope() {
     let text = operation_reference();
-    for name in ["list_songs", "rename_pattern", "delete_pattern"] {
+    for name in [
+        "list_songs",
+        "rename_pattern",
+        "delete_pattern",
+        "new_song",
+        "open_song",
+        "save_song",
+        "save_song_as",
+        "rename_song",
+        "delete_song",
+    ] {
         assert!(text.contains(name), "reference names {name}:\n{text}");
     }
     for needle in [
@@ -32,17 +42,8 @@ fn reference_lists_every_implemented_operation_and_the_envelope() {
     ] {
         assert!(text.contains(needle), "reference contains {needle}");
     }
-    // Later tickets own these; the ticket-03 reference must not invent them.
-    for unimplemented in [
-        "open_song",
-        "new_song",
-        "save_song",
-        "save_as_song",
-        "delete_song",
-        "generate_song",
-        "toggle_playback",
-        "export_song",
-    ] {
+    // Later tickets own these; the reference must not invent them.
+    for unimplemented in ["generate_song", "toggle_playback", "export_song"] {
         assert!(
             !text.contains(unimplemented),
             "reference must not mention unimplemented {unimplemented}"
@@ -54,7 +55,17 @@ fn reference_lists_every_implemented_operation_and_the_envelope() {
 fn reference_operation_table_matches_the_dispatchable_set() {
     assert_eq!(
         operation_names(),
-        vec!["list_songs", "rename_pattern", "delete_pattern"]
+        vec![
+            "list_songs",
+            "rename_pattern",
+            "new_song",
+            "open_song",
+            "save_song",
+            "save_song_as",
+            "rename_song",
+            "delete_song",
+            "delete_pattern",
+        ]
     );
     for name in operation_names() {
         // A payload-validation failure proves the name reached dispatch
@@ -68,7 +79,7 @@ fn reference_operation_table_matches_the_dispatchable_set() {
             "{name} is listed but not dispatchable"
         );
     }
-    let error = parse_operation("open_song", &json!({})).expect_err("not implemented");
+    let error = parse_operation("generate_song", &json!({})).expect_err("not implemented");
     assert_eq!(error.code(), "unknown_operation");
     assert_eq!(error.status(), 404);
 }
@@ -81,6 +92,18 @@ fn reference_examples_parse_to_their_operations() {
         ("list_songs", "{}"),
         ("rename_pattern", "{\"pattern_id\": 1, \"name\": \"Lead\"}"),
         ("delete_pattern", "{\"pattern_id\": 1, \"confirm\": true}"),
+        ("new_song", "{\"discard\": true}"),
+        ("open_song", "{\"name\": \"anthem\", \"discard\": true}"),
+        ("save_song", "{}"),
+        (
+            "save_song_as",
+            "{\"name\": \"anthem2\", \"overwrite\": true}",
+        ),
+        (
+            "rename_song",
+            "{\"name\": \"anthem\", \"new_name\": \"anthem2\"}",
+        ),
+        ("delete_song", "{\"name\": \"anthem\", \"confirm\": true}"),
     ] {
         assert!(text.contains(operation), "example section for {operation}");
         let request = TestRequest::post(&endpoint, operation, body);
