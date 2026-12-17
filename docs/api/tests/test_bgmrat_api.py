@@ -1,9 +1,11 @@
 """Behaviour tests for the BGMrat API CLI (tickets 01-02: delivery, op, reads).
 
-Every case drives the real argument parser in ``bgmrat_api.main`` through
-an injected transport: no TLS, no sockets, no fixed ports. Assertions
-cover only what a caller observes - stdout, stderr and the exit code -
-plus the endpoint/payload the transport was handed.
+Cases drive the real argument parser in ``bgmrat_api.main`` through an
+injected transport; the HTTPS transport retry cases instead stub the SSL
+context factory and URL opener. No live server, sockets, or fixed ports.
+Assertions cover only what a caller observes - stdout, stderr and the exit
+code - plus the request and endpoint/payload handed to the transport or
+opener.
 """
 
 import ast
@@ -17,6 +19,7 @@ import tempfile
 import unittest
 import urllib.error
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -380,6 +383,105 @@ class FailureContractTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertEqual(out, "")
         self.assertTrue(err.startswith("missing_env:"), err)
+
+
+class _FailingBody(io.BytesIO):
+    def __init__(self, error_factory):
+        super().__init__()
+        self._error_factory = error_factory
+
+    def read(self, *args):
+        raise self._error_factory()
+
+
+def _http_404(request, body):
+    return urllib.error.HTTPError(request.full_url, 404, "Not Found", {}, body)
+
+
+class HttpsTransportRetryTests(unittest.TestCase):
+    def _run_with_stubs(self, opener):
+        context = object()
+        with mock.patch.object(
+            bgmrat_api.ssl, "create_default_context", return_value=context
+        ) as factory, mock.patch.object(
+            bgmrat_api.urllib.request, "urlopen", side_effect=opener
+        ) as opened:
+            code, out, err = run_cli(["op", "frobnicate"], None)
+        factory.assert_called_once_with(cafile=FULL_ENV["BGMRAT_API_CACERT"])
+        for call in opened.call_args_list:
+            self.assertIs(call.kwargs["context"], context)
+            self.assertEqual(call.kwargs["timeout"], bgmrat_api.REQUEST_TIMEOUT_SECONDS)
+        return code, out, err, opened
+
+    def test_reset_error_body_retries_once_with_close_and_reports_unknown_operation(self):
+        attempts = []
+        envelope = {
+            "ok": False,
+            "error": {"code": "unknown_operation", "message": "no such op"},
+        }
+
+        def opener(request, *, context=None, timeout=None):
+            attempts.append(request)
+            if len(attempts) == 1:
+                raise _http_404(
+                    request,
+                    _FailingBody(
+                        lambda: ConnectionResetError(10054, "Connection reset by peer")
+                    ),
+                )
+            raise _http_404(request, io.BytesIO(json.dumps(envelope).encode("utf-8")))
+
+        code, out, err, opened = self._run_with_stubs(opener)
+        self.assertEqual((code, out), (1, ""))
+        self.assertEqual(err, "unknown_operation: no such op\n")
+        self.assertEqual(opened.call_count, 2)
+        first, retry = attempts
+        self.assertIsNone(first.get_header("Connection"))
+        self.assertEqual(retry.get_header("Connection"), "close")
+        retry_headers = dict(retry.headers)
+        self.assertEqual(retry_headers.pop("Connection"), "close")
+        self.assertEqual(retry_headers, dict(first.headers))
+        self.assertEqual(
+            (retry.full_url, retry.data, retry.method),
+            (first.full_url, first.data, first.method),
+        )
+
+    def test_retry_that_resets_or_returns_non_envelope_is_unreachable(self):
+        cases = (
+            (
+                "retry resets",
+                lambda: ConnectionResetError(10054, "Connection reset by peer"),
+                lambda request: _http_404(
+                    request,
+                    _FailingBody(
+                        lambda: ConnectionResetError(10054, "Connection reset by peer")
+                    ),
+                ),
+            ),
+            (
+                "retry body is not an envelope",
+                lambda: http.client.IncompleteRead(b"partial"),
+                lambda request: _http_404(
+                    request, io.BytesIO(b'{"not":"an envelope"}')
+                ),
+            ),
+        )
+        for label, first_error, retry_reply in cases:
+            with self.subTest(case=label):
+                attempts = []
+
+                def opener(request, *, context=None, timeout=None):
+                    attempts.append(request)
+                    if len(attempts) == 1:
+                        raise _http_404(request, _FailingBody(first_error))
+                    raise retry_reply(request)
+
+                code, out, err, opened = self._run_with_stubs(opener)
+                self.assertEqual((code, out), (2, ""))
+                self.assertTrue(err.startswith("unreachable:"), err)
+                self.assertEqual(opened.call_count, 2)
+                self.assertEqual(len(attempts), 2)
+                self.assertEqual(attempts[1].get_header("Connection"), "close")
 
 
 class HelpAndCallHelperTests(unittest.TestCase):

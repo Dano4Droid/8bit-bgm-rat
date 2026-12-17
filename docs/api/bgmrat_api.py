@@ -7,17 +7,20 @@ copy. Invoke as ``python "$BGMRAT_API_CLI" ...`` (no shebang/PATH assumption).
 Transport seam: ``transport(endpoint, operation, payload) -> envelope``
 (production: ``_https_transport``, HTTPS POST trusting the launch cert,
 hostname checked, 15s timeout). HTTP error statuses still carry an
-envelope to judge; connect/TLS/timeout and non-JSON/non-envelope bodies
-are ``unreachable``. Success prints compact JSON; API failures print
-``code: message`` on stderr (exit 1, or 3 for ``confirmation_needed``);
-CLI-level failures (``usage``/``bad_payload``/``missing_env``/
-``unreachable``) exit 2 and ignore ``--json``. ``--json`` prints the full
-envelope on success and on API failure (stdout, nothing on stderr);
-``pattern`` is the one exception, printing its raw pattern object.
+envelope to judge; a body-read reset on an HTTP error retries the same
+request once with ``Connection: close`` before judging the retry's body.
+Connect/TLS/timeout and non-JSON/non-envelope bodies are ``unreachable``.
+Success prints compact JSON; API failures print ``code: message`` on
+stderr (exit 1, or 3 for ``confirmation_needed``); CLI-level failures
+(``usage``/``bad_payload``/``missing_env``/``unreachable``) exit 2 and
+ignore ``--json``. ``--json`` prints the full envelope on success and on
+API failure (stdout, nothing on stderr); ``pattern`` is the one
+exception, printing its raw pattern object.
 
 This module is deliberately one self-contained file (materialized
 alone per chat run), so it carries an explicit exception to the
-400-line source ceiling; it grows only with the read surface.
+400-line ceiling and the wave-2 600-line ceiling; it grows with the
+CLI's read surfaces and transport fixes.
 """
 
 import argparse
@@ -127,19 +130,27 @@ def _parse_envelope_bytes(raw):
     return _validate_envelope(parsed)
 
 
+def _post_request(url, body, token, *, connection_close=False):
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+    if connection_close:
+        headers["Connection"] = "close"
+    return urllib.request.Request(url, data=body, method="POST", headers=headers)
+
+
+def _read_http_error_body(error):
+    """Read an HTTP error reply's body, closing it even on a read reset."""
+    with error:
+        return error.read()
+
+
 def _https_transport(endpoint, operation, payload):
     url = endpoint.url.rstrip("/") + "/op/" + urllib.parse.quote(operation, safe="")
     body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    request = urllib.request.Request(
-        url,
-        data=body,
-        method="POST",
-        headers={
-            "Authorization": f"Bearer {endpoint.token}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        },
-    )
+    request = _post_request(url, body, endpoint.token)
     try:
         # A cafile context verifies against the launch cert, hostname on.
         context = ssl.create_default_context(cafile=endpoint.cacert)
@@ -154,7 +165,28 @@ def _https_transport(endpoint, operation, payload):
             raw = response.read()
     except urllib.error.HTTPError as error:
         # 4xx/5xx replies still carry the envelope the caller must judge.
-        raw = error.read()
+        try:
+            raw = _read_http_error_body(error)
+        except (OSError, http.client.HTTPException):
+            # A reset while reading an error body (e.g. WinError 10054 on a
+            # 404 with Connection: close) loses the envelope; retry the same
+            # request once on a fresh connection that asks the server to close.
+            retry = _post_request(url, body, endpoint.token, connection_close=True)
+            try:
+                try:
+                    with urllib.request.urlopen(
+                        retry, context=context, timeout=REQUEST_TIMEOUT_SECONDS
+                    ) as retry_response:
+                        raw = retry_response.read()
+                except urllib.error.HTTPError as retry_error:
+                    raw = _read_http_error_body(retry_error)
+            except (
+                urllib.error.URLError,
+                http.client.HTTPException,
+                OSError,
+                TimeoutError,
+            ) as final_error:
+                raise CliFailure("unreachable", f"{final_error}") from final_error
     except (urllib.error.URLError, http.client.HTTPException, OSError, TimeoutError) as error:
         raise CliFailure("unreachable", f"{error}") from error
     return _parse_envelope_bytes(raw)
