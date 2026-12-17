@@ -8,6 +8,7 @@ pitch-class only (from ``base`` or the last ``2`` cell of the mask),
 never chord quality.
 """
 
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -55,6 +56,43 @@ def _library_envelope():
             }
         },
     }
+
+
+def _library_envelope_with_edge_case_chords():
+    envelope = _library_envelope()
+    envelope["result"]["library"]["chords"] = [
+        {
+            "id": 26,
+            "name": "Multi-root",
+            "bars": 4,
+            # Two `2` cells (at D, then A): the later one is the root.
+            "entries": [{"loc": 0, "notes": "902091090209"}],
+        },
+        {
+            "id": 27,
+            "name": "Repeats",
+            "bars": 8,
+            "entries": [
+                {"loc": 0, "notes": "109039090209"},
+                {"loc": 16, "repeat": 0},
+                {"loc": 32, "repeat": 1},
+                {"loc": 48, "repeat": 99},
+            ],
+        },
+        {
+            "id": 28,
+            "name": "NoRoot",
+            "bars": 4,
+            "entries": [{"loc": 0, "notes": "900091090309"}],
+        },
+        {
+            "id": 29,
+            "name": "",
+            "bars": 4,
+            "entries": [{"loc": 0, "notes": "109039090209"}],
+        },
+    ]
+    return envelope
 
 
 class LibraryReadTests(unittest.TestCase):
@@ -137,6 +175,57 @@ class LibraryReadTests(unittest.TestCase):
             "  loc 16 repeat -> entry 0 (G)\n",
         )
 
+    def test_library_chord_detail_multi_root_mask_uses_the_last_2_cell(self):
+        transport = FakeTransport(
+            {"get_library": _library_envelope_with_edge_case_chords()}
+        )
+        code, out, err = run_cli(["library", "chords", "26"], transport)
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(
+            out,
+            "26 Multi-root  bars=4\n"
+            "  loc 0 A 902091090209\n",
+        )
+
+    def test_library_chord_detail_repeat_parenthetical_omitted(self):
+        transport = FakeTransport(
+            {"get_library": _library_envelope_with_edge_case_chords()}
+        )
+        code, out, err = run_cli(["library", "chords", "27"], transport)
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(
+            out,
+            "27 Repeats  bars=8\n"
+            "  loc 0 A 109039090209\n"
+            "  loc 16 repeat -> entry 0 (A)\n"
+            "  loc 32 repeat -> entry 1\n"
+            "  loc 48 repeat -> entry 99\n",
+        )
+
+    def test_library_chord_detail_mask_without_2_or_base_falls_back_to_c(self):
+        transport = FakeTransport(
+            {"get_library": _library_envelope_with_edge_case_chords()}
+        )
+        code, out, err = run_cli(["library", "chords", "28"], transport)
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(
+            out,
+            "28 NoRoot  bars=4\n"
+            "  loc 0 C 900091090309\n",
+        )
+
+    def test_library_chord_detail_empty_progression_name_renders_sanely(self):
+        transport = FakeTransport(
+            {"get_library": _library_envelope_with_edge_case_chords()}
+        )
+        code, out, err = run_cli(["library", "chords", "29"], transport)
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(
+            out,
+            "29   bars=4\n"
+            "  loc 0 A 109039090209\n",
+        )
+
     def test_library_unknown_id_exits_1_including_under_json(self):
         cases = (
             (["library", "chords", "99"], "not_found: no chords 99\n"),
@@ -148,6 +237,23 @@ class LibraryReadTests(unittest.TestCase):
                 transport = FakeTransport({"get_library": _library_envelope()})
                 code, out, err = run_cli(argv, transport)
                 self.assertEqual((code, out, err), (1, "", expected_err))
+                self.assertEqual(
+                    [(op, payload) for _ep, op, payload in transport.calls],
+                    [("get_library", {})],
+                )
+
+    def test_library_json_success_through_family_and_id_filters(self):
+        for argv in (
+            ["--json", "library", "chords", "24"],
+            ["--json", "library", "presets", "2"],
+        ):
+            with self.subTest(argv=argv):
+                envelope = _library_envelope()
+                transport = FakeTransport({"get_library": envelope})
+                code, out, err = run_cli(argv, transport)
+                self.assertEqual((code, err), (0, ""))
+                self.assertEqual(json.loads(out), envelope)
+                self.assertEqual(out.count("\n"), 1)
                 self.assertEqual(
                     [(op, payload) for _ep, op, payload in transport.calls],
                     [("get_library", {})],
