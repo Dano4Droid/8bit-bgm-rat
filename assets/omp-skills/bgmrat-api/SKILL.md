@@ -211,6 +211,33 @@ the fix the same way before proceeding. Worked example: Pattern 7's
 melody was a rest + 15 holds → regenerate → 10 onsets, pitches
 30–35.
 
+### Generator field glossary
+
+Field meanings are source-verified against the generator implementation.
+
+| Field | Meaning |
+|---|---|
+| `preset` | Last-applied preset id, or null once any field was hand-edited (GUI behaviour). Generation ignores it apart from existence validation. |
+| `seed` | Whole-song generation seed (u64); each bar's origin seed = seed XOR bar*0x9E3779B97F4A7C15. |
+| `bars` | Bars to generate, 1..=256; also the initial arrangement length. |
+| `share_identical` | If true, bars with identical content (steps+spans+layout+row choices) collapse to one shared pattern; repeats from progression repeat entries always share regardless. |
+| `speed` | Song-default tempo, one of 8 speeds; displayed BPM = 28800//speed. Per-step overrides reset each arrangement slot. |
+| `meter` | Song-default meter (9 legal values). Display/default only: compiled timing does not use it (duration comes from speed/step). |
+| `step` | Step-note denominator (4,6,8,12,16,24,48); always 16 steps per bar; ticks/step = 48/step. |
+| `chord` | Library chord-progression id used for whole-song generation. |
+| `bass` | Library bass-pattern id (basic and final rows). |
+| `bass_quantize` | Misnomer: written verbatim as the bass lane's step-0 gate value (12..=15). No rhythmic quantisation happens. |
+| `bass_final_bar` | 1-based first bar from which the bass Final row is used on EVERY bar thereafter; 0 (or > bars) = never. Default 8. |
+| `drums` | Library drum-pattern id (basic and final rows). |
+| `drums_final_bar` | First bar from which the drums Final row is used every 4th bar counting from the start (start, start+4, ...); 0 = never. Default 4. Note: differs from `bass_final_bar` semantics. |
+| `melo_tone` | Tone id written on the melody lane's step 0 (reverb lane reuses it). |
+| `sub_tone` | Tone id written on the sub lane's step 0 (only when layout has sub). |
+| `melo_lowest_note` | Pitch floor (28..=33) for melody/sub candidate notes. |
+| `melo_density` | Index, not a count: selects rhythm_sets[density] from 5 candidate rhythm lines sorted ascending by length (0=sparsest, 4=richest). Actual onset count depends on the draw. |
+| `melo_use16` | If true, melody rhythm draws redraw (up to 1000, else error) until some bar contains a 16th note (two consecutive onsets). |
+| `transpose` | Semitone shift (-5..=6) baked into generated pitches at generation time. |
+| `layout` | {sub, drums, reverb} optional lanes (melody+bass always present); only 6 legal combos — sub+reverb mutually exclusive, at most 2 optional lanes. |
+
 ## Error recovery
 
 - `confirmation_needed` (CLI exit `3`) — the call needs its confirm
