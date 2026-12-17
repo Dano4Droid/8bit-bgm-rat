@@ -43,34 +43,21 @@ struct DurationFields {
 }
 
 fn duration_fields(output: &OperationOutput) -> DurationFields {
-    let OperationOutput::SongDuration {
-        bpm,
-        speed,
-        meter,
-        step,
-        seconds_per_bar,
-        play_start,
-        play_end,
-        play_range_bars,
-        estimated_seconds,
-        looping,
-        has_timing_overrides,
-    } = output
-    else {
+    let OperationOutput::SongDuration(facts) = output else {
         panic!("expected a duration result, got {output:?}");
     };
     DurationFields {
-        bpm: *bpm,
-        speed: *speed,
-        meter: *meter,
-        step: *step,
-        seconds_per_bar: *seconds_per_bar,
-        play_start: *play_start,
-        play_end: *play_end,
-        play_range_bars: *play_range_bars,
-        estimated_seconds: *estimated_seconds,
-        looping: *looping,
-        has_timing_overrides: *has_timing_overrides,
+        bpm: facts.bpm,
+        speed: facts.speed,
+        meter: facts.meter,
+        step: facts.step,
+        seconds_per_bar: facts.seconds_per_bar,
+        play_start: facts.play_start,
+        play_end: facts.play_end,
+        play_range_bars: facts.play_range_bars,
+        estimated_seconds: facts.estimated_seconds,
+        looping: facts.looping,
+        has_timing_overrides: facts.has_timing_overrides,
     }
 }
 

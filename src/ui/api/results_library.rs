@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 use crate::model::chord::Role;
 use crate::ui::operations::OperationOutput;
+use crate::ui::operations::song_duration::SongDurationFacts;
 
 fn role_digit(role: Role) -> &'static str {
     match role {
@@ -21,6 +22,24 @@ fn cell_value(value: Option<u8>) -> Value {
     value.map_or(Value::Null, |value| json!(value))
 }
 
+/// Encode the shared duration object both `get_song_duration` and
+/// `analyze_song` report.
+pub(super) fn duration_json(facts: &SongDurationFacts) -> Value {
+    json!({
+        "bpm": facts.bpm,
+        "speed": facts.speed,
+        "meter": { "num": facts.meter.num, "den": facts.meter.den },
+        "step": facts.step,
+        "seconds_per_bar": facts.seconds_per_bar,
+        "play_start": facts.play_start,
+        "play_end": facts.play_end,
+        "play_range_bars": facts.play_range_bars,
+        "estimated_seconds": facts.estimated_seconds,
+        "looping": facts.looping,
+        "has_timing_overrides": facts.has_timing_overrides,
+    })
+}
+
 /// Encode one library/generator output as its `result` JSON value.
 pub(super) fn result_json_library(output: &OperationOutput) -> Option<Value> {
     let value = match output {
@@ -31,31 +50,7 @@ pub(super) fn result_json_library(output: &OperationOutput) -> Option<Value> {
             "generator": serde_json::to_value(generator).ok()?,
             "bpm": bpm,
         }),
-        OperationOutput::SongDuration {
-            bpm,
-            speed,
-            meter,
-            step,
-            seconds_per_bar,
-            play_start,
-            play_end,
-            play_range_bars,
-            estimated_seconds,
-            looping,
-            has_timing_overrides,
-        } => json!({
-            "bpm": bpm,
-            "speed": speed,
-            "meter": { "num": meter.num, "den": meter.den },
-            "step": step,
-            "seconds_per_bar": seconds_per_bar,
-            "play_start": play_start,
-            "play_end": play_end,
-            "play_range_bars": play_range_bars,
-            "estimated_seconds": estimated_seconds,
-            "looping": looping,
-            "has_timing_overrides": has_timing_overrides,
-        }),
+        OperationOutput::SongDuration(facts) => duration_json(facts),
         OperationOutput::LibraryItemAdded {
             kind,
             id,

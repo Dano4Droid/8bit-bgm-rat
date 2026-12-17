@@ -14,6 +14,7 @@ mod generator_update_tests;
 mod library_generator;
 mod mutations;
 mod rename_delete;
+mod song_analysis;
 mod song_edits;
 mod span_edits;
 mod step_edits;
@@ -164,6 +165,11 @@ fn requests_carry_their_classification_and_operation_name() {
             OperationRequest::GetSongDuration,
             OperationClass::Read,
             "get_song_duration",
+        ),
+        (
+            OperationRequest::AnalyzeSong,
+            OperationClass::Read,
+            "analyze_song",
         ),
         (
             OperationRequest::GetSongGenerator,

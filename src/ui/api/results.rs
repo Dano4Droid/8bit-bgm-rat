@@ -394,6 +394,7 @@ pub(super) fn result_json(output: &OperationOutput) -> Value {
         // Library/generator outputs encode in `results_library` and
         // playback/settings/template/export outputs in `results_app`.
         other => super::results_library::result_json_library(other)
+            .or_else(|| super::results_analysis::result_json_analysis(other))
             .or_else(|| super::results_app::result_json_app(other))
             .unwrap_or(Value::Null),
     }

@@ -12,53 +12,19 @@ use crate::generator::{
     Timing, generate_pattern, generate_song, next_seed, rebuild_accompaniment, regenerate_pattern,
 };
 use crate::model::ids::PatternId;
-use crate::model::note::{LaneNote, NOTE_MAX, NOTE_MIN};
+use crate::model::note::{NOTE_MAX, NOTE_MIN};
 use crate::model::song::{GeneratorParams, PATTERN_STEPS, Pattern, SongGenerator};
 use crate::model::step::{Lane, Step};
 
 use super::super::app::App;
 use super::generator_validation::{validate_params, validate_timing_values};
+use super::melody_warnings::melody_warnings;
 use super::outputs::OperationOutput;
 use super::support::validation_failed;
 use super::support::{distinct_arrangement_ids, open_song, open_song_mut, pattern};
 use super::types::{
     ConfirmFlags, ConfirmationKind, OperationError, RegenOverrides, require_confirmation,
 };
-
-/// One melody warning for a degenerate lane, or `None` when it is healthy:
-/// no pitched melody note is empty, every onset at one pitch is
-/// single-pitch, and 2-3 onsets over at least two pitches are sparse.
-/// Holds and rests are not onsets.
-fn melody_warning(pattern: &Pattern) -> Option<String> {
-    let mut onsets = 0_usize;
-    let mut first_pitch: Option<u8> = None;
-    let mut varied = false;
-    for step in &pattern.steps {
-        if let LaneNote::Pitch(pitch) = step.melody.note {
-            onsets += 1;
-            match first_pitch {
-                None => first_pitch = Some(pitch),
-                Some(first) if first != pitch => varied = true,
-                _ => {}
-            }
-        }
-    }
-    let label = format!("pattern {} ({})", pattern.id, pattern.name);
-    if onsets == 0 {
-        Some(format!("{label}: melody lane empty"))
-    } else if !varied {
-        Some(format!("{label}: single-pitch melody"))
-    } else if onsets <= 3 {
-        Some(format!("{label}: sparse melody ({onsets} onsets)"))
-    } else {
-        None
-    }
-}
-
-/// Melody warnings for `patterns`: at most one per pattern, in order.
-pub(crate) fn melody_warnings(patterns: &[Pattern]) -> Vec<String> {
-    patterns.iter().filter_map(melody_warning).collect()
-}
 
 /// Generate the whole song and commit `generator` as the song defaults.
 pub(crate) fn generate_song_op(

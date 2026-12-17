@@ -12,6 +12,7 @@ impl OperationRequest {
             | Self::GetLibrary
             | Self::GetSongGenerator
             | Self::GetSongDuration
+            | Self::AnalyzeSong
             | Self::GetPlayback
             | Self::GetSettings
             | Self::GetSong
@@ -128,6 +129,7 @@ impl OperationRequest {
             Self::GetLibrary => "get_library",
             Self::GetSongGenerator => "get_song_generator",
             Self::GetSongDuration => "get_song_duration",
+            Self::AnalyzeSong => "analyze_song",
             Self::AddLibraryItem { .. } => "add_library_item",
             Self::CopyLibraryItem { .. } => "copy_library_item",
             Self::DeleteLibraryItem { .. } => "delete_library_item",

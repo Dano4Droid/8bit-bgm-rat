@@ -7,6 +7,7 @@
 
 pub mod bass;
 pub mod chord;
+pub mod chord_symbol;
 pub mod defaults;
 pub mod drum;
 pub mod ids;

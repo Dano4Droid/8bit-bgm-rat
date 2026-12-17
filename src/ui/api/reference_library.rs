@@ -40,6 +40,28 @@ pub const LIBRARY_OPERATIONS: &[OperationSpec] = &[
         response_example: r#"{"bpm": 120, "speed": 240, "meter": {"num": 4, "den": 4}, "step": 16, "seconds_per_bar": 2.0, "play_start": 0, "play_end": 9, "play_range_bars": 10, "estimated_seconds": 20.0, "looping": true, "has_timing_overrides": false}"#,
     },
     OperationSpec {
+        name: "analyze_song",
+        description: "Read the open song's arrangement diagnostics in four sections. \
+            duration is the exact get_song_duration object, or null when the \
+            arrangement is empty, the play range is invalid, or the song does not \
+            compile (the rest of the read still succeeds). patterns lists every pool \
+            pattern in pool order with id, name, its lowest chord span decoded to a \
+            symbol like C, Am or Dm7 (null when it has no spans), the count of \
+            stored melody pitch notes, their sorted distinct pitches, and at most \
+            one melody warning: the shipped empty/single-pitch/sparse strings plus \
+            an analysis-only concentrated-onsets category for healthy melodies whose \
+            onsets all fall in steps 0-4. arrangement lists each slot with its \
+            pattern name (\"\" when dangling) and drum_fill, true only when the \
+            pattern's generation provenance chose the final drum row and the \
+            generation layout activated drums. loop_seam is {from_slot, to_slot, \
+            warning} only when looping is on, the play range is valid, both seam \
+            patterns have chord spans, and the departing last span and arriving \
+            first span decode equal; null otherwise. Read-only: no summary, no \
+            snapshot, no dirty mark.",
+        request_example: "{}",
+        response_example: r#"{"duration": {"bpm": 120, "speed": 240, "meter": {"num": 4, "den": 4}, "step": 16, "seconds_per_bar": 2.0, "play_start": 0, "play_end": 0, "play_range_bars": 1, "estimated_seconds": 2.0, "looping": true, "has_timing_overrides": false}, "patterns": [{"id": 1, "name": "Lead", "chord": "Am", "melody_onsets": 6, "melody_pitches": [30, 32, 33, 35], "warnings": []}], "arrangement": [{"slot": 0, "pattern_id": 1, "name": "Lead", "drum_fill": true}], "loop_seam": null}"#,
+    },
+    OperationSpec {
         name: "update_generator",
         description: "Partially update the open song's generator block: name only the \
             fields to change (seed, bars, share_identical, speed, meter, step, \

@@ -18,6 +18,8 @@ use crate::model::tone::Tone;
 use super::super::songs::SongRow;
 use super::outputs_app::AppOutput;
 use super::outputs_file::FileOutput;
+use super::song_analysis::SongAnalysis;
+use super::song_duration::SongDurationFacts;
 use super::types::{LibraryKind, RegenLane};
 
 /// The typed result of one operation.
@@ -223,19 +225,9 @@ pub enum OperationOutput {
         bpm: u16,
     },
     /// The open song's tempo defaults and compiled play-range length.
-    SongDuration {
-        bpm: u16,
-        speed: u16,
-        meter: Meter,
-        step: u8,
-        seconds_per_bar: f64,
-        play_start: usize,
-        play_end: usize,
-        play_range_bars: usize,
-        estimated_seconds: f64,
-        looping: bool,
-        has_timing_overrides: bool,
-    },
+    SongDuration(SongDurationFacts),
+    /// The open song's side-effect-free arrangement diagnostics.
+    SongAnalyzed(SongAnalysis),
     LibraryItemAdded {
         kind: LibraryKind,
         id: u32,

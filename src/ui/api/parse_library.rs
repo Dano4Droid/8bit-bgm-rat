@@ -172,16 +172,16 @@ pub(super) fn parse_library_operation(
     body: &Value,
 ) -> Option<Result<OperationRequest, ApiRejection>> {
     let result = match operation {
-        "get_library" | "get_song_generator" | "get_song_duration" | "reset_library" => {
-            parse_object(body, operation, |_object| {
-                Ok(match operation {
-                    "get_library" => OperationRequest::GetLibrary,
-                    "get_song_generator" => OperationRequest::GetSongGenerator,
-                    "get_song_duration" => OperationRequest::GetSongDuration,
-                    _ => OperationRequest::ResetLibrary,
-                })
+        "get_library" | "get_song_generator" | "get_song_duration" | "analyze_song"
+        | "reset_library" => parse_object(body, operation, |_object| {
+            Ok(match operation {
+                "get_library" => OperationRequest::GetLibrary,
+                "get_song_generator" => OperationRequest::GetSongGenerator,
+                "get_song_duration" => OperationRequest::GetSongDuration,
+                "analyze_song" => OperationRequest::AnalyzeSong,
+                _ => OperationRequest::ResetLibrary,
             })
-        }
+        }),
         "add_library_item" => parse_object(body, operation, |object| {
             Ok(OperationRequest::AddLibraryItem {
                 kind: kind(object)?,

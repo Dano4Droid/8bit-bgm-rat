@@ -14,6 +14,7 @@ mod library_generator;
 mod lifecycle;
 mod operations;
 mod reference;
+mod song_analysis;
 mod undo_redo;
 
 use std::io::{Read, Write};

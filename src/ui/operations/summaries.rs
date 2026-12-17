@@ -210,7 +210,8 @@ impl OperationOutput {
             }),
             Self::LibrarySnapshot(_)
             | Self::SongGeneratorSnapshot { .. }
-            | Self::SongDuration { .. } => None,
+            | Self::SongDuration(_)
+            | Self::SongAnalyzed(_) => None,
             Self::LibraryItemAdded { kind, name, .. } => {
                 Some(format!("Added {} \"{name}\"", kind_singular(*kind)))
             }

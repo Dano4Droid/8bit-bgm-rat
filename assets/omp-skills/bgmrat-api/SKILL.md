@@ -199,9 +199,15 @@ E `909020901903`.
 | `insert_arrangement_reference` | Insert a pool pattern *at* a slot (slot may equal the arrangement length to append); shifts later slots and extends the play range when the insert is within it or the range already covers the whole arrangement. |
 | `duplicate_arrangement_slot_as_pattern` | Varied reprise: grows the pattern pool, then edit the new pattern's cells. |
 
-Seam warning: with looping on, a final Am followed by the Am, Am
-intro is three Am bars across the seam; ending on E loops cleanly
-but leaves a one-pass ending unresolved — pick deliberately.
+Loop seam: `op analyze_song '{}'` reports `loop_seam` only when
+looping is on, the play range is valid, both seam patterns carry chord
+spans, and the departing pattern's last span and the arriving
+pattern's first span decode equal. It names `from_slot` (`play_end`),
+`to_slot` (`play_start`), and `same chord (<symbol>) across loop
+seam`; otherwise it is `null` — a clean or non-looping seam needs no
+manual comparison. Pick deliberately: a final Am followed by the Am,
+Am intro is three Am bars across the seam; ending on E loops cleanly
+but leaves a one-pass ending unresolved.
 
 ## 4. Typical sequence
 
@@ -232,16 +238,36 @@ Run after generation, before arranging — fix bad patterns first:
   regeneration's warnings scope to that pattern only, so an empty
   array there means the re-roll fixed the lane. Warnings never fail
   the operation.
-- Keep the manual audit as backstop — warnings judge only the melody
-  lane. Still read `pattern <id>` for **every** pattern (script the
-  loop; do not eyeball just one) and check:
-  - Melody onsets: 0, a single pitch, or 2–3 onsets = regenerate
-    now (the same thresholds the warnings flag).
-  - Pitch range > 0.
-  - No lane unintended-empty (reverb empty is fine when the layout
-    has no reverb).
-  - Bass notes must be chord tones of the bar's chord — not
-    necessarily the root; fifth/octave offsets are used.
+- Or audit every pattern at once: `op analyze_song '{}'` returns
+  `duration` (the exact `get_song_duration` object, or `null` while
+  the arrangement is empty, the play range is invalid, or the song
+  does not compile), one `patterns` entry per pool pattern in pool
+  order (`id`, `name`, decoded `chord`, `melody_onsets`, sorted
+  distinct `melody_pitches`, `warnings`), one `arrangement` entry per
+  slot (`pattern_id`, `name`, `drum_fill`), and `loop_seam`.
+  `chord` decodes the pattern's first (lowest) span to a symbol like
+  `C`, `Am`, `Dm7`; `null` means it has no chord spans. The read never
+  snapshots, dirties, or summarizes.
+- Its warnings are the shipped generation strings plus one
+  analysis-only category: `concentrated melody (all onsets in steps
+  0-4)` for an otherwise healthy melody (4+ onsets over 2+ pitches)
+  whose onsets all land in steps 0–4. Generation results never gain
+  this category.
+- The shipped rule stays: 0 onsets = `melody lane empty`; every onset
+  at one pitch = `single-pitch melody` (even with 4+ onsets); 2–3
+  onsets over at least two pitches = `sparse melody (<n> onsets)`. The
+  threshold is 2–3, **not** `>= 3`; regenerate every warned pattern.
+- `arrangement[].drum_fill` is true only when the pattern's stored
+  generation provenance chose the final drum row **and** the generation
+  layout activated drums. A later layout edit never turns it true —
+  the baked steps decide.
+- Keep the manual `pattern <id>` read as backstop — warnings judge
+  only the melody lane. For **every** pattern (script the loop; do not
+  eyeball just one) also check pitch range > 0, no lane
+  unintended-empty (reverb empty is fine when the layout has no
+  reverb), and bass notes against the decoded `chord` — chord tones
+  are allowed, not necessarily the root; fifth/octave offsets are
+  used.
 
 Fix bad patterns *before* arranging via
 `regenerate_pattern {"pattern_id": <id>, "keep_seed": false}`.
