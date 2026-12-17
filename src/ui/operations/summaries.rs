@@ -371,6 +371,10 @@ impl OperationOutput {
             } => changed.then(|| format!("Set transpose to {transpose:+}")),
             Self::File(inner) => inner.summary(),
             Self::App(inner) => inner.summary(),
+            Self::OperationsApplied { results } => Some(match results.len() {
+                1 => "Applied 1 operation".to_owned(),
+                n => format!("Applied {n} operations"),
+            }),
         }
     }
 }

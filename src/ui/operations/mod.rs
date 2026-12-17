@@ -8,6 +8,7 @@
 
 mod app_state_ops;
 mod arrangement_ops;
+mod batch;
 pub(crate) mod chord_ops;
 mod generator_ops;
 mod generator_validation;

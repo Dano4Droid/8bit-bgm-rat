@@ -17,9 +17,9 @@ use super::support::{open_song, pattern};
 use super::types::{ConfirmationKind, OperationError, require_confirmation};
 use super::validate::validate_pattern_name;
 use super::{
-    app_state_ops, arrangement_ops, chord_ops, context_ops, doc_ops, duration_ops, export_ops,
-    file_ops, generator_ops, library_cell_ops, library_create, library_edit_ops, library_ops,
-    save_as_ops, song_analysis, step_ops, template_ops, timing_ops, undo_ops,
+    app_state_ops, arrangement_ops, batch, chord_ops, context_ops, doc_ops, duration_ops,
+    export_ops, file_ops, generator_ops, library_cell_ops, library_create, library_edit_ops,
+    library_ops, save_as_ops, song_analysis, step_ops, template_ops, timing_ops, undo_ops,
 };
 
 /// Execute one operation against the live app. Callers go through the
@@ -297,6 +297,7 @@ pub(crate) fn execute_inner(
         OperationRequest::ExportSong => export_ops::export_song(app),
         OperationRequest::Undo => undo_ops::undo(app),
         OperationRequest::Redo => undo_ops::redo(app),
+        OperationRequest::ApplyOps { ops } => batch::apply_ops(app, ops),
     }
 }
 

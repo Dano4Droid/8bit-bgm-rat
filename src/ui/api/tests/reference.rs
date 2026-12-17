@@ -94,6 +94,7 @@ fn reference_lists_every_implemented_operation_and_the_envelope() {
         "export_song",
         "undo",
         "redo",
+        "apply_ops",
     ] {
         assert!(text.contains(name), "reference names {name}:\n{text}");
     }
@@ -221,6 +222,7 @@ fn reference_operation_table_matches_the_dispatchable_set() {
             "export_song",
             "undo",
             "redo",
+            "apply_ops",
         ]
     );
     for name in operation_names() {
@@ -424,6 +426,10 @@ fn reference_examples_parse_to_their_operations() {
         ("export_song", "{}"),
         ("undo", "{}"),
         ("redo", "{}"),
+        (
+            "apply_ops",
+            "{\"ops\": [{\"op\": \"rename_pattern\", \"payload\": {\"pattern_id\": 1, \"name\": \"Lead\"}}]}",
+        ),
     ] {
         assert!(text.contains(operation), "example section for {operation}");
         let request = TestRequest::post(&endpoint, operation, body);

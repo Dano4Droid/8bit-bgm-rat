@@ -359,6 +359,11 @@ pub enum OperationRequest {
     /// Compile the open song and atomically write `export/music.json`.
     /// No undo snapshot, does not dirty, summarises on success.
     ExportSong,
+    /// Run an ordered list of document-mutation operations atomically: each
+    /// entry is parsed up front and executed in order on an isolated
+    /// transaction copy, committed with one snapshot only when the song
+    /// actually changed. See [`super::batch`].
+    ApplyOps { ops: Vec<OperationRequest> },
     /// Undo the last snapshot-producing operation over the GUI
     /// whole-song snapshot stack (document mutation; guards in
     /// [`super::undo_ops`] refuse empty stacks and running playback

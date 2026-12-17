@@ -87,6 +87,16 @@ impl ApiRejection {
             OperationError::ValidationFailed { message } => (400, message.clone()),
             OperationError::Forbidden { message } => (403, message.clone()),
             OperationError::Io { message } => (500, message.clone()),
+            OperationError::BatchEntryFailed { code, message } => {
+                let status = match *code {
+                    "confirmation_needed" => 409,
+                    "not_found" => 404,
+                    "forbidden" => 403,
+                    "validation_failed" => 400,
+                    _ => 500,
+                };
+                (status, message.clone())
+            }
         };
         Self::new(status, error.code(), message)
     }

@@ -391,6 +391,11 @@ pub(super) fn result_json(output: &OperationOutput) -> Value {
             "was_open": was_open,
             "summary": output.summary(),
         }),
+        OperationOutput::OperationsApplied { results } => json!({
+            "applied": results.len(),
+            "results": results.iter().map(result_json).collect::<Vec<_>>(),
+            "summary": output.summary(),
+        }),
         // Library/generator outputs encode in `results_library` and
         // playback/settings/template/export outputs in `results_app`.
         other => super::results_library::result_json_library(other)

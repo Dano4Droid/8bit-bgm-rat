@@ -79,6 +79,7 @@ impl OperationRequest {
             | Self::SetSongLooping { .. }
             | Self::Undo
             | Self::Redo
+            | Self::ApplyOps { .. }
             | Self::ApplyTemplate { .. } => OperationClass::DocumentMutation,
             Self::NewSong { .. }
             | Self::OpenSong { .. }
@@ -182,6 +183,7 @@ impl OperationRequest {
             Self::ExportSong => "export_song",
             Self::Undo => "undo",
             Self::Redo => "redo",
+            Self::ApplyOps { .. } => "apply_ops",
         }
     }
 }

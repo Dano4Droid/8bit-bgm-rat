@@ -191,6 +191,49 @@ Chord-entry masks are 12 digits, one per pitch class (C = 0):
 Worked masks: Am `109039090209`, Dm `902091090309`,
 E `909020901903`.
 
+### Batched edits (`apply_ops`)
+
+When one request should make several document changes, send one
+`apply_ops` call instead of a chain of `op <name>` calls:
+
+```sh
+python "$BGMRAT_API_CLI" op apply_ops '{"ops": [
+  {"op": "rename_pattern", "payload": {"pattern_id": 1, "name": "Lead"}},
+  {"op": "set_play_range", "payload": {"play_start": 0, "play_end": 3}}
+]}'
+```
+
+- `ops` is a required non-empty array; each entry is
+  `{"op": "<name>", "payload": <object>}` and `payload` defaults to `{}`.
+- Allowed entries are **document mutations only**. Reads
+  (`get_song`, `analyze_song`, …), playback/app-state operations
+  (`start_song_playback`, `set_input_octave`, …), file/session
+  operations (`save_song`, `open_song`, `export_song`, templates, …),
+  `undo`, `redo` and nested `apply_ops` are refused.
+- Every entry is parsed and class-checked **before** anything runs. A
+  bad entry rejects the whole request with `validation_failed`
+  (exit `1`) and executes nothing; the message names the 0-based
+  entry as `op <i> (<name>): <reason>` (or `op <i>: <reason>` when the
+  name itself is missing/unparsable). An empty `ops` array is also
+  `validation_failed`, and `apply_ops` needs an open song
+  (`not_found` otherwise).
+- Entries run in order on an isolated copy of the song, so an inner
+  failure at entry `i` leaves the live app exactly as before (song,
+  undo/redo stacks, dirty flag, transport and view state) and returns
+  that operation's own code with `op <i> (<name>) failed: <message>`
+  (an inner `confirmation_needed` still exits `3`). Inner flags,
+  locks, validation and `changed: false` no-op semantics behave
+  exactly as standalone calls.
+- A successful batch commits as one undoable unit: one snapshot of
+  the pre-batch song and one dirty mark **only when the final song
+  differs**; an all-no-op batch takes no snapshot, changes nothing and
+  leaves the dirty flag alone (the batch summary is still returned).
+- The result is `{"applied": <n>, "results": [<each entry's normal
+  result object, in order>], "summary": "Applied <n> operation(s)"}`.
+  `applied` counts executed entries (including `changed: false` ones).
+  On success the app records exactly one history summary for the
+  batch and none for the inner operations.
+
 ### Arrangement recipes
 
 | Op | Use |

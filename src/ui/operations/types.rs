@@ -118,6 +118,10 @@ pub enum OperationError {
     /// Reading or writing the workspace failed.
     #[error("io error: {message}")]
     Io { message: String },
+    /// A batch entry's failure: the original code with the batch's
+    /// index-prefixed message (`op <i> (<name>) failed: <message>`).
+    #[error("{message}")]
+    BatchEntryFailed { code: &'static str, message: String },
 }
 
 impl OperationError {
@@ -130,6 +134,7 @@ impl OperationError {
             | Self::ValidationFailed { message }
             | Self::Forbidden { message }
             | Self::Io { message } => message.clone(),
+            Self::BatchEntryFailed { message, .. } => message.clone(),
             Self::NotFound { resource } => format!("not found: {resource}"),
         }
     }
@@ -142,6 +147,16 @@ impl OperationError {
             Self::ValidationFailed { .. } => "validation_failed",
             Self::Forbidden { .. } => "forbidden",
             Self::Io { .. } => "io_error",
+            Self::BatchEntryFailed { code, .. } => code,
+        }
+    }
+
+    /// Re-express this failure as a batch entry failure at 0-based `index`
+    /// under operation `name`, preserving the original code and message.
+    pub(crate) fn for_batch_entry(self, index: usize, name: &str) -> Self {
+        Self::BatchEntryFailed {
+            code: self.code(),
+            message: format!("op {index} ({name}) failed: {}", self.message()),
         }
     }
 }
