@@ -355,6 +355,10 @@ fn get_song_returns_the_live_document_over_the_wire() {
     assert_eq!(result["filename"], serde_json::Value::Null);
     assert_eq!(result["dirty"], false);
     assert_eq!(
+        result["document"]["patterns"][0]["chord"],
+        serde_json::Value::Null
+    );
+    assert_eq!(
         without_pattern_chords(result["document"].clone()),
         live_document(&server)
     );
