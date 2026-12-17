@@ -63,9 +63,16 @@ pub const APP_OPERATIONS: &[OperationSpec] = &[
             patterns with ids/names/layout/chord spans/steps, arrangement slot \
             ids, playback/loop/play-range, libraries) in the song file's own \
             JSON spelling, plus its saved filename (null when untitled) and \
-            dirty flag. Read-only: no summary, no state change.",
+            dirty flag. Every document.patterns[].chord is additive and \
+            API-only: decoded from the pattern's lowest-loc chord span using \
+            the span's notes and optional base, same rule and field name as \
+            analyze_song.patterns[].chord; null only when the pattern has no \
+            chord spans (the decoder is total for stored masks). It is computed \
+            at encoding time only and never stored in the song file; all other \
+            document fields and embedded libraries are unchanged. Read-only: \
+            no summary, no state change.",
         request_example: "{}",
-        response_example: r#"{"filename": "anthem", "dirty": true, "document": {"format": "8bit-bgm-rat-song", "version": 1, "libraries": {"presets": [], "chords": [], "bass": [], "drums": [], "rhythms": [], "tones": [], "instruments": []}, "metadata": {"title": "Anthem", "author": "Rat", "notes": ""}, "generator": {"preset": 0, "seed": 123456789, "bars": 8, "share_identical": true, "speed": 216, "meter": {"num": 4, "den": 4}, "step": 16, "chord": 0, "bass": 4, "bass_quantize": 14, "bass_final_bar": 8, "drums": 4, "drums_final_bar": 4, "melo_tone": 11, "sub_tone": 11, "melo_lowest_note": 28, "melo_density": 2, "melo_use16": true, "transpose": 0, "layout": {"sub": true, "drums": true, "reverb": false}}, "patterns": [{"id": 1, "name": "Lead", "chord_spans": [], "steps": []}], "arrangement": [1], "playback": {"loop": true, "play_start": 0, "play_end": 0}}}"#,
+        response_example: r#"{"filename": "anthem", "dirty": true, "document": {"format": "8bit-bgm-rat-song", "version": 1, "libraries": {"presets": [], "chords": [], "bass": [], "drums": [], "rhythms": [], "tones": [], "instruments": []}, "metadata": {"title": "Anthem", "author": "Rat", "notes": ""}, "generator": {"preset": 0, "seed": 123456789, "bars": 8, "share_identical": true, "speed": 216, "meter": {"num": 4, "den": 4}, "step": 16, "chord": 0, "bass": 4, "bass_quantize": 14, "bass_final_bar": 8, "drums": 4, "drums_final_bar": 4, "melo_tone": 11, "sub_tone": 11, "melo_lowest_note": 28, "melo_density": 2, "melo_use16": true, "transpose": 0, "layout": {"sub": true, "drums": true, "reverb": false}}, "patterns": [{"id": 1, "name": "Lead", "chord": null, "chord_spans": [], "steps": []}], "arrangement": [1], "playback": {"loop": true, "play_start": 0, "play_end": 0}}}"#,
     },
     OperationSpec {
         name: "set_input_octave",

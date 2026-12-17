@@ -470,14 +470,35 @@ def _pattern_stats_line(steps):
     return "stats: " + "; ".join(parts)
 
 
+def _pattern_controls_line(steps):
+    items = []
+    for lane in _LANES:
+        for step_number, step in enumerate(steps):
+            cell = step.get(lane) or {}
+            controls = []
+            for control in ("tone", "volume", "gate"):
+                value = cell.get(control)
+                if value is not None:
+                    controls.append(f"{control}={value}")
+            if controls:
+                items.append(
+                    f"{lane} step {step_number} " + " ".join(controls)
+                )
+    return "controls: " + ("; ".join(items) or "-")
+
+
 def _pattern_lines(pattern, start, end):
     steps = pattern.get("steps", [])
     spans = pattern.get("chord_spans", [])
     locs = ", ".join(str(span.get("loc")) for span in spans) or "-"
-    lines = [
+    header = (
         f"pattern {pattern.get('id')} {pattern.get('name', '')} | "
         f"{len(steps)} steps | chord spans: {len(spans)} (loc {locs})"
-    ]
+    )
+    chord = pattern.get("chord")
+    if isinstance(chord, str):
+        header += f"  chord: {chord}"
+    lines = [header]
     visible = list(range(start, end + 1))
     cells = {
         lane: [
@@ -507,6 +528,7 @@ def _pattern_lines(pattern, start, end):
         if step.get("step") is not None:
             timing.append(f"{i} step={step['step']}")
     lines.append("timing: " + ("; ".join(timing) or "-"))
+    lines.append(_pattern_controls_line(steps))
     return lines
 
 

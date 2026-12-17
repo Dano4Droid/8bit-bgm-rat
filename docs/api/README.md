@@ -72,22 +72,45 @@ layout applies or `override` when the pattern carries its own.
 
 ### `pattern <id> [--from A] [--to B]`
 
-Calls `get_song` and renders the one pattern with that id: a header
-with its chord-span locations, a 0-based ruler over the visible
-columns, five lane rows in model order (`melody bass sub drums
-reverb`), a `stats:` line, and a `timing:` line listing only the
-visible steps that carry overrides (`<step> speed=<n>`,
-`<step> meter=<num>/<den>`, `<step> step=<n>`, separated by `; `),
-or `timing: -` when none do. The `stats:` line is computed over the
-full pattern, not the visible `--from`/`--to` slice: per lane, in
-model order and separated by `; `, it counts onsets (notes that are
-neither a hold nor a rest; integer pitches and drum strings both
-count) and, for integer pitches, the pitch range -- `pitch <n>`
-when every pitch is the same, `pitches <min>-<max>` when they
-differ. A lane with no onsets renders as `<lane> empty`:
+Calls `get_song` once and renders the one pattern with that id: a
+header with its chord-span locations (and the decoded chord when the
+API provides one), a 0-based ruler over the visible columns, five
+lane rows in model order (`melody bass sub drums reverb`), a `stats:`
+line, a `timing:` line, and a last `controls:` line.
+
+The header ends with the span count and locations; when the
+pattern's `chord` field is a non-null string, the API's decoded
+symbol for its lowest-loc chord span is appended after two spaces as
+`  chord: <symbol>`, for example
+`pattern 7 E | 16 steps | chord spans: 1 (loc 0)  chord: E`. When
+`chord` is null or missing (including patterns with no chord spans),
+the header has no `chord:` segment.
+
+The `timing:` line lists only the visible steps that carry timing
+overrides (`<step> speed=<n>`, `<step> meter=<num>/<den>`,
+`<step> step=<n>`, separated by `; `), or `timing: -` when none do.
+Timing overrides never appear on `controls:`. The `controls:` line
+is computed over the full pattern, regardless of `--from`/`--to`, and
+lists every explicit non-null `tone`, `volume` or `gate` value on a
+lane cell as `<lane> step <step-number> <control>=<value> ...`. There
+is one item per lane-step cell with at least one such control; lanes
+are in canonical order (`melody`, `bass`, `sub`, `drums`, `reverb`),
+steps ascend within a lane, controls are in `tone`, `volume`, `gate`
+order, and items are joined by `; `. An explicitly present value
+equal to a lane default is still listed; absent or null keys are
+omitted. With no such controls the line is `controls: -`. Example:
+`controls: melody step 14 tone=11 volume=6; bass step 0 gate=8`.
+
+The `stats:` line is computed over the full pattern, not the visible
+`--from`/`--to` slice: per lane, in model order and separated by
+`; `, it counts onsets (notes that are neither a hold nor a rest;
+integer pitches and drum strings both count) and, for integer
+pitches, the pitch range -- `pitch <n>` when every pitch is the same,
+`pitches <min>-<max>` when they differ. A lane with no onsets renders
+as `<lane> empty`:
 
 ```text
-pattern 1 Lead | 16 steps | chord spans: 2 (loc 0, 8)
+pattern 1 Lead | 16 steps | chord spans: 2 (loc 0, 8)  chord: C
        1  2
 melody .  -
 bass   40 .
@@ -96,13 +119,16 @@ drums  -  :1
 reverb .  7
 stats: melody 1 onset pitch 36; bass 1 onset pitch 40; sub 1 onset pitch 24; drums 2 onsets; reverb 2 onsets pitches 7-12
 timing: -
+controls: melody step 1 tone=11 volume=6; bass step 0 gate=8
 ```
 
-(The block above is `pattern 1 --from 1 --to 2`.) `--from`/`--to`
-are 0-based and inclusive, defaulting to the first and last step;
-reversed or out-of-range bounds are a `usage` error (exit `2`). An
-id with no matching pattern is a CLI-side `not_found: no pattern
-<id>` (exit `1`). Lane cells use the display spelling below.
+(The block above is `pattern 1 --from 1 --to 2`.)
+`--from`/`--to` are 0-based and inclusive, defaulting to the first and
+last step; reversed or out-of-range bounds are a `usage` error (exit
+`2`). An id with no matching pattern is a CLI-side `not_found: no
+pattern <id>` (exit `1`). `--json` prints the raw pattern object from
+`get_song`, now including its API-only `chord` field (slices apply
+only to the text view). Lane cells use the display spelling below.
 
 ### `library [<family> [<id>]]`
 

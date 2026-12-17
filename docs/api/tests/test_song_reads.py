@@ -43,7 +43,7 @@ def _step(
     }
 
 
-def _pattern(pattern_id, name, span_locs, edits=None, layout=None):
+def _pattern(pattern_id, name, span_locs, edits=None, layout=None, chord=None):
     steps = [_step() for _ in range(16)]
     for index, changes in (edits or {}).items():
         steps[index] = _step(**changes)
@@ -55,11 +55,13 @@ def _pattern(pattern_id, name, span_locs, edits=None, layout=None):
     }
     if layout is not None:
         pattern["layout"] = layout
+    if chord is not None:
+        pattern["chord"] = chord
     return pattern
 
 
 def _lead_pattern():
-    return _pattern(
+    pattern = _pattern(
         1,
         "Lead",
         [0, 8],
@@ -76,7 +78,11 @@ def _lead_pattern():
             2: {"melody": -1, "sub": 24, "drums": ":1", "reverb": 7},
             4: {"step_denominator": 8},
         },
+        chord="C",
     )
+    pattern["steps"][0]["bass"]["gate"] = 8
+    pattern["steps"][14]["melody"].update({"tone": 11, "volume": 6})
+    return pattern
 
 
 def _plain_pattern():
@@ -306,9 +312,10 @@ class PatternReadTests(unittest.TestCase):
         code, out, err = run_cli(["pattern", "1"], transport)
         self.assertEqual((code, err), (0, ""))
         lines = out.splitlines()
-        self.assertEqual(len(lines), 9)
+        self.assertEqual(len(lines), 10)
         self.assertEqual(
-            lines[0], "pattern 1 Lead | 16 steps | chord spans: 2 (loc 0, 8)"
+            lines[0],
+            "pattern 1 Lead | 16 steps | chord spans: 2 (loc 0, 8)  chord: C",
         )
         self.assertEqual(lines[1].split(), [str(i) for i in range(16)])
         expected = {
@@ -332,6 +339,10 @@ class PatternReadTests(unittest.TestCase):
             lines[8], "timing: 0 speed=200; 0 meter=3/4; 4 step=8"
         )
         self.assertEqual(
+            lines[9],
+            "controls: melody step 14 tone=11 volume=6; bass step 0 gate=8",
+        )
+        self.assertEqual(
             [(op, payload) for _ep, op, payload in transport.calls],
             [("get_song", {})],
         )
@@ -345,19 +356,28 @@ class PatternReadTests(unittest.TestCase):
             lines[0],
             "pattern 22 BassLine | 16 steps | chord spans: 1 (loc 0)",
         )
-        self.assertEqual(lines[-1], "timing: -")
+        self.assertEqual(lines[-2], "timing: -")
+        self.assertEqual(lines[-1], "controls: -")
         for line in lines[2:7]:
             self.assertEqual(line.split()[1:], ["."] * 16)
 
     def test_pattern_with_no_chord_spans_shows_loc_dash(self):
-        envelope = _song_envelope(patterns=[_pattern(7, "Empty", [])])
-        transport = FakeTransport({"get_song": envelope})
-        code, out, err = run_cli(["pattern", "7"], transport)
-        self.assertEqual((code, err), (0, ""))
-        self.assertEqual(
-            out.splitlines()[0],
-            "pattern 7 Empty | 16 steps | chord spans: 0 (loc -)",
-        )
+        for chord in (None, "missing"):
+            with self.subTest(chord=chord):
+                pattern = _pattern(7, "Empty", [])
+                if chord == "missing":
+                    pattern.pop("chord", None)
+                else:
+                    pattern["chord"] = None
+                envelope = _song_envelope(patterns=[pattern])
+                transport = FakeTransport({"get_song": envelope})
+                code, out, err = run_cli(["pattern", "7"], transport)
+                self.assertEqual((code, err), (0, ""))
+                self.assertEqual(
+                    out.splitlines()[0],
+                    "pattern 7 Empty | 16 steps | chord spans: 0 (loc -)",
+                )
+                self.assertEqual(out.splitlines()[-1], "controls: -")
 
     def test_pattern_slice_both_bounds_is_inclusive_and_aligned(self):
         transport = FakeTransport({"get_song": _song_envelope()})
@@ -367,7 +387,7 @@ class PatternReadTests(unittest.TestCase):
         self.assertEqual((code, err), (0, ""))
         self.assertEqual(
             out,
-            "pattern 1 Lead | 16 steps | chord spans: 2 (loc 0, 8)\n"
+            "pattern 1 Lead | 16 steps | chord spans: 2 (loc 0, 8)  chord: C\n"
             "       1  2\n"
             "melody .  -\n"
             "bass   40 .\n"
@@ -377,7 +397,8 @@ class PatternReadTests(unittest.TestCase):
             "stats: melody 1 onset pitch 36; bass 1 onset pitch 40; "
             "sub 1 onset pitch 24; drums 2 onsets; "
             "reverb 2 onsets pitches 7-12\n"
-            "timing: -\n",
+            "timing: -\n"
+            "controls: melody step 14 tone=11 volume=6; bass step 0 gate=8\n",
         )
 
     def test_pattern_from_only_runs_to_the_last_step(self):
@@ -388,7 +409,11 @@ class PatternReadTests(unittest.TestCase):
         self.assertEqual((code, err), (0, ""))
         lines = out.splitlines()
         self.assertEqual(lines[1].split(), ["14", "15"])
-        self.assertEqual(lines[-1], "timing: -")
+        self.assertEqual(lines[-2], "timing: -")
+        self.assertEqual(
+            lines[-1],
+            "controls: melody step 14 tone=11 volume=6; bass step 0 gate=8",
+        )
 
     def test_pattern_to_only_starts_at_step_zero(self):
         transport = FakeTransport({"get_song": _song_envelope()})
@@ -397,7 +422,11 @@ class PatternReadTests(unittest.TestCase):
         lines = out.splitlines()
         self.assertEqual(lines[1].split(), ["0"])
         self.assertEqual(lines[2].split(), ["melody", "36"])
-        self.assertEqual(lines[-1], "timing: 0 speed=200; 0 meter=3/4")
+        self.assertEqual(lines[-2], "timing: 0 speed=200; 0 meter=3/4")
+        self.assertEqual(
+            lines[-1],
+            "controls: melody step 14 tone=11 volume=6; bass step 0 gate=8",
+        )
 
     def test_pattern_stats_counts_onsets_and_pitches_on_lead(self):
         transport = FakeTransport({"get_song": _song_envelope()})
@@ -405,12 +434,12 @@ class PatternReadTests(unittest.TestCase):
         self.assertEqual((code, err), (0, ""))
         lines = out.splitlines()
         self.assertEqual(
-            lines[-2],
+            lines[-3],
             "stats: melody 1 onset pitch 36; bass 1 onset pitch 40; "
             "sub 1 onset pitch 24; drums 2 onsets; "
             "reverb 2 onsets pitches 7-12",
         )
-        self.assertTrue(lines[-1].startswith("timing: "))
+        self.assertTrue(lines[-2].startswith("timing: "))
 
     def test_pattern_stats_empty_lanes_on_plain_pattern(self):
         transport = FakeTransport({"get_song": _song_envelope()})
@@ -418,10 +447,11 @@ class PatternReadTests(unittest.TestCase):
         self.assertEqual((code, err), (0, ""))
         lines = out.splitlines()
         self.assertEqual(
-            lines[-2],
+            lines[-3],
             "stats: melody empty; bass empty; sub empty; drums empty; reverb empty",
         )
-        self.assertEqual(lines[-1], "timing: -")
+        self.assertEqual(lines[-2], "timing: -")
+        self.assertEqual(lines[-1], "controls: -")
 
     def test_pattern_stats_identical_under_slice(self):
         expected = (
@@ -439,7 +469,7 @@ class PatternReadTests(unittest.TestCase):
                 transport = FakeTransport({"get_song": _song_envelope()})
                 code, out, err = run_cli(argv, transport)
                 self.assertEqual((code, err), (0, ""))
-                self.assertEqual(out.splitlines()[-2], expected)
+                self.assertEqual(out.splitlines()[-3], expected)
 
     def test_pattern_stats_single_pitch_vs_pitch_range(self):
         pattern = _pattern(
@@ -455,7 +485,7 @@ class PatternReadTests(unittest.TestCase):
         code, out, err = run_cli(["pattern", "9"], transport)
         self.assertEqual((code, err), (0, ""))
         self.assertEqual(
-            out.splitlines()[-2],
+            out.splitlines()[-3],
             "stats: melody 2 onsets pitches 30-35; bass 1 onset pitch 36; "
             "sub empty; drums 1 onset; reverb empty",
         )
@@ -471,6 +501,49 @@ class PatternReadTests(unittest.TestCase):
                 self.assertEqual((code, err), (0, ""))
                 self.assertEqual(json.loads(out), _lead_pattern())
                 self.assertEqual(out.count("\n"), 1)
+
+    def test_pattern_header_chord_only_for_non_null_string(self):
+        cases = (
+            ("null", None, "pattern 7 Empty | 16 steps | chord spans: 1 (loc 0)"),
+            ("missing", "missing", "pattern 7 Empty | 16 steps | chord spans: 1 (loc 0)"),
+            ("symbol", "Dm7", "pattern 7 Empty | 16 steps | chord spans: 1 (loc 0)  chord: Dm7"),
+        )
+        for label, chord, expected_header in cases:
+            with self.subTest(label=label):
+                pattern = _pattern(7, "Empty", [0])
+                if chord == "missing":
+                    pattern.pop("chord", None)
+                elif chord is not None:
+                    pattern["chord"] = chord
+                transport = FakeTransport({"get_song": _song_envelope(patterns=[pattern])})
+                code, out, err = run_cli(["pattern", "7"], transport)
+                self.assertEqual((code, err), (0, ""))
+                self.assertEqual(out.splitlines()[0], expected_header)
+
+    def test_pattern_controls_list_explicit_overrides_in_pinned_order(self):
+        edits = {0: {"speed": 200}, 2: {"melody": None, "sub": None},
+                 6: {"melody": 40}, 14: {"melody": None, "drums": None, "reverb": None}}
+        pattern = _pattern(9, "Controls", [0], edits=edits, chord="Am")
+        steps = pattern["steps"]
+        steps[0]["bass"]["gate"] = 8
+        steps[2]["melody"].update({"volume": 4, "tone": 11})
+        steps[6]["melody"]["tone"] = 11
+        steps[2]["sub"].update({"gate": 12, "volume": None, "tone": None})
+        steps[14]["drums"].update({"gate": 7, "volume": 3})
+        steps[14]["reverb"]["tone"] = 0
+        transport = FakeTransport({"get_song": _song_envelope(patterns=[pattern])})
+        code, out, err = run_cli(["pattern", "9"], transport)
+        self.assertEqual((code, err), (0, ""))
+        lines = out.splitlines()
+        self.assertEqual(lines[0], "pattern 9 Controls | 16 steps | chord spans: 1 (loc 0)  chord: Am")
+        self.assertEqual(
+            lines[-1],
+            "controls: melody step 2 tone=11 volume=4; melody step 6 tone=11; "
+            "bass step 0 gate=8; sub step 2 gate=12; drums step 14 volume=3 gate=7; "
+            "reverb step 14 tone=0",
+        )
+        self.assertEqual(lines[-2], "timing: 0 speed=200")
+        self.assertEqual([(op, payload) for _ep, op, payload in transport.calls], [("get_song", {})])
 
     def test_pattern_unknown_id_is_not_found_after_the_one_read(self):
         # The pool is only known from get_song, so the one read every

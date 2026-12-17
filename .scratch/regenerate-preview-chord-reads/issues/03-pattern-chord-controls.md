@@ -4,10 +4,10 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] `get_song` `document.patterns[]` carries additive `chord` decoded from the lowest-`loc` span (including out-of-order span arrays), honors span `base`, is null only with no spans, still decodes only the lowest span when multiple exist, leaves other document fields unchanged, and does not gain derived fields in model/file serialization.
-- [ ] CLI `pattern <id>` exact-output golden includes the header `  chord: <symbol>` segment when present and omits it when chord is null/missing or there are no spans; `--json` raw pattern object includes `chord`.
-- [ ] CLI `controls:` last line matches the pinned format/ordering/full-pattern scope (independent of `--from`/`--to`), lists explicit default-equal values, omits absent/null keys, renders `-` when none, leaves `timing:` timing-only, and keeps `stats:` unchanged.
-- [ ] `get_song` reference entry, CLI README `pattern` reference (golden example and controls documentation), and skill reads guidance updated; tests/goldens run through existing Rust API and Python CLI seams.
+- [x] `get_song` `document.patterns[]` carries additive `chord` decoded from the lowest-`loc` span (including out-of-order span arrays), honors span `base`, is null only with no spans, still decodes only the lowest span when multiple exist, leaves other document fields unchanged, and does not gain derived fields in model/file serialization.
+- [x] CLI `pattern <id>` exact-output golden includes the header `  chord: <symbol>` segment when present and omits it when chord is null/missing or there are no spans; `--json` raw pattern object includes `chord`.
+- [x] CLI `controls:` last line matches the pinned format/ordering/full-pattern scope (independent of `--from`/`--to`), lists explicit default-equal values, omits absent/null keys, renders `-` when none, leaves `timing:` timing-only, and keeps `stats:` unchanged.
+- [x] `get_song` reference entry, CLI README `pattern` reference (golden example and controls documentation), and skill reads guidance updated; tests/goldens run through existing Rust API and Python CLI seams.
 

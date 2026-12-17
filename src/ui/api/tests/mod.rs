@@ -15,6 +15,7 @@ mod library_chord_symbols;
 mod library_generator;
 mod lifecycle;
 mod operations;
+mod pattern_chord_symbols;
 mod reference;
 mod regenerate_preview;
 mod song_analysis;

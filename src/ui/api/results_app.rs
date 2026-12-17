@@ -6,6 +6,8 @@
 
 use serde_json::{Value, json};
 
+use crate::model::chord_symbol::chord_symbol;
+use crate::model::song::Song;
 use crate::ui::operations::{AppOutput, OperationOutput};
 use crate::ui::playback::PlaybackKind;
 
@@ -16,6 +18,26 @@ fn kind_name(kind: PlaybackKind) -> &'static str {
         PlaybackKind::Tracker => "tracker",
         PlaybackKind::Preview => "preview",
     }
+}
+
+/// Serialize the song in its file spelling, then add the API-only pattern
+/// `chord` fields decoded from each pattern's lowest-loc chord span. The
+/// derived field never reaches the model or song files.
+fn song_document_json(document: &Song) -> Option<Value> {
+    let mut value = serde_json::to_value(document).ok()?;
+    let patterns = value.get_mut("patterns")?.as_array_mut()?;
+    for (pattern, pattern_json) in document.patterns.iter().zip(patterns) {
+        let chord = pattern
+            .chord_spans
+            .iter()
+            .min_by_key(|span| span.loc)
+            .map(|span| chord_symbol(span.notes, span.base))
+            .map_or(Value::Null, Value::String);
+        pattern_json
+            .as_object_mut()?
+            .insert("chord".to_owned(), chord);
+    }
+    Some(value)
 }
 
 /// Encode one app-family output as its `result` JSON value.
@@ -52,7 +74,7 @@ pub(super) fn result_json_app(output: &OperationOutput) -> Option<Value> {
         } => json!({
             "filename": filename,
             "dirty": dirty,
-            "document": serde_json::to_value(document).ok()?,
+            "document": song_document_json(document)?,
         }),
         AppOutput::InputOctaveSet {
             input_octave,

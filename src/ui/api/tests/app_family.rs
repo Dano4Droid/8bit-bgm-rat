@@ -332,6 +332,16 @@ fn live_document(server: &StartedApp) -> serde_json::Value {
         .expect("live song serializes")
 }
 
+fn without_pattern_chords(mut document: serde_json::Value) -> serde_json::Value {
+    for pattern in document["patterns"].as_array_mut().expect("patterns array") {
+        pattern
+            .as_object_mut()
+            .expect("pattern object")
+            .remove("chord");
+    }
+    document
+}
+
 #[test]
 fn get_song_returns_the_live_document_over_the_wire() {
     let mut server = started_app();
@@ -344,7 +354,10 @@ fn get_song_returns_the_live_document_over_the_wire() {
     );
     assert_eq!(result["filename"], serde_json::Value::Null);
     assert_eq!(result["dirty"], false);
-    assert_eq!(result["document"], live_document(&server));
+    assert_eq!(
+        without_pattern_chords(result["document"].clone()),
+        live_document(&server)
+    );
     assert_eq!(result["document"]["format"], "8bit-bgm-rat-song");
     assert_eq!(result["document"]["version"], 1);
     assert_eq!(
@@ -368,7 +381,10 @@ fn get_song_returns_the_live_document_over_the_wire() {
     assert_eq!(result["filename"], serde_json::Value::Null);
     assert_eq!(result["dirty"], true);
     assert_eq!(result["document"]["patterns"][0]["name"], "Lead");
-    assert_eq!(result["document"], live_document(&server));
+    assert_eq!(
+        without_pattern_chords(result["document"].clone()),
+        live_document(&server)
+    );
     assert_eq!(server.app.undo.len(), undo_before);
 
     // Saving binds a filename and clears dirty on the next read.
@@ -382,7 +398,10 @@ fn get_song_returns_the_live_document_over_the_wire() {
     assert!(result.get("summary").is_none());
     assert_eq!(result["filename"], "anthem");
     assert_eq!(result["dirty"], false);
-    assert_eq!(result["document"], live_document(&server));
+    assert_eq!(
+        without_pattern_chords(result["document"].clone()),
+        live_document(&server)
+    );
     assert_eq!(server.app.undo.len(), undo_before);
     assert!(!server.app.dirty);
 }

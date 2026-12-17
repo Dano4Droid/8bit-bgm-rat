@@ -473,6 +473,21 @@ fn reference_documents_library_chord_entry_symbols() {
 }
 
 #[test]
+fn reference_documents_get_song_pattern_chord() {
+    let text = operation_reference();
+    for needle in [
+        "document.patterns[].chord",
+        "lowest-loc chord span",
+        "same rule and field name as analyze_song.patterns[].chord",
+        "null only when the pattern has no chord spans",
+        "encoding time only",
+        "never stored in the song file",
+    ] {
+        assert!(text.contains(needle), "reference contains {needle}");
+    }
+}
+
+#[test]
 fn rejection_statuses_match_the_documented_table() {
     let cases: [(ApiRejection, u16, &str); 5] = [
         (ApiRejection::unauthorized(), 401, "unauthorized"),

@@ -56,7 +56,16 @@ python "$BGMRAT_API_CLI" settings        # persisted settings (input octave)
 
 - `pattern <id>` accepts `--from A --to B` (0-based, inclusive) to read
   only the columns you care about. An unknown id fails CLI-side as
-  `not_found: no pattern <id>` (exit 1).
+  `not_found: no pattern <id>` (exit 1). Its header appends
+  `  chord: <symbol>` only when the pattern's decoded lowest-loc chord
+  span resolves (omitted when `chord` is null or missing, including
+  patterns with no spans), and its last line is a full-pattern
+  `controls:` inventory of explicit non-null lane-cell `tone`, `volume`
+  and `gate` overrides (`<lane> step <n> <control>=<value> ...`, lanes
+  `melody bass sub drums reverb` order, steps ascending, controls
+  `tone volume gate` order, `; `-joined, `-` when none); timing
+  overrides stay only on `timing:`. The raw `get_song` document's
+  `patterns[].chord` field carries the same decoded symbol.
 - `library chords <id>` prints the progression's entries with the
   Rust-decoded chord symbols (`C`, `Am`, `Dm7`, sharp-spelled) instead
   of a root-only guess: mask rows show `loc <loc> <symbol> <mask>` and
@@ -72,7 +81,8 @@ python "$BGMRAT_API_CLI" settings        # persisted settings (input octave)
   payloads always take the JSON values on the right.
 - Any read also accepts `--json`: it prints the full compact
   envelope instead of the text view — except `pattern`, which prints
-  the raw pattern object (slices apply only to the text view).
+  the raw pattern object (now including the API-only `chord` field;
+  slices apply only to the text view).
 
 Inspect before you edit: one read that answers the question beats
 guessing ids or contents, and reads are free and leave no history.
