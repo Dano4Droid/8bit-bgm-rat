@@ -10,6 +10,7 @@ mod app_state_ops;
 mod arrangement_ops;
 pub(crate) mod chord_ops;
 mod generator_ops;
+mod generator_validation;
 // `context_ops` and `timing_ops` are crate-visible because the tracker
 // session editors (params popup, chord-span editor) call their `*_session`
 // applies directly after taking the session snapshot; every other family
