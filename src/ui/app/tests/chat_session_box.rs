@@ -17,6 +17,7 @@ use super::{click, press, wheel};
 use crate::ui::App;
 use crate::ui::chat::runner::ChatEvent;
 use crate::ui::chat::state::ChatFocus;
+use crate::ui::mouse::MouseAction;
 use crate::ui::screen::Tab;
 use crate::ui::test_support::{draw, row_text};
 
@@ -323,5 +324,106 @@ fn edits_are_inert_while_running_but_focus_may_enter() {
     assert!(
         session_box_text(&mut app).starts_with('z'),
         "idle again: the box edits"
+    );
+}
+
+/// Type a draft into the focused prompt input.
+fn type_draft(app: &mut App, text: &str) {
+    for c in text.chars() {
+        press(app, KeyCode::Char(c));
+    }
+}
+
+#[test]
+fn wrapped_draft_grows_the_input_area_and_keeps_row_25_last() {
+    let (_directory, mut app, _handle) = enabled_app();
+    // At 100 columns the draft area fits 98 text columns: the second
+    // 60-char word wraps onto a continuation row above row 25.
+    type_draft(&mut app, &format!("{} {}", "a".repeat(60), "b".repeat(60)));
+
+    let buffer = draw(&mut app, 100, 30);
+    let first = row_text(&buffer, 24);
+    let last = row_text(&buffer, 25);
+    assert!(first.contains("> aaaa"), "prefixed first row: {first}");
+    assert!(last.contains("bbbb"), "continuation row: {last}");
+    assert!(!last.contains("aaaa"), "first word stays above: {last}");
+
+    let (position, visible) = cursor_state(&mut app);
+    assert!(visible, "focused input shows the cursor");
+    let b_start = last.find("bbbb").expect("second word") as u16;
+    assert_eq!(
+        position,
+        Position {
+            x: b_start + 60,
+            y: 25
+        }
+    );
+}
+
+#[test]
+fn wrapped_draft_window_follows_cursor_to_the_end_and_back_home() {
+    let (_directory, mut app, _handle) = enabled_app();
+    let draft = [
+        "a".repeat(60),
+        "b".repeat(60),
+        "c".repeat(60),
+        "d".repeat(60),
+    ]
+    .join(" ");
+    type_draft(&mut app, &draft);
+
+    // Four visual rows, three shown: the tail window at the end.
+    let buffer = draw(&mut app, 100, 30);
+    assert!(
+        row_text(&buffer, 23).contains("bbbb"),
+        "window top is row two"
+    );
+    assert!(row_text(&buffer, 25).contains("dddd"), "cursor row is last");
+    let (position, visible) = cursor_state(&mut app);
+    assert!(visible);
+    assert_eq!(position.y, 25);
+
+    press(&mut app, KeyCode::Home);
+    let buffer = draw(&mut app, 100, 30);
+    let first = row_text(&buffer, 23);
+    assert!(first.contains("> aaaa"), "Home tops the window: {first}");
+    assert!(row_text(&buffer, 25).contains("cccc"), "third row shown");
+    assert!(!row_text(&buffer, 25).contains("dddd"), "fourth row hidden");
+    let (position, visible) = cursor_state(&mut app);
+    assert!(visible);
+    let a_start = first.find("aaaa").expect("first word") as u16;
+    assert_eq!(position, Position { x: a_start, y: 23 });
+}
+
+#[test]
+fn clicking_any_wrapped_input_row_focuses_the_input() {
+    let (_directory, mut app, _handle) = enabled_app();
+    type_draft(&mut app, &format!("{} {}", "a".repeat(60), "b".repeat(60)));
+    let _ = draw(&mut app, 100, 30);
+    assert_eq!(
+        app.mouse.action_at(10, 24),
+        Some(MouseAction::ChatFocusInput),
+        "first wrapped row is inside the input rect"
+    );
+    assert_eq!(
+        app.mouse.action_at(10, 25),
+        Some(MouseAction::ChatFocusInput),
+        "last wrapped row is inside the input rect"
+    );
+    assert_ne!(
+        app.mouse.action_at(10, 23),
+        Some(MouseAction::ChatFocusInput),
+        "the row above stays with the transcript"
+    );
+
+    press(&mut app, KeyCode::Tab);
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.chat.focus, ChatFocus::Transcript);
+    let _ = draw(&mut app, 100, 30);
+    click(&mut app, 10, 24);
+    assert_eq!(
+        app.chat.focus,
+        ChatFocus::Input,
+        "wrapped row click focuses"
     );
 }

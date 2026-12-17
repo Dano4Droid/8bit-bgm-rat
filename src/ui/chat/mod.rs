@@ -6,7 +6,8 @@
 //! `omp` the real spawn/probe/resolution runner, `mapper` the pure
 //! NDJSON mapping, `addendum` the per-run prompt assembly, `state`
 //! the transcript/history/run model, `input` the run operations and
-//! focus-precedence keys, `session_box` the header session box keys
+//! focus-precedence keys, `input_view` the draft's visual soft-wrap
+//! rows and cursor mapping, `session_box` the header session box keys
 //! and send candidate, `render` the page itself, `sidecar` the
 //! per-song history file store, `session` the per-song omp session
 //! id/disabled state, and `history` the binding/restore/clear
@@ -15,6 +16,7 @@
 pub(crate) mod addendum;
 pub(crate) mod history;
 mod input;
+pub(crate) mod input_view;
 pub(crate) mod mapper;
 pub(crate) mod omp;
 mod render;

@@ -1,7 +1,8 @@
 //! Chat tab rendering: header with the running indicator, the scrolling
-//! transcript, and the single-line input. Disabled (unsaved song) shows
-//! the save-first banner and an inert input; enabled is decided solely
-//! by the bound saved filename.
+//! transcript, and the input. The draft stays single-line; only its
+//! presentation soft-wraps, over at most three rows. Disabled (unsaved
+//! song) shows the save-first banner and an inert input; enabled is
+//! decided solely by the bound saved filename.
 
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -10,6 +11,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
 use super::RunnerAvailability;
+use super::input_view;
 use super::is_enabled;
 use super::skill::skill_missing_message;
 use super::state::{ChatFocus, LineKind, RunState};
@@ -97,10 +99,18 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
         )));
     }
     let header_height = header_lines.len() as u16;
+    // The draft's wrapped height decides the input chunk before the
+    // split, so the transcript above it gives up exactly those rows.
+    let input_view = input_view::layout(
+        &app.chat.input.value(),
+        app.chat.input.cursor(),
+        usize::from(area.width),
+    );
+    let input_height = input_view.lines.len() as u16;
     let chunks = Layout::vertical([
         Constraint::Length(header_height),
         Constraint::Min(0),
-        Constraint::Length(1),
+        Constraint::Length(input_height),
     ])
     .split(area);
     frame.render_widget(Paragraph::new(header_lines), chunks[0]);
@@ -155,19 +165,24 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     app.mouse.push(chunks[1], MouseAction::ChatFocusTranscript);
 
     let focused = app.chat.focus == ChatFocus::Input;
-    let input_line = Line::from(Span::styled(
-        format!("> {}", app.chat.input.value()),
-        input_style(focused, enabled),
-    ));
-    frame.render_widget(Paragraph::new(input_line), chunks[2]);
+    let style = input_style(focused, enabled);
+    let input_lines: Vec<Line> = input_view
+        .lines
+        .iter()
+        .map(|line| Line::from(Span::styled(line.clone(), style)))
+        .collect();
+    frame.render_widget(Paragraph::new(input_lines), chunks[2]);
     app.mouse.push(chunks[2], MouseAction::ChatFocusInput);
-    if focused && chunks[2].width > 2 {
+    if focused && chunks[2].width > 2 && chunks[2].height > 0 {
         let column = chunks[2]
             .x
-            .saturating_add(2)
-            .saturating_add(app.chat.input.cursor() as u16)
+            .saturating_add(input_view.cursor_offset as u16)
             .min(chunks[2].right().saturating_sub(1));
-        frame.set_cursor_position((column, chunks[2].y));
+        let row = chunks[2]
+            .y
+            .saturating_add(input_view.cursor_row as u16)
+            .min(chunks[2].bottom().saturating_sub(1));
+        frame.set_cursor_position((column, row));
     }
     if session_box_active && chunks[0].width > SESSION_ID_PREFIX.len() as u16 {
         let column = chunks[0]
