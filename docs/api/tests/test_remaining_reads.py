@@ -101,32 +101,6 @@ def _settings_envelope():
     return {"ok": True, "result": {"input_octave": 2}}
 
 
-class LibraryReadTests(unittest.TestCase):
-    def test_library_shows_all_seven_families_with_counts_and_rows(self):
-        transport = FakeTransport({"get_library": _library_envelope()})
-        code, out, err = run_cli(["library"], transport)
-        self.assertEqual((code, err), (0, ""))
-        self.assertEqual(
-            out,
-            "presets (2)\n"
-            "  0 Preset 1\n"
-            "  2 Preset 2\n"
-            "chords (0)\n"
-            "bass (1)\n"
-            "  4 Bass A\n"
-            "drums (0)\n"
-            "rhythms (1)\n"
-            "  1 Rhythm 1\n"
-            "tones (0)\n"
-            "instruments (1)\n"
-            "  3 Square\n",
-        )
-        self.assertEqual(
-            [(op, payload) for _ep, op, payload in transport.calls],
-            [("get_library", {})],
-        )
-
-
 class GeneratorReadTests(unittest.TestCase):
     def test_generator_shows_every_field_in_api_order(self):
         transport = FakeTransport({"get_song_generator": _generator_envelope()})

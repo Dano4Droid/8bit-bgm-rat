@@ -42,16 +42,23 @@ per fact, aligned to the widest cell.
 ### `song`
 
 Calls `get_song` and prints the saved-file binding, playback loop
-and play range, the pattern table, the arrangement as an ordered id
-list, and the generator summary:
+and play range, the pattern table, the arrangement as ordered
+`<id>:<name>` entries, and the generator summary. When the
+document's `metadata.title` is a non-blank string it is appended to
+the file line as ` — "<title>"`; otherwise the suffix is omitted
+entirely. An arrangement entry whose id has no matching pattern, or
+whose pattern name is empty, renders as `<id>:-`; an empty
+arrangement renders as `arrangement: -`. When the generator's chord
+id matches a chord in the document's libraries, its name follows the
+id as `chord=<id> "<name>"`; otherwise the bare `chord=<id>` prints:
 
 ```text
-file anthem (dirty)
+file anthem (dirty) — "Anthem"
 playback loop=on range=0..0
 id name spans layout
 1  Lead 2     default
-arrangement: 1
-generator: seed=42 bars=8 chord=3 bass=4 drums=5
+arrangement: 1:Lead
+generator: seed=42 bars=8 chord=3 "Am" bass=4 drums=5
 ```
 
 A save-less song (null filename) renders as `file - (clean)` or
@@ -68,9 +75,16 @@ layout applies or `override` when the pattern carries its own.
 Calls `get_song` and renders the one pattern with that id: a header
 with its chord-span locations, a 0-based ruler over the visible
 columns, five lane rows in model order (`melody bass sub drums
-reverb`), and a `timing:` line listing only the visible steps that
-carry overrides (`<step> speed=<n>`, `<step> meter=<num>/<den>`,
-`<step> step=<n>`, separated by `; `), or `timing: -` when none do:
+reverb`), a `stats:` line, and a `timing:` line listing only the
+visible steps that carry overrides (`<step> speed=<n>`,
+`<step> meter=<num>/<den>`, `<step> step=<n>`, separated by `; `),
+or `timing: -` when none do. The `stats:` line is computed over the
+full pattern, not the visible `--from`/`--to` slice: per lane, in
+model order and separated by `; `, it counts onsets (notes that are
+neither a hold nor a rest; integer pitches and drum strings both
+count) and, for integer pitches, the pitch range -- `pitch <n>`
+when every pitch is the same, `pitches <min>-<max>` when they
+differ. A lane with no onsets renders as `<lane> empty`:
 
 ```text
 pattern 1 Lead | 16 steps | chord spans: 2 (loc 0, 8)
@@ -80,6 +94,7 @@ bass   40 .
 sub    .  24
 drums  -  :1
 reverb .  7
+stats: melody 1 onset pitch 36; bass 1 onset pitch 40; sub 1 onset pitch 24; drums 2 onsets; reverb 2 onsets pitches 7-12
 timing: -
 ```
 
@@ -89,12 +104,13 @@ reversed or out-of-range bounds are a `usage` error (exit `2`). An
 id with no matching pattern is a CLI-side `not_found: no pattern
 <id>` (exit `1`). Lane cells use the display spelling below.
 
-### `library`
+### `library [<family> [<id>]]`
 
-Calls `get_library` and prints one `family (<count>)` line per
-family in API order (`presets chords bass drums rhythms tones
-instruments`), then a two-space-indented `<id> <name>` line per
-item. An empty family shows a zero count and no rows:
+Calls `get_library` (exactly once per invocation). Bare `library`
+prints one `family (<count>)` line per family in API order
+(`presets chords bass drums rhythms tones instruments`), then a
+two-space-indented `<id> <name>` line per item. An empty family shows a
+zero count and no rows:
 
 ```text
 presets (2)
@@ -104,6 +120,33 @@ chords (0)
 bass (1)
   4 Bass A
 ```
+
+`library <family>` prints only that family, in the same form; an
+unknown family is a `usage` error (exit `2`) and makes no API call.
+`library <family> <id>` prints the family header (its count is the
+family's total, not the filtered row count) plus the one matching
+`<id> <name>` row. For `chords` only, the id instead shows the chord's
+entry detail: a `<id> <name>  bars=<n>` header, then one
+two-space-indented line per entry — `loc <loc> <root> <mask>` for a
+notes entry, or `loc <loc> repeat -> entry <target> (<target root>)`
+for a repeat of an earlier entry (the parenthetical is omitted when
+the target is out of range or is itself a repeat). An entry with
+neither `notes` nor `repeat` renders as `loc <loc> - -`:
+
+```text
+24 Custom: Am-C-Dm-F-Am-G-Dm-E  bars=8
+  loc 0 A 109039090209
+  loc 16 repeat -> entry 0 (A)
+  loc 32 D 902091090309
+```
+
+Root naming is interim and root-only: only the root pitch-class is
+decoded, with sharp names (`C C# D D# E F F# G G# A A# B`); chord
+quality is not inferred. The root is the entry's `base` when present,
+else the index of the last `2` cell in the mask, else `C` when the mask
+has no `2`. Use `op get_library` for the raw entries. An id with no
+matching item is a CLI-side `not_found: no <family> <id>` (exit `1`),
+reported on stderr even under `--json`.
 
 ### `generator`
 

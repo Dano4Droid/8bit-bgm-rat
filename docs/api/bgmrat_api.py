@@ -226,7 +226,6 @@ def build_parser():
     for name, help_text in (
         ("song", "show the open song: file, playback, patterns, arrangement"),
         ("patterns", "show the pattern table alone"),
-        ("library", "show the library families with counts and id/name rows"),
         ("generator", "show the song generator fields as key = value lines"),
         ("songs", "show the song table: name title bpm bars patterns modified"),
         ("playback", "show transport kind and looping"),
@@ -234,6 +233,29 @@ def build_parser():
     ):
         sub = subcommands.add_parser(name, help=help_text)
         _add_global_options(sub, suppress_defaults=True)
+    library = subcommands.add_parser(
+        "library",
+        help="show the library: library [family] [id] (chords <id> shows chord detail)",
+        description=(
+            "Show the library families with counts and id/name rows. "
+            "'library <family>' shows one family; 'library <family> <id>' "
+            "shows one item, and for chords its entry detail."
+        ),
+    )
+    _add_global_options(library, suppress_defaults=True)
+    library.add_argument(
+        "family",
+        nargs="?",
+        choices=_LIBRARY_FAMILIES,
+        help="library family (default: all families)",
+    )
+    library.add_argument(
+        "id",
+        nargs="?",
+        type=int,
+        metavar="ID",
+        help="item id within family; for chords, shows chord detail",
+    )
     pattern = subcommands.add_parser(
         "pattern",
         help="show one pattern: pattern <id> [--from A] [--to B]",
@@ -323,22 +345,51 @@ def _pattern_table_lines(patterns):
 
 def _song_lines(result):
     document = result["document"]
-    playback = document.get("playback", {})
-    generator = document.get("generator", {})
-    arrangement = document.get("arrangement", [])
-    lines = [
+    playback = document.get("playback") or {}
+    generator = document.get("generator") or {}
+    arrangement = document.get("arrangement") or []
+    patterns = document.get("patterns") or []
+    metadata = document.get("metadata") or {}
+    title = metadata.get("title") if isinstance(metadata, dict) else None
+    file_line = (
         f"file {result.get('filename') or '-'} "
-        f"({'dirty' if result.get('dirty') else 'clean'})",
+        f"({'dirty' if result.get('dirty') else 'clean'})"
+    )
+    if isinstance(title, str) and title.strip():
+        file_line += f' — "{title}"'
+    lines = [
+        file_line,
         f"playback loop={'on' if playback.get('loop') else 'off'} "
         f"range={playback.get('play_start', 0)}..{playback.get('play_end', 0)}",
     ]
-    lines += _pattern_table_lines(document.get("patterns", []))
+    lines += _pattern_table_lines(patterns)
+    pattern_names = {
+        pattern.get("id"): pattern.get("name")
+        for pattern in patterns
+        if isinstance(pattern, dict)
+    }
     lines.append(
-        "arrangement: " + (", ".join(str(i) for i in arrangement) or "-")
+        "arrangement: "
+        + (
+            ", ".join(
+                f"{i}:{pattern_names.get(i) or '-'}" for i in arrangement
+            )
+            or "-"
+        )
     )
+    chord_id = generator.get("chord")
+    chord_name = None
+    if chord_id is not None:
+        libraries = document.get("libraries") or {}
+        chords = (libraries.get("chords") or []) if isinstance(libraries, dict) else []
+        for chord in chords or []:
+            if isinstance(chord, dict) and chord.get("id") == chord_id:
+                chord_name = chord.get("name") or None
+                break
+    chord_text = f"{chord_id} \"{chord_name}\"" if chord_name else str(chord_id)
     lines.append(
         f"generator: seed={generator.get('seed')} bars={generator.get('bars')} "
-        f"chord={generator.get('chord')} bass={generator.get('bass')} "
+        f"chord={chord_text} bass={generator.get('bass')} "
         f"drums={generator.get('drums')}"
     )
     return lines
@@ -366,6 +417,27 @@ def _slice_bounds(from_step, to_step, step_count):
     return start, end
 
 
+def _pattern_stats_line(steps):
+    parts = []
+    for lane in _LANES:
+        notes = [(step.get(lane) or {}).get("note") for step in steps]
+        onsets = [note for note in notes if note is not None and note != -1]
+        if not onsets:
+            parts.append(f"{lane} empty")
+            continue
+        pitches = [
+            note
+            for note in onsets
+            if isinstance(note, int) and not isinstance(note, bool) and note >= 0
+        ]
+        part = f"{lane} {len(onsets)} onset" + ("" if len(onsets) == 1 else "s")
+        if pitches:
+            low, high = min(pitches), max(pitches)
+            part += f" pitch {low}" if low == high else f" pitches {low}-{high}"
+        parts.append(part)
+    return "stats: " + "; ".join(parts)
+
+
 def _pattern_lines(pattern, start, end):
     steps = pattern.get("steps", [])
     spans = pattern.get("chord_spans", [])
@@ -391,6 +463,7 @@ def _pattern_lines(pattern, start, end):
     for lane in _LANES:
         row = " ".join(cell.ljust(w) for cell, w in zip(cells[lane], widths))
         lines.append(f"{lane.ljust(label_width)} {row}".rstrip())
+    lines.append(_pattern_stats_line(steps))
     timing = []
     for i in visible:
         step = steps[i]
@@ -427,12 +500,80 @@ def _dash_if_none(value):
     return "-" if value is None else str(value)
 
 
-def _library_lines(result):
+_CHORD_ROOT_NAMES = (
+    "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
+)
+
+
+def _chord_root_name(entry):
+    """Root pitch-class name for a chord entry, or None when it has no mask.
+
+    Interim decoding only: ``base`` wins, otherwise the last ``2`` cell of
+    the mask is the root (the Rust ``derived_root`` rule), and a mask with
+    no ``2`` falls back to ``C``. Chord quality is not inferred.
+    """
+    base = entry.get("base") if isinstance(entry, dict) else None
+    if base is not None:
+        try:
+            return _CHORD_ROOT_NAMES[int(base) % 12]
+        except (TypeError, ValueError):
+            return None
+    mask = entry.get("notes") if isinstance(entry, dict) else None
+    if not isinstance(mask, str) or not mask:
+        return None
+    root_index = mask.rfind("2")
+    return _CHORD_ROOT_NAMES[root_index % 12] if root_index >= 0 else "C"
+
+
+def _chord_lines(chord):
+    entries = chord.get("entries") or []
+    lines = [
+        f"{chord.get('id')} {chord.get('name', '')}  "
+        f"bars={_dash_if_none(chord.get('bars'))}"
+    ]
+    for entry in entries:
+        loc = _dash_if_none(entry.get("loc"))
+        repeat = entry.get("repeat")
+        if repeat is not None:
+            line = f"  loc {loc} repeat -> entry {repeat}"
+            target_root = None
+            if (
+                isinstance(repeat, int)
+                and not isinstance(repeat, bool)
+                and 0 <= repeat < len(entries)
+            ):
+                target = entries[repeat]
+                if isinstance(target, dict) and target.get("repeat") is None:
+                    target_root = _chord_root_name(target)
+            if target_root is not None:
+                line += f" ({target_root})"
+            lines.append(line)
+        else:
+            mask = entry.get("notes")
+            root = _chord_root_name(entry) or "-"
+            lines.append(f"  loc {loc} {root} {mask if mask else '-'}")
+    return lines
+
+
+def _library_lines(result, family=None, item_id=None):
     library = result["library"]
-    lines = []
-    for family in _LIBRARY_FAMILIES:
+    if family is not None and item_id is not None:
         items = library.get(family) or []
-        lines.append(f"{family} ({len(items)})")
+        item = next(
+            (entry for entry in items if entry.get("id") == item_id), None
+        )
+        if item is None:
+            raise CliFailure("not_found", f"no {family} {item_id}")
+        if family == "chords":
+            return _chord_lines(item)
+        return [
+            f"{family} ({len(items)})",
+            f"  {item.get('id')} {item.get('name', '')}",
+        ]
+    lines = []
+    for current_family in (family,) if family is not None else _LIBRARY_FAMILIES:
+        items = library.get(current_family) or []
+        lines.append(f"{current_family} ({len(items)})")
         for item in items:
             lines.append(f"  {item.get('id')} {item.get('name', '')}")
     return lines
@@ -607,20 +748,38 @@ def main(argv=None, *, transport=None, env=None, stdin=None):
                 ) from error
             print("\n".join(lines), file=out)
             return 0
-        if args.command in ("library", "generator", "songs", "playback", "settings"):
+        if args.command == "library":
+            endpoint = resolve_endpoint(
+                url=args.url, token=args.token, cacert=args.cacert, env=env
+            )
+            envelope = call("get_library", {}, endpoint=endpoint, transport=transport)
+            result = envelope["result"]
+            try:
+                # Rendering validates the family/id selection (an unknown id
+                # is a CLI-side not_found) before the --json early return
+                # below, so `library chords 99 --json` exits 1 instead of
+                # printing the successful envelope.
+                lines = _library_lines(result, args.family, args.id)
+            except (AttributeError, KeyError, TypeError) as error:
+                raise CliFailure(
+                    "unreachable", f"library result is malformed: {error}"
+                ) from error
+            if json_mode:
+                print(_compact(envelope), file=out)
+                return 0
+            print("\n".join(lines), file=out)
+            return 0
+        if args.command in ("generator", "songs", "playback", "settings"):
             endpoint = resolve_endpoint(
                 url=args.url, token=args.token, cacert=args.cacert, env=env
             )
             renderers = {
-                "library": _library_lines,
                 "generator": _generator_lines,
                 "songs": _songs_lines,
                 "playback": _playback_lines,
                 "settings": _settings_lines,
             }
-            if args.command == "library":
-                envelope = call("get_library", {}, endpoint=endpoint, transport=transport)
-            elif args.command == "generator":
+            if args.command == "generator":
                 envelope = call("get_song_generator", {}, endpoint=endpoint, transport=transport)
             elif args.command == "songs":
                 envelope = call("list_songs", {}, endpoint=endpoint, transport=transport)
