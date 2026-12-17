@@ -235,6 +235,50 @@ pub(super) fn parse_generator_operation(
                 pattern_id,
             })
         }),
+        "update_generator" => parse_object(body, operation, |object| {
+            Ok(OperationRequest::UpdateGenerator {
+                fields: GeneratorUpdateFields {
+                    preset: override_field(object, "preset", |value| {
+                        let value = unsigned_value(value, "preset")?;
+                        u32::try_from(value)
+                            .map_err(|_| ApiRejection::validation_failed("preset is out of range"))
+                    })?,
+                    seed: optional_u64(object, "seed")?,
+                    bars: optional_u16(object, "bars")?,
+                    share_identical: optional_present_bool(object, "share_identical")?,
+                    speed: optional_u16(object, "speed")?,
+                    meter: match object.get("meter") {
+                        None | Some(Value::Null) => None,
+                        Some(value) => Some(meter_value(value)?),
+                    },
+                    step: optional_u8(object, "step")?,
+                    chord: optional_u32(object, "chord")?,
+                    bass: optional_u32(object, "bass")?,
+                    bass_quantize: optional_u8(object, "bass_quantize")?,
+                    bass_final_bar: optional_u16(object, "bass_final_bar")?,
+                    drums: optional_u32(object, "drums")?,
+                    drums_final_bar: optional_u16(object, "drums_final_bar")?,
+                    melo_tone: optional_u32(object, "melo_tone")?,
+                    sub_tone: optional_u32(object, "sub_tone")?,
+                    melo_lowest_note: optional_u8(object, "melo_lowest_note")?,
+                    melo_density: optional_u8(object, "melo_density")?,
+                    melo_use16: optional_present_bool(object, "melo_use16")?,
+                    transpose: optional_i8(object, "transpose")?,
+                    layout: match object.get("layout") {
+                        None | Some(Value::Null) => None,
+                        Some(value) => {
+                            let layout: Layout =
+                                serde_json::from_value(value.clone()).map_err(|error| {
+                                    ApiRejection::validation_failed(format!(
+                                        "layout is invalid: {error}"
+                                    ))
+                                })?;
+                            Some(layout)
+                        }
+                    },
+                },
+            })
+        }),
         _ => return None,
     };
     Some(result)
