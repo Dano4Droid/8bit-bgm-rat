@@ -68,6 +68,34 @@ python "$BGMRAT_API_CLI" settings        # persisted settings (input octave)
 Inspect before you edit: one read that answers the question beats
 guessing ids or contents, and reads are free and leave no history.
 
+### Target a duration (interim)
+
+Interim — superseded when duration/BPM reads land (R1). Until then,
+derive length from speed:
+
+| speed | displayed BPM | sec/bar |
+|------:|--------------:|--------:|
+| 360 | 80 | 3.0 |
+| 312 | 92 | 2.6 |
+| 276 | 104 | 2.3 |
+| 240 | 120 | 2.0 |
+| 216 | 133 | 1.8 |
+| 192 | 150 | 1.6 |
+| 168 | 171 | 1.4 |
+| 156 | 184 | 1.3 |
+
+For 16 steps with step-denominator 16 and no per-step timing overrides,
+sec/bar = speed/120. The general form is 16*speed/(120*step_den) sec
+per pattern — the compiler timing, not the meter, sets the length.
+
+Recipe: pick a speed whose sec/bar divides the target duration;
+slots = target ÷ sec/bar; confirm the timing lane is empty on every
+pattern; set the play range to cover the slots; turn looping off if
+the one-pass length matters.
+
+Worked example: 20s target → speed 240 → 10 slots → arrangement
+0,0,1,2,3,4,5,6,7,4, play range 0–9.
+
 ## 3. Edit with `op`
 
 The generic passthrough calls any operation in the reference — writes
@@ -78,8 +106,20 @@ python "$BGMRAT_API_CLI" op rename_pattern '{"pattern_id": 1, "name": "Lead"}'
 ```
 
 - The payload is optional (omitted means `{}`), a positional JSON
-  object, or `-` to read the body from stdin (use a heredoc for large
-  step payloads). A non-object body is a `bad_payload` error (exit 2).
+  object, or `-` to read the body from stdin (use a heredoc in bash
+  for large step payloads). In PowerShell, pipe the body via stdin:
+
+  ```powershell
+  '{"pattern_id": 0, "name": "Am"}' | python $env:BGMRAT_API_CLI op rename_pattern -
+  ```
+
+  Prefer `--file` as the robust, shell-independent form:
+  `python "$BGMRAT_API_CLI" op <name> --file payload.json`. It cannot
+  combine with a positional payload (including `-`) — `usage`, exit 2.
+  A missing, unreadable, invalid, or non-object file is a
+  `bad_payload` error (exit 2).
+
+  A non-object body is a `bad_payload` error (exit 2).
 - On success the CLI prints the operation's `result` as compact JSON
   (ids and summaries included); `--json` prints the full envelope.
 - Judge failures by the `code: message` line on stderr and the exit
@@ -98,6 +138,42 @@ python "$BGMRAT_API_CLI" op rename_pattern '{"pattern_id": 1, "name": "Lead"}'
   unless you call the save operation. Save only when asked, or when the
   user clearly expects the change persisted.
 
+### Chord-mask cookbook (custom progressions)
+
+Chord-entry masks are 12 digits, one per pitch class (C = 0):
+
+- Roles: `2` = root, `1` = required chord tone, `3` = chord tone,
+  `9` = extension (eligible, non-essential), `0` = unused (excluded
+  from generation). In triad examples, `1` is the third and `3` is
+  the fifth.
+- The root digit's position is the root pitch class — with caveats:
+  the derived root is the last `2` cell, an explicit entry base
+  overrides that derivation, and no root at all means root 0.
+- A fresh entry ships with the built-in C-major mask `209019030909`.
+  Only cells differing from your target need `set_chord_entry_role`
+  calls; for fresh entries, set the new root (`2`) cell first. Diff
+  against the target mask, root cell first, then set each remaining
+  differing cell.
+- `add_chord_entry {"id": <progression-id>, "at_index": 0}` repeatedly walks to the next
+  free bar.
+- **All** chord edits are refused while the pattern pool is
+  non-empty — build progressions *before* the first generation.
+
+Worked masks: Am `109039090209`, Dm `902091090309`,
+E `909020901903`.
+
+### Arrangement recipes
+
+| Op | Use |
+|---|---|
+| `duplicate_arrangement_slot` | Exact repeat of a slot. |
+| `insert_arrangement_reference` | Insert a pool pattern *at* a slot (slot may equal the arrangement length to append); shifts later slots and extends the play range when the insert is within it or the range already covers the whole arrangement. |
+| `duplicate_arrangement_slot_as_pattern` | Varied reprise: grows the pattern pool, then edit the new pattern's cells. |
+
+Seam warning: with looping on, a final Am followed by the Am, Am
+intro is three Am bars across the seam; ending on E loops cleanly
+but leaves a one-pass ending unresolved — pick deliberately.
+
 ## 4. Typical sequence
 
 1. Read the history sidecar named in the addendum.
@@ -113,6 +189,27 @@ python "$BGMRAT_API_CLI" op rename_pattern '{"pattern_id": 1, "name": "Lead"}'
    mutation in the history — you do not write summaries yourself.
 
 If neither `python` nor `py -3` answers, use the curl fallback in the addendum (`curl.exe` section); never rely on `python3` on Windows.
+
+### Audit every generated pattern
+
+Run after generation, before arranging — fix bad patterns first:
+
+- `pattern <id>` for **every** pattern (script the loop; do not
+  eyeball just one).
+- Melody onsets: 0, a single pitch, or fewer than 3 = regenerate
+  now; exactly 3 = sparse (warn / re-roll if weak).
+- Pitch range > 0.
+- No lane unintended-empty (reverb empty is fine when the layout
+  has no reverb).
+- Bass notes must be chord tones of the bar's chord — not
+  necessarily the root; fifth/octave offsets are used.
+
+Fix bad patterns *before* arranging via
+`regenerate_pattern {"pattern_id": <id>, "keep_seed": false}`.
+Regeneration is one-way (seed+1) with no API undo today, so audit
+the fix the same way before proceeding. Worked example: Pattern 7's
+melody was a rest + 15 holds → regenerate → 10 onsets, pitches
+30–35.
 
 ## Error recovery
 

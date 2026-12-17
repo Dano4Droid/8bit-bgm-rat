@@ -261,14 +261,22 @@ def build_parser():
         help="last visible step, 0-based inclusive (default: last step)",
     )
     op = subcommands.add_parser(
-        "op", help="call any operation: op <name> [payload|-]"
+        "op",
+        help="call any operation: op <name> [payload|-] or op <name> --file <path>",
     )
     _add_global_options(op, suppress_defaults=True)
     op.add_argument("name", help="operation name, e.g. get_song")
     op.add_argument(
         "payload",
         nargs="?",
-        help='JSON object payload; "-" reads stdin; omitted means {}',
+        help='JSON object payload; "-" reads stdin; omitted means {}; cannot combine with --file',
+    )
+    op.add_argument(
+        "--file",
+        dest="payload_file",
+        metavar="PATH",
+        default=None,
+        help="read JSON object payload from PATH; cannot combine with a positional payload",
     )
     return parser
 
@@ -484,10 +492,22 @@ def _settings_lines(result):
     return [f"input_octave = {result['input_octave']}"]
 
 
-def _parse_payload(raw, stdin):
-    if raw is None:
+def _parse_payload(raw, stdin, file_path=None):
+    if raw is not None and file_path is not None:
+        raise CliFailure(
+            "usage", "--file cannot be combined with a positional payload"
+        )
+    if file_path is not None:
+        try:
+            with open(file_path, encoding="utf-8") as handle:
+                text = handle.read()
+        except (OSError, UnicodeDecodeError, ValueError) as error:
+            raise CliFailure(
+                "bad_payload", f"could not read payload from {file_path}: {error}"
+            ) from error
+    elif raw is None:
         return {}
-    if raw == "-":
+    elif raw == "-":
         try:
             text = stdin if isinstance(stdin, str) else stdin.read()
         except (AttributeError, OSError, UnicodeDecodeError, ValueError) as error:
@@ -536,7 +556,7 @@ def main(argv=None, *, transport=None, env=None, stdin=None):
             return exit_.code if isinstance(exit_.code, int) else 2
         json_mode = bool(args.json)
         if args.command == "op":
-            payload = _parse_payload(args.payload, in_stream)
+            payload = _parse_payload(args.payload, in_stream, file_path=args.payload_file)
             endpoint = resolve_endpoint(
                 url=args.url, token=args.token, cacert=args.cacert, env=env
             )

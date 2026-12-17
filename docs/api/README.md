@@ -155,12 +155,23 @@ Calls `get_settings` and prints the persisted input octave:
 input_octave = 2
 ```
 
-### `op <name> [payload|-]`
+### `op <name> [payload|-] [--file <path>]`
 
 Calls any operation by name. An omitted payload means `{}`; `-`
 reads the body from stdin; otherwise the argument is parsed as JSON
-and must be an object. On success the operation's `result` prints as
-compact JSON.
+and must be an object. `--file <path>` instead reads the JSON object
+payload from `<path>`; it cannot be combined with a positional
+payload (including `-`) — that combination is a `usage` error (exit
+`2`). All three forms share the same validation: a missing or
+unreadable file, invalid JSON, and non-object payloads are
+`bad_payload` (exit `2`) and never reach the API. On success the
+operation's `result` prints as compact JSON.
+
+With `payload.json` containing `{"pattern_id": 1, "name": "Lead"}`:
+
+```sh
+python "$BGMRAT_API_CLI" op rename_pattern --file payload.json
+```
 
 ## Display spelling
 

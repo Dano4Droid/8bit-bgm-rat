@@ -13,6 +13,7 @@ import http.client
 import io
 import json
 import sys
+import tempfile
 import unittest
 import urllib.error
 from pathlib import Path
@@ -130,6 +131,77 @@ class OpPassthroughTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertTrue(err.startswith("bad_payload:"), err)
         self.assertEqual(transport.calls, [])
+
+    def test_op_file_reads_payload_from_file(self):
+        transport = FakeTransport(
+            {"rename_pattern": {"ok": True, "result": {"pattern_id": 3, "name": "Lead"}}}
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "payload.json"
+            path.write_text('{"pattern_id": 3, "name": "Lead"}\n', encoding="utf-8")
+            code, out, err = run_cli(
+                ["op", "rename_pattern", "--file", str(path)], transport
+            )
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(out, '{"pattern_id":3,"name":"Lead"}\n')
+        self.assertEqual(transport.calls[0][2], {"pattern_id": 3, "name": "Lead"})
+
+    def test_op_missing_or_unreadable_file_is_bad_payload_and_never_calls(self):
+        for label in ("missing", "directory"):
+            with self.subTest(label=label):
+                transport = FakeTransport({"get_song": OK_SONG})
+                with tempfile.TemporaryDirectory() as tmp:
+                    path = Path(tmp) / "payload.json"
+                    if label == "directory":
+                        path.mkdir()
+                    code, out, err = run_cli(
+                        ["op", "get_song", "--file", str(path)], transport
+                    )
+                self.assertEqual(code, 2)
+                self.assertEqual(out, "")
+                self.assertTrue(err.startswith("bad_payload:"), err)
+                self.assertEqual(transport.calls, [])
+
+    def test_op_invalid_or_non_object_file_is_bad_payload_and_never_calls(self):
+        for contents in ("{not json", "[1, 2]", '"text"', ""):
+            with self.subTest(contents=contents):
+                transport = FakeTransport({"get_song": OK_SONG})
+                with tempfile.TemporaryDirectory() as tmp:
+                    path = Path(tmp) / "payload.json"
+                    path.write_text(contents, encoding="utf-8")
+                    code, out, err = run_cli(
+                        ["op", "get_song", "--file", str(path)], transport
+                    )
+                self.assertEqual(code, 2)
+                self.assertEqual(out, "")
+                self.assertTrue(err.startswith("bad_payload:"), err)
+                self.assertEqual(transport.calls, [])
+
+    def test_op_file_with_positional_payload_is_usage_and_never_calls(self):
+        variants = (
+            ("inline", '{"pattern_id": 1}'),
+            ("dash", "-"),
+        )
+        for label, payload in variants:
+            with self.subTest(label=label):
+                transport = FakeTransport(
+                    {"rename_pattern": {"ok": True, "result": {"pattern_id": 3}}}
+                )
+                with tempfile.TemporaryDirectory() as tmp:
+                    path = Path(tmp) / "payload.json"
+                    path.write_text('{"pattern_id": 3}\n', encoding="utf-8")
+                    argv = (
+                        ["op", "rename_pattern", payload, "--file", str(path)]
+                        if label == "inline"
+                        else ["op", "rename_pattern", "--file", str(path), payload]
+                    )
+                    code, out, err = run_cli(
+                        argv, transport, stdin_text='{"pattern_id": 9}\n'
+                    )
+                self.assertEqual(code, 2)
+                self.assertEqual(out, "")
+                self.assertTrue(err.startswith("usage:"), err)
+                self.assertEqual(transport.calls, [])
 
     def test_op_result_that_is_not_an_object_prints_as_compact_json(self):
         for result, expected in (([1, 2], "[1,2]\n"), ("text", '"text"\n'), (None, "null\n")):
