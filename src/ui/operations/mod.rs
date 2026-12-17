@@ -25,8 +25,10 @@ pub(crate) mod library_edit_ops;
 pub(crate) mod library_ops;
 mod outputs;
 mod outputs_app;
+mod outputs_file;
 mod request_meta;
 mod requests;
+mod save_as_ops;
 mod step_ops;
 mod summaries;
 mod summary_recording;
@@ -38,6 +40,7 @@ mod validate;
 
 pub use outputs::OperationOutput;
 pub use outputs_app::AppOutput;
+pub use outputs_file::FileOutput;
 pub use requests::OperationRequest;
 pub use summary_recording::{execute, execute_from_api};
 pub use types::{

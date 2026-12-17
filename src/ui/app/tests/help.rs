@@ -3,7 +3,7 @@
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 
-use super::{app, open_help, press};
+use super::{app, open_help, press, walked_help_rows};
 use crate::ui::screen::Screen;
 use crate::ui::shell::ShellLayout;
 use crate::ui::test_support::{draw, row_text};
@@ -438,6 +438,31 @@ fn one_and_two_row_bodies_are_plain_slices_of_every_line_in_order() {
             .last()
             .is_some_and(|line| line.contains("active range drag")),
         "the last binding stays reachable"
+    );
+}
+
+#[test]
+fn chat_help_describes_the_save_as_carry_and_overwrite_reset() {
+    let (_directory, mut app, _log) = app();
+    open_help(&mut app, 100, 7);
+    let rows = walked_help_rows(&mut app, 100, 7);
+    // Wrapped rows rejoin at word boundaries into the entry sentences.
+    let text = rows
+        .iter()
+        .flat_map(|row| row.split_whitespace())
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(
+        text.contains("brand-new name carries the conversation"),
+        "brand-new Save As carry is described: {text}"
+    );
+    assert!(
+        text.contains("does not stop a running agent"),
+        "the carry keeps the run live: {text}"
+    );
+    assert!(
+        text.contains("existing file stops the run"),
+        "the overwrite-existing reset is described: {text}"
     );
 }
 

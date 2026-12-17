@@ -21,6 +21,7 @@ use super::super::chat::session::SessionState;
 use super::super::chat::state::HistoryEntry;
 use super::execute::execute_inner;
 use super::outputs::OperationOutput;
+use super::outputs_file::FileOutput;
 use super::requests::OperationRequest;
 use super::types::{OperationClass, OperationError, OperationOrigin};
 
@@ -131,17 +132,17 @@ fn record_summary(
         // The pre-operation sidecar was removed with the song and the
         // binding cleared: recording the summary before the operation
         // and deleting the file would leave exactly this state.
-        OperationOutput::SongDeleted { was_open: true, .. } => {}
+        OperationOutput::File(FileOutput::SongDeleted { was_open: true, .. }) => {}
         // Save As onto another existing file reset the target's sidecar
         // and rebound fresh inside the operation; the summary belongs
         // to the old song, whose sidecar file was left untouched. A
         // carried brand-new Save As (carried: true) falls through to
         // the live recording below instead, into the carried target.
-        OperationOutput::SongSavedAs {
+        OperationOutput::File(FileOutput::SongSavedAs {
             previous_name: Some(previous),
             name,
             carried: false,
-        } if !previous.eq_ignore_ascii_case(name)
+        }) if !previous.eq_ignore_ascii_case(name)
             && previous.eq_ignore_ascii_case(&snapshot.bound_filename) =>
         {
             append_to_previous(app, snapshot, summary);
@@ -150,7 +151,8 @@ fn record_summary(
         // the summary belongs to the pre-operation bound sidecar, which
         // the rebind left untouched on disk. Reopening the bound song
         // itself falls through to the live recording below.
-        OperationOutput::SongOpened { .. } | OperationOutput::SongCreated
+        OperationOutput::File(FileOutput::SongOpened { .. })
+        | OperationOutput::File(FileOutput::SongCreated)
             if binding_moved_away(app, &snapshot) =>
         {
             append_to_previous(app, snapshot, summary);

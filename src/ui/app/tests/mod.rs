@@ -8,6 +8,7 @@ mod chat_operation_summaries;
 mod chat_operation_summaries_files;
 mod chat_runner;
 mod chat_save_as_carry;
+mod chat_save_as_carry_edges;
 mod chat_session;
 mod chat_session_box;
 mod chat_session_box_send;

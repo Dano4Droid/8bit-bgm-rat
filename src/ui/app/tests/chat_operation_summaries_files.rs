@@ -51,7 +51,7 @@ fn api_brand_new_save_as_summary_records_live_in_the_carried_target() {
 
 #[test]
 fn api_save_as_onto_an_existing_target_resets_its_sidecar() {
-    let (directory, mut app, _handle) = saved_app("Alpha");
+    let (directory, mut app, handle) = saved_app("Alpha");
     seed_song(directory.path(), "Beta");
     fs::write(
         sidecar_path(&directory, "Beta"),
@@ -72,6 +72,11 @@ fn api_save_as_onto_an_existing_target_resets_its_sidecar() {
     );
 
     assert_eq!(app.filename(), Some("Beta"));
+    assert!(
+        !app.chat.run.is_running(),
+        "overwrite-existing Save As stops the active run"
+    );
+    assert_eq!(handle.borrow().stops, 1, "the run was stopped exactly once");
     assert!(
         memory_history(&app).is_empty(),
         "Beta's stale history is reset, never adopted"

@@ -3,7 +3,7 @@
 
 use super::{app_with_pattern, overwrite_flag, seed_song_file};
 use crate::storage::song_path;
-use crate::ui::operations::{ConfirmFlags, OperationOutput, OperationRequest, execute};
+use crate::ui::operations::{ConfirmFlags, FileOutput, OperationOutput, OperationRequest, execute};
 
 #[test]
 fn rename_song_moves_the_file_and_updates_only_the_open_binding() {
@@ -26,12 +26,12 @@ fn rename_song_moves_the_file_and_updates_only_the_open_binding() {
     assert!(song_path(directory.path(), "Moved").exists());
     assert_eq!(app.filename, Some("Open".to_owned()));
     assert_eq!(app.song, before);
-    let OperationOutput::SongRenamed {
+    let OperationOutput::File(FileOutput::SongRenamed {
         previous_name,
         name,
         changed,
         was_open,
-    } = &output
+    }) = &output
     else {
         panic!("expected a rename result, got {output:?}");
     };
@@ -268,7 +268,7 @@ fn binding_comparisons_ignore_case_on_the_windows_filesystem() {
         },
     )
     .expect("case-insensitive delete of the bound song");
-    let OperationOutput::SongDeleted { was_open, .. } = output else {
+    let OperationOutput::File(FileOutput::SongDeleted { was_open, .. }) = output else {
         panic!("expected a delete result, got {output:?}");
     };
     assert!(was_open);
@@ -292,7 +292,7 @@ fn rename_song_non_ascii_case_only_rename_moves_the_file_without_overwrite() {
     .expect("non-ASCII case-only rename needs no overwrite flag");
 
     assert!(song_path(directory.path(), "änthem").is_file());
-    let OperationOutput::SongRenamed { changed, .. } = &output else {
+    let OperationOutput::File(FileOutput::SongRenamed { changed, .. }) = &output else {
         panic!("expected a rename result, got {output:?}");
     };
     assert!(*changed);

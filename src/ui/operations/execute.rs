@@ -18,8 +18,8 @@ use super::types::{ConfirmationKind, OperationError, require_confirmation};
 use super::validate::validate_pattern_name;
 use super::{
     app_state_ops, arrangement_ops, chord_ops, context_ops, doc_ops, export_ops, file_ops,
-    generator_ops, library_cell_ops, library_create, library_edit_ops, library_ops, step_ops,
-    template_ops, timing_ops,
+    generator_ops, library_cell_ops, library_create, library_edit_ops, library_ops, save_as_ops,
+    step_ops, template_ops, timing_ops,
 };
 
 /// Execute one operation against the live app. Callers go through the
@@ -244,7 +244,9 @@ pub(crate) fn execute_inner(
         OperationRequest::NewSong { flags } => file_ops::new_song(app, &flags),
         OperationRequest::OpenSong { name, flags } => file_ops::open_song(app, &name, &flags),
         OperationRequest::SaveSong => file_ops::save_bound_song(app),
-        OperationRequest::SaveSongAs { name, flags } => file_ops::save_song_as(app, &name, &flags),
+        OperationRequest::SaveSongAs { name, flags } => {
+            save_as_ops::save_song_as(app, &name, &flags)
+        }
         OperationRequest::RenameSong {
             name,
             new_name,

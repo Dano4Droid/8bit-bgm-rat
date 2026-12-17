@@ -17,6 +17,7 @@ use crate::model::tone::Tone;
 
 use super::super::songs::SongRow;
 use super::outputs_app::AppOutput;
+use super::outputs_file::FileOutput;
 use super::types::{LibraryKind, RegenLane};
 
 /// The typed result of one operation.
@@ -370,35 +371,8 @@ pub enum OperationOutput {
         shifted_patterns: usize,
         changed: bool,
     },
-    SongCreated,
-    SongOpened {
-        name: String,
-    },
-    SongSaved {
-        name: String,
-    },
-    SongSavedAs {
-        previous_name: Option<String>,
-        name: String,
-        /// Internal summary-routing marker: true only for a
-        /// brand-new-target carried Save As, whose summary records
-        /// live into the carried target instead of the previous song.
-        /// Never serialized into the API response.
-        carried: bool,
-    },
-    /// A song file was renamed (`was_open`: the binding followed).
-    SongRenamed {
-        previous_name: String,
-        name: String,
-        changed: bool,
-        was_open: bool,
-    },
-    /// A song file was deleted; `was_open` says the open binding was
-    /// cleared and the document left untitled.
-    SongDeleted {
-        name: String,
-        was_open: bool,
-    },
+    /// A song-file operation result (new/open/save/save-as/rename/delete).
+    File(FileOutput),
     /// A playback/settings/template/export result (ticket 07 family).
     App(AppOutput),
 }

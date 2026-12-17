@@ -94,6 +94,15 @@ pub(crate) fn same_file(left: &std::path::Path, right: &std::path::Path) -> bool
         .is_some_and(|(left, right)| left == right)
 }
 
+/// Whether the open song is bound to `name`. The workspace filesystem is
+/// case-insensitive (Windows), so binding comparisons must be too: deleting
+/// `"open"` while bound to `"Open"` deletes the bound file.
+pub(crate) fn is_bound(app: &App, name: &str) -> bool {
+    app.filename
+        .as_deref()
+        .is_some_and(|bound| bound.eq_ignore_ascii_case(name))
+}
+
 /// An `io_error` error with `message`, for workspace file failures.
 pub(crate) fn io_error(message: impl Into<String>) -> OperationError {
     OperationError::Io {

@@ -5,7 +5,7 @@
 
 use super::server::{ApiEndpoint, ApiError};
 use crate::ui::app::App;
-use crate::ui::operations::{AppOutput, OperationOutput, execute_from_api};
+use crate::ui::operations::{AppOutput, FileOutput, OperationOutput, execute_from_api};
 
 impl App {
     /// Lazily start the localhost HTTPS API (first Chat availability in
@@ -79,8 +79,10 @@ impl App {
             // would offer ghost rows until a manual refresh.
             if matches!(
                 &result,
-                Ok(OperationOutput::SongRenamed { changed: true, .. })
-                    | Ok(OperationOutput::SongDeleted { .. })
+                Ok(OperationOutput::File(FileOutput::SongRenamed {
+                    changed: true,
+                    ..
+                })) | Ok(OperationOutput::File(FileOutput::SongDeleted { .. }))
             ) {
                 super::super::songs::refresh(self);
             }

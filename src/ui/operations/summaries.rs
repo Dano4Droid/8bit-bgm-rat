@@ -356,17 +356,7 @@ impl OperationOutput {
             Self::TransposeCommitted {
                 transpose, changed, ..
             } => changed.then(|| format!("Set transpose to {transpose:+}")),
-            Self::SongCreated => Some("Created a new song".to_owned()),
-            Self::SongOpened { name } => Some(format!("Opened song \"{name}\"")),
-            Self::SongSaved { name } => Some(format!("Saved song \"{name}\"")),
-            Self::SongSavedAs { name, .. } => Some(format!("Saved song as \"{name}\"")),
-            Self::SongRenamed {
-                previous_name,
-                name,
-                changed,
-                ..
-            } => changed.then(|| format!("Renamed song \"{previous_name}\" to \"{name}\"")),
-            Self::SongDeleted { name, .. } => Some(format!("Deleted song \"{name}\"")),
+            Self::File(inner) => inner.summary(),
             Self::App(inner) => inner.summary(),
         }
     }

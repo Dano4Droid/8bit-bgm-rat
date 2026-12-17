@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use crate::model::note::LaneNote;
 use crate::model::step::Meter;
-use crate::ui::operations::OperationOutput;
+use crate::ui::operations::{FileOutput, OperationOutput};
 
 /// A lane note in the file format's spelling (`null`, `-1`, a pitch, or a
 /// `":<hex>"` drum key), matching the model's own serde form.
@@ -355,38 +355,38 @@ pub(super) fn result_json(output: &OperationOutput) -> Value {
             "changed": changed,
             "summary": output.summary(),
         }),
-        OperationOutput::SongCreated => {
+        OperationOutput::File(FileOutput::SongCreated) => {
             json!({ "filename": null, "summary": output.summary() })
         }
-        OperationOutput::SongOpened { name } => {
+        OperationOutput::File(FileOutput::SongOpened { name }) => {
             json!({ "name": name, "filename": name, "summary": output.summary() })
         }
-        OperationOutput::SongSaved { name } => {
+        OperationOutput::File(FileOutput::SongSaved { name }) => {
             json!({ "name": name, "filename": name, "summary": output.summary() })
         }
-        OperationOutput::SongSavedAs {
+        OperationOutput::File(FileOutput::SongSavedAs {
             previous_name,
             name,
             carried: _,
-        } => json!({
+        }) => json!({
             "previous_name": previous_name,
             "name": name,
             "filename": name,
             "summary": output.summary(),
         }),
-        OperationOutput::SongRenamed {
+        OperationOutput::File(FileOutput::SongRenamed {
             previous_name,
             name,
             changed,
             was_open,
-        } => json!({
+        }) => json!({
             "previous_name": previous_name,
             "name": name,
             "changed": changed,
             "was_open": was_open,
             "summary": output.summary(),
         }),
-        OperationOutput::SongDeleted { name, was_open } => json!({
+        OperationOutput::File(FileOutput::SongDeleted { name, was_open }) => json!({
             "name": name,
             "was_open": was_open,
             "summary": output.summary(),
