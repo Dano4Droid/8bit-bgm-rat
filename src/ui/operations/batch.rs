@@ -32,7 +32,6 @@ use super::super::status::StatusLine;
 use super::super::strip::MarkerCells;
 use super::execute::execute_inner;
 use super::outputs::OperationOutput;
-use super::outputs_app::AppOutput;
 use super::requests::OperationRequest;
 use super::support::open_song;
 use super::types::OperationError;
@@ -88,54 +87,7 @@ fn commit(app: &mut App, song: Song, results: &[OperationOutput]) {
 /// order, then the batch-wide normalization.
 fn replay_follow_ups(app: &mut App, results: &[OperationOutput]) {
     for output in results {
-        match output {
-            OperationOutput::PatternDeleted { pattern_id, .. } => {
-                app.repair_after_pattern_deleted(*pattern_id);
-            }
-            OperationOutput::ArrangementSlotRemoved { .. } => {
-                app.clamp_arrangement_selection();
-            }
-            OperationOutput::StepLaneNoteSet { .. }
-            | OperationOutput::StepLaneCleared { .. }
-            | OperationOutput::StepTimingCleared { .. }
-            | OperationOutput::StepRangeDeleted { .. }
-            | OperationOutput::StepRangeTransposed { .. }
-            | OperationOutput::StepTimingUpdated { .. }
-            | OperationOutput::LaneControlsUpdated { .. } => {
-                if app.tracker.is_some() {
-                    app.tracker_lane_tone = super::super::tracker::current_lane_tone(app);
-                }
-            }
-            OperationOutput::PatternLayoutUpdated {
-                pattern_id,
-                changed: true,
-                ..
-            } => {
-                if app
-                    .tracker
-                    .as_ref()
-                    .is_some_and(|tracker| tracker.pattern_id == *pattern_id)
-                {
-                    super::super::tracker::refresh_lanes(app);
-                }
-            }
-            OperationOutput::TransposeCommitted { changed: true, .. } => {
-                if app.tracker.is_some() {
-                    super::super::tracker::refresh_lanes(app);
-                }
-            }
-            OperationOutput::App(AppOutput::TemplateApplied { .. }) => {
-                super::super::library::stop_preview(app);
-            }
-            OperationOutput::LibraryItemDeleted { kind, .. } => {
-                if app.library.page == kind.page() {
-                    let page = app.library.page;
-                    let len = page.len(app.library());
-                    app.library.item = app.library.item.min(len.saturating_sub(1));
-                }
-            }
-            _ => {}
-        }
+        app.apply_operation_follow_ups(output);
     }
     // A changed batch never leaves a transport playing over rewritten song
     // data, and its markers describe the pre-batch song.

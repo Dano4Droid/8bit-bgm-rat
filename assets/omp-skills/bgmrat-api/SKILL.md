@@ -208,8 +208,11 @@ python "$BGMRAT_API_CLI" op apply_ops '{"ops": [
 - Allowed entries are **document mutations only**. Reads
   (`get_song`, `analyze_song`, …), playback/app-state operations
   (`start_song_playback`, `set_input_octave`, …), file/session
-  operations (`save_song`, `open_song`, `export_song`, templates, …),
-  `undo`, `redo` and nested `apply_ops` are refused.
+  operations (`save_song`, `open_song`, `export_song`,
+  `create_template`, `rename_template`, `delete_template`,
+  `save_template_from_song`, …), `undo`, `redo` and nested
+  `apply_ops` are refused. Applying a template (`apply_template`) is a
+  document mutation and is allowed.
 - Every entry is parsed and class-checked **before** anything runs. A
   bad entry rejects the whole request with `validation_failed`
   (exit `1`) and executes nothing; the message names the 0-based

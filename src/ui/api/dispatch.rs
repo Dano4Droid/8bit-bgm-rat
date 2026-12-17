@@ -81,24 +81,28 @@ impl ApiRejection {
 
     /// Map a shared-layer failure onto its envelope code and HTTP status.
     pub fn from_operation(error: &OperationError) -> Self {
-        let (status, message) = match error {
-            OperationError::ConfirmationNeeded { message } => (409, message.clone()),
-            OperationError::NotFound { resource } => (404, format!("not found: {resource}")),
-            OperationError::ValidationFailed { message } => (400, message.clone()),
-            OperationError::Forbidden { message } => (403, message.clone()),
-            OperationError::Io { message } => (500, message.clone()),
-            OperationError::BatchEntryFailed { code, message } => {
-                let status = match *code {
-                    "confirmation_needed" => 409,
-                    "not_found" => 404,
-                    "forbidden" => 403,
-                    "validation_failed" => 400,
-                    _ => 500,
-                };
-                (status, message.clone())
-            }
+        let message = match error {
+            OperationError::ConfirmationNeeded { message }
+            | OperationError::ValidationFailed { message }
+            | OperationError::Forbidden { message }
+            | OperationError::Io { message }
+            | OperationError::BatchEntryFailed { message, .. } => message.clone(),
+            OperationError::NotFound { resource } => format!("not found: {resource}"),
         };
-        Self::new(status, error.code(), message)
+        Self::new(status_for(error.code()), error.code(), message)
+    }
+}
+
+/// The HTTP status for one operation-error code. Kept as the single
+/// code→status map so a batch entry's original code keeps its standalone
+/// status without a second match.
+fn status_for(code: &str) -> u16 {
+    match code {
+        "confirmation_needed" => 409,
+        "not_found" => 404,
+        "validation_failed" => 400,
+        "forbidden" => 403,
+        _ => 500,
     }
 }
 

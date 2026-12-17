@@ -13,6 +13,7 @@ mod dialog;
 mod document;
 mod drums_grid;
 mod export;
+mod follow_ups;
 mod format;
 mod generator;
 mod help;
