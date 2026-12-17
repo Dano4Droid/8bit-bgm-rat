@@ -41,7 +41,10 @@ fn library_and_generator_reads_are_side_effect_free() {
     assert!(matches!(output, OperationOutput::LibrarySnapshot(_)));
     assert_eq!(output.summary(), None);
     let output = execute(&mut app, OperationRequest::GetSongGenerator).expect("generator read");
-    assert!(matches!(output, OperationOutput::SongGeneratorSnapshot(_)));
+    assert!(matches!(
+        output,
+        OperationOutput::SongGeneratorSnapshot { .. }
+    ));
     assert_eq!(output.summary(), None);
     assert_eq!(app.undo.len(), undo_before);
     assert!(!app.dirty);

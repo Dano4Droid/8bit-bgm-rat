@@ -7,7 +7,7 @@ use crate::audio::StepPosition;
 use crate::tracker::CompiledSong;
 
 /// Compiled ticks per second; the compiler always emits speed 1.
-pub(super) const TICKS_PER_SECOND: f64 = 120.0;
+pub(crate) const TICKS_PER_SECOND: f64 = 120.0;
 
 /// What one play request plays and where the playhead sits in it.
 #[derive(Debug, Clone)]

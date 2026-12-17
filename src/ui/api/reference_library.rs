@@ -18,9 +18,26 @@ pub const LIBRARY_OPERATIONS: &[OperationSpec] = &[
     OperationSpec {
         name: "get_song_generator",
         description: "Read the open song's generator block (seed, bars, tempo and the \
-            library ids the generator uses). Read-only: no summary.",
+            library ids the generator uses) beside a top-level bpm derived from \
+            the song-default speed alone. The generator object itself is \
+            unchanged and round-trippable. Read-only: no summary.",
         request_example: "{}",
-        response_example: r#"{"generator": {"preset": 0, "seed": 123456789, "bars": 8, "share_identical": true, "speed": 216, "meter": {"num": 4, "den": 4}, "step": 16, "chord": 0, "bass": 4, "bass_quantize": 14, "bass_final_bar": 8, "drums": 4, "drums_final_bar": 4, "melo_tone": 11, "sub_tone": 11, "melo_lowest_note": 28, "melo_density": 2, "melo_use16": true, "transpose": 0, "layout": {"sub": true, "drums": true, "reverb": false}}}"#,
+        response_example: r#"{"generator": {"preset": 0, "seed": 123456789, "bars": 8, "share_identical": true, "speed": 216, "meter": {"num": 4, "den": 4}, "step": 16, "chord": 0, "bass": 4, "bass_quantize": 14, "bass_final_bar": 8, "drums": 4, "drums_final_bar": 4, "melo_tone": 11, "sub_tone": 11, "melo_lowest_note": 28, "melo_density": 2, "melo_use16": true, "transpose": 0, "layout": {"sub": true, "drums": true, "reverb": false}}, "bpm": 133}"#,
+    },
+    OperationSpec {
+        name: "get_song_duration",
+        description: "Read the open song's duration over its configured play range: \
+            song-default bpm, speed, meter and step, the theoretical \
+            seconds_per_bar, and estimated_seconds measured from the compiled \
+            slot tick offsets, so per-step speed/step overrides count exactly \
+            as they play. has_timing_overrides is true when any pattern inside \
+            the play range carries a speed or step override (meter overrides \
+            do not count). Read-only: no summary. No open song answers \
+            not_found; an empty arrangement, an inconsistent play range, or a \
+            song that does not compile answers validation_failed naming the \
+            failure, never a fabricated estimate.",
+        request_example: "{}",
+        response_example: r#"{"bpm": 120, "speed": 240, "meter": {"num": 4, "den": 4}, "step": 16, "seconds_per_bar": 2.0, "play_start": 0, "play_end": 9, "play_range_bars": 10, "estimated_seconds": 20.0, "looping": true, "has_timing_overrides": false}"#,
     },
     OperationSpec {
         name: "add_library_item",

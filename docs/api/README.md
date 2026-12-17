@@ -154,7 +154,9 @@ Calls `get_song_generator` and prints one `key = value` line per
 field, in the order the API returns them. `null` renders as `-`
 (a `preset` of `-` means no preset was last applied), booleans as
 `true`/`false`, a meter object as `num/den`, and a layout object as
-space-separated `sub:<bool> drums:<bool> reverb:<bool>`. No nested
+space-separated `sub:<bool> drums:<bool> reverb:<bool>`. The `speed`
+line carries the result's top-level `bpm` as a `(NNN BPM)` suffix
+when the API provides it, e.g. `speed = 240 (120 BPM)`. No nested
 value is printed as raw JSON:
 
 ```text
@@ -164,6 +166,12 @@ share_identical = true
 meter = 4/4
 layout = sub:true drums:true reverb:false
 ```
+
+Song duration is deliberately not a shaped read here (the `song`
+view stays one call): use the passthrough — `op get_song_duration`
+reports the compiled play-range length (`estimated_seconds`) beside
+the song-default tempo figures (`bpm`, `speed`, `meter`, `step`,
+`seconds_per_bar`).
 
 ### `songs`
 

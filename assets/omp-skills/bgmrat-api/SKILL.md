@@ -68,33 +68,31 @@ python "$BGMRAT_API_CLI" settings        # persisted settings (input octave)
 Inspect before you edit: one read that answers the question beats
 guessing ids or contents, and reads are free and leave no history.
 
-### Target a duration (interim)
+### Target a duration
 
-Interim — superseded when duration/BPM reads land (R1). Until then,
-derive length from speed:
+Read the length, do not derive it: `op get_song_duration '{}'`
+reports the song-default `bpm`, `speed`, `meter`, `step` and
+theoretical `seconds_per_bar`, plus `estimated_seconds` — the actual
+compiled length of the configured play range — with
+`play_start`/`play_end`/`play_range_bars`/`looping` echoing the slice
+measured. `get_song_generator` also carries a top-level `bpm` beside
+the generator block, so tempo is readable without disturbing a block
+you may send back.
 
-| speed | displayed BPM | sec/bar |
-|------:|--------------:|--------:|
-| 360 | 80 | 3.0 |
-| 312 | 92 | 2.6 |
-| 276 | 104 | 2.3 |
-| 240 | 120 | 2.0 |
-| 216 | 133 | 1.8 |
-| 192 | 150 | 1.6 |
-| 168 | 171 | 1.4 |
-| 156 | 184 | 1.3 |
+`estimated_seconds` counts per-step speed/step overrides exactly as
+they play; `has_timing_overrides` is true when any pattern inside the
+play range carries one. Meter overrides never count, and
+`seconds_per_bar` stays the theoretical song-default figure either
+way. To hit a target: set speed/step and the play range, turn
+looping off if the one-pass length matters, then read
+`estimated_seconds` and adjust against the returned
+`play_range_bars`.
 
-For 16 steps with step-denominator 16 and no per-step timing overrides,
-sec/bar = speed/120. The general form is 16*speed/(120*step_den) sec
-per pattern — the compiler timing, not the meter, sets the length.
-
-Recipe: pick a speed whose sec/bar divides the target duration;
-slots = target ÷ sec/bar; confirm the timing lane is empty on every
-pattern; set the play range to cover the slots; turn looping off if
-the one-pass length matters.
-
-Worked example: 20s target → speed 240 → 10 slots → arrangement
-0,0,1,2,3,4,5,6,7,4, play range 0–9.
+Refusals are errors, never estimates: no open song answers
+`not_found`; an empty arrangement, an inconsistent play range, or a
+song that does not compile answers `validation_failed` naming the
+failure. A failed duration read measured nothing — fix the song or
+the range and read again.
 
 ## 3. Edit with `op`
 
@@ -221,7 +219,7 @@ Field meanings are source-verified against the generator implementation.
 | `seed` | Whole-song generation seed (u64); each bar's origin seed = seed XOR bar*0x9E3779B97F4A7C15. |
 | `bars` | Bars to generate, 1..=256; also the initial arrangement length. |
 | `share_identical` | If true, bars with identical content (steps+spans+layout+row choices) collapse to one shared pattern; repeats from progression repeat entries always share regardless. |
-| `speed` | Song-default tempo, one of 8 speeds; displayed BPM = 28800//speed. Per-step overrides reset each arrangement slot. |
+| `speed` | Song-default tempo, one of 8 speeds; the reads report its BPM as truncating 28800//speed (0 at speed 0) — `get_song_generator` top-level `bpm`, and `get_song_duration`'s `bpm`. Per-step overrides reset each arrangement slot. |
 | `meter` | Song-default meter (9 legal values). Display/default only: compiled timing does not use it (duration comes from speed/step). |
 | `step` | Step-note denominator (4,6,8,12,16,24,48); always 16 steps per bar; ticks/step = 48/step. |
 | `chord` | Library chord-progression id used for whole-song generation. |

@@ -35,6 +35,41 @@ fn library_reads_carry_no_summary_and_touch_nothing() {
 }
 
 #[test]
+fn duration_and_generator_bpm_encode_over_the_wire() {
+    let mut server = started_app();
+    let id = server.pattern_id;
+    {
+        let song = server.app.song.as_mut().expect("song");
+        song.generator.speed = 240;
+        song.generator.step = 16;
+        song.generator.meter = crate::model::step::Meter { num: 4, den: 4 };
+        song.arrangement = vec![id; 10];
+        song.playback.play_start = 0;
+        song.playback.play_end = 9;
+        song.playback.looping = true;
+    }
+
+    let result = ok_result(&post(&mut server, "get_song_duration", json!({})));
+    assert!(result.get("summary").is_none(), "{result}");
+    assert_eq!(result["bpm"], json!(120));
+    assert_eq!(result["speed"], json!(240));
+    assert_eq!(result["meter"], json!({"num": 4, "den": 4}));
+    assert_eq!(result["step"], json!(16));
+    assert_eq!(result["seconds_per_bar"], json!(2.0));
+    assert_eq!(result["play_start"], json!(0));
+    assert_eq!(result["play_end"], json!(9));
+    assert_eq!(result["play_range_bars"], json!(10));
+    assert_eq!(result["estimated_seconds"], json!(20.0));
+    assert_eq!(result["looping"], json!(true));
+    assert_eq!(result["has_timing_overrides"], json!(false));
+
+    let result = ok_result(&post(&mut server, "get_song_generator", json!({})));
+    assert_eq!(result["bpm"], json!(120), "{result}");
+    assert_eq!(result["generator"]["speed"], json!(240));
+
+    assert!(server.app.undo.is_empty() && !server.app.dirty);
+}
+#[test]
 fn library_item_lifecycle_mutates_with_summaries_and_one_snapshot_each() {
     let mut server = started_app();
 

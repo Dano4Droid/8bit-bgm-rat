@@ -4,6 +4,7 @@
 
 mod app_family;
 mod arrangement_edits;
+mod duration_reads;
 mod file_ops;
 mod generator_tests;
 mod library_generator;
@@ -153,6 +154,16 @@ fn requests_carry_their_classification_and_operation_name() {
             OperationRequest::CycleSongBpm { delta: 1 },
             OperationClass::DocumentMutation,
             "cycle_song_bpm",
+        ),
+        (
+            OperationRequest::GetSongDuration,
+            OperationClass::Read,
+            "get_song_duration",
+        ),
+        (
+            OperationRequest::GetSongGenerator,
+            OperationClass::Read,
+            "get_song_generator",
         ),
     ];
     for (request, class, name) in cases {

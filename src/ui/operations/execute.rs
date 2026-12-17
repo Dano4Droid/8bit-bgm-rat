@@ -17,9 +17,9 @@ use super::support::{open_song, pattern};
 use super::types::{ConfirmationKind, OperationError, require_confirmation};
 use super::validate::validate_pattern_name;
 use super::{
-    app_state_ops, arrangement_ops, chord_ops, context_ops, doc_ops, export_ops, file_ops,
-    generator_ops, library_cell_ops, library_create, library_edit_ops, library_ops, save_as_ops,
-    step_ops, template_ops, timing_ops,
+    app_state_ops, arrangement_ops, chord_ops, context_ops, doc_ops, duration_ops, export_ops,
+    file_ops, generator_ops, library_cell_ops, library_create, library_edit_ops, library_ops,
+    save_as_ops, step_ops, template_ops, timing_ops,
 };
 
 /// Execute one operation against the live app. Callers go through the
@@ -139,6 +139,7 @@ pub(crate) fn execute_inner(
         } => timing_ops::set_lane_controls(app, pattern_id, step, lane, tone, volume, gate),
         OperationRequest::GetLibrary => library_ops::get_library(app),
         OperationRequest::GetSongGenerator => library_ops::get_song_generator(app),
+        OperationRequest::GetSongDuration => duration_ops::get_song_duration(app),
         OperationRequest::AddLibraryItem { kind } => library_create::add_library_item(app, kind),
         OperationRequest::CopyLibraryItem { kind, id } => {
             library_create::copy_library_item(app, kind, id)

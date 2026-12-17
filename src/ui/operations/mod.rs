@@ -16,6 +16,7 @@ mod generator_ops;
 // module stays private behind `execute`.
 pub(crate) mod context_ops;
 mod doc_ops;
+mod duration_ops;
 mod execute;
 mod export_ops;
 mod file_ops;

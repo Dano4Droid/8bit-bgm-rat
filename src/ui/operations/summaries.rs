@@ -208,7 +208,9 @@ impl OperationOutput {
                     lane.name()
                 )
             }),
-            Self::LibrarySnapshot(_) | Self::SongGeneratorSnapshot(_) => None,
+            Self::LibrarySnapshot(_)
+            | Self::SongGeneratorSnapshot { .. }
+            | Self::SongDuration { .. } => None,
             Self::LibraryItemAdded { kind, name, .. } => {
                 Some(format!("Added {} \"{name}\"", kind_singular(*kind)))
             }

@@ -218,7 +218,24 @@ pub enum OperationOutput {
         changed: bool,
     },
     LibrarySnapshot(Library),
-    SongGeneratorSnapshot(SongGenerator),
+    SongGeneratorSnapshot {
+        generator: SongGenerator,
+        bpm: u16,
+    },
+    /// The open song's tempo defaults and compiled play-range length.
+    SongDuration {
+        bpm: u16,
+        speed: u16,
+        meter: Meter,
+        step: u8,
+        seconds_per_bar: f64,
+        play_start: usize,
+        play_end: usize,
+        play_range_bars: usize,
+        estimated_seconds: f64,
+        looping: bool,
+        has_timing_overrides: bool,
+    },
     LibraryItemAdded {
         kind: LibraryKind,
         id: u32,

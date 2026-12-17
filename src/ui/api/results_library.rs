@@ -27,8 +27,34 @@ pub(super) fn result_json_library(output: &OperationOutput) -> Option<Value> {
         OperationOutput::LibrarySnapshot(library) => json!({
             "library": serde_json::to_value(library).ok()?,
         }),
-        OperationOutput::SongGeneratorSnapshot(generator) => json!({
+        OperationOutput::SongGeneratorSnapshot { generator, bpm } => json!({
             "generator": serde_json::to_value(generator).ok()?,
+            "bpm": bpm,
+        }),
+        OperationOutput::SongDuration {
+            bpm,
+            speed,
+            meter,
+            step,
+            seconds_per_bar,
+            play_start,
+            play_end,
+            play_range_bars,
+            estimated_seconds,
+            looping,
+            has_timing_overrides,
+        } => json!({
+            "bpm": bpm,
+            "speed": speed,
+            "meter": { "num": meter.num, "den": meter.den },
+            "step": step,
+            "seconds_per_bar": seconds_per_bar,
+            "play_start": play_start,
+            "play_end": play_end,
+            "play_range_bars": play_range_bars,
+            "estimated_seconds": estimated_seconds,
+            "looping": looping,
+            "has_timing_overrides": has_timing_overrides,
         }),
         OperationOutput::LibraryItemAdded {
             kind,

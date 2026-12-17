@@ -600,9 +600,14 @@ def _generator_value(value):
 
 def _generator_lines(result):
     generator = result["generator"]
-    return [
-        f"{key} = {_generator_value(value)}" for key, value in generator.items()
-    ]
+    bpm = result.get("bpm")
+    lines = []
+    for key, value in generator.items():
+        text = _generator_value(value)
+        if key == "speed" and bpm is not None:
+            text = f"{text} ({bpm} BPM)"
+        lines.append(f"{key} = {text}")
+    return lines
 
 
 def _songs_lines(result):

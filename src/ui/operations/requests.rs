@@ -158,6 +158,8 @@ pub enum OperationRequest {
     GetLibrary,
     /// Read the open song's generator block (read family).
     GetSongGenerator,
+    /// Read the open song's duration over its play range (read family).
+    GetSongDuration,
     /// Append a new item with the Library page's own defaults to `kind`.
     AddLibraryItem { kind: LibraryKind },
     /// Clone the item `id` of `kind` under a fresh id, named `"<name> copy"`.

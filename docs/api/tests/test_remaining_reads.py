@@ -62,7 +62,8 @@ def _generator_envelope():
                 "melo_use16": True,
                 "transpose": 0,
                 "layout": {"sub": True, "drums": True, "reverb": False},
-            }
+            },
+            "bpm": 133,
         },
     }
 
@@ -112,7 +113,7 @@ class GeneratorReadTests(unittest.TestCase):
             "seed = 123456789\n"
             "bars = 8\n"
             "share_identical = true\n"
-            "speed = 216\n"
+            "speed = 216 (133 BPM)\n"
             "meter = 4/4\n"
             "step = 16\n"
             "chord = 0\n"
@@ -133,6 +134,43 @@ class GeneratorReadTests(unittest.TestCase):
         self.assertEqual(
             [(op, payload) for _ep, op, payload in transport.calls],
             [("get_song_generator", {})],
+        )
+
+
+def _duration_envelope():
+    return {
+        "ok": True,
+        "result": {
+            "bpm": 120,
+            "speed": 240,
+            "meter": {"num": 4, "den": 4},
+            "step": 16,
+            "seconds_per_bar": 2.0,
+            "play_start": 0,
+            "play_end": 9,
+            "play_range_bars": 10,
+            "estimated_seconds": 20.0,
+            "looping": True,
+            "has_timing_overrides": False,
+        },
+    }
+
+
+class DurationReadTests(unittest.TestCase):
+    def test_duration_anchor_passes_through_op_unchanged(self):
+        envelope = _duration_envelope()
+        transport = FakeTransport({"get_song_duration": envelope})
+        code, out, err = run_cli(["op", "get_song_duration"], transport)
+        self.assertEqual((code, err), (0, ""))
+        result = json.loads(out)
+        self.assertEqual(result, envelope["result"])
+        self.assertEqual(result["bpm"], 120)
+        self.assertEqual(result["seconds_per_bar"], 2.0)
+        self.assertEqual(result["estimated_seconds"], 20.0)
+        self.assertEqual(result["play_range_bars"], 10)
+        self.assertEqual(
+            [(op, payload) for _ep, op, payload in transport.calls],
+            [("get_song_duration", {})],
         )
 
 

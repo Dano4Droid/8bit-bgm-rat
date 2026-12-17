@@ -17,6 +17,7 @@ use super::super::library::Page;
 use super::super::library::references;
 use super::super::library::reset::merge_library;
 use super::super::library::{LOCKED_MESSAGE, replacement_edits_progressions};
+use super::super::tracker::bpm;
 use super::outputs::OperationOutput;
 use super::support::validation_failed;
 use super::support::{open_song, open_song_mut};
@@ -28,11 +29,14 @@ pub(crate) fn get_library(app: &App) -> Result<OperationOutput, OperationError> 
     Ok(OperationOutput::LibrarySnapshot(app.library().clone()))
 }
 
-/// Read the open song's generator block. Side-effect free.
+/// Read the open song's generator block beside its derived BPM.
+/// Side-effect free; the block itself is unchanged and round-trippable.
 pub(crate) fn get_song_generator(app: &App) -> Result<OperationOutput, OperationError> {
-    Ok(OperationOutput::SongGeneratorSnapshot(
-        open_song(app)?.generator.clone(),
-    ))
+    let generator = open_song(app)?.generator.clone();
+    Ok(OperationOutput::SongGeneratorSnapshot {
+        bpm: bpm(generator.speed),
+        generator,
+    })
 }
 
 /// Refuse a chord-progression mutation while the pattern pool is

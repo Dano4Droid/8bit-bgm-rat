@@ -10,6 +10,8 @@ mod position;
 mod pyxel_backend;
 mod silent;
 
+pub(crate) use position::TICKS_PER_SECOND;
+
 use std::panic::UnwindSafe;
 use std::sync::OnceLock;
 
