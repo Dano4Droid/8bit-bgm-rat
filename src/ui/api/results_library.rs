@@ -42,6 +42,41 @@ pub(super) fn duration_json(facts: &SongDurationFacts) -> Value {
     })
 }
 
+/// The decoded symbol of one progression entry, or `None` when malformed.
+///
+/// A repeat follows its chain to the eventual mask entry and uses that
+/// entry's base; the loop bound is the entry count, so an in-memory cyclic
+/// chain terminates as `None` instead of spinning.
+fn chord_entry_symbol(entries: &[ChordEntry], index: usize) -> Option<String> {
+    let mut current = index;
+    for _ in 0..entries.len() {
+        let entry = entries.get(current)?;
+        if let Some(mask) = entry.notes {
+            return Some(chord_symbol(mask, entry.base));
+        }
+        current = entry.repeat?;
+    }
+    None
+}
+
+/// Serialize the library in its file spelling, then add the API-only entry
+/// `symbol` fields. The derived field never reaches the model or song files.
+fn library_json(library: &Library) -> Option<Value> {
+    let mut value = serde_json::to_value(library).ok()?;
+    let chords = value.get_mut("chords")?.as_array_mut()?;
+    for (chord, chord_json) in library.chords.iter().zip(chords) {
+        let entries = chord_json.get_mut("entries")?.as_array_mut()?;
+        for (index, entry_json) in entries.iter_mut().enumerate() {
+            let symbol =
+                chord_entry_symbol(&chord.entries, index).map_or(Value::Null, Value::String);
+            entry_json
+                .as_object_mut()?
+                .insert("symbol".to_owned(), symbol);
+        }
+    }
+    Some(value)
+}
+
 /// Encode one library/generator output as its `result` JSON value.
 pub(super) fn result_json_library(output: &OperationOutput) -> Option<Value> {
     let value = match output {
