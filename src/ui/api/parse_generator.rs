@@ -150,13 +150,13 @@ pub(super) fn parse_generator_operation(
         "regenerate_pattern" => parse_object(body, operation, |object| {
             let pattern_id = pattern_id(object)?;
             let seed = optional_u64(object, "seed")?;
-            let keep_seed_present = !matches!(object.get("keep_seed"), None | Some(Value::Null));
-            let keep_seed = optional_bool(object, "keep_seed")?;
-            if seed.is_some() && keep_seed_present {
+            let keep_seed_present = optional_present_bool(object, "keep_seed")?;
+            if seed.is_some() && keep_seed_present.is_some() {
                 return Err(ApiRejection::validation_failed(
                     "seed and keep_seed conflict: supply seed or keep_seed, not both",
                 ));
             }
+            let keep_seed = keep_seed_present.unwrap_or(false);
             let dry_run = optional_bool(object, "dry_run")?;
             Ok(OperationRequest::RegeneratePattern {
                 pattern_id,

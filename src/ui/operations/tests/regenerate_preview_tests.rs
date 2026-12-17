@@ -3,7 +3,6 @@ use std::time::Instant;
 use super::generator_tests::generated_app;
 use crate::generator::{Timing, regenerate_pattern};
 use crate::model::ids::PatternId;
-use crate::model::note::LaneNote;
 use crate::ui::chat::state::RunState;
 use crate::ui::operations::{
     OperationOutput, OperationRequest, RegenOverrides, execute, execute_from_api,
@@ -12,7 +11,7 @@ use crate::ui::playback::PlaybackKind;
 use crate::ui::song::SongPane;
 use crate::ui::strip::{StepNote, StepView};
 
-fn regenerate(
+pub(super) fn regenerate(
     pattern_id: PatternId,
     keep_seed: bool,
     seed: Option<u64>,
@@ -26,20 +25,6 @@ fn regenerate(
         dry_run,
         overrides,
     }
-}
-
-fn melody_stats(pattern: &crate::model::song::Pattern) -> (usize, Vec<u8>) {
-    let mut onsets = 0;
-    let mut pitches = Vec::new();
-    for step in &pattern.steps {
-        if let LaneNote::Pitch(pitch) = step.melody.note {
-            onsets += 1;
-            pitches.push(pitch);
-        }
-    }
-    pitches.sort_unstable();
-    pitches.dedup();
-    (onsets, pitches)
 }
 
 #[test]
@@ -313,167 +298,4 @@ fn dry_run_previews_without_any_live_side_effects_or_summary() {
         history_before,
         "no chat-history entry"
     );
-}
-
-#[test]
-fn dry_run_candidate_equals_the_commit_for_explicit_seed_and_overrides() {
-    // Degenerate candidate: empty melody lane.
-    let (_directory, mut app, ids) = generated_app();
-    let id = ids[0];
-    let name = app
-        .song
-        .as_ref()
-        .expect("song")
-        .pattern(id)
-        .expect("pattern")
-        .name
-        .clone();
-    let overrides = Some(RegenOverrides {
-        melo_density: 0,
-        melo_use16: false,
-        melo_lowest_note: 28,
-    });
-    let preview = execute(&mut app, regenerate(id, false, Some(6), true, overrides))
-        .expect("degenerate preview");
-    let OperationOutput::PatternRegenerationPreviewed {
-        seed: preview_seed,
-        melody_onsets: preview_onsets,
-        melody_pitches: preview_pitches,
-        warnings: preview_warnings,
-        ..
-    } = preview
-    else {
-        panic!("expected a dry-run preview");
-    };
-    assert_eq!(preview_seed, 6);
-    assert_eq!(preview_onsets, 0);
-    assert!(preview_pitches.is_empty());
-    assert_eq!(
-        preview_warnings,
-        [format!("pattern {id} ({name}): melody lane empty")]
-    );
-    let commit = execute(&mut app, regenerate(id, false, Some(6), false, overrides))
-        .expect("degenerate commit");
-    let OperationOutput::PatternRegenerated {
-        seed: commit_seed,
-        warnings: commit_warnings,
-        ..
-    } = commit
-    else {
-        panic!("expected a committed regeneration");
-    };
-    assert_eq!(commit_seed, preview_seed);
-    assert_eq!(commit_warnings, preview_warnings);
-    let committed = app
-        .song
-        .as_ref()
-        .expect("song")
-        .pattern(id)
-        .expect("pattern");
-    assert_eq!(melody_stats(committed), (0, Vec::new()));
-    assert_eq!(committed.origin.as_ref().expect("origin").seed, 6);
-
-    // Healthy 4+ onset melody whose onsets all land in steps 0..=4: no
-    // concentrated-onsets warning on either side.
-    let (_directory, mut app, ids) = generated_app();
-    let id = ids[0];
-    let overrides = Some(RegenOverrides {
-        melo_density: 2,
-        melo_use16: true,
-        melo_lowest_note: 28,
-    });
-    let preview = execute(&mut app, regenerate(id, false, Some(238), true, overrides))
-        .expect("healthy preview");
-    let OperationOutput::PatternRegenerationPreviewed {
-        seed: preview_seed,
-        melody_onsets: preview_onsets,
-        melody_pitches: preview_pitches,
-        warnings: preview_warnings,
-        ..
-    } = preview
-    else {
-        panic!("expected a dry-run preview");
-    };
-    assert_eq!(preview_seed, 238);
-    assert_eq!(preview_onsets, 4);
-    assert_eq!(preview_pitches, [28, 29]);
-    assert!(
-        preview_warnings.is_empty(),
-        "healthy all-early melody has no candidate warning: {preview_warnings:?}"
-    );
-    let commit = execute(&mut app, regenerate(id, false, Some(238), false, overrides))
-        .expect("healthy commit");
-    let OperationOutput::PatternRegenerated {
-        seed: commit_seed,
-        warnings: commit_warnings,
-        ..
-    } = commit
-    else {
-        panic!("expected a committed regeneration");
-    };
-    assert_eq!(commit_seed, preview_seed);
-    assert_eq!(commit_warnings, preview_warnings);
-    let committed = app
-        .song
-        .as_ref()
-        .expect("song")
-        .pattern(id)
-        .expect("pattern");
-    assert_eq!(melody_stats(committed), (preview_onsets, preview_pitches));
-}
-
-#[test]
-fn dry_run_and_commit_refuse_identically_without_changing_anything() {
-    // Unknown pattern.
-    let (_directory, mut app, _ids) = generated_app();
-    let before = app.song.clone();
-    let dry = execute(&mut app, regenerate(999_999, false, None, true, None))
-        .expect_err("dry run unknown pattern");
-    let commit = execute(&mut app, regenerate(999_999, false, None, false, None))
-        .expect_err("commit unknown pattern");
-    assert_eq!(dry.code(), "not_found");
-    assert_eq!(
-        (dry.code(), dry.message()),
-        (commit.code(), commit.message())
-    );
-    assert_eq!(app.song, before);
-    assert!(app.undo.is_empty() && !app.dirty);
-
-    // Missing chord progression.
-    let (_directory, mut app, ids) = generated_app();
-    let id = ids[0];
-    app.song.as_mut().expect("song").generator.chord = 999_999;
-    let before = app.song.clone();
-    let dry = execute(&mut app, regenerate(id, false, None, true, None))
-        .expect_err("dry run missing chord");
-    let commit = execute(&mut app, regenerate(id, false, None, false, None))
-        .expect_err("commit missing chord");
-    assert_eq!(dry.code(), "validation_failed");
-    assert_eq!(
-        (dry.code(), dry.message()),
-        (commit.code(), commit.message())
-    );
-    assert_eq!(app.song, before);
-    assert!(app.undo.is_empty() && !app.dirty);
-
-    // Invalid overridden params.
-    let (_directory, mut app, ids) = generated_app();
-    let id = ids[0];
-    let before = app.song.clone();
-    let bad = Some(RegenOverrides {
-        melo_density: 7,
-        melo_use16: true,
-        melo_lowest_note: 28,
-    });
-    let dry = execute(&mut app, regenerate(id, false, None, true, bad))
-        .expect_err("dry run invalid params");
-    let commit = execute(&mut app, regenerate(id, false, None, false, bad))
-        .expect_err("commit invalid params");
-    assert_eq!(dry.code(), "validation_failed");
-    assert_eq!(
-        (dry.code(), dry.message()),
-        (commit.code(), commit.message())
-    );
-    assert_eq!(app.song, before);
-    assert!(app.undo.is_empty() && !app.dirty);
 }
