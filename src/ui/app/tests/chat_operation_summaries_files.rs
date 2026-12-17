@@ -1,10 +1,12 @@
 //! Operation summaries for active-changing file operations (ticket
 //! 10): the summary appends to the pre-operation bound sidecar before
-//! any move/reset/rebind, so Save As keeps its summary with the old
-//! song, delete-open's summary is removed with the sidecar, and
-//! rename-open's summary moves with it. Recording and exclusion cases
-//! live in [`super::chat_operation_summaries`], whose helpers this
-//! module reuses.
+//! any move/reset/rebind, so overwrite-existing Save As keeps its
+//! summary with the old song, delete-open's summary is removed with
+//! the sidecar, and rename-open's summary moves with it. A brand-new
+//! carried Save As instead records live into the carried target (see
+//! [`super::chat_save_as_carry`]). Recording and exclusion cases live
+//! in [`super::chat_operation_summaries`], whose helpers this module
+//! reuses.
 
 use std::fs;
 
@@ -14,7 +16,7 @@ use super::seed_song;
 use crate::ui::operations::{ConfirmFlags, OperationRequest};
 
 #[test]
-fn api_save_as_summary_stays_with_the_old_song() {
+fn api_brand_new_save_as_summary_records_live_in_the_carried_target() {
     let (directory, mut app, _handle) = saved_app("Alpha");
     send(&mut app, "save it elsewhere");
 
@@ -28,21 +30,22 @@ fn api_save_as_summary_stays_with_the_old_song() {
 
     assert_eq!(app.filename(), Some("Beta"));
     assert!(
-        !app.chat.run.is_running(),
-        "the binding change stops the run"
-    );
-    assert!(
-        memory_history(&app).is_empty(),
-        "the new binding starts a fresh conversation"
+        app.chat.run.is_running(),
+        "the carried Save As does not stop the run"
     );
     assert_eq!(
-        file_entries(&directory, "Alpha"),
+        memory_history(&app),
+        prompt_op("save it elsewhere", &["Saved song as \"Beta\""]),
+        "the conversation carries to the new binding"
+    );
+    assert_eq!(
+        file_entries(&directory, "Beta"),
         file_prompt_op("save it elsewhere", &["Saved song as \"Beta\""]),
-        "the summary lands in the pre-operation song's history"
+        "the summary records live into the target's carried sidecar"
     );
     assert!(
-        !sidecar_path(&directory, "Beta").exists(),
-        "no history is copied to the Save As target"
+        !sidecar_path(&directory, "Alpha").exists(),
+        "the source sidecar moved to the target"
     );
 }
 

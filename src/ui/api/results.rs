@@ -367,6 +367,7 @@ pub(super) fn result_json(output: &OperationOutput) -> Value {
         OperationOutput::SongSavedAs {
             previous_name,
             name,
+            carried: _,
         } => json!({
             "previous_name": previous_name,
             "name": name,

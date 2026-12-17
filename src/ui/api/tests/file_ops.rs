@@ -63,6 +63,36 @@ fn save_song_as_then_save_song_round_trip_through_the_api() {
 }
 
 #[test]
+fn save_song_as_carry_response_shape_has_no_carried_marker() {
+    let mut server = started_app();
+    ok_result(&post(
+        &mut server,
+        "save_song_as",
+        json!({ "name": "Alpha" }),
+    ));
+
+    // Alpha is bound and Beta is brand-new: the carry branch.
+    let result = ok_result(&post(
+        &mut server,
+        "save_song_as",
+        json!({ "name": "Beta" }),
+    ));
+    assert_eq!(result["previous_name"], "Alpha");
+    assert_eq!(result["name"], "Beta");
+    assert_eq!(result["filename"], "Beta");
+    assert_eq!(result["summary"], "Saved song as \"Beta\"");
+    let object = result.as_object().expect("result object");
+    let mut keys: Vec<&str> = object.keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        ["filename", "name", "previous_name", "summary"],
+        "the carried marker stays internal to summary routing"
+    );
+    assert_eq!(server.app.filename(), Some("Beta"));
+}
+
+#[test]
 fn save_song_as_onto_an_existing_file_needs_the_overwrite_flag() {
     let mut server = started_app();
     seed_two(&mut server, "Beta");

@@ -349,7 +349,7 @@ pub const CHAT_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "Save As",
-            "fresh empty history and a fresh enabled session id for the new file (target sidecar reset); old history and session id never copied",
+            "onto a brand-new name carries the conversation, session id/disabled state and drafts, moves the sidecar, and does not stop a running agent (the original song reopens fresh); onto an existing file stops the run and binds a fresh enabled empty history (target sidecar reset); onto the bound name is a plain save",
         ),
         TopicBlock::entry(
             "reads/manual",

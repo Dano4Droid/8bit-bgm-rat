@@ -176,7 +176,8 @@ fn reopening_and_switching_songs_restores_the_bound_sidecar() {
     send_and_finish(&mut app, &handle, "alpha new prompt");
     assert_eq!(file_entries(&directory, "Alpha").len(), 4);
 
-    // Save As to Beta starts Beta fresh; Beta's chat is its own.
+    // Save As to the brand-new Beta carries Alpha's conversation there:
+    // the sidecar moves, so Beta starts with Alpha's four entries.
     run(
         &mut app,
         OperationRequest::SaveSongAs {
@@ -184,15 +185,17 @@ fn reopening_and_switching_songs_restores_the_bound_sidecar() {
             flags: ConfirmFlags::none(),
         },
     );
-    assert!(app.chat.history.is_empty(), "Beta starts fresh");
-    assert!(!sidecar_path(&directory, "Beta").exists());
-    send_and_finish(&mut app, &handle, "beta prompt");
     assert_eq!(
-        file_entries(&directory, "Beta"),
-        [("prompt".to_owned(), "beta prompt".to_owned())]
+        memory_history(&app).len(),
+        4,
+        "Beta carries the conversation"
     );
+    assert!(!sidecar_path(&directory, "Alpha").exists(), "sidecar moved");
+    assert_eq!(file_entries(&directory, "Beta").len(), 4);
+    send_and_finish(&mut app, &handle, "beta prompt");
+    assert_eq!(file_entries(&directory, "Beta").len(), 5);
 
-    // Switching back to Alpha shows Alpha's conversation, not Beta's.
+    // Switching back to Alpha starts fresh: its sidecar moved to Beta.
     run(
         &mut app,
         OperationRequest::OpenSong {
@@ -201,11 +204,11 @@ fn reopening_and_switching_songs_restores_the_bound_sidecar() {
         },
     );
     let text = frame_text(&mut app);
-    assert!(text.contains("alpha old prompt"), "{text}");
+    assert!(!text.contains("alpha old prompt"), "{text}");
     assert!(!text.contains("beta prompt"), "no cross-song leak: {text}");
-    assert_eq!(memory_history(&app).len(), 4);
+    assert!(memory_history(&app).is_empty(), "Alpha starts fresh");
 
-    // And forward to Beta again.
+    // And forward to Beta again: the carried conversation is there.
     run(
         &mut app,
         OperationRequest::OpenSong {
@@ -215,7 +218,8 @@ fn reopening_and_switching_songs_restores_the_bound_sidecar() {
     );
     let text = frame_text(&mut app);
     assert!(text.contains("beta prompt"), "{text}");
-    assert!(!text.contains("alpha old prompt"), "{text}");
+    assert!(text.contains("alpha old prompt"), "carried history: {text}");
+    assert_eq!(memory_history(&app).len(), 5);
 
     // A new untitled song clears the conversation and disables Chat.
     app.new_song();

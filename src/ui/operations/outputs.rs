@@ -380,6 +380,11 @@ pub enum OperationOutput {
     SongSavedAs {
         previous_name: Option<String>,
         name: String,
+        /// Internal summary-routing marker: true only for a
+        /// brand-new-target carried Save As, whose summary records
+        /// live into the carried target instead of the previous song.
+        /// Never serialized into the API response.
+        carried: bool,
     },
     /// A song file was renamed (`was_open`: the binding followed).
     SongRenamed {

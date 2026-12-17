@@ -132,12 +132,15 @@ fn record_summary(
         // binding cleared: recording the summary before the operation
         // and deleting the file would leave exactly this state.
         OperationOutput::SongDeleted { was_open: true, .. } => {}
-        // Save As onto a new name reset the target's sidecar and rebound
-        // fresh inside the operation; the summary belongs to the old
-        // song, whose sidecar file was left untouched.
+        // Save As onto another existing file reset the target's sidecar
+        // and rebound fresh inside the operation; the summary belongs
+        // to the old song, whose sidecar file was left untouched. A
+        // carried brand-new Save As (carried: true) falls through to
+        // the live recording below instead, into the carried target.
         OperationOutput::SongSavedAs {
             previous_name: Some(previous),
             name,
+            carried: false,
         } if !previous.eq_ignore_ascii_case(name)
             && previous.eq_ignore_ascii_case(&snapshot.bound_filename) =>
         {

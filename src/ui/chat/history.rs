@@ -2,11 +2,12 @@
 //! bound song's sidecar in step.
 //!
 //! The conversation is bound to the active saved song. Every binding
-//! change — open, new, Save As onto a new name, deleting the open song —
-//! restores the new song's sidecar (or starts fresh, or surfaces the
-//! malformed error and blocks sending). Renaming the open song keeps the
-//! same conversation under its new name. Prompt, operation-summary and
-//! reply appends persist the whole history vector through
+//! change — open, new, overwrite-existing Save As, deleting the open
+//! song — restores the new song's sidecar (or starts fresh, or surfaces
+//! the malformed error and blocks sending). Renaming the open song and
+//! a brand-new-target Save As keep the same conversation under the new
+//! name (the latter without stopping a run). Prompt, operation-summary
+//! and reply appends persist the whole history vector through
 //! [`super::sidecar`] as they happen; the app is the only writer.
 
 use super::session::SessionState;
@@ -88,6 +89,16 @@ pub(crate) fn rebind_keep_conversation(app: &mut App) {
         app.chat
             .push_entry(LineKind::Error, "Run interrupted: song changed");
     }
+}
+
+/// Carry the live conversation onto the current `App::filename` without
+/// touching it: a brand-new-target Save As already moved the sidecar
+/// there, so only the binding name follows. Unlike
+/// [`rebind_keep_conversation`] (rename-open), this never stops a run
+/// in flight — saving under a new name is not a song change — and it
+/// leaves transcript, history, session state and both drafts in place.
+pub(crate) fn carry_binding(app: &mut App) {
+    app.chat.bound_filename = app.filename.clone();
 }
 
 /// Rebind to the current `App::filename` with a fresh empty conversation,

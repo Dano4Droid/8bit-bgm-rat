@@ -160,7 +160,7 @@ fn rename_another_song_moves_its_session_fields_without_touching_the_open_bindin
 }
 
 #[test]
-fn save_as_onto_a_new_name_resets_to_a_fresh_enabled_session() {
+fn save_as_onto_an_existing_name_resets_to_a_fresh_enabled_session() {
     let (directory, mut app, handle) = saved_app("Alpha");
     seed_song(directory.path(), "Beta");
     seed_session_sidecar(

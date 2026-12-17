@@ -26,7 +26,9 @@ pub(crate) mod skill;
 pub(crate) mod state;
 pub(crate) mod timestamp;
 
-pub(crate) use history::{clear, clear_confirmed, rebind, rebind_fresh, rebind_keep_conversation};
+pub(crate) use history::{
+    carry_binding, clear, clear_confirmed, rebind, rebind_fresh, rebind_keep_conversation,
+};
 pub(crate) use input::{activate, is_enabled, key, scroll_by, set_focus};
 pub(crate) use render::draw;
 pub(crate) use runner::{ChatRunner, RunnerAvailability};

@@ -432,8 +432,9 @@ assistant replies, dimmed thinking, tool activity, errors and a final usage/cost
 plain wrapped text (there is no markdown rendering); live thinking and tool activity
 appear while the run streams but are never written to history. You can keep editing by
 hand during a run — manual edits and undo continue normally and add no history entries.
-Changing the active song (open, new, Save As, renaming or deleting the open song) stops
-the run, and quitting the app kills any running omp.
+Changing the active song (open, new, Save As onto an existing song, renaming or deleting
+the open song) stops the run; Save As onto a brand-new name carries the conversation
+instead and does not stop the run. Quitting the app kills any running omp.
 
 #### Run errors
 
@@ -472,11 +473,16 @@ edits and undo never add entries.
   renaming the open song keeps the same conversation under the new name.
 - Deleting a song removes its sidecar. Deleting the open song clears its file binding
   (the document stays open untitled) and disables Chat.
-- Save As onto a new name starts a fresh, empty history for the new file — an existing
-  sidecar at the target name is reset, and the old song's history is never copied. Its
-  session state resets to enabled with a fresh UUID; the source conversation's id is
-  never copied. A plain save under the bound name keeps the conversation, its session
-  state and any box draft.
+- Save As onto a brand-new name carries the live conversation to the new file: the
+  transcript and history, the session id and disabled state, and any unsent prompt-input
+  or session-id box drafts are kept, the history sidecar moves from the old name (so
+  reopening the original song starts fresh while the original song file itself stays),
+  and an active agent run continues without interruption. Save As onto an existing song
+  file instead stops any active run, resets the target's sidecar, and binds a fresh,
+  enabled, empty conversation (the operation summary still records to the previous
+  song). A malformed source sidecar is not carried: its bytes stay preserved under the
+  original name and the new song binds fresh and enabled. A plain save under the bound
+  name keeps the conversation, its session state and any box draft.
 - A malformed sidecar (anything that does not match the schema — including a present
   `omp_session_id` that is not a canonical lowercase UUID or a non-boolean
   `session_disabled`) is reported in the tab, blocks sending, and keeps its bytes

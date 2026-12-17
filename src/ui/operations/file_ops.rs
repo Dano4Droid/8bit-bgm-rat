@@ -13,10 +13,11 @@
 //!
 //! Chat history sidecar hooks live beside those binding updates: opening
 //! or creating a song rebinds the chat (restoring the opened song's
-//! sidecar), Save As onto a new name resets the target's sidecar without
-//! copying history, rename moves the sidecar with its song, and delete
-//! removes it. Each hook runs only after its primary file action has
-//! succeeded.
+//! sidecar), Save As onto a brand-new name carries the conversation and
+//! moves the sidecar there while Save As onto an existing file resets
+//! the target's sidecar, rename moves the sidecar with its song, and
+//! delete removes it. Each hook runs only after its primary file action
+//! has succeeded.
 
 use std::fs;
 
@@ -141,8 +142,11 @@ pub(crate) fn save_bound_song(app: &mut App) -> Result<OperationOutput, Operatio
     Ok(OperationOutput::SongSaved { name })
 }
 
-/// Save the open song under `name` and bind to it. Saving onto the bound
-/// name is a plain save; onto any other existing file it needs `overwrite`.
+/// Save the open song under `name` and bind to it, classified by the
+/// target song file before the write: onto the bound name is a plain
+/// save, onto any other existing file needs `overwrite` and resets,
+/// and onto a brand-new name carries the live chat (sidecar moved,
+/// run and drafts untouched).
 pub(crate) fn save_song_as(
     app: &mut App,
     name: &str,
@@ -150,10 +154,12 @@ pub(crate) fn save_song_as(
 ) -> Result<OperationOutput, OperationError> {
     validate_file_name(name)?;
     let previous_name = app.filename.clone();
-    // Saving onto the bound name (in any letter case) is a plain save; onto
-    // any other existing file it needs the overwrite flag.
+    // Saving onto the bound name (in any letter case) is a plain save.
+    // Any other existing song file makes this an overwrite; a stale
+    // sidecar with no song file does not.
     let onto_bound_name = is_bound(app, name);
-    if !onto_bound_name && song_path(&app.dir, name).exists() {
+    let onto_existing_file = !onto_bound_name && song_path(&app.dir, name).exists();
+    if onto_existing_file {
         require_confirmation(
             ConfirmationKind::Overwrite,
             flags,
@@ -161,19 +167,53 @@ pub(crate) fn save_song_as(
         )?;
     }
     write_open_song(app, name)?;
-    // Save As onto a new name starts a fresh conversation there: reset
-    // any existing target sidecar and never copy the old song's history
-    // over. A plain save onto the bound name keeps its conversation.
-    let sidecar_reset = if onto_bound_name {
-        Ok(())
-    } else {
-        chat::sidecar::remove(&app.dir, name)
-    };
+    if onto_bound_name {
+        app.filename = Some(name.to_owned());
+        app.dirty = false;
+        chat::rebind_keep_conversation(app);
+        return Ok(OperationOutput::SongSavedAs {
+            previous_name,
+            name: name.to_owned(),
+            carried: false,
+        });
+    }
+    // Brand-new carry: a bound source with a non-malformed sidecar.
+    // An untitled source has nothing to carry, and a malformed source
+    // sidecar stays preserved under its own name — both fall through
+    // to the reset path below.
+    let carry_source = previous_name.clone().filter(|_| !onto_existing_file);
+    let source_malformed = carry_source.as_deref().is_some_and(|source| {
+        matches!(
+            chat::sidecar::load(&app.dir, source),
+            chat::sidecar::LoadOutcome::Malformed(_)
+        )
+    });
+    if let Some(source) = carry_source.filter(|_| !source_malformed) {
+        // Move first, then bind before reporting any failure: the song
+        // is saved and bound, and the conversation, session state,
+        // drafts and any active run stay live with the new name. The
+        // error propagates to the caller (and no summary records for
+        // the failed operation) instead of resetting anything.
+        let moved = chat::sidecar::move_sidecar(&app.dir, &source, name);
+        app.filename = Some(name.to_owned());
+        app.dirty = false;
+        chat::carry_binding(app);
+        moved.map_err(|message| {
+            io_error(format!("cannot move chat history for {source}: {message}"))
+        })?;
+        return Ok(OperationOutput::SongSavedAs {
+            previous_name,
+            name: name.to_owned(),
+            carried: true,
+        });
+    }
+    // Reset path (overwrite-existing, untitled source, malformed
+    // source): reset any target sidecar and bind fresh, never loading
+    // the target's old history as this song's conversation.
+    let sidecar_reset = chat::sidecar::remove(&app.dir, name);
     app.filename = Some(name.to_owned());
     app.dirty = false;
-    if onto_bound_name {
-        chat::rebind_keep_conversation(app);
-    } else if sidecar_reset.is_ok() {
+    if sidecar_reset.is_ok() {
         chat::rebind(app);
     } else {
         // The reset failed: bind fresh without loading, so the target's
@@ -185,6 +225,7 @@ pub(crate) fn save_song_as(
     Ok(OperationOutput::SongSavedAs {
         previous_name,
         name: name.to_owned(),
+        carried: false,
     })
 }
 

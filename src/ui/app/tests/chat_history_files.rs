@@ -1,6 +1,7 @@
 //! Chat history sidecar file-lifecycle hooks at the app seam: rename
-//! moves, delete removes, Save As resets — for the open song and for
-//! songs that are not open. Shared chat helpers live in
+//! moves, delete removes, overwrite-existing Save As resets — for the
+//! open song and for songs that are not open. Brand-new Save As carry
+//! lives in [`super::chat_save_as_carry`]. Shared chat helpers live in
 //! [`super::chat_history`].
 
 use std::fs;
@@ -9,6 +10,7 @@ use super::chat_history::{
     discard, file_entries, frame_text, memory_history, run, saved_app, send, send_and_finish,
     sidecar_path,
 };
+use super::seed_song;
 use crate::ui::chat::runner::ChatEvent;
 use crate::ui::chat::state::HistoryKind;
 use crate::ui::operations::{ConfirmFlags, OperationRequest, execute};
@@ -95,11 +97,12 @@ fn renaming_the_open_song_while_running_stops_the_run() {
 fn renaming_another_song_moves_its_sidecar_without_touching_the_open_chat() {
     let (directory, mut app, handle) = saved_app("Alpha");
     send_and_finish(&mut app, &handle, "alpha prompt");
+    seed_song(directory.path(), "Beta");
     run(
         &mut app,
-        OperationRequest::SaveSongAs {
+        OperationRequest::OpenSong {
             name: "Beta".to_owned(),
-            flags: ConfirmFlags::none(),
+            flags: discard(),
         },
     );
     send_and_finish(&mut app, &handle, "beta prompt");
@@ -140,11 +143,12 @@ fn renaming_another_song_moves_its_sidecar_without_touching_the_open_chat() {
 fn deleting_a_song_removes_its_sidecar_open_or_not() {
     let (directory, mut app, handle) = saved_app("Alpha");
     send_and_finish(&mut app, &handle, "alpha prompt");
+    seed_song(directory.path(), "Beta");
     run(
         &mut app,
-        OperationRequest::SaveSongAs {
+        OperationRequest::OpenSong {
             name: "Beta".to_owned(),
-            flags: ConfirmFlags::none(),
+            flags: discard(),
         },
     );
     send_and_finish(&mut app, &handle, "beta prompt");
@@ -197,14 +201,15 @@ fn deleting_a_song_removes_its_sidecar_open_or_not() {
 }
 
 #[test]
-fn save_as_resets_the_target_sidecar_and_never_copies_history() {
+fn save_as_onto_an_existing_song_resets_the_target_sidecar_and_never_copies_history() {
     let (directory, mut app, handle) = saved_app("Alpha");
     send_and_finish(&mut app, &handle, "alpha prompt");
+    seed_song(directory.path(), "Beta");
     run(
         &mut app,
-        OperationRequest::SaveSongAs {
+        OperationRequest::OpenSong {
             name: "Beta".to_owned(),
-            flags: ConfirmFlags::none(),
+            flags: discard(),
         },
     );
     send_and_finish(&mut app, &handle, "beta prompt");
@@ -220,7 +225,8 @@ fn save_as_resets_the_target_sidecar_and_never_copies_history() {
             flags: discard(),
         },
     );
-    // Overwriting Beta: its old history is reset, Alpha's is not copied in.
+    // Overwriting the existing Beta: its old history is reset, Alpha's
+    // is not copied in.
     run(
         &mut app,
         OperationRequest::SaveSongAs {
@@ -259,20 +265,7 @@ fn a_failed_save_as_reset_never_adopts_the_targets_old_history() {
     send_and_finish(&mut app, &handle, "alpha prompt");
     // Beta exists as a song, and its sidecar path is a directory, so
     // resetting (removing) it fails.
-    run(
-        &mut app,
-        OperationRequest::SaveSongAs {
-            name: "Beta".to_owned(),
-            flags: ConfirmFlags::none(),
-        },
-    );
-    run(
-        &mut app,
-        OperationRequest::OpenSong {
-            name: "Alpha".to_owned(),
-            flags: discard(),
-        },
-    );
+    seed_song(directory.path(), "Beta");
     fs::create_dir(sidecar_path(&directory, "Beta")).expect("block Beta's sidecar path");
 
     let result = execute(
