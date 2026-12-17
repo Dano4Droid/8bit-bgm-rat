@@ -251,11 +251,28 @@ pub(super) fn result_json_library(output: &OperationOutput) -> Option<Value> {
         OperationOutput::PatternRegenerated {
             pattern_id,
             name,
+            seed,
             keep_seed,
             warnings,
         } => json!({
-            "pattern_id": pattern_id, "name": name, "keep_seed": keep_seed,
-            "warnings": warnings, "summary": output.summary(),
+            "pattern_id": pattern_id, "name": name, "seed": seed,
+            "keep_seed": keep_seed, "warnings": warnings, "summary": output.summary(),
+        }),
+        OperationOutput::PatternRegenerationPreviewed {
+            pattern_id,
+            name,
+            seed,
+            melody_onsets,
+            melody_pitches,
+            warnings,
+        } => json!({
+            "pattern_id": pattern_id, "name": name, "seed": seed,
+            "dry_run": true, "changed": false,
+            "candidate": {
+                "melody_onsets": melody_onsets,
+                "melody_pitches": melody_pitches,
+                "warnings": warnings,
+            },
         }),
         OperationOutput::PatternRebuilt { pattern_id, name } => json!({
             "pattern_id": pattern_id, "name": name, "summary": output.summary(),

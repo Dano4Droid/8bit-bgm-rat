@@ -328,14 +328,26 @@ pub const LIBRARY_OPERATIONS: &[OperationSpec] = &[
         description: "Regenerate pattern_id from its stored spans and origin settings \
             (a pattern without an origin starts from the song generator). \
             keep_seed false re-rolls the seed (origin seed + 1), true reuses \
-            it. overrides optionally layers melo_density, melo_use16 and \
-            melo_lowest_note over the stored settings. One undo snapshot. \
-            The result always carries warnings (possibly empty), scoped to \
-            this pattern only and worded like generate_song's: an empty, \
-            single-pitch or sparse (2-3 onsets, at least two pitches) melody \
-            lane warns; warnings never fail regeneration.",
-        request_example: r#"{"pattern_id": 1, "keep_seed": false}"#,
-        response_example: r#"{"pattern_id": 1, "name": "Pattern 1", "keep_seed": false, "warnings": [], "summary": "Regenerated pattern \"Pattern 1\""}"#,
+            it. Optional seed (unsigned 64-bit integer, absent/null keeps the \
+            derived seed) uses an explicit candidate seed verbatim and stores \
+            it as the pattern's origin seed on commit; seed with a non-null \
+            keep_seed rejects as a conflict naming both fields. Optional \
+            dry_run (boolean, default false) runs the same validation and \
+            generation and returns {pattern_id, name, seed, dry_run: true, \
+            changed: false, candidate: {melody_onsets, melody_pitches, \
+            warnings}} with no snapshot, dirty mark, playback stop, marker \
+            clear, tracker refresh, summary or chat-history entry; changed is \
+            always false (document not changed). Both commit and dry-run \
+            report the effective top-level seed; candidate warnings use the \
+            same shipped three rules as commit. overrides optionally layers \
+            melo_density, melo_use16 and melo_lowest_note over the stored \
+            settings. One undo snapshot on commit. The result always carries \
+            warnings (possibly empty), scoped to this pattern only and worded \
+            like generate_song's: an empty, single-pitch or sparse (2-3 \
+            onsets, at least two pitches) melody lane warns; warnings never \
+            fail regeneration.",
+        request_example: r#"{"pattern_id": 1, "seed": 42}"#,
+        response_example: r#"{"pattern_id": 1, "name": "Pattern 1", "seed": 42, "keep_seed": false, "warnings": [], "summary": "Regenerated pattern \"Pattern 1\""}"#,
     },
     OperationSpec {
         name: "rebuild_pattern",

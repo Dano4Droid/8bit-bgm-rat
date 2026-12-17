@@ -149,8 +149,10 @@ pub(super) fn parse_generator_operation(
         }),
         "regenerate_pattern" => parse_object(body, operation, |object| {
             Ok(OperationRequest::RegeneratePattern {
-                pattern_id: pattern_id(object)?,
-                keep_seed: optional_bool(object, "keep_seed")?,
+                pattern_id,
+                keep_seed,
+                seed,
+                dry_run,
                 overrides: overrides(object)?,
             })
         }),

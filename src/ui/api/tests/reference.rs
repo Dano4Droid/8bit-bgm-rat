@@ -443,6 +443,24 @@ fn reference_examples_parse_to_their_operations() {
 }
 
 #[test]
+fn reference_documents_regenerate_seed_conflict_dry_run_and_effective_seed() {
+    let text = operation_reference();
+    for needle in [
+        "explicit candidate seed verbatim",
+        "seed with a non-null keep_seed rejects as a conflict naming both fields",
+        "dry_run (boolean, default false)",
+        "dry_run: true",
+        "changed: false",
+        "candidate: {melody_onsets, melody_pitches, warnings}",
+        "no snapshot, dirty mark, playback stop, marker clear, tracker refresh, summary or chat-history entry",
+        "effective top-level seed",
+        "changed is always false (document not changed)",
+    ] {
+        assert!(text.contains(needle), "reference contains {needle}");
+    }
+}
+
+#[test]
 fn rejection_statuses_match_the_documented_table() {
     let cases: [(ApiRejection, u16, &str); 5] = [
         (ApiRejection::unauthorized(), 401, "unauthorized"),

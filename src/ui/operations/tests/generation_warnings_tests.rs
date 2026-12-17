@@ -145,6 +145,8 @@ fn regenerate_pattern_warnings_cover_empty_single_and_sparse_lanes() {
             OperationRequest::RegeneratePattern {
                 pattern_id: id,
                 keep_seed: true,
+                seed: None,
+                dry_run: false,
                 overrides: Some(RegenOverrides {
                     melo_density: 0,
                     melo_use16: false,
@@ -186,6 +188,8 @@ fn regenerate_clean_pattern_yields_no_warnings_despite_degenerate_siblings() {
         OperationRequest::RegeneratePattern {
             pattern_id: target,
             keep_seed: true,
+            seed: None,
+            dry_run: false,
             overrides: None,
         },
     )

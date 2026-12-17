@@ -379,7 +379,17 @@ pub enum OperationOutput {
     PatternRegenerated {
         pattern_id: PatternId,
         name: String,
+        seed: u64,
         keep_seed: bool,
+        warnings: Vec<String>,
+    },
+    /// A dry-run regeneration candidate with no live side effects.
+    PatternRegenerationPreviewed {
+        pattern_id: PatternId,
+        name: String,
+        seed: u64,
+        melody_onsets: usize,
+        melody_pitches: Vec<u8>,
         warnings: Vec<String>,
     },
     PatternRebuilt {

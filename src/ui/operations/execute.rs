@@ -244,6 +244,8 @@ pub(crate) fn execute_inner(
         OperationRequest::RegeneratePattern {
             pattern_id,
             keep_seed,
+            seed,
+            dry_run,
             overrides,
         } => generator_ops::regenerate_pattern_op(app, pattern_id, keep_seed, overrides),
         OperationRequest::RebuildPattern { pattern_id } => {

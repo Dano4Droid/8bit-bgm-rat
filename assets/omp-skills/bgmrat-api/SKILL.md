@@ -284,6 +284,23 @@ Run after generation, before arranging — fix bad patterns first:
   regeneration's warnings scope to that pattern only, so an empty
   array there means the re-roll fixed the lane. Warnings never fail
   the operation.
+- Audition before committing: `regenerate_pattern {"pattern_id": <id>,
+  "seed": <n>, "dry_run": true}` previews that explicit candidate
+  without changing anything. The result carries the effective `seed`
+  and `candidate` (`melody_onsets`, `melody_pitches`, `warnings` using
+  the same shipped three rules as a commit; `changed` is always
+  `false` and there is no snapshot, dirty mark, playback stop, marker
+  clear, tracker refresh, summary or chat-history entry). Try a few
+  seeds, then commit the chosen one with the same `seed` (omitting
+  `dry_run`): the commit stores it verbatim as the pattern's origin
+  seed and returns the same `seed` and candidate warnings. `seed`
+  must not be combined with a non-null `keep_seed` (`true` or even
+  explicit `false` rejects as a conflict; omit `keep_seed` or pass
+  `null`). Omitting or nulling `seed` keeps derived behavior:
+  `keep_seed: true` reuses the origin seed, `keep_seed: false`
+  advances it by one (wrapping at the u64 boundary), and an
+  origin-less pattern starts from the song generator seed. Undo/redo
+  remains the safety net for any committed choice.
 - Or audit every pattern at once: `op analyze_song '{}'` returns
   `duration` (the exact `get_song_duration` object, or `null` while
   the arrangement is empty, the play range is invalid, or the song
@@ -316,7 +333,8 @@ Run after generation, before arranging — fix bad patterns first:
   used.
 
 Fix bad patterns *before* arranging via
-`regenerate_pattern {"pattern_id": <id>, "keep_seed": false}`.
+`regenerate_pattern {"pattern_id": <id>, "keep_seed": false}` (or
+commit an auditioned `seed` as above).
 Regeneration advances the seed, but it is reversible: `op undo '{}'`
 restores the whole song to before the last snapshot-producing
 operation, and `op redo '{}'` reapplies it — so a bad re-roll can be

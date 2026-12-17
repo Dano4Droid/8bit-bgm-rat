@@ -4,11 +4,11 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Request accepts optional `seed` and `dry_run`; negative/non-integer/bool/string/out-of-u64 seed and non-boolean dry_run are `validation_failed` naming the field; `seed` with non-null `keep_seed` (true or explicit false) rejects naming the conflict while `seed` with null/absent `keep_seed` is accepted.
-- [ ] Explicit `seed` is used verbatim, reported as top-level `seed` on commit and dry-run, stored as the origin seed on commit, and works at the `u64` max (`18446744073709551615`) with a subsequent `keep_seed: false` wrapping to `0`; derived seed paths (`keep_seed` true/false, origin-less pattern fallback) are unchanged.
-- [ ] Committed result keeps existing fields plus `seed`, with one snapshot/dirty and shipped mutation side effects; dry-run result matches the pinned shape, `changed` is always `false`, and no snapshot/dirty/playback/marker/tracker/summary/chat-history side effect occurs.
-- [ ] Dry-run candidate stats/warnings reuse shared melody statistics and the shipped three-rule wording (never the concentrated-onsets category), honor `overrides`, and equal the commit's warnings and resulting melody statistics for the same inputs, including explicit seed + overrides preview then commit; dry-run validation errors match commit.
-- [ ] `regenerate_pattern` reference entry and inventory checks updated; skill guidance updated; tests cover parse, side-effect freedom, preview equality, boundary wrap, and derived paths through existing seams.
+- [x] Request accepts optional `seed` and `dry_run`; negative/non-integer/bool/string/out-of-u64 seed and non-boolean dry_run are `validation_failed` naming the field; `seed` with non-null `keep_seed` (true or explicit false) rejects naming the conflict while `seed` with null/absent `keep_seed` is accepted.
+- [x] Explicit `seed` is used verbatim, reported as top-level `seed` on commit and dry-run, stored as the origin seed on commit, and works at the `u64` max (`18446744073709551615`) with a subsequent `keep_seed: false` wrapping to `0`; derived seed paths (`keep_seed` true/false, origin-less pattern fallback) are unchanged.
+- [x] Committed result keeps existing fields plus `seed`, with one snapshot/dirty and shipped mutation side effects; dry-run result matches the pinned shape, `changed` is always `false`, and no snapshot/dirty/playback/marker/tracker/summary/chat-history side effect occurs.
+- [x] Dry-run candidate stats/warnings reuse shared melody statistics and the shipped three-rule wording (never the concentrated-onsets category), honor `overrides`, and equal the commit's warnings and resulting melody statistics for the same inputs, including explicit seed + overrides preview then commit; dry-run validation errors match commit.
+- [x] `regenerate_pattern` reference entry and inventory checks updated; skill guidance updated; tests cover parse, side-effect freedom, preview equality, boundary wrap, and derived paths through existing seams.
 

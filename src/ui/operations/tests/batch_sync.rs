@@ -113,6 +113,8 @@ fn play_range_and_regeneration_changes_stop_the_song_transport() {
             OperationRequest::RegeneratePattern {
                 pattern_id: id,
                 keep_seed: false,
+                seed: None,
+                dry_run: false,
                 overrides: None,
             },
             OperationRequest::RenamePattern {
@@ -233,6 +235,8 @@ fn regeneration_inside_a_batch_refreshes_the_open_tracker_lanes() {
             OperationRequest::RegeneratePattern {
                 pattern_id: id,
                 keep_seed: false,
+                seed: None,
+                dry_run: false,
                 overrides: None,
             },
             OperationRequest::RenamePattern {

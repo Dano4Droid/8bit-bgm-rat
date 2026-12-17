@@ -15,6 +15,7 @@ mod library_generator;
 mod lifecycle;
 mod operations;
 mod reference;
+mod regenerate_preview;
 mod song_analysis;
 mod undo_redo;
 

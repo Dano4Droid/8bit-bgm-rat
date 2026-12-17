@@ -18,7 +18,7 @@ use crate::model::step::{Lane, Step};
 
 use super::super::app::App;
 use super::generator_validation::{validate_params, validate_timing_values};
-use super::melody_warnings::melody_warnings;
+use super::melody_warnings::{melody_stats, melody_warnings};
 use super::outputs::OperationOutput;
 use super::support::validation_failed;
 use super::support::{distinct_arrangement_ids, open_song, open_song_mut, pattern};
@@ -143,7 +143,12 @@ struct Prepared {
     defaults: Timing,
 }
 
-fn prepared(app: &App, pattern_id: PatternId, keep_seed: bool) -> Result<Prepared, OperationError> {
+fn prepared(
+    app: &App,
+    pattern_id: PatternId,
+    keep_seed: bool,
+    explicit_seed: Option<u64>,
+) -> Result<Prepared, OperationError> {
     let song = open_song(app)?;
     let pattern = pattern(song, pattern_id)?.clone();
     let params = pattern.origin.as_ref().map_or_else(
@@ -153,7 +158,7 @@ fn prepared(app: &App, pattern_id: PatternId, keep_seed: bool) -> Result<Prepare
     let Some(chord) = song.libraries.chord(song.generator.chord).cloned() else {
         return Err(validation_failed("the chord progression is missing"));
     };
-    let seed = next_seed(&pattern, keep_seed, song.generator.seed);
+    let seed = explicit_seed.unwrap_or_else(|| next_seed(&pattern, keep_seed, song.generator.seed));
     Ok(Prepared {
         pattern,
         params,
@@ -192,9 +197,12 @@ pub(crate) fn regenerate_pattern_op(
     app: &mut App,
     pattern_id: PatternId,
     keep_seed: bool,
+    explicit_seed: Option<u64>,
+    dry_run: bool,
     overrides: Option<RegenOverrides>,
 ) -> Result<OperationOutput, OperationError> {
-    let prepared = prepared(app, pattern_id, keep_seed)?;
+    let prepared = prepared(app, pattern_id, keep_seed, explicit_seed)?;
+    let effective_seed = prepared.seed;
     let mut params = prepared.params;
     if let Some(overrides) = overrides {
         params.melo_density = overrides.melo_density;
@@ -215,10 +223,22 @@ pub(crate) fn regenerate_pattern_op(
     fresh.name = prepared.pattern.name.clone();
     let name = fresh.name.clone();
     let warnings = melody_warnings(std::slice::from_ref(&fresh));
+    if dry_run {
+        let stats = melody_stats(&fresh);
+        return Ok(OperationOutput::PatternRegenerationPreviewed {
+            pattern_id,
+            name,
+            seed: effective_seed,
+            melody_onsets: stats.onsets,
+            melody_pitches: stats.pitches,
+            warnings,
+        });
+    }
     replace(app, fresh);
     Ok(OperationOutput::PatternRegenerated {
         pattern_id,
         name,
+        seed: effective_seed,
         keep_seed,
         warnings,
     })
@@ -229,7 +249,7 @@ pub(crate) fn rebuild_pattern_op(
     app: &mut App,
     pattern_id: PatternId,
 ) -> Result<OperationOutput, OperationError> {
-    let prepared = prepared(app, pattern_id, false)?;
+    let prepared = prepared(app, pattern_id, false, None)?;
     validate_params(&prepared.params, &prepared.library)?;
     let seed = prepared
         .pattern

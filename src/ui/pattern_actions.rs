@@ -38,6 +38,8 @@ pub(crate) fn regenerate_with(
         OperationRequest::RegeneratePattern {
             pattern_id,
             keep_seed,
+            seed: None,
+            dry_run: false,
             overrides,
         },
     ) {

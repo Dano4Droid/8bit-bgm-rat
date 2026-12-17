@@ -365,6 +365,7 @@ impl OperationOutput {
             Self::PatternRegenerated { name, .. } => {
                 Some(format!("Regenerated pattern \"{name}\""))
             }
+            Self::PatternRegenerationPreviewed { .. } => None,
             Self::PatternRebuilt { name, .. } => Some(format!("Rebuilt pattern \"{name}\"")),
             Self::TransposeCommitted {
                 transpose, changed, ..

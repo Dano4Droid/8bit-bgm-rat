@@ -278,9 +278,13 @@ pub enum OperationRequest {
     },
     /// Regenerate pattern `pattern_id` from its stored spans and origin
     /// settings, optionally layering the overlay's melody fields over them.
+    /// `seed` requests an explicit candidate seed verbatim; `dry_run` previews
+    /// the candidate without touching the live document or view state.
     RegeneratePattern {
         pattern_id: PatternId,
         keep_seed: bool,
+        seed: Option<u64>,
+        dry_run: bool,
         overrides: Option<RegenOverrides>,
     },
     /// Keep a pattern's melody and re-roll its accompaniment.

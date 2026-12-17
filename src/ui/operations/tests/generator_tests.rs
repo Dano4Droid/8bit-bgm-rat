@@ -212,6 +212,8 @@ fn regenerate_and_rebuild_match_the_pure_generator() {
         OperationRequest::RegeneratePattern {
             pattern_id: id,
             keep_seed: false,
+            seed: None,
+            dry_run: false,
             overrides: None,
         },
     )
