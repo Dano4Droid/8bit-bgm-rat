@@ -6,7 +6,7 @@
 
 use serde_json::{Value, json};
 
-use crate::model::chord_symbol::chord_symbol;
+use crate::model::chord_symbol::lowest_span_chord;
 use crate::model::song::Song;
 use crate::ui::operations::{AppOutput, OperationOutput};
 use crate::ui::playback::PlaybackKind;
@@ -27,12 +27,7 @@ fn song_document_json(document: &Song) -> Option<Value> {
     let mut value = serde_json::to_value(document).ok()?;
     let patterns = value.get_mut("patterns")?.as_array_mut()?;
     for (pattern, pattern_json) in document.patterns.iter().zip(patterns) {
-        let chord = pattern
-            .chord_spans
-            .iter()
-            .min_by_key(|span| span.loc)
-            .map(|span| chord_symbol(span.notes, span.base))
-            .map_or(Value::Null, Value::String);
+        let chord = lowest_span_chord(&pattern.chord_spans).map_or(Value::Null, Value::String);
         pattern_json
             .as_object_mut()?
             .insert("chord".to_owned(), chord);

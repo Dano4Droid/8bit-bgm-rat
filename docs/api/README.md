@@ -119,7 +119,7 @@ drums  -  :1
 reverb .  7
 stats: melody 1 onset pitch 36; bass 1 onset pitch 40; sub 1 onset pitch 24; drums 2 onsets; reverb 2 onsets pitches 7-12
 timing: -
-controls: melody step 1 tone=11 volume=6; bass step 0 gate=8
+controls: melody step 14 tone=11 volume=6; bass step 0 gate=8
 ```
 
 (The block above is `pattern 1 --from 1 --to 2`.)

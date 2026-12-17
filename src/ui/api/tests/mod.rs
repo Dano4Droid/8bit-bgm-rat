@@ -80,6 +80,18 @@ pub(crate) fn reference_pattern(server: &mut StartedApp) {
         .clone_from(&vec![id, id]);
 }
 
+/// Remove the API-only pattern `chord` fields from a `get_song` document so
+/// it can be compared with the model's own serialization.
+pub(crate) fn without_pattern_chords(mut document: Value) -> Value {
+    for pattern in document["patterns"].as_array_mut().expect("patterns array") {
+        pattern
+            .as_object_mut()
+            .expect("pattern object")
+            .remove("chord");
+    }
+    document
+}
+
 pub(crate) fn pattern_name(server: &StartedApp, id: PatternId) -> String {
     server
         .app

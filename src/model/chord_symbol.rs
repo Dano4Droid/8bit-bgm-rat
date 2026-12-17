@@ -7,7 +7,7 @@
 //! their quality. Symbols are `<Note><quality>` with sharp-spelled note
 //! names: `C`, `Am`, `Dm7`.
 
-use super::chord::ChordMask;
+use super::chord::{ChordMask, ChordSpan};
 
 /// Note names for the twelve pitch classes, sharp-spelled.
 const NOTE_NAMES: [&str; 12] = [
@@ -40,6 +40,14 @@ pub fn chord_symbol(mask: ChordMask, base: Option<u8>) -> String {
         _ => "",
     };
     format!("{}{quality}", NOTE_NAMES[root])
+}
+
+/// Decode the lowest-loc chord span of a pattern, or `None` without spans.
+pub fn lowest_span_chord(spans: &[ChordSpan]) -> Option<String> {
+    spans
+        .iter()
+        .min_by_key(|span| span.loc)
+        .map(|span| chord_symbol(span.notes, span.base))
 }
 
 #[cfg(test)]

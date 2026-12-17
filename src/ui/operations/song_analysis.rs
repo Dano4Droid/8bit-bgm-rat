@@ -4,7 +4,7 @@
 //! warnings, per-slot drum-fill provenance, and the loop-seam finding.
 
 use crate::model::chord::ChordSpan;
-use crate::model::chord_symbol::chord_symbol;
+use crate::model::chord_symbol::{chord_symbol, lowest_span_chord};
 use crate::model::ids::PatternId;
 use crate::model::song::{Pattern, RowChoice, Song};
 
@@ -70,7 +70,7 @@ fn analyze(song: &Song) -> SongAnalysis {
             AnalyzedPattern {
                 id: pattern.id,
                 name: pattern.name.clone(),
-                chord: first_span(pattern).map(|span| chord_symbol(span.notes, span.base)),
+                chord: lowest_span_chord(&pattern.chord_spans),
                 melody_onsets: stats.onsets,
                 melody_pitches: stats.pitches,
                 warnings: warning.into_iter().collect(),

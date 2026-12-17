@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 use super::library_generator::{ok_result, post};
 use super::started_app;
+use super::without_pattern_chords;
 use crate::model::chord::{ChordMask, ChordSpan};
 
 fn span(loc: u8, text: &str, base: Option<u8>) -> ChordSpan {
@@ -14,16 +15,6 @@ fn span(loc: u8, text: &str, base: Option<u8>) -> ChordSpan {
         notes: ChordMask::parse(text).expect("literal mask parses"),
         base,
     }
-}
-
-fn without_pattern_chords(mut document: Value) -> Value {
-    for pattern in document["patterns"].as_array_mut().expect("patterns array") {
-        pattern
-            .as_object_mut()
-            .expect("pattern object")
-            .remove("chord");
-    }
-    document
 }
 
 #[test]
