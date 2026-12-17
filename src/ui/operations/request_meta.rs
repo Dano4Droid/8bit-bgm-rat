@@ -55,6 +55,7 @@ impl OperationRequest {
             | Self::UpdatePreset { .. }
             | Self::UpdateTone { .. }
             | Self::UpdateInstrument { .. }
+            | Self::UpdateGenerator { .. }
             | Self::SetBassCell { .. }
             | Self::CopyBassBasicToFinal { .. }
             | Self::SetDrumCell { .. }
@@ -133,6 +134,7 @@ impl OperationRequest {
             Self::UpdatePreset { .. } => "update_preset",
             Self::UpdateTone { .. } => "update_tone",
             Self::UpdateInstrument { .. } => "update_instrument",
+            Self::UpdateGenerator { .. } => "update_generator",
             Self::SetBassCell { .. } => "set_bass_cell",
             Self::CopyBassBasicToFinal { .. } => "copy_bass_basic_to_final",
             Self::SetDrumCell { .. } => "set_drum_cell",

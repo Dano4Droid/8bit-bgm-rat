@@ -14,8 +14,8 @@ use crate::model::song::{GeneratorParams, SongGenerator};
 use crate::model::step::{Lane, Meter};
 
 use super::types::{
-    ConfirmFlags, InstrumentFields, LibraryKind, OverrideField, PresetFields, RegenLane,
-    RegenOverrides, ToneFields,
+    ConfirmFlags, GeneratorUpdateFields, InstrumentFields, LibraryKind, OverrideField,
+    PresetFields, RegenLane, RegenOverrides, ToneFields,
 };
 
 /// The shared operation requests.
@@ -188,6 +188,9 @@ pub enum OperationRequest {
     UpdateTone { id: u32, fields: ToneFields },
     /// Set fields of the instrument `id`; `None` fields stay unchanged.
     UpdateInstrument { id: u32, fields: InstrumentFields },
+    /// Partially update the song generator block; absent fields (and
+    /// `null` outside `preset`) stay unchanged.
+    UpdateGenerator { fields: GeneratorUpdateFields },
     /// Write one bass cell (`value` `None` is a hold).
     SetBassCell {
         id: u32,

@@ -5,14 +5,15 @@
 use serde_json::Value;
 
 use crate::generator::Timing;
+use crate::model::layout::Layout;
 use crate::model::song::{GeneratorParams, SongGenerator};
 use crate::model::step::Meter;
-use crate::ui::operations::{OperationRequest, RegenOverrides};
+use crate::ui::operations::{GeneratorUpdateFields, OperationRequest, RegenOverrides};
 
 use super::dispatch::ApiRejection;
 use super::fields::{
-    optional_bool, optional_usize, pattern_id, require_object, required_i32, required_u8,
-    required_usize, unsigned_value,
+    meter_value, optional_bool, optional_u8, optional_usize, override_field, pattern_id,
+    require_object, required_i32, required_u8, required_usize, unsigned_value,
 };
 
 fn optional_u32(
@@ -29,6 +30,61 @@ fn optional_u32(
         }
     }
 }
+fn optional_u64(
+    object: &serde_json::Map<String, Value>,
+    field: &str,
+) -> Result<Option<u64>, ApiRejection> {
+    match object.get(field) {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => Ok(Some(unsigned_value(value, field)?)),
+    }
+}
+
+fn optional_u16(
+    object: &serde_json::Map<String, Value>,
+    field: &str,
+) -> Result<Option<u16>, ApiRejection> {
+    match optional_u64(object, field)? {
+        None => Ok(None),
+        Some(value) => u16::try_from(value)
+            .map(Some)
+            .map_err(|_| ApiRejection::validation_failed(format!("{field} must be in 0..=65535"))),
+    }
+}
+
+fn optional_i8(
+    object: &serde_json::Map<String, Value>,
+    field: &str,
+) -> Result<Option<i8>, ApiRejection> {
+    match object.get(field) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Number(number)) => {
+            let value = number.as_i64().ok_or_else(|| {
+                ApiRejection::validation_failed(format!("{field} must be an integer"))
+            })?;
+            i8::try_from(value).map(Some).map_err(|_| {
+                ApiRejection::validation_failed(format!("{field} must be in -128..=127"))
+            })
+        }
+        Some(_) => Err(ApiRejection::validation_failed(format!(
+            "{field} must be an integer"
+        ))),
+    }
+}
+
+fn optional_present_bool(
+    object: &serde_json::Map<String, Value>,
+    field: &str,
+) -> Result<Option<bool>, ApiRejection> {
+    match object.get(field) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Bool(value)) => Ok(Some(*value)),
+        Some(_) => Err(ApiRejection::validation_failed(format!(
+            "{field} must be a boolean"
+        ))),
+    }
+}
+
 fn required_u16(object: &serde_json::Map<String, Value>, field: &str) -> Result<u16, ApiRejection> {
     let value = required_usize(object, field)?;
     u16::try_from(value)

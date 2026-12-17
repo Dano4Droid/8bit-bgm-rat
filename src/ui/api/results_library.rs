@@ -112,6 +112,10 @@ pub(super) fn result_json_library(output: &OperationOutput) -> Option<Value> {
             "preset": serde_json::to_value(preset).ok()?,
             "changed": changed, "summary": output.summary(),
         }),
+        OperationOutput::GeneratorUpdated { generator, changed } => json!({
+            "generator": serde_json::to_value(generator).ok()?,
+            "changed": changed, "summary": output.summary(),
+        }),
         OperationOutput::ToneUpdated { tone, changed } => json!({
             "tone": serde_json::to_value(tone).ok()?,
             "changed": changed, "summary": output.summary(),

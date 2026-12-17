@@ -8,7 +8,7 @@ use crate::model::note::{SONG_SPEEDS, STEP_DENOMINATORS};
 use crate::model::song::GeneratorParams;
 
 use super::support::validation_failed;
-use super::types::OperationError;
+use super::types::{GeneratorUpdateFields, OperationError};
 
 /// The range rules the model enforces on every saved generator block:
 /// tempo, meter, step, quantize, final bars, melody fields, transpose
@@ -77,6 +77,64 @@ pub(super) fn validate_timing_values(
         return Err(validation_failed(format!(
             "step denominator {step} is not an allowed step note"
         )));
+    }
+    Ok(())
+}
+
+/// The whole-song bar count rule. The shared range rules operate on
+/// parameters that carry neither `bars` nor `seed`, so the partial
+/// update checks `bars` here against the merged generator block.
+pub(super) fn validate_bars(bars: u16) -> Result<(), OperationError> {
+    if !(1..=crate::model::song::BARS_MAX).contains(&bars) {
+        return Err(validation_failed(format!(
+            "bars must be in 1..={}",
+            crate::model::song::BARS_MAX
+        )));
+    }
+    Ok(())
+}
+
+/// The library-id existence check for a partial generator update:
+/// every id the payload names (chord, bass, drums, melo/sub tones)
+/// must exist in the library. Update path only — generation keeps
+/// its current rejection behaviour and never calls this.
+pub(super) fn validate_library_ids(
+    fields: &GeneratorUpdateFields,
+    library: &Library,
+) -> Result<(), OperationError> {
+    for (field, value, present) in [
+        (
+            "chord",
+            fields.chord,
+            fields.chord.map(|value| library.chord(value).is_some()),
+        ),
+        (
+            "bass",
+            fields.bass,
+            fields.bass.map(|value| library.bass(value).is_some()),
+        ),
+        (
+            "drums",
+            fields.drums,
+            fields.drums.map(|value| library.drums(value).is_some()),
+        ),
+        (
+            "melo_tone",
+            fields.melo_tone,
+            fields.melo_tone.map(|value| library.tone(value).is_some()),
+        ),
+        (
+            "sub_tone",
+            fields.sub_tone,
+            fields.sub_tone.map(|value| library.tone(value).is_some()),
+        ),
+    ] {
+        if present == Some(false) {
+            return Err(validation_failed(format!(
+                "generator {field} {} does not exist in the library",
+                value.unwrap_or_default()
+            )));
+        }
     }
     Ok(())
 }

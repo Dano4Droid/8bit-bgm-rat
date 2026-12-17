@@ -163,6 +163,9 @@ pub(crate) fn execute_inner(
         OperationRequest::UpdateInstrument { id, fields } => {
             library_edit_ops::update_instrument(app, id, fields)
         }
+        OperationRequest::UpdateGenerator { fields } => {
+            library_edit_ops::update_generator(app, fields)
+        }
         OperationRequest::SetBassCell {
             id,
             final_row,

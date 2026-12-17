@@ -46,8 +46,9 @@ pub use outputs_file::FileOutput;
 pub use requests::OperationRequest;
 pub use summary_recording::{execute, execute_from_api};
 pub use types::{
-    ConfirmFlags, ConfirmationKind, InstrumentFields, LibraryKind, OperationClass, OperationError,
-    OverrideField, PresetFields, RegenLane, RegenOverrides, ToneFields, require_confirmation,
+    ConfirmFlags, ConfirmationKind, GeneratorUpdateFields, InstrumentFields, LibraryKind,
+    OperationClass, OperationError, OverrideField, PresetFields, RegenLane, RegenOverrides,
+    ToneFields, require_confirmation,
 };
 pub use validate::{validate_file_name, validate_pattern_name};
 

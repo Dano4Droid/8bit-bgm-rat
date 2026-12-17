@@ -249,6 +249,9 @@ impl OperationOutput {
             Self::PresetUpdated { preset, changed } => {
                 changed.then(|| format!("Updated preset \"{}\"", preset.name))
             }
+            Self::GeneratorUpdated { changed, .. } => {
+                changed.then(|| "Updated generator".to_owned())
+            }
             Self::ToneUpdated { tone, changed } => {
                 changed.then(|| format!("Updated tone \"{}\"", tone.name))
             }

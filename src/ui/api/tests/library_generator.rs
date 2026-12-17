@@ -7,12 +7,12 @@ use serde_json::{Value, json};
 
 use super::{HttpResponse, StartedApp, TestRequest, exchange, started_app};
 
-fn post(server: &mut StartedApp, operation: &str, body: Value) -> HttpResponse {
+pub(crate) fn post(server: &mut StartedApp, operation: &str, body: Value) -> HttpResponse {
     let request = TestRequest::post(&server.endpoint, operation, body.to_string());
     exchange(server, &request.render())
 }
 
-fn ok_result(response: &HttpResponse) -> Value {
+pub(crate) fn ok_result(response: &HttpResponse) -> Value {
     assert_eq!(response.status, 200, "{response:?}");
     let body = response.json();
     assert_eq!(body["ok"], true, "{response:?}");

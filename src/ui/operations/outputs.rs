@@ -276,6 +276,10 @@ pub enum OperationOutput {
         preset: Preset,
         changed: bool,
     },
+    GeneratorUpdated {
+        generator: SongGenerator,
+        changed: bool,
+    },
     ToneUpdated {
         tone: Tone,
         changed: bool,

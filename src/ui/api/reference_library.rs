@@ -40,6 +40,28 @@ pub const LIBRARY_OPERATIONS: &[OperationSpec] = &[
         response_example: r#"{"bpm": 120, "speed": 240, "meter": {"num": 4, "den": 4}, "step": 16, "seconds_per_bar": 2.0, "play_start": 0, "play_end": 9, "play_range_bars": 10, "estimated_seconds": 20.0, "looping": true, "has_timing_overrides": false}"#,
     },
     OperationSpec {
+        name: "update_generator",
+        description: "Partially update the open song's generator block: name only the \
+            fields to change (seed, bars, share_identical, speed, meter, step, \
+            chord, bass, bass_quantize, bass_final_bar, drums, drums_final_bar, \
+            melo_tone, sub_tone, melo_lowest_note, melo_density, melo_use16, \
+            transpose, layout, preset). Absent fields stay unchanged, and null \
+            on any field except preset also means unchanged; naming other \
+            fields never clears preset. preset is triple-state: absent keeps \
+            it, null clears it, a value sets it (the id must exist in the \
+            library). meter and layout are whole objects only (a partial \
+            meter is rejected; only the 6 legal layouts are accepted). The \
+            whole request is validated before anything is applied: any bad \
+            field rejects the call, applies nothing, and names the field, and \
+            every named library id (chord, bass, drums, melo_tone, sub_tone) \
+            must exist. An empty or all-identical payload answers \
+            changed:false with the full block and takes no snapshot; a change \
+            takes one undo snapshot, marks dirty, and the result carries the \
+            full resulting generator block nested under generator.",
+        request_example: r#"{"speed": 240, "melo_density": 4}"#,
+        response_example: r#"{"generator": {"preset": 0, "seed": 123456789, "bars": 8, "share_identical": true, "speed": 240, "meter": {"num": 4, "den": 4}, "step": 16, "chord": 0, "bass": 4, "bass_quantize": 14, "bass_final_bar": 8, "drums": 4, "drums_final_bar": 4, "melo_tone": 11, "sub_tone": 11, "melo_lowest_note": 28, "melo_density": 4, "melo_use16": true, "transpose": 0, "layout": {"sub": true, "drums": true, "reverb": false}}, "changed": true, "summary": "Updated generator"}"#,
+    },
+    OperationSpec {
         name: "add_library_item",
         description: "Append a new item built with the Library page's own defaults to \
             kind (presets|chords|bass|drums|rhythms|tones|instruments). Chord \

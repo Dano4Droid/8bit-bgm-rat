@@ -231,6 +231,16 @@ the fix the same way before proceeding. Worked example: Pattern 7's
 melody was a rest + 15 holds → regenerate → 10 onsets, pitches
 30–35.
 
+### Partial generator updates
+
+Change one generator field without resending the whole block:
+`update_generator {"speed": 240}` names only the fields to change.
+Absent fields — and `null` on any field except `preset` — keep their
+current values, and naming other fields never clears `preset`.
+`preset` is triple-state: absent keeps it, `null` clears it, a value
+sets it (the id must exist). Validation is all-or-nothing: any bad
+field rejects the whole call, names the field, and changes nothing.
+
 ### Generator field glossary
 
 Field meanings are source-verified against the generator implementation.

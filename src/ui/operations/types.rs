@@ -149,9 +149,10 @@ impl OperationError {
 /// One override field of a step or lane cell: leave it inherited, set it, or
 /// clear it back to inherited. The params popup adjusts one field at a time;
 /// the API sets any combination in one operation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum OverrideField<T> {
     /// Keep the stored value exactly as it is.
+    #[default]
     Unchanged,
     /// Store this value.
     Set(T),
@@ -218,6 +219,35 @@ pub struct PresetFields {
     pub melo_lowest_note: Option<u8>,
     pub melo_density: Option<u8>,
     pub melo_use16: Option<bool>,
+    pub layout: Option<crate::model::layout::Layout>,
+}
+
+/// The song-generator fields a partial update may set. `None` leaves a
+/// field unchanged (absent or `null` in the payload), while `preset` is
+/// triple-state through [`OverrideField`]: kept, cleared, or set. Naming
+/// other fields never clears `preset` — the payload means exactly what
+/// it says, unlike the GUI form.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct GeneratorUpdateFields {
+    pub preset: OverrideField<u32>,
+    pub seed: Option<u64>,
+    pub bars: Option<u16>,
+    pub share_identical: Option<bool>,
+    pub speed: Option<u16>,
+    pub meter: Option<crate::model::step::Meter>,
+    pub step: Option<u8>,
+    pub chord: Option<u32>,
+    pub bass: Option<u32>,
+    pub bass_quantize: Option<u8>,
+    pub bass_final_bar: Option<u16>,
+    pub drums: Option<u32>,
+    pub drums_final_bar: Option<u16>,
+    pub melo_tone: Option<u32>,
+    pub sub_tone: Option<u32>,
+    pub melo_lowest_note: Option<u8>,
+    pub melo_density: Option<u8>,
+    pub melo_use16: Option<bool>,
+    pub transpose: Option<i8>,
     pub layout: Option<crate::model::layout::Layout>,
 }
 

@@ -9,6 +9,7 @@ mod duration_reads;
 mod file_ops;
 mod generation_warnings_tests;
 mod generator_tests;
+mod generator_update_tests;
 mod library_generator;
 mod mutations;
 mod rename_delete;
