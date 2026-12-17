@@ -102,7 +102,7 @@ pub(super) fn validate_library_ids(
     fields: &GeneratorUpdateFields,
     library: &Library,
 ) -> Result<(), OperationError> {
-    for (field, value, present) in [
+    for (field, value, exists) in [
         (
             "chord",
             fields.chord,
@@ -129,7 +129,7 @@ pub(super) fn validate_library_ids(
             fields.sub_tone.map(|value| library.tone(value).is_some()),
         ),
     ] {
-        if present == Some(false) {
+        if exists == Some(false) {
             return Err(validation_failed(format!(
                 "generator {field} {} does not exist in the library",
                 value.unwrap_or_default()

@@ -240,6 +240,67 @@ pub(super) fn optional_bool(
     }
 }
 
+/// Null-tolerant optional unsigned field: absent or `null` leaves the
+/// field unchanged (`None`), so partial updates can tell "not named"
+/// apart from any present value.
+pub(super) fn optional_u64(
+    object: &serde_json::Map<String, Value>,
+    field: &str,
+) -> Result<Option<u64>, ApiRejection> {
+    match object.get(field) {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => Ok(Some(unsigned_value(value, field)?)),
+    }
+}
+
+pub(super) fn optional_u16(
+    object: &serde_json::Map<String, Value>,
+    field: &str,
+) -> Result<Option<u16>, ApiRejection> {
+    match optional_u64(object, field)? {
+        None => Ok(None),
+        Some(value) => u16::try_from(value)
+            .map(Some)
+            .map_err(|_| ApiRejection::validation_failed(format!("{field} must be in 0..=65535"))),
+    }
+}
+
+pub(super) fn optional_i8(
+    object: &serde_json::Map<String, Value>,
+    field: &str,
+) -> Result<Option<i8>, ApiRejection> {
+    match object.get(field) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Number(number)) => {
+            let value = number.as_i64().ok_or_else(|| {
+                ApiRejection::validation_failed(format!("{field} must be an integer"))
+            })?;
+            i8::try_from(value).map(Some).map_err(|_| {
+                ApiRejection::validation_failed(format!("{field} must be in -128..=127"))
+            })
+        }
+        Some(_) => Err(ApiRejection::validation_failed(format!(
+            "{field} must be an integer"
+        ))),
+    }
+}
+
+/// Null-tolerant optional boolean: absent or `null` leaves the field
+/// unchanged (`None`). Unlike [`optional_bool`] — where absent reads
+/// as `false` — "not named" stays distinguishable from `false`.
+pub(super) fn optional_present_bool(
+    object: &serde_json::Map<String, Value>,
+    field: &str,
+) -> Result<Option<bool>, ApiRejection> {
+    match object.get(field) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Bool(value)) => Ok(Some(*value)),
+        Some(_) => Err(ApiRejection::validation_failed(format!(
+            "{field} must be a boolean"
+        ))),
+    }
+}
+
 fn lane_from_name(name: &str) -> Result<Lane, ApiRejection> {
     match name {
         "melody" => Ok(Lane::Melody),

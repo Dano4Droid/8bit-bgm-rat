@@ -17,10 +17,6 @@ fn baseline(app: &App) -> SongGenerator {
     app.song.as_ref().expect("song").generator.clone()
 }
 
-fn stored(app: &App) -> SongGenerator {
-    baseline(app)
-}
-
 fn other_speed(current: u16) -> u16 {
     SONG_SPEEDS
         .iter()
@@ -49,15 +45,14 @@ fn first_preset(app: &App) -> u32 {
 
 /// A clean app whose stored generator carries a preset, so the
 /// triple-state cases start from a known preset value.
-fn app_with_preset() -> (tempfile::TempDir, App, SongGenerator, u32) {
+fn app_with_preset() -> (tempfile::TempDir, App, u32) {
     let (directory, mut app) = empty_pool_app();
     let preset = first_preset(&app);
     app.song.as_mut().expect("song").generator.preset = Some(preset);
     app.undo.clear();
     app.redo.clear();
     app.dirty = false;
-    let pinned = baseline(&app);
-    (directory, app, pinned, preset)
+    (directory, app, preset)
 }
 
 fn update(fields: GeneratorUpdateFields) -> OperationRequest {
@@ -65,12 +60,12 @@ fn update(fields: GeneratorUpdateFields) -> OperationRequest {
 }
 
 fn assert_rejected(app: &mut App, fields: GeneratorUpdateFields, token: &str) -> String {
-    let before = stored(app);
+    let before = baseline(app);
     let error = execute(app, update(fields)).expect_err("invalid update refused");
     assert_eq!(error.code(), "validation_failed");
     let message = error.message();
     assert!(message.contains(token), "error names {token}: {message}");
-    assert_eq!(stored(app), before, "a refused update applies nothing");
+    assert_eq!(baseline(app), before, "a refused update applies nothing");
     assert!(app.undo.is_empty() && !app.dirty, "no snapshot, no dirty");
     message
 }
@@ -105,12 +100,12 @@ fn partial_update_changes_only_present_fields_with_one_undo_step() {
         other => panic!("expected GeneratorUpdated, got {other:?}"),
     }
     assert_eq!(output.summary().as_deref(), Some("Updated generator"));
-    assert_eq!(stored(&app), expected);
+    assert_eq!(baseline(&app), expected);
     assert_eq!(app.undo.len(), 1, "exactly one snapshot");
     assert!(app.dirty);
 
     app.undo();
-    assert_eq!(stored(&app), before, "one undo restores the prior block");
+    assert_eq!(baseline(&app), before, "one undo restores the prior block");
     assert!(app.undo.is_empty());
 }
 
@@ -150,7 +145,7 @@ fn empty_and_identical_payloads_are_reported_noops() {
         OperationOutput::GeneratorUpdated { changed: false, .. }
     ));
     assert_eq!(output.summary(), None);
-    assert_eq!(stored(&app), before);
+    assert_eq!(baseline(&app), before);
     assert!(app.undo.is_empty() && !app.dirty);
 }
 
@@ -174,7 +169,7 @@ fn mid_payload_error_applies_nothing() {
 #[test]
 fn preset_is_triple_state_and_never_auto_clears() {
     // Absent keeps the preset, even with other fields present.
-    let (_directory, mut app, _before, preset) = app_with_preset();
+    let (_directory, mut app, preset) = app_with_preset();
     let speed = other_speed(baseline(&app).speed);
     let output = execute(
         &mut app,
@@ -190,10 +185,10 @@ fn preset_is_triple_state_and_never_auto_clears() {
         }
         other => panic!("expected GeneratorUpdated, got {other:?}"),
     }
-    assert_eq!(stored(&app).preset, Some(preset));
+    assert_eq!(baseline(&app).preset, Some(preset));
 
     // Null clears it.
-    let (_directory, mut app, _before, _preset) = app_with_preset();
+    let (_directory, mut app, _preset) = app_with_preset();
     let output = execute(
         &mut app,
         update(GeneratorUpdateFields {
@@ -206,10 +201,10 @@ fn preset_is_triple_state_and_never_auto_clears() {
         output,
         OperationOutput::GeneratorUpdated { changed: true, .. }
     ));
-    assert_eq!(stored(&app).preset, None);
+    assert_eq!(baseline(&app).preset, None);
 
     // A value sets it.
-    let (_directory, mut app, _before, preset) = app_with_preset();
+    let (_directory, mut app, preset) = app_with_preset();
     app.song.as_mut().expect("song").generator.preset = None;
     app.undo.clear();
     app.dirty = false;
@@ -225,7 +220,7 @@ fn preset_is_triple_state_and_never_auto_clears() {
         output,
         OperationOutput::GeneratorUpdated { changed: true, .. }
     ));
-    assert_eq!(stored(&app).preset, Some(preset));
+    assert_eq!(baseline(&app).preset, Some(preset));
 }
 
 #[test]
@@ -318,8 +313,8 @@ fn meter_and_layout_are_whole_values_with_legal_sets() {
         output,
         OperationOutput::GeneratorUpdated { changed: true, .. }
     ));
-    assert_eq!(stored(&app).meter, Meter { num: 3, den: 4 });
-    assert_eq!(stored(&app).layout, Layout::DRUMS_REVERB);
+    assert_eq!(baseline(&app).meter, Meter { num: 3, den: 4 });
+    assert_eq!(baseline(&app).layout, Layout::DRUMS_REVERB);
 }
 
 #[test]
