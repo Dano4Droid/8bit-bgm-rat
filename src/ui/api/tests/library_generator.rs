@@ -254,6 +254,10 @@ fn generate_song_needs_confirm_over_the_pool_then_commits() {
         json!({ "generator": generator, "confirm": true }),
     ));
     assert_eq!(result["summary"], "Generated song");
+    assert!(
+        result["warnings"].is_array(),
+        "warnings always present: {result}"
+    );
     assert!(result["patterns"].as_u64().expect("patterns") >= 1);
     assert_eq!(server.app.undo.len(), 1);
     assert!(server.app.dirty);
@@ -284,6 +288,10 @@ fn generate_regenerate_rebuild_and_transpose_apply_live() {
             "timing": timing,
         }),
     ));
+    assert!(
+        generated.get("warnings").is_none(),
+        "generate_pattern carries no warnings: {generated}"
+    );
     let new_id = generated["pattern_id"].as_u64().expect("pattern id");
     assert_eq!(
         generated["summary"]
@@ -306,6 +314,13 @@ fn generate_regenerate_rebuild_and_transpose_apply_live() {
             regenerated["name"].as_str().expect("name")
         ))
     );
+    let regenerated_warnings = regenerated["warnings"]
+        .as_array()
+        .expect("regenerate warnings always present");
+    assert!(
+        regenerated_warnings.len() <= 1,
+        "at most one warning for the regenerated pattern: {regenerated}"
+    );
 
     let rebuilt = ok_result(&post(
         &mut server,
@@ -317,6 +332,10 @@ fn generate_regenerate_rebuild_and_transpose_apply_live() {
             .as_str()
             .expect("summary")
             .starts_with("Rebuilt pattern ")
+    );
+    assert!(
+        rebuilt.get("warnings").is_none(),
+        "rebuild_pattern carries no warnings: {rebuilt}"
     );
 
     // Transpose carve-out: dirty but no snapshot.
@@ -387,4 +406,25 @@ fn generate_song_with_illegal_density_answers_validation_failed() {
     assert_eq!(response.status, 400, "{response:?}");
     assert_eq!(response.error_code(), "validation_failed");
     assert!(server.app.undo.is_empty() && !server.app.dirty);
+}
+
+#[test]
+fn generate_song_warnings_encode_verbatim_over_the_wire() {
+    let mut server = started_app();
+    let mut generator = server.app.song.as_ref().expect("song").generator.clone();
+    generator.seed = 292;
+    let generator = serde_json::to_value(generator).expect("generator json");
+    let result = ok_result(&post(
+        &mut server,
+        "generate_song",
+        json!({ "generator": generator, "confirm": true }),
+    ));
+    assert_eq!(result["summary"], "Generated song");
+    assert_eq!(
+        result["warnings"],
+        json!([
+            "pattern 2 (Pattern 3): single-pitch melody",
+            "pattern 5 (Pattern 6): melody lane empty",
+        ])
+    );
 }

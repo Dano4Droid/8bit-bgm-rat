@@ -225,9 +225,15 @@ pub const LIBRARY_OPERATIONS: &[OperationSpec] = &[
             arrangement exactly like the overlay's Generate song. Over a \
             non-empty pool the call needs \"confirm\": true. One undo \
             snapshot and dirty; generator failures answer validation_failed \
-            with the generator's message and change nothing.",
+            with the generator's message and change nothing. The result \
+            always carries warnings (possibly empty): at most one melody \
+            warning per generated pattern, in generated order, worded \
+            \"pattern <id> (<name>): melody lane empty\", \"pattern <id> \
+            (<name>): single-pitch melody\", or \"pattern <id> (<name>): \
+            sparse melody (<n> onsets)\" for 2-3 onsets over at least two \
+            pitches. Warnings never fail generation.",
         request_example: r#"{"generator": {"preset": 0, "seed": 123456789, "bars": 8, "share_identical": true, "speed": 216, "meter": {"num": 4, "den": 4}, "step": 16, "chord": 0, "bass": 4, "bass_quantize": 14, "bass_final_bar": 8, "drums": 4, "drums_final_bar": 4, "melo_tone": 11, "sub_tone": 11, "melo_lowest_note": 28, "melo_density": 2, "melo_use16": true, "transpose": 0, "layout": {"sub": true, "drums": true, "reverb": false}}}"#,
-        response_example: r#"{"patterns": 4, "bars": 8, "summary": "Generated song"}"#,
+        response_example: r#"{"patterns": 4, "bars": 8, "warnings": ["pattern 2 (Pattern 3): single-pitch melody"], "summary": "Generated song"}"#,
     },
     OperationSpec {
         name: "generate_pattern",
@@ -245,9 +251,13 @@ pub const LIBRARY_OPERATIONS: &[OperationSpec] = &[
             (a pattern without an origin starts from the song generator). \
             keep_seed false re-rolls the seed (origin seed + 1), true reuses \
             it. overrides optionally layers melo_density, melo_use16 and \
-            melo_lowest_note over the stored settings. One undo snapshot.",
+            melo_lowest_note over the stored settings. One undo snapshot. \
+            The result always carries warnings (possibly empty), scoped to \
+            this pattern only and worded like generate_song's: an empty, \
+            single-pitch or sparse (2-3 onsets, at least two pitches) melody \
+            lane warns; warnings never fail regeneration.",
         request_example: r#"{"pattern_id": 1, "keep_seed": false}"#,
-        response_example: r#"{"pattern_id": 1, "name": "Pattern 1", "keep_seed": false, "summary": "Regenerated pattern \"Pattern 1\""}"#,
+        response_example: r#"{"pattern_id": 1, "name": "Pattern 1", "keep_seed": false, "warnings": [], "summary": "Regenerated pattern \"Pattern 1\""}"#,
     },
     OperationSpec {
         name: "rebuild_pattern",

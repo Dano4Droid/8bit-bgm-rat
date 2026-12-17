@@ -229,8 +229,13 @@ pub(super) fn result_json_library(output: &OperationOutput) -> Option<Value> {
             "role": role_digit(*role), "changed": changed,
             "summary": output.summary(),
         }),
-        OperationOutput::SongGenerated { patterns, bars } => json!({
-            "patterns": patterns, "bars": bars, "summary": output.summary(),
+        OperationOutput::SongGenerated {
+            patterns,
+            bars,
+            warnings,
+        } => json!({
+            "patterns": patterns, "bars": bars, "warnings": warnings,
+            "summary": output.summary(),
         }),
         OperationOutput::PatternGenerated {
             pattern_id,
@@ -245,9 +250,10 @@ pub(super) fn result_json_library(output: &OperationOutput) -> Option<Value> {
             pattern_id,
             name,
             keep_seed,
+            warnings,
         } => json!({
             "pattern_id": pattern_id, "name": name, "keep_seed": keep_seed,
-            "summary": output.summary(),
+            "warnings": warnings, "summary": output.summary(),
         }),
         OperationOutput::PatternRebuilt { pattern_id, name } => json!({
             "pattern_id": pattern_id, "name": name, "summary": output.summary(),

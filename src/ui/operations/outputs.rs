@@ -366,6 +366,7 @@ pub enum OperationOutput {
     SongGenerated {
         patterns: usize,
         bars: u16,
+        warnings: Vec<String>,
     },
     PatternGenerated {
         pattern_id: PatternId,
@@ -377,6 +378,7 @@ pub enum OperationOutput {
         pattern_id: PatternId,
         name: String,
         keep_seed: bool,
+        warnings: Vec<String>,
     },
     PatternRebuilt {
         pattern_id: PatternId,

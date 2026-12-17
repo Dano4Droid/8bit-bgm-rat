@@ -13,7 +13,7 @@ use crate::ui::App;
 use crate::ui::operations::{ConfirmFlags, OperationOutput, OperationRequest, execute};
 use crate::ui::test_support::RecordingAudio;
 
-fn empty_pool_app() -> (tempfile::TempDir, App) {
+pub(super) fn empty_pool_app() -> (tempfile::TempDir, App) {
     let directory = tempfile::tempdir().expect("temp dir");
     let (audio, _log) = RecordingAudio::new();
     let mut app = App::new(Box::new(audio), directory.path());
@@ -23,7 +23,7 @@ fn empty_pool_app() -> (tempfile::TempDir, App) {
     (directory, app)
 }
 
-fn generated_app() -> (tempfile::TempDir, App, Vec<PatternId>) {
+pub(super) fn generated_app() -> (tempfile::TempDir, App, Vec<PatternId>) {
     let (_directory, mut app) = empty_pool_app();
     // Pin the seed: App::new draws it from rand (fresh_song), and some seeds
     // generate a first bar with no pitched melody, which rebuild rightly

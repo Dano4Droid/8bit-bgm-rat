@@ -13,7 +13,7 @@ use crate::generator::{
 };
 use crate::model::ids::PatternId;
 use crate::model::library::Library;
-use crate::model::note::{NOTE_MAX, NOTE_MIN, SONG_SPEEDS, STEP_DENOMINATORS};
+use crate::model::note::{LaneNote, NOTE_MAX, NOTE_MIN, SONG_SPEEDS, STEP_DENOMINATORS};
 use crate::model::song::{GeneratorParams, PATTERN_STEPS, Pattern, SongGenerator};
 use crate::model::step::{Lane, Step};
 
@@ -93,6 +93,41 @@ fn validate_timing_values(
     Ok(())
 }
 
+/// One melody warning for a degenerate lane, or `None` when it is healthy:
+/// no pitched melody note is empty, every onset at one pitch is
+/// single-pitch, and 2-3 onsets over at least two pitches are sparse.
+/// Holds and rests are not onsets.
+fn melody_warning(pattern: &Pattern) -> Option<String> {
+    let mut onsets = 0_usize;
+    let mut first_pitch: Option<u8> = None;
+    let mut varied = false;
+    for step in &pattern.steps {
+        if let LaneNote::Pitch(pitch) = step.melody.note {
+            onsets += 1;
+            match first_pitch {
+                None => first_pitch = Some(pitch),
+                Some(first) if first != pitch => varied = true,
+                _ => {}
+            }
+        }
+    }
+    let label = format!("pattern {} ({})", pattern.id, pattern.name);
+    if onsets == 0 {
+        Some(format!("{label}: melody lane empty"))
+    } else if !varied {
+        Some(format!("{label}: single-pitch melody"))
+    } else if onsets <= 3 {
+        Some(format!("{label}: sparse melody ({onsets} onsets)"))
+    } else {
+        None
+    }
+}
+
+/// Melody warnings for `patterns`: at most one per pattern, in order.
+pub(crate) fn melody_warnings(patterns: &[Pattern]) -> Vec<String> {
+    patterns.iter().filter_map(melody_warning).collect()
+}
+
 /// Generate the whole song and commit `generator` as the song defaults.
 pub(crate) fn generate_song_op(
     app: &mut App,
@@ -112,6 +147,7 @@ pub(crate) fn generate_song_op(
     let generated = generate_song(&generator, &library)
         .map_err(|error| validation_failed(error.to_string()))?;
     let patterns = generated.patterns.len();
+    let warnings = melody_warnings(&generated.patterns);
     let bars = generator.bars;
     app.push_undo();
     open_song_mut(app)?.generator = generator;
@@ -120,7 +156,11 @@ pub(crate) fn generate_song_op(
         generated.arrangement,
         generated.timing.speed,
     );
-    Ok(OperationOutput::SongGenerated { patterns, bars })
+    Ok(OperationOutput::SongGenerated {
+        patterns,
+        bars,
+        warnings,
+    })
 }
 
 /// Generate one bar into a new pool pattern and reference it.
@@ -276,11 +316,13 @@ pub(crate) fn regenerate_pattern_op(
     fresh.id = prepared.pattern.id;
     fresh.name = prepared.pattern.name.clone();
     let name = fresh.name.clone();
+    let warnings = melody_warnings(std::slice::from_ref(&fresh));
     replace(app, fresh);
     Ok(OperationOutput::PatternRegenerated {
         pattern_id,
         name,
         keep_seed,
+        warnings,
     })
 }
 

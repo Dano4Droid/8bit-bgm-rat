@@ -192,15 +192,25 @@ If neither `python` nor `py -3` answers, use the curl fallback in the addendum (
 
 Run after generation, before arranging — fix bad patterns first:
 
-- `pattern <id>` for **every** pattern (script the loop; do not
-  eyeball just one).
-- Melody onsets: 0, a single pitch, or fewer than 3 = regenerate
-  now; exactly 3 = sparse (warn / re-roll if weak).
-- Pitch range > 0.
-- No lane unintended-empty (reverb empty is fine when the layout
-  has no reverb).
-- Bass notes must be chord tones of the bar's chord — not
-  necessarily the root; fifth/octave offsets are used.
+- Consume the generation `warnings` first. `generate_song` and
+  `regenerate_pattern` results always carry `warnings` (empty when
+  clean), at most one per pattern, worded `pattern <id> (<name>): ...`:
+  `melody lane empty`, `single-pitch melody` (every onset at one
+  pitch), or `sparse melody (<n> onsets)` (2–3 onsets over at least
+  two pitches). Regenerate each warned pattern before arranging; a
+  regeneration's warnings scope to that pattern only, so an empty
+  array there means the re-roll fixed the lane. Warnings never fail
+  the operation.
+- Keep the manual audit as backstop — warnings judge only the melody
+  lane. Still read `pattern <id>` for **every** pattern (script the
+  loop; do not eyeball just one) and check:
+  - Melody onsets: 0, a single pitch, or 2–3 onsets = regenerate
+    now (the same thresholds the warnings flag).
+  - Pitch range > 0.
+  - No lane unintended-empty (reverb empty is fine when the layout
+    has no reverb).
+  - Bass notes must be chord tones of the bar's chord — not
+    necessarily the root; fifth/octave offsets are used.
 
 Fix bad patterns *before* arranging via
 `regenerate_pattern {"pattern_id": <id>, "keep_seed": false}`.
