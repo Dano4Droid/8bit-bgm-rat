@@ -1,0 +1,13 @@
+# 02: Decoded chord symbols for library chord detail (C2-full)
+
+**What to build:** Give `library chords <id>` full Rust-decoded chord symbols end to end. `get_library` keeps its existing shape and every entry in `library.chords[].entries[]` gains an additive, API-encoding-only `symbol` (`<Note><quality>`, sharp-spelled, e.g. `C`, `Am`, `Dm7`): mask entries decode with the shared Rust decoder using explicit `base` else derived root; repeat entries resolve their repeat chain (bounded by entry count) to the eventual mask entry and report its symbol using the target's base. The shared decoder is total for valid masks, so `null` appears only for malformed entries (missing `notes`/`repeat`, out-of-range target, cyclic chain, missing/invalid mask). Nothing is persisted to model/file serialization and other families/fields are unchanged. The Python CLI `library chords <id>` then prints the full symbol in place of the root-only name (`  loc 0 Am 109039090209`) and repeat lines as `  loc 16 repeat -> entry 0 (Am)` only when the entry's Rust-provided `symbol` is non-null; missing/null renders `-` for mask entries and omits the repeat parenthetical. Delete the interim Python root-only decoder with no fallback derivation. Update the `get_library` reference entry, the CLI command-reference README's `library chords` section (including its golden example and removal of the root-only paragraph/one-level repeat caveat), and the `bgmrat-api` skill reads guidance.
+
+**Blocked by:** None (can start immediately)
+
+**Status:** ready-for-agent
+
+- [ ] `get_library` chord entries carry additive `symbol` decoded by the shared Rust decoder: mask entries handle explicit base, multi-root mask, multi-`1` seventh, sharp accidental roots, and empty quality for unmatched interval sets; repeat entries resolve one-level and chained repeats with the target's base.
+- [ ] Malformed-entry null triggers (missing `notes`/`repeat`, out-of-range repeat target, cyclic chain terminated by the bound) are covered; valid progressions always resolve; other library fields and families are unchanged and model/file serialization does not gain derived fields.
+- [ ] CLI `library chords <id>` exact-output golden shows full symbols on mask rows and resolved symbols in repeat parentheticals; parenthetical omitted and mask column `-` on missing/null symbol with no Python fallback decode; existing unknown-id/`--json`/other-family behavior stays unchanged.
+- [ ] `get_library` reference entry, CLI README command reference (golden example, no root-only/interim text), and skill reads guidance are updated; tests/goldens run through existing Rust API and Python CLI seams.
+

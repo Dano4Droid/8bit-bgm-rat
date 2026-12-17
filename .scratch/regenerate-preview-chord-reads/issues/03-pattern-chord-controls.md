@@ -1,0 +1,13 @@
+# 03: Decoded pattern chord header and controls listing (C3 remainder)
+
+**What to build:** Complete the CLI `pattern <id>` view end to end. `get_song` keeps its existing result and every pattern in `document.patterns[]` gains an additive, API-encoding-only `chord` (string or null): the decoded lowest-`loc` chord span using the span's `notes` and optional `base`, same rule and field name as `analyze_song.patterns[].chord`, `null` only when the pattern has no spans (the shared decoder is total for stored masks). Other document fields and embedded `libraries` entries are unchanged, and nothing is persisted to model/file serialization. The Python CLI `pattern <id>` appends `  chord: <symbol>` (two spaces) to its header only when `chord` is a non-null string, leaving headers unchanged for null/missing/no spans, and adds a new last line after `timing:` listing explicit non-null `tone`/`volume`/`gate` lane-cell overrides across the full pattern regardless of `--from`/`--to`: `controls: melody step 14 tone=11 volume=6; bass step 0 gate=8` — one item per lane-step cell with at least one explicit control, lanes in canonical order (melody, bass, sub, drums, reverb), steps ascending, controls in tone/volume/gate order, items joined by `; `, `-` when none; an explicit value equal to a lane default is still listed; null/absent keys are not; timing overrides stay only on `timing:`. `stats:` behavior is unchanged. Update the `get_song` reference entry, the CLI command-reference README's `pattern` section (new header segment, controls line format/scope, golden example), and the `bgmrat-api` skill reads guidance.
+
+**Blocked by:** None (can start immediately)
+
+**Status:** ready-for-agent
+
+- [ ] `get_song` `document.patterns[]` carries additive `chord` decoded from the lowest-`loc` span (including out-of-order span arrays), honors span `base`, is null only with no spans, still decodes only the lowest span when multiple exist, leaves other document fields unchanged, and does not gain derived fields in model/file serialization.
+- [ ] CLI `pattern <id>` exact-output golden includes the header `  chord: <symbol>` segment when present and omits it when chord is null/missing or there are no spans; `--json` raw pattern object includes `chord`.
+- [ ] CLI `controls:` last line matches the pinned format/ordering/full-pattern scope (independent of `--from`/`--to`), lists explicit default-equal values, omits absent/null keys, renders `-` when none, leaves `timing:` timing-only, and keeps `stats:` unchanged.
+- [ ] `get_song` reference entry, CLI README `pattern` reference (golden example and controls documentation), and skill reads guidance updated; tests/goldens run through existing Rust API and Python CLI seams.
+
