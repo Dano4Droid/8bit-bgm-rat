@@ -4,7 +4,9 @@
 
 use serde_json::{Value, json};
 
-use crate::model::chord::Role;
+use crate::model::chord::{ChordEntry, Role};
+use crate::model::chord_symbol::chord_symbol;
+use crate::model::library::Library;
 use crate::ui::operations::OperationOutput;
 use crate::ui::operations::song_duration::SongDurationFacts;
 
@@ -44,7 +46,7 @@ pub(super) fn duration_json(facts: &SongDurationFacts) -> Value {
 pub(super) fn result_json_library(output: &OperationOutput) -> Option<Value> {
     let value = match output {
         OperationOutput::LibrarySnapshot(library) => json!({
-            "library": serde_json::to_value(library).ok()?,
+            "library": library_json(library)?,
         }),
         OperationOutput::SongGeneratorSnapshot { generator, bpm } => json!({
             "generator": serde_json::to_value(generator).ok()?,

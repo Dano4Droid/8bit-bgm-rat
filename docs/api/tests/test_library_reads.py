@@ -1,11 +1,11 @@
-"""Behaviour tests for ``library [family] [id]`` reads (C2-interim).
+"""Behaviour tests for ``library [family] [id]`` reads.
 
 Bare ``library`` and the family/id filters drive the real argument
 parser through the same injected transport as ``test_bgmrat_api``
 (imported here for its harness): no TLS, no sockets, no fixed ports.
-``library chords <id>`` additionally decodes entry detail: the root
-pitch-class only (from ``base`` or the last ``2`` cell of the mask),
-never chord quality.
+``library chords <id>`` prints the Rust-provided entry ``symbol``
+field and resolves repeat parentheticals from that same field, with
+no Python-side mask decoding.
 """
 
 import json
@@ -33,9 +33,17 @@ def _library_envelope():
                         "name": "Custom: Am-C-Dm-F-Am-G-Dm-E",
                         "bars": 8,
                         "entries": [
-                            {"loc": 0, "notes": "109039090209"},
-                            {"loc": 16, "repeat": 0},
-                            {"loc": 32, "notes": "902091090309"},
+                            {
+                                "loc": 0,
+                                "notes": "109039090209",
+                                "symbol": "Am",
+                            },
+                            {"loc": 16, "repeat": 0, "symbol": "Am"},
+                            {
+                                "loc": 32,
+                                "notes": "902091090309",
+                                "symbol": "Dm",
+                            },
                         ],
                     },
                     {
@@ -43,8 +51,13 @@ def _library_envelope():
                         "name": "Override",
                         "bars": 4,
                         "entries": [
-                            {"loc": 0, "notes": "902091090309", "base": 7},
-                            {"loc": 16, "repeat": 0},
+                            {
+                                "loc": 0,
+                                "notes": "902091090309",
+                                "base": 7,
+                                "symbol": "G",
+                            },
+                            {"loc": 16, "repeat": 0, "symbol": "G"},
                         ],
                     },
                 ],
@@ -65,31 +78,41 @@ def _library_envelope_with_edge_case_chords():
             "id": 26,
             "name": "Multi-root",
             "bars": 4,
-            # Two `2` cells (at D, then A): the later one is the root.
-            "entries": [{"loc": 0, "notes": "902091090209"}],
+            "entries": [
+                {"loc": 0, "notes": "902091090209", "symbol": "A"}
+            ],
         },
         {
             "id": 27,
             "name": "Repeats",
             "bars": 8,
             "entries": [
-                {"loc": 0, "notes": "109039090209"},
-                {"loc": 16, "repeat": 0},
-                {"loc": 32, "repeat": 1},
-                {"loc": 48, "repeat": 99},
+                {"loc": 0, "notes": "109039090209", "symbol": "Am"},
+                {"loc": 16, "repeat": 0, "symbol": "Am"},
+                {"loc": 32, "repeat": 1, "symbol": "Am"},
+                {"loc": 48, "repeat": 99, "symbol": None},
             ],
         },
         {
             "id": 28,
-            "name": "NoRoot",
-            "bars": 4,
-            "entries": [{"loc": 0, "notes": "900091090309"}],
+            "name": "Missing",
+            "bars": 8,
+            "entries": [
+                {"loc": 0, "notes": "109039090209"},
+                {"loc": 16, "notes": "209019030909", "symbol": None},
+                {"loc": 32, "repeat": 0},
+                {"loc": 48, "repeat": 0, "symbol": None},
+                {"loc": 64, "symbol": "Am"},
+                {"loc": 80},
+            ],
         },
         {
             "id": 29,
             "name": "",
             "bars": 4,
-            "entries": [{"loc": 0, "notes": "109039090209"}],
+            "entries": [
+                {"loc": 0, "notes": "109039090209", "symbol": "Am"}
+            ],
         },
     ]
     return envelope
@@ -148,23 +171,23 @@ class LibraryReadTests(unittest.TestCase):
             [("get_library", {})],
         )
 
-    def test_library_chord_detail_shows_loc_mask_and_repeat(self):
+    def test_library_chord_detail_shows_full_symbols_and_repeat_symbols(self):
         transport = FakeTransport({"get_library": _library_envelope()})
         code, out, err = run_cli(["library", "chords", "24"], transport)
         self.assertEqual((code, err), (0, ""))
         self.assertEqual(
             out,
             "24 Custom: Am-C-Dm-F-Am-G-Dm-E  bars=8\n"
-            "  loc 0 A 109039090209\n"
-            "  loc 16 repeat -> entry 0 (A)\n"
-            "  loc 32 D 902091090309\n",
+            "  loc 0 Am 109039090209\n"
+            "  loc 16 repeat -> entry 0 (Am)\n"
+            "  loc 32 Dm 902091090309\n",
         )
         self.assertEqual(
             [(op, payload) for _ep, op, payload in transport.calls],
             [("get_library", {})],
         )
 
-    def test_library_chord_detail_base_overrides_the_mask_root(self):
+    def test_library_chord_detail_base_symbol_comes_from_the_api(self):
         transport = FakeTransport({"get_library": _library_envelope()})
         code, out, err = run_cli(["library", "chords", "25"], transport)
         self.assertEqual((code, err), (0, ""))
@@ -175,7 +198,7 @@ class LibraryReadTests(unittest.TestCase):
             "  loc 16 repeat -> entry 0 (G)\n",
         )
 
-    def test_library_chord_detail_multi_root_mask_uses_the_last_2_cell(self):
+    def test_library_chord_detail_prints_the_provided_symbol_whole(self):
         transport = FakeTransport(
             {"get_library": _library_envelope_with_edge_case_chords()}
         )
@@ -187,7 +210,7 @@ class LibraryReadTests(unittest.TestCase):
             "  loc 0 A 902091090209\n",
         )
 
-    def test_library_chord_detail_repeat_parenthetical_omitted(self):
+    def test_library_chord_detail_repeat_chain_shows_resolved_symbol(self):
         transport = FakeTransport(
             {"get_library": _library_envelope_with_edge_case_chords()}
         )
@@ -196,13 +219,13 @@ class LibraryReadTests(unittest.TestCase):
         self.assertEqual(
             out,
             "27 Repeats  bars=8\n"
-            "  loc 0 A 109039090209\n"
-            "  loc 16 repeat -> entry 0 (A)\n"
-            "  loc 32 repeat -> entry 1\n"
+            "  loc 0 Am 109039090209\n"
+            "  loc 16 repeat -> entry 0 (Am)\n"
+            "  loc 32 repeat -> entry 1 (Am)\n"
             "  loc 48 repeat -> entry 99\n",
         )
 
-    def test_library_chord_detail_mask_without_2_or_base_falls_back_to_c(self):
+    def test_library_chord_detail_missing_symbol_renders_dash_no_fallback(self):
         transport = FakeTransport(
             {"get_library": _library_envelope_with_edge_case_chords()}
         )
@@ -210,8 +233,13 @@ class LibraryReadTests(unittest.TestCase):
         self.assertEqual((code, err), (0, ""))
         self.assertEqual(
             out,
-            "28 NoRoot  bars=4\n"
-            "  loc 0 C 900091090309\n",
+            "28 Missing  bars=8\n"
+            "  loc 0 - 109039090209\n"
+            "  loc 16 - 209019030909\n"
+            "  loc 32 repeat -> entry 0\n"
+            "  loc 48 repeat -> entry 0\n"
+            "  loc 64 Am -\n"
+            "  loc 80 - -\n",
         )
 
     def test_library_chord_detail_empty_progression_name_renders_sanely(self):
@@ -223,7 +251,7 @@ class LibraryReadTests(unittest.TestCase):
         self.assertEqual(
             out,
             "29   bars=4\n"
-            "  loc 0 A 109039090209\n",
+            "  loc 0 Am 109039090209\n",
         )
 
     def test_library_unknown_id_exits_1_including_under_json(self):

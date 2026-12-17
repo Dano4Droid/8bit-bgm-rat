@@ -47,6 +47,7 @@ python "$BGMRAT_API_CLI" song            # file/dirty, playback, pattern table, 
 python "$BGMRAT_API_CLI" patterns        # the pattern table alone (ids, names, spans, layout)
 python "$BGMRAT_API_CLI" pattern <id>    # one pattern's step grid across five lanes
 python "$BGMRAT_API_CLI" library         # all seven library families
+python "$BGMRAT_API_CLI" library chords <id> # one progression's decoded chord entries
 python "$BGMRAT_API_CLI" generator       # generator settings, one key = value per line
 python "$BGMRAT_API_CLI" songs           # the song list
 python "$BGMRAT_API_CLI" playback        # transport kind and looping flag
@@ -56,6 +57,14 @@ python "$BGMRAT_API_CLI" settings        # persisted settings (input octave)
 - `pattern <id>` accepts `--from A --to B` (0-based, inclusive) to read
   only the columns you care about. An unknown id fails CLI-side as
   `not_found: no pattern <id>` (exit 1).
+- `library chords <id>` prints the progression's entries with the
+  Rust-decoded chord symbols (`C`, `Am`, `Dm7`, sharp-spelled) instead
+  of a root-only guess: mask rows show `loc <loc> <symbol> <mask>` and
+  repeat rows show `repeat -> entry <target> (<symbol>)` with the
+  repeat chain resolved by the API. A missing or null symbol renders
+  `-` on a mask row and omits the repeat parenthetical; the CLI never
+  derives chords from the mask. `--json` carries the same entry
+  `symbol` fields in the `get_library` envelope.
 - Step values print in a fixed display spelling. The display-to-JSON
   mapping is: `.` hold → `null`, `-` rest → `-1`, `<int>` pitch → the
   same integer, `:<lowerhex>` drum key → the same string. The display

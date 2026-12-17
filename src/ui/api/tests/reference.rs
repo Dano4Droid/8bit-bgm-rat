@@ -458,6 +458,21 @@ fn reference_documents_regenerate_seed_conflict_dry_run_and_effective_seed() {
 }
 
 #[test]
+fn reference_documents_library_chord_entry_symbols() {
+    let text = operation_reference();
+    for needle in [
+        "library.chords[].entries[].symbol",
+        "explicit base",
+        "derived root",
+        "repeat chain",
+        "null only for malformed entries",
+        "encoding time only",
+    ] {
+        assert!(text.contains(needle), "reference contains {needle}");
+    }
+}
+
+#[test]
 fn rejection_statuses_match_the_documented_table() {
     let cases: [(ApiRejection, u16, &str); 5] = [
         (ApiRejection::unauthorized(), 401, "unauthorized"),

@@ -532,31 +532,6 @@ def _dash_if_none(value):
     return "-" if value is None else str(value)
 
 
-_CHORD_ROOT_NAMES = (
-    "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
-)
-
-
-def _chord_root_name(entry):
-    """Root pitch-class name for a chord entry, or None when it has no mask.
-
-    Interim decoding only: ``base`` wins, otherwise the last ``2`` cell of
-    the mask is the root (the Rust ``derived_root`` rule), and a mask with
-    no ``2`` falls back to ``C``. Chord quality is not inferred.
-    """
-    base = entry.get("base") if isinstance(entry, dict) else None
-    if base is not None:
-        try:
-            return _CHORD_ROOT_NAMES[int(base) % 12]
-        except (TypeError, ValueError):
-            return None
-    mask = entry.get("notes") if isinstance(entry, dict) else None
-    if not isinstance(mask, str) or not mask:
-        return None
-    root_index = mask.rfind("2")
-    return _CHORD_ROOT_NAMES[root_index % 12] if root_index >= 0 else "C"
-
-
 def _chord_lines(chord):
     entries = chord.get("entries") or []
     lines = [
@@ -565,25 +540,17 @@ def _chord_lines(chord):
     ]
     for entry in entries:
         loc = _dash_if_none(entry.get("loc"))
+        symbol = entry.get("symbol")
+        symbol_text = symbol if isinstance(symbol, str) else "-"
         repeat = entry.get("repeat")
         if repeat is not None:
             line = f"  loc {loc} repeat -> entry {repeat}"
-            target_root = None
-            if (
-                isinstance(repeat, int)
-                and not isinstance(repeat, bool)
-                and 0 <= repeat < len(entries)
-            ):
-                target = entries[repeat]
-                if isinstance(target, dict) and target.get("repeat") is None:
-                    target_root = _chord_root_name(target)
-            if target_root is not None:
-                line += f" ({target_root})"
+            if isinstance(symbol, str):
+                line += f" ({symbol})"
             lines.append(line)
         else:
             mask = entry.get("notes")
-            root = _chord_root_name(entry) or "-"
-            lines.append(f"  loc {loc} {root} {mask if mask else '-'}")
+            lines.append(f"  loc {loc} {symbol_text} {mask if mask else '-'}")
     return lines
 
 

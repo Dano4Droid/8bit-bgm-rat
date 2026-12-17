@@ -127,26 +127,30 @@ unknown family is a `usage` error (exit `2`) and makes no API call.
 family's total, not the filtered row count) plus the one matching
 `<id> <name>` row. For `chords` only, the id instead shows the chord's
 entry detail: a `<id> <name>  bars=<n>` header, then one
-two-space-indented line per entry — `loc <loc> <root> <mask>` for a
-notes entry, or `loc <loc> repeat -> entry <target> (<target root>)`
-for a repeat of an earlier entry (the parenthetical is omitted when
-the target is out of range or is itself a repeat). An entry with
-neither `notes` nor `repeat` renders as `loc <loc> - -`:
+two-space-indented line per entry. A notes entry renders as
+`loc <loc> <symbol> <mask>` with the Rust-decoded chord symbol (`C`,
+`Am`, `Dm7`, ..., sharp-spelled) and `-` for the symbol when the API
+supplies no non-null string, or `-` for a missing mask. A repeat entry
+renders as `loc <loc> repeat -> entry <target>`, followed by
+` (<symbol>)` only when the API supplies a non-null string for that
+repeat entry; the Rust side resolves repeat chains to the target mask
+and its base, and a missing or null symbol omits the parenthetical. An
+entry with neither `notes` nor `repeat` and no symbol renders as
+`loc <loc> - -`:
 
 ```text
 24 Custom: Am-C-Dm-F-Am-G-Dm-E  bars=8
-  loc 0 A 109039090209
-  loc 16 repeat -> entry 0 (A)
-  loc 32 D 902091090309
+  loc 0 Am 109039090209
+  loc 16 repeat -> entry 0 (Am)
+  loc 32 Dm 902091090309
 ```
 
-Root naming is interim and root-only: only the root pitch-class is
-decoded, with sharp names (`C C# D D# E F F# G G# A A# B`); chord
-quality is not inferred. The root is the entry's `base` when present,
-else the index of the last `2` cell in the mask, else `C` when the mask
-has no `2`. Use `op get_library` for the raw entries. An id with no
-matching item is a CLI-side `not_found: no <family> <id>` (exit `1`),
-reported on stderr even under `--json`.
+The CLI performs no mask parsing or chord decoding of its own: both
+symbols come from the API's `get_library` entry `symbol` field, so
+`library ... --json` prints the envelope carrying those `symbol`s as
+well. Use `op get_library` for the raw entries. An id with no matching
+item is a CLI-side `not_found: no <family> <id>` (exit `1`), reported
+on stderr even under `--json`.
 
 ### `generator`
 

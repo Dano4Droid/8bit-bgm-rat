@@ -11,6 +11,7 @@ mod doc_edits;
 mod file_ops;
 mod generator_update;
 mod guards;
+mod library_chord_symbols;
 mod library_generator;
 mod lifecycle;
 mod operations;

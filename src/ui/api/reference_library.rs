@@ -11,9 +11,19 @@ pub const LIBRARY_OPERATIONS: &[OperationSpec] = &[
         name: "get_library",
         description: "Read the open song's whole embedded library (presets, chords, \
             bass, drums, rhythms, tones, instruments) in the file format's \
-            spelling. Read-only: no summary, no state change.",
+            spelling. Every library.chords[].entries[].symbol is additive and \
+            API-only: a notes entry decodes its mask with the \
+            shared chord decoder using its explicit base when present, else \
+            the mask's derived root (last 2 cell, else C); a repeat entry \
+            resolves its repeat chain to the target mask and uses the target's \
+            base; symbol is null only for malformed entries (missing \
+            notes/repeat, out-of-range target, cyclic chain, missing/invalid \
+            mask) and is '<Note><quality>' sharp-spelled (C, Am, Dm7). It is \
+            computed at encoding time only and never stored in the library or \
+            song files; all other library fields and families are unchanged. \
+            Read-only: no summary, no state change.",
         request_example: "{}",
-        response_example: r#"{"library": {"presets": [{"id": 0, "name": "Preset 1", "speed": 216, "chord": 0, "bass": 4, "bass_quantize": 14, "drums": 4, "melo_tone": 11, "sub_tone": 11, "melo_lowest_note": 28, "melo_density": 2, "melo_use16": true, "layout": {"sub": true, "drums": true, "reverb": false}}], "chords": [], "bass": [], "drums": [], "rhythms": [], "tones": [], "instruments": []}}"#,
+        response_example: r#"{"library": {"presets": [{"id": 0, "name": "Preset 1", "speed": 216, "chord": 0, "bass": 4, "bass_quantize": 14, "drums": 4, "melo_tone": 11, "sub_tone": 11, "melo_lowest_note": 28, "melo_density": 2, "melo_use16": true, "layout": {"sub": true, "drums": true, "reverb": false}}], "chords": [{"id": 24, "name": "Custom", "bars": 8, "entries": [{"loc": 0, "notes": "109039090209", "symbol": "Am"}, {"loc": 16, "repeat": 0, "symbol": "Am"}]}], "bass": [], "drums": [], "rhythms": [], "tones": [], "instruments": []}}"#,
     },
     OperationSpec {
         name: "get_song_generator",

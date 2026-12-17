@@ -4,10 +4,10 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] `get_library` chord entries carry additive `symbol` decoded by the shared Rust decoder: mask entries handle explicit base, multi-root mask, multi-`1` seventh, sharp accidental roots, and empty quality for unmatched interval sets; repeat entries resolve one-level and chained repeats with the target's base.
-- [ ] Malformed-entry null triggers (missing `notes`/`repeat`, out-of-range repeat target, cyclic chain terminated by the bound) are covered; valid progressions always resolve; other library fields and families are unchanged and model/file serialization does not gain derived fields.
-- [ ] CLI `library chords <id>` exact-output golden shows full symbols on mask rows and resolved symbols in repeat parentheticals; parenthetical omitted and mask column `-` on missing/null symbol with no Python fallback decode; existing unknown-id/`--json`/other-family behavior stays unchanged.
-- [ ] `get_library` reference entry, CLI README command reference (golden example, no root-only/interim text), and skill reads guidance are updated; tests/goldens run through existing Rust API and Python CLI seams.
+- [x] `get_library` chord entries carry additive `symbol` decoded by the shared Rust decoder: mask entries handle explicit base, multi-root mask, multi-`1` seventh, sharp accidental roots, and empty quality for unmatched interval sets; repeat entries resolve one-level and chained repeats with the target's base.
+- [x] Malformed-entry null triggers (missing `notes`/`repeat`, out-of-range repeat target, cyclic chain terminated by the bound) are covered; valid progressions always resolve; other library fields and families are unchanged and model/file serialization does not gain derived fields.
+- [x] CLI `library chords <id>` exact-output golden shows full symbols on mask rows and resolved symbols in repeat parentheticals; parenthetical omitted and mask column `-` on missing/null symbol with no Python fallback decode; existing unknown-id/`--json`/other-family behavior stays unchanged.
+- [x] `get_library` reference entry, CLI README command reference (golden example, no root-only/interim text), and skill reads guidance are updated; tests/goldens run through existing Rust API and Python CLI seams.
 
