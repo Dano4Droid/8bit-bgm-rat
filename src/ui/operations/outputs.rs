@@ -396,4 +396,8 @@ pub enum OperationOutput {
     File(FileOutput),
     /// A playback/settings/template/export result (ticket 07 family).
     App(AppOutput),
+    /// An `apply_ops` batch: every inner result in entry order.
+    OperationsApplied {
+        results: Vec<OperationOutput>,
+    },
 }
