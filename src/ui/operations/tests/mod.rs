@@ -16,6 +16,7 @@ mod generator_tests;
 mod generator_update_tests;
 mod library_generator;
 mod mutations;
+mod regenerate_preview_tests;
 mod rename_delete;
 mod song_analysis;
 mod song_edits;

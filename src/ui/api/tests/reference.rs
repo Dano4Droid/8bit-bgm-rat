@@ -394,10 +394,7 @@ fn reference_examples_parse_to_their_operations() {
             "generate_pattern",
             "{\"seed\": 42, \"pattern_chord\": 0, \"pattern_entry\": 0, \"params\": {\"preset\": 0, \"share_identical\": true, \"speed\": 216, \"meter\": {\"num\": 4, \"den\": 4}, \"step\": 16, \"chord\": 0, \"bass\": 4, \"bass_quantize\": 14, \"bass_final_bar\": 8, \"drums\": 4, \"drums_final_bar\": 4, \"melo_tone\": 11, \"sub_tone\": 11, \"melo_lowest_note\": 28, \"melo_density\": 2, \"melo_use16\": true, \"transpose\": 0, \"layout\": {\"sub\": true, \"drums\": true, \"reverb\": false}}, \"timing\": {\"speed\": 216, \"meter\": {\"num\": 4, \"den\": 4}, \"step\": 16}}",
         ),
-        (
-            "regenerate_pattern",
-            "{\"pattern_id\": 1, \"keep_seed\": false}",
-        ),
+        ("regenerate_pattern", "{\"pattern_id\": 1, \"seed\": 42}"),
         ("rebuild_pattern", "{\"pattern_id\": 1}"),
         (
             "commit_transpose",
