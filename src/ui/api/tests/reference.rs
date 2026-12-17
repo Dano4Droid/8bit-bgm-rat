@@ -68,6 +68,7 @@ fn reference_lists_every_implemented_operation_and_the_envelope() {
         "toggle_chord_entry_kind",
         "set_chord_entry_repeat",
         "set_chord_entry_role",
+        "set_chord_entry_mask",
         "generate_song",
         "generate_pattern",
         "regenerate_pattern",
@@ -189,6 +190,7 @@ fn reference_operation_table_matches_the_dispatchable_set() {
             "toggle_chord_entry_kind",
             "set_chord_entry_repeat",
             "set_chord_entry_role",
+            "set_chord_entry_mask",
             "generate_song",
             "generate_pattern",
             "regenerate_pattern",
@@ -361,6 +363,10 @@ fn reference_examples_parse_to_their_operations() {
         (
             "set_chord_entry_role",
             "{\"id\": 0, \"index\": 0, \"cell\": 0, \"role\": \"3\"}",
+        ),
+        (
+            "set_chord_entry_mask",
+            "{\"id\": 0, \"index\": 0, \"notes\": \"209019030909\"}",
         ),
         (
             "generate_song",

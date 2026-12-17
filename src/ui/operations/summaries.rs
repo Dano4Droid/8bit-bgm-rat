@@ -349,6 +349,13 @@ impl OperationOutput {
             } => changed.then(|| {
                 format!("Set role of cell {cell} in entry {index} of chord progression \"{name}\"")
             }),
+            Self::ChordEntryMaskSet {
+                name,
+                index,
+                changed,
+                ..
+            } => changed
+                .then(|| format!("Set mask of entry {index} in chord progression \"{name}\"")),
             Self::SongGenerated { .. } => Some("Generated song".to_owned()),
             Self::PatternGenerated { name, .. } => Some(format!("Generated pattern \"{name}\"")),
             Self::PatternRegenerated { name, .. } => {

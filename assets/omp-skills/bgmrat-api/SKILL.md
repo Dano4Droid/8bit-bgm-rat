@@ -147,11 +147,23 @@ Chord-entry masks are 12 digits, one per pitch class (C = 0):
 - The root digit's position is the root pitch class — with caveats:
   the derived root is the last `2` cell, an explicit entry base
   overrides that derivation, and no root at all means root 0.
-- A fresh entry ships with the built-in C-major mask `209019030909`.
-  Only cells differing from your target need `set_chord_entry_role`
-  calls; for fresh entries, set the new root (`2`) cell first. Diff
-  against the target mask, root cell first, then set each remaining
-  differing cell.
+- Set the whole mask in one call — the primary recipe:
+  `set_chord_entry_mask {"id": <progression-id>, "index": <entry-index>, "notes": "<12-digit target mask>"}`
+  replaces the entry's mask atomically, with one undo snapshot (an
+  identical mask returns `changed: false` and takes no snapshot). The
+  mask needs at least one `1` or `3` cell; **no root cell is
+  required** — a mask with no `2`, or with several `2`s, is applied
+  exactly as given.
+- Refusals change nothing: repeat entries are refused (they have no
+  notes mask to set); and if the entry carries an explicit base, the
+  new mask's base cell must be `1`, `2` or `3` or the call is refused
+  — the base is never silently cleared or rewritten, so fit the mask
+  to the base (or use the per-cell fallback, which adjusts the base).
+- Fallback — per-cell diff: `set_chord_entry_role` tweaks one cell
+  and adjusts the entry base like the mask strip. Use it when only
+  one cell differs, or when the base must move with the change. A
+  fresh entry ships with the built-in C-major mask `209019030909` as
+  the starting point for such a diff.
 - `add_chord_entry {"id": <progression-id>, "at_index": 0}` repeatedly walks to the next
   free bar.
 - **All** chord edits are refused while the pattern pool is

@@ -229,6 +229,9 @@ pub(super) fn result_json_library(output: &OperationOutput) -> Option<Value> {
             "role": role_digit(*role), "changed": changed,
             "summary": output.summary(),
         }),
+        OperationOutput::ChordEntryMaskSet { changed, .. } => json!({
+            "changed": changed, "summary": output.summary(),
+        }),
         OperationOutput::SongGenerated {
             patterns,
             bars,

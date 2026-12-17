@@ -409,6 +409,95 @@ fn generate_song_with_illegal_density_answers_validation_failed() {
 }
 
 #[test]
+fn chord_entry_mask_applies_over_the_wire_and_malformed_refuses_before_the_lock() {
+    use crate::model::chord::ChordMask;
+
+    let mut server = started_app();
+    let (id, index, name, target) = {
+        let song = server.app.song.as_ref().expect("song");
+        let (chord, entry_index, entry) = song
+            .libraries
+            .chords
+            .iter()
+            .find_map(|chord| {
+                chord
+                    .entries
+                    .iter()
+                    .enumerate()
+                    .find(|(_, entry)| entry.notes.is_some())
+                    .map(|(index, entry)| (chord, index, entry))
+            })
+            .expect("a notes entry");
+        let current = entry.notes.expect("notes mask");
+        let target = ["109039090209", "209019030909", "212300000000"]
+            .into_iter()
+            .map(|text| ChordMask::parse(text).expect("literal mask"))
+            .find(|candidate| {
+                *candidate != current && entry.base.is_none_or(|base| candidate.base_fits(base))
+            })
+            .expect("a fitting target mask");
+        (chord.id, entry_index, chord.name.clone(), target)
+    };
+
+    // The started app holds a pattern, so chord progressions are locked —
+    // but a malformed mask is rejected at parse, before the lock check.
+    for notes in ["123", "209019030904"] {
+        let response = post(
+            &mut server,
+            "set_chord_entry_mask",
+            json!({ "id": id, "index": index, "notes": notes }),
+        );
+        assert_eq!(response.status, 400, "{response:?}");
+        assert_eq!(response.error_code(), "validation_failed");
+    }
+    let response = post(
+        &mut server,
+        "set_chord_entry_mask",
+        json!({ "id": id, "index": index, "notes": target.as_string() }),
+    );
+    assert_eq!(response.status, 403, "{response:?}");
+    assert_eq!(response.error_code(), "forbidden");
+    assert!(server.app.undo.is_empty() && !server.app.dirty);
+
+    // Empty the pool (the lock's condition) and apply the whole mask.
+    server.app.song.as_mut().expect("song").patterns.clear();
+    let result = ok_result(&post(
+        &mut server,
+        "set_chord_entry_mask",
+        json!({ "id": id, "index": index, "notes": target.as_string() }),
+    ));
+    assert_eq!(result.as_object().expect("object").len(), 2, "{result}");
+    assert_eq!(result["changed"], true);
+    assert_eq!(
+        result["summary"],
+        format!("Set mask of entry {index} in chord progression \"{name}\"")
+    );
+    let stored = server
+        .app
+        .song
+        .as_ref()
+        .expect("song")
+        .libraries
+        .chord(id)
+        .expect("chord")
+        .entries[index]
+        .notes;
+    assert_eq!(stored, Some(target));
+    assert_eq!(server.app.undo.len(), 1);
+    assert!(server.app.dirty);
+
+    let noop = ok_result(&post(
+        &mut server,
+        "set_chord_entry_mask",
+        json!({ "id": id, "index": index, "notes": target.as_string() }),
+    ));
+    assert_eq!(noop.as_object().expect("object").len(), 2, "{noop}");
+    assert_eq!(noop["changed"], false);
+    assert_eq!(noop["summary"], Value::Null);
+    assert_eq!(server.app.undo.len(), 1, "the no-op took no snapshot");
+}
+
+#[test]
 fn generate_song_warnings_encode_verbatim_over_the_wire() {
     let mut server = started_app();
     let mut generator = server.app.song.as_ref().expect("song").generator.clone();

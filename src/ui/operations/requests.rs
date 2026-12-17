@@ -241,6 +241,12 @@ pub enum OperationRequest {
         cell: usize,
         role: Role,
     },
+    /// Replace entry `index`'s whole notes mask in one call.
+    SetChordEntryMask {
+        id: u32,
+        index: usize,
+        notes: ChordMask,
+    },
     /// Generate a whole song from `generator` and commit it as the song
     /// defaults. Over a non-empty pool the call needs `flags.confirm`.
     GenerateSong {

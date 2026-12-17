@@ -218,6 +218,20 @@ pub const LIBRARY_OPERATIONS: &[OperationSpec] = &[
         response_example: r#"{"id": 0, "name": "Progression 1", "index": 0, "cell": 0, "role": "3", "changed": true, "summary": "Set role of cell 0 in entry 0 of chord progression \"Progression 1\""}"#,
     },
     OperationSpec {
+        name: "set_chord_entry_mask",
+        description: "Replace entry index's whole notes mask in one call with a \
+            12-digit mask (\"0\" unused, \"1\" required, \"2\" root, \"3\" tone, \
+            \"9\" extension) that needs at least one \"1\" or \"3\" cell; no root \
+            cell is required and multi-root masks are applied as given. Refuses \
+            while the pattern pool is non-empty, on repeat entries, and when an \
+            explicit entry base cannot fit the new mask (the base is never \
+            cleared or rewritten). The result is {changed, summary}: an \
+            identical mask is changed:false with no undo snapshot; a change \
+            takes one snapshot and marks dirty.",
+        request_example: r#"{"id": 0, "index": 0, "notes": "209019030909"}"#,
+        response_example: r#"{"changed": true, "summary": "Set mask of entry 0 in chord progression \"Progression 1\""}"#,
+    },
+    OperationSpec {
         name: "generate_song",
         description: "Generate the whole song from the given generator block (read it \
             with get_song_generator, change fields, send it back) and commit \

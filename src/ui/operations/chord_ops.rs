@@ -287,6 +287,53 @@ pub(crate) fn set_chord_entry_repeat(
     })
 }
 
+/// Replace entry `index`'s whole notes mask (fresh mode). The payload
+/// carries no base: an explicit base the new mask cannot fit refuses
+/// unchanged rather than being cleared or rewritten.
+pub(crate) fn set_chord_entry_mask(
+    app: &mut App,
+    id: u32,
+    entry_index: usize,
+    notes: ChordMask,
+) -> Result<OperationOutput, OperationError> {
+    refuse_chords_locked(app, LibraryKind::Chords)?;
+    let index = chord_index(app, id)?;
+    let current = open_song(app)?.libraries.chords[index].clone();
+    let entry = entry_at(&current.entries, entry_index)?.clone();
+    if entry.notes.is_none() {
+        return Err(validation_failed(format!(
+            "entry {entry_index} has no notes mask"
+        )));
+    }
+    if !notes.has_required_or_tone() {
+        return Err(validation_failed("the new mask has no 1 or 3 cell"));
+    }
+    if let Some(base) = entry.base
+        && !notes.base_fits(base)
+    {
+        return Err(validation_failed(format!(
+            "base {base} does not land on a 1, 2 or 3 cell in the new mask"
+        )));
+    }
+    if entry.notes == Some(notes) {
+        return Ok(OperationOutput::ChordEntryMaskSet {
+            id,
+            name: current.name,
+            index: entry_index,
+            changed: false,
+        });
+    }
+    app.push_undo();
+    open_song_mut(app)?.libraries.chords[index].entries[entry_index].notes = Some(notes);
+    app.mark_edited();
+    Ok(OperationOutput::ChordEntryMaskSet {
+        id,
+        name: current.name,
+        index: entry_index,
+        changed: true,
+    })
+}
+
 /// Set one mask cell role (fresh mode).
 pub(crate) fn set_chord_entry_role(
     app: &mut App,

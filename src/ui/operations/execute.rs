@@ -208,6 +208,9 @@ pub(crate) fn execute_inner(
             cell,
             role,
         } => chord_ops::set_chord_entry_role(app, id, index, cell, role),
+        OperationRequest::SetChordEntryMask { id, index, notes } => {
+            chord_ops::set_chord_entry_mask(app, id, index, notes)
+        }
         OperationRequest::GenerateSong { generator, flags } => {
             generator_ops::generate_song_op(app, generator, &flags)
         }

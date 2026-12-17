@@ -363,6 +363,12 @@ pub enum OperationOutput {
         role: Role,
         changed: bool,
     },
+    ChordEntryMaskSet {
+        id: u32,
+        name: String,
+        index: usize,
+        changed: bool,
+    },
     SongGenerated {
         patterns: usize,
         bars: u16,

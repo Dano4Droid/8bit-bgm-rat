@@ -67,6 +67,7 @@ impl OperationRequest {
             | Self::ToggleChordEntryKind { .. }
             | Self::SetChordEntryRepeat { .. }
             | Self::SetChordEntryRole { .. }
+            | Self::SetChordEntryMask { .. }
             | Self::GenerateSong { .. }
             | Self::GeneratePattern { .. }
             | Self::RegeneratePattern { .. }
@@ -144,6 +145,7 @@ impl OperationRequest {
             Self::ToggleChordEntryKind { .. } => "toggle_chord_entry_kind",
             Self::SetChordEntryRepeat { .. } => "set_chord_entry_repeat",
             Self::SetChordEntryRole { .. } => "set_chord_entry_role",
+            Self::SetChordEntryMask { .. } => "set_chord_entry_mask",
             Self::GenerateSong { .. } => "generate_song",
             Self::GeneratePattern { .. } => "generate_pattern",
             Self::RegeneratePattern { .. } => "regenerate_pattern",

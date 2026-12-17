@@ -4,6 +4,7 @@
 
 mod app_family;
 mod arrangement_edits;
+mod chord_mask_tests;
 mod duration_reads;
 mod file_ops;
 mod generation_warnings_tests;

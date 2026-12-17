@@ -13,8 +13,8 @@ use crate::ui::operations::{
 
 use super::dispatch::ApiRejection;
 use super::fields::{
-    optional_bool, optional_string, optional_usize, require_object, required_string, required_u8,
-    required_usize, unsigned_value,
+    chord_mask, optional_bool, optional_string, optional_usize, require_object, required_string,
+    required_u8, required_usize, unsigned_value,
 };
 
 fn id(object: &serde_json::Map<String, Value>) -> Result<u32, ApiRejection> {
@@ -355,6 +355,13 @@ pub(super) fn parse_library_operation(
                 index: required_usize(object, "index")?,
                 cell: required_usize(object, "cell")?,
                 role: role(object)?,
+            })
+        }),
+        "set_chord_entry_mask" => parse_object(body, operation, |object| {
+            Ok(OperationRequest::SetChordEntryMask {
+                id: id(object)?,
+                index: required_usize(object, "index")?,
+                notes: chord_mask(object)?,
             })
         }),
         _ => return None,
