@@ -52,6 +52,13 @@ pub enum AppOutput {
     TemplateApplied { name: String },
     /// The song was exported to `export/music.json`.
     SongExported { bars: usize, patterns: usize },
+    /// The undo stack was popped and its snapshot restored. Never
+    /// summarises: the wire summary ("Undid last operation") is an
+    /// encoder literal, so API undo records no chat-history entry.
+    UndoPerformed,
+    /// The redo stack was popped and its snapshot reapplied. Never
+    /// summarises, for the same reason as [`Self::UndoPerformed`].
+    RedoPerformed,
 }
 
 impl AppOutput {
@@ -64,7 +71,9 @@ impl AppOutput {
             | Self::SettingsSnapshot { .. }
             | Self::SongDocument { .. }
             | Self::InputOctaveSet { .. }
-            | Self::TemplateList(_) => None,
+            | Self::TemplateList(_)
+            | Self::UndoPerformed
+            | Self::RedoPerformed => None,
             Self::SongLoopingUpdated { looping, changed } => changed.then(|| {
                 format!(
                     "Turned song looping {}",

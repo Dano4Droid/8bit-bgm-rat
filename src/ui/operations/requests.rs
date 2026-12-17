@@ -350,4 +350,12 @@ pub enum OperationRequest {
     /// Compile the open song and atomically write `export/music.json`.
     /// No undo snapshot, does not dirty, summarises on success.
     ExportSong,
+    /// Undo the last snapshot-producing operation over the GUI
+    /// whole-song snapshot stack (document mutation; guards in
+    /// [`super::undo_ops`] refuse empty stacks and running playback
+    /// before delegating to the GUI method).
+    Undo,
+    /// Reapply the last undone operation (same family and guards as
+    /// [`Self::Undo`]).
+    Redo,
 }

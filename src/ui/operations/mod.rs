@@ -38,6 +38,7 @@ pub(crate) mod support;
 mod template_ops;
 pub(crate) mod timing_ops;
 mod types;
+mod undo_ops;
 mod validate;
 
 pub use outputs::OperationOutput;

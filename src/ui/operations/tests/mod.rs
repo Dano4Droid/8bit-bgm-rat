@@ -18,6 +18,7 @@ mod span_edits;
 mod step_edits;
 mod template_family;
 mod timing_edits;
+mod undo_redo_tests;
 
 use super::{
     AppOutput, ConfirmFlags, ConfirmationKind, OperationClass, OperationError, OperationOutput,

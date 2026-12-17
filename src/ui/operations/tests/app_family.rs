@@ -124,6 +124,16 @@ fn app_family_requests_carry_their_classification_and_name() {
             OperationClass::FileOperation,
             "export_song",
         ),
+        (
+            OperationRequest::Undo,
+            OperationClass::DocumentMutation,
+            "undo",
+        ),
+        (
+            OperationRequest::Redo,
+            OperationClass::DocumentMutation,
+            "redo",
+        ),
     ];
     for (request, class, name) in cases {
         assert_eq!(request.classification(), class, "{name}");

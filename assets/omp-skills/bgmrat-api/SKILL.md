@@ -226,10 +226,17 @@ Run after generation, before arranging — fix bad patterns first:
 
 Fix bad patterns *before* arranging via
 `regenerate_pattern {"pattern_id": <id>, "keep_seed": false}`.
-Regeneration is one-way (seed+1) with no API undo today, so audit
-the fix the same way before proceeding. Worked example: Pattern 7's
-melody was a rest + 15 holds → regenerate → 10 onsets, pitches
-30–35.
+Regeneration advances the seed, but it is reversible: `op undo '{}'`
+restores the whole song to before the last snapshot-producing
+operation, and `op redo '{}'` reapplies it — so a bad re-roll can be
+taken back and re-rolled differently. A new mutation after an undo
+clears the redo stack. Undo/redo refuse explicitly instead of
+pretending to succeed: an empty stack answers `validation_failed`
+(`nothing to undo` / `nothing to redo`), and while playback is
+running they answer `validation_failed` naming playback; both
+refusals change nothing. Audit the fix the same way before
+proceeding. Worked example: Pattern 7's melody was a rest + 15
+holds → regenerate → 10 onsets, pitches 30–35.
 
 ### Partial generator updates
 

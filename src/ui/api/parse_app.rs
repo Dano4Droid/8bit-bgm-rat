@@ -70,6 +70,8 @@ pub(super) fn parse_app_operation(
             })
         }),
         "export_song" => require_object(operation, body).map(|_| OperationRequest::ExportSong),
+        "undo" => require_object(operation, body).map(|_| OperationRequest::Undo),
+        "redo" => require_object(operation, body).map(|_| OperationRequest::Redo),
         _ => return None,
     };
     Some(result)

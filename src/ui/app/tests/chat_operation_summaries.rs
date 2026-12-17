@@ -180,6 +180,33 @@ fn undo_and_redo_during_a_run_record_nothing() {
 }
 
 #[test]
+fn api_undo_and_redo_during_a_run_record_nothing() {
+    let (directory, mut app, _handle) = saved_app("Alpha");
+    send(&mut app, "edit it");
+    api(&mut app, metadata("AI Title"));
+
+    api(&mut app, OperationRequest::Undo);
+    assert_eq!(song_title(&app), "", "the undo actually reverted the edit");
+
+    api(&mut app, OperationRequest::Redo);
+    assert_eq!(
+        song_title(&app),
+        "AI Title",
+        "the redo actually reapplied it"
+    );
+
+    assert_eq!(
+        memory_history(&app),
+        prompt_op("edit it", &["Updated song metadata"]),
+        "API undo and redo add no entries of their own"
+    );
+    assert_eq!(
+        file_entries(&directory, "Alpha"),
+        file_prompt_op("edit it", &["Updated song metadata"])
+    );
+}
+
+#[test]
 fn noop_api_mutations_during_a_run_record_nothing() {
     let (directory, mut app, _handle) = saved_app("Alpha");
     send(&mut app, "edit it");

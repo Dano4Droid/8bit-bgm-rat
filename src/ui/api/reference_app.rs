@@ -142,4 +142,31 @@ pub const APP_OPERATIONS: &[OperationSpec] = &[
         request_example: "{}",
         response_example: r#"{"path": "export/music.json", "bars": 8, "patterns": 4, "summary": "Exported song to export/music.json"}"#,
     },
+    OperationSpec {
+        name: "undo",
+        description: "Undo the last snapshot-producing operation, restoring \
+            the whole song exactly as it was (\"{}\" payload; fields are \
+            ignored). The restore always marks the song dirty and records \
+            no chat-history summary. On an empty undo stack it answers \
+            validation_failed (\"nothing to undo\"); while playback is \
+            running it answers validation_failed naming playback. Both \
+            refusals change nothing. A new mutation after an undo clears \
+            the redo stack. Snapshots carry no labels, so the summary \
+            stays generic.",
+        request_example: "{}",
+        response_example: r#"{"changed": true, "summary": "Undid last operation"}"#,
+    },
+    OperationSpec {
+        name: "redo",
+        description: "Reapply the last undone operation (\"{}\" payload; \
+            fields are ignored). The restore always marks the song dirty \
+            and records no chat-history summary. On an empty redo stack \
+            it answers validation_failed (\"nothing to redo\"); while \
+            playback is running it answers validation_failed naming \
+            playback. Both refusals change nothing. A new \
+            snapshot-producing mutation after an undo clears the redo \
+            stack.",
+        request_example: "{}",
+        response_example: r#"{"changed": true, "summary": "Redid operation"}"#,
+    },
 ];

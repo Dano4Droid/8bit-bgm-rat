@@ -75,6 +75,8 @@ impl OperationRequest {
             | Self::RebuildPattern { .. }
             | Self::CommitTranspose { .. }
             | Self::SetSongLooping { .. }
+            | Self::Undo
+            | Self::Redo
             | Self::ApplyTemplate { .. } => OperationClass::DocumentMutation,
             Self::NewSong { .. }
             | Self::OpenSong { .. }
@@ -174,6 +176,8 @@ impl OperationRequest {
             Self::SaveTemplateFromSong { .. } => "save_template_from_song",
             Self::ApplyTemplate { .. } => "apply_template",
             Self::ExportSong => "export_song",
+            Self::Undo => "undo",
+            Self::Redo => "redo",
         }
     }
 }

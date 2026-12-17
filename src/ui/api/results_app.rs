@@ -104,6 +104,18 @@ pub(super) fn result_json_app(output: &OperationOutput) -> Option<Value> {
             "patterns": patterns,
             "summary": output.summary(),
         }),
+        // Encoder literals, deliberately not `output.summary()`: the
+        // operation summary stays `None` so API undo/redo record no
+        // chat-history entry, while the wire result still names what
+        // happened. Snapshots carry no labels, so these stay generic.
+        AppOutput::UndoPerformed => json!({
+            "changed": true,
+            "summary": "Undid last operation",
+        }),
+        AppOutput::RedoPerformed => json!({
+            "changed": true,
+            "summary": "Redid operation",
+        }),
     };
     Some(value)
 }

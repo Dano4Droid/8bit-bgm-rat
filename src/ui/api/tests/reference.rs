@@ -90,6 +90,8 @@ fn reference_lists_every_implemented_operation_and_the_envelope() {
         "save_template_from_song",
         "apply_template",
         "export_song",
+        "undo",
+        "redo",
     ] {
         assert!(text.contains(name), "reference names {name}:\n{text}");
     }
@@ -213,6 +215,8 @@ fn reference_operation_table_matches_the_dispatchable_set() {
             "save_template_from_song",
             "apply_template",
             "export_song",
+            "undo",
+            "redo",
         ]
     );
     for name in operation_names() {
@@ -409,6 +413,8 @@ fn reference_examples_parse_to_their_operations() {
         ),
         ("apply_template", "{\"name\": \"Kit\"}"),
         ("export_song", "{}"),
+        ("undo", "{}"),
+        ("redo", "{}"),
     ] {
         assert!(text.contains(operation), "example section for {operation}");
         let request = TestRequest::post(&endpoint, operation, body);
