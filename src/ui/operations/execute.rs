@@ -190,6 +190,11 @@ pub(crate) fn execute_inner(
             library_cell_ops::set_rhythm_cell(app, id, column, cell)
         }
         OperationRequest::SetChordBars { id, bars } => chord_ops::set_chord_bars(app, id, bars),
+        OperationRequest::CreateChordProgression {
+            name,
+            bars,
+            entries,
+        } => chord_ops::create_chord_progression(app, name, bars, entries),
         OperationRequest::AddChordEntry { id, at_index } => {
             chord_ops::add_chord_entry(app, id, at_index)
         }

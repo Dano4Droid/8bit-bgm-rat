@@ -254,6 +254,26 @@ pub const LIBRARY_OPERATIONS: &[OperationSpec] = &[
         response_example: r#"{"changed": true, "summary": "Set mask of entry 0 in chord progression \"Progression 1\""}"#,
     },
     OperationSpec {
+        name: "create_chord_progression",
+        description: "Create a whole chord progression in one atomic call: name (any \
+            string, no emptiness or uniqueness rule), bars (1..256) and a non-empty \
+            entries array in strictly ascending loc order. Each entry is {loc, \
+            notes} with a 12-cell mask that has at least one \"1\" or \"3\" cell \
+            (no root cell required; multi-root masks legal) or {loc, repeat} \
+            pointing at an earlier entry whose whole-bar source and target spans \
+            match and are multiples of 16 steps. The id is auto-allocated and the \
+            progression is appended to the chord library. Unknown fields \
+            (including base) are ignored. Malformed masks and both/neither/null \
+            notes/repeat reject at parse before the chord lock; otherwise the \
+            lock refuses (forbidden) while the pattern pool is non-empty, then \
+            validation rejects bars, empty entries, ordering, loc range, mask and \
+            repeat-span errors naming bars or the 0-based entry index. Failure \
+            creates nothing; success takes one undo snapshot, marks dirty and \
+            returns the library-item-added shape with kind \"chords\".",
+        request_example: r#"{"name": "Custom", "bars": 2, "entries": [{"loc": 0, "notes": "209019030909"}, {"loc": 16, "repeat": 0}]}"#,
+        response_example: r#"{"kind": "chords", "id": 24, "name": "Custom", "index": 24, "summary": "Added chord progression \"Custom\""}"#,
+    },
+    OperationSpec {
         name: "generate_song",
         description: "Generate the whole song from the given generator block (read it \
             with get_song_generator, change fields, send it back) and commit \

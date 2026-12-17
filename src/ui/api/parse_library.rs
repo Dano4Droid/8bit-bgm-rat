@@ -2,7 +2,7 @@
 
 use serde_json::Value;
 
-use crate::model::chord::Role;
+use crate::model::chord::{ChordEntry, ChordMask, Role};
 use crate::model::drum::DrumRow;
 use crate::model::layout::Layout;
 use crate::model::rhythm::RhythmCell;
@@ -318,6 +318,13 @@ pub(super) fn parse_library_operation(
                 bars: required_u16(object, "bars")?,
             })
         }),
+        "create_chord_progression" => parse_object(body, operation, |object| {
+            Ok(OperationRequest::CreateChordProgression {
+                name: required_string(object, "name")?,
+                bars: required_u16(object, "bars")?,
+                entries: chord_progression_entries(object)?,
+            })
+        }),
         "add_chord_entry" => parse_object(body, operation, |object| {
             Ok(OperationRequest::AddChordEntry {
                 id: id(object)?,
@@ -367,6 +374,80 @@ pub(super) fn parse_library_operation(
         _ => return None,
     };
     Some(result)
+}
+
+fn chord_progression_entries(
+    object: &serde_json::Map<String, Value>,
+) -> Result<Vec<ChordEntry>, ApiRejection> {
+    let items = match object.get("entries") {
+        Some(Value::Array(items)) => items,
+        Some(_) => return Err(ApiRejection::validation_failed("entries must be an array")),
+        None => {
+            return Err(ApiRejection::validation_failed(
+                "entries is required (array)",
+            ));
+        }
+    };
+    items
+        .iter()
+        .enumerate()
+        .map(|(index, item)| chord_progression_entry(index, item))
+        .collect()
+}
+
+fn chord_progression_entry(index: usize, value: &Value) -> Result<ChordEntry, ApiRejection> {
+    let Value::Object(entry) = value else {
+        return Err(ApiRejection::validation_failed(format!(
+            "entry {index} must be an object"
+        )));
+    };
+    let loc = match entry.get("loc") {
+        Some(value) => {
+            let value = unsigned_value(value, "loc")?;
+            u16::try_from(value).map_err(|_| {
+                ApiRejection::validation_failed(format!("entry {index}: loc must be in 0..=65535"))
+            })?
+        }
+        None => {
+            return Err(ApiRejection::validation_failed(format!(
+                "entry {index}: loc is required (unsigned integer)"
+            )));
+        }
+    };
+    let notes = entry.get("notes");
+    let repeat = entry.get("repeat");
+    match (notes, repeat) {
+        (None, None) => Err(ApiRejection::validation_failed(format!(
+            "entry {index}: exactly one of notes or repeat is required"
+        ))),
+        (Some(_), Some(_)) => Err(ApiRejection::validation_failed(format!(
+            "entry {index}: notes and repeat cannot both be present"
+        ))),
+        (Some(Value::String(text)), None) => {
+            let mask = ChordMask::parse(text).map_err(|error| {
+                ApiRejection::validation_failed(format!(
+                    "entry {index}: notes is not a chord mask: {error}"
+                ))
+            })?;
+            Ok(ChordEntry::notes(loc, mask, None))
+        }
+        (Some(Value::Null), None) => Err(ApiRejection::validation_failed(format!(
+            "entry {index}: notes must not be null"
+        ))),
+        (Some(_), None) => Err(ApiRejection::validation_failed(format!(
+            "entry {index}: notes must be a 12-cell chord mask string"
+        ))),
+        (None, Some(Value::Null)) => Err(ApiRejection::validation_failed(format!(
+            "entry {index}: repeat must not be null"
+        ))),
+        (None, Some(value)) => {
+            let value = unsigned_value(value, "repeat")?;
+            let target = usize::try_from(value).map_err(|_| {
+                ApiRejection::validation_failed(format!("entry {index}: repeat is too large"))
+            })?;
+            Ok(ChordEntry::repeat(loc, target))
+        }
+    }
 }
 
 fn optional_u8_in(

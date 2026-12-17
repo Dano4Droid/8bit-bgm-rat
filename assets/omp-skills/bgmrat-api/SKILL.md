@@ -147,23 +147,42 @@ Chord-entry masks are 12 digits, one per pitch class (C = 0):
 - The root digit's position is the root pitch class — with caveats:
   the derived root is the last `2` cell, an explicit entry base
   overrides that derivation, and no root at all means root 0.
-- Set the whole mask in one call — the primary recipe:
+- Create a whole progression in one atomic call — the primary recipe:
+  `create_chord_progression {"name": "<any name>", "bars": <1-256>, "entries": [...]}`
+  where each entry is `{"loc": <step>, "notes": "<12-digit mask>"}` or
+  `{"loc": <step>, "repeat": <earlier-entry-index>}`. Entries must have
+  strictly ascending `loc`s all below `bars * 16`; repeats must point at
+  an earlier entry whose whole-bar source and target spans match and
+  are multiples of 16 steps. Each mask needs at least one `1` or `3`
+  cell; **no root cell is required** — a mask with no `2`, or with
+  several `2`s, is applied exactly as given. The id is auto-allocated
+  and the progression appends to the chord library; one call takes one
+  undo snapshot and marks dirty once. Names are accepted as any string
+  (empty or duplicate included), and unknown fields (including `base`)
+  are ignored.
+- Refusals create nothing: malformed masks and entries with both,
+  neither, or a null `notes`/`repeat` reject at parse before the chord
+  lock; otherwise the lock refuses (forbidden) while the pattern pool
+  is non-empty, then whole-progression validation rejects `bars` outside
+  1..256, empty entries, unordered or out-of-range locs, a mask with no
+  `1`/`3` cell, or a repeat target that is not an earlier entry with a
+  matching whole-bar span — naming `bars` or the 0-based entry index
+  and reason.
+- To replace one entry's mask in an existing progression:
   `set_chord_entry_mask {"id": <progression-id>, "index": <entry-index>, "notes": "<12-digit target mask>"}`
   replaces the entry's mask atomically, with one undo snapshot (an
-  identical mask returns `changed: false` and takes no snapshot). The
-  mask needs at least one `1` or `3` cell; **no root cell is
-  required** — a mask with no `2`, or with several `2`s, is applied
-  exactly as given.
-- Refusals change nothing: repeat entries are refused (they have no
-  notes mask to set); and if the entry carries an explicit base, the
-  new mask's base cell must be `1`, `2` or `3` or the call is refused
-  — the base is never silently cleared or rewritten, so fit the mask
-  to the base (or use the per-cell fallback, which adjusts the base).
+  identical mask returns `changed: false` and takes no snapshot). Repeat
+  entries are refused (they have no notes mask to set); and if the
+  entry carries an explicit base, the new mask's base cell must be
+  `1`, `2` or `3` or the call is refused — the base is never silently
+  cleared or rewritten, so fit the mask to the base (or use the
+  per-cell fallback, which adjusts the base).
 - Fallback — per-cell diff: `set_chord_entry_role` tweaks one cell
   and adjusts the entry base like the mask strip. Use it when only
-  one cell differs, or when the base must move with the change. A
-  fresh entry ships with the built-in C-major mask `209019030909` as
-  the starting point for such a diff.
+  one cell differs, when the base must move with the change, or as a
+  last resort on shipped progressions. A fresh entry ships with the
+  built-in C-major mask `209019030909` as the starting point for such a
+  diff.
 - `add_chord_entry {"id": <progression-id>, "at_index": 0}` repeatedly walks to the next
   free bar.
 - **All** chord edits are refused while the pattern pool is

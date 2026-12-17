@@ -7,13 +7,14 @@
 //! also serve the mask strip through the session apply, whose handler
 //! owns the one-snapshot-per-session rule.
 
-use crate::model::chord::{ChordEntry, ChordMask, Role};
+use crate::model::chord::{Chord, ChordEntry, ChordMask, Role};
+use crate::model::validation::validate_chord_rules;
 
 use super::super::app::App;
 use super::super::library::chords::model::{
     bar_step, builtin_mask, change_bars, end_step, entries_are_valid,
 };
-use super::library_ops::{item_index, refuse_chords_locked};
+use super::library_ops::{item_index, next_id, refuse_chords_locked};
 use super::outputs::OperationOutput;
 use super::support::validation_failed;
 use super::support::{SnapshotMode, open_song, open_song_mut};
@@ -56,6 +57,38 @@ pub(crate) fn set_chord_bars(
         name: current.name,
         bars: changed.bars,
         changed: true,
+    })
+}
+
+/// Create a whole chord progression in one atomic call, appending it to
+/// the chord library under the auto-allocated next id.
+pub(crate) fn create_chord_progression(
+    app: &mut App,
+    name: String,
+    bars: u16,
+    entries: Vec<ChordEntry>,
+) -> Result<OperationOutput, OperationError> {
+    refuse_chords_locked(app, LibraryKind::Chords)?;
+    validate_chord_rules(bars, &entries).map_err(|error| validation_failed(error.to_string()))?;
+    let id = next_id(
+        open_song(app)?.libraries.chords.iter().map(|item| item.id),
+        app.builtin.chords.len(),
+    );
+    let chord = Chord {
+        id,
+        name: name.clone(),
+        bars,
+        entries,
+    };
+    app.push_undo();
+    open_song_mut(app)?.libraries.chords.push(chord);
+    app.mark_edited();
+    let index = item_index(&open_song(app)?.libraries, LibraryKind::Chords, id)?;
+    Ok(OperationOutput::LibraryItemAdded {
+        kind: LibraryKind::Chords,
+        id,
+        name,
+        index,
     })
 }
 

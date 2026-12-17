@@ -10,7 +10,7 @@ mod library;
 mod song;
 mod step;
 
-pub(crate) use chord::{check_base, check_chord};
+pub(crate) use chord::{check_base, check_chord, validate_chord_rules};
 pub(crate) use generator::{
     GeneratorRanges, GeneratorRefs, check_bass_quantize, check_density, check_generator_ranges,
     check_generator_references, check_lowest_note,

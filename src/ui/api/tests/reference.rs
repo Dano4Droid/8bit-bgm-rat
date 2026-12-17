@@ -70,6 +70,7 @@ fn reference_lists_every_implemented_operation_and_the_envelope() {
         "set_chord_entry_repeat",
         "set_chord_entry_role",
         "set_chord_entry_mask",
+        "create_chord_progression",
         "generate_song",
         "generate_pattern",
         "regenerate_pattern",
@@ -195,6 +196,7 @@ fn reference_operation_table_matches_the_dispatchable_set() {
             "set_chord_entry_repeat",
             "set_chord_entry_role",
             "set_chord_entry_mask",
+            "create_chord_progression",
             "generate_song",
             "generate_pattern",
             "regenerate_pattern",
@@ -374,6 +376,10 @@ fn reference_examples_parse_to_their_operations() {
         (
             "set_chord_entry_mask",
             "{\"id\": 0, \"index\": 0, \"notes\": \"209019030909\"}",
+        ),
+        (
+            "create_chord_progression",
+            "{\"name\": \"Custom\", \"bars\": 2, \"entries\": [{\"loc\": 0, \"notes\": \"209019030909\"}, {\"loc\": 16, \"repeat\": 0}]}",
         ),
         (
             "generate_song",

@@ -2,6 +2,7 @@
 
 use crate::model::chord::{Chord, ChordEntry, ChordMask};
 use crate::model::song::{BARS_MAX, BARS_MIN};
+use crate::model::validation::validate_chord_rules;
 
 use super::super::super::app::App;
 
@@ -21,46 +22,7 @@ pub(crate) fn bar_step(loc: u16) -> String {
 }
 
 pub(crate) fn entries_are_valid(chord: &Chord) -> bool {
-    let end = end_step(chord.bars);
-    let mut previous: Option<u16> = None;
-    for (index, entry) in chord.entries.iter().enumerate() {
-        if entry.loc >= end || previous.is_some_and(|loc| entry.loc <= loc) {
-            return false;
-        }
-        previous = Some(entry.loc);
-        match (entry.notes, entry.repeat) {
-            (Some(mask), None) => {
-                if !mask.has_required_or_tone() {
-                    return false;
-                }
-                if let Some(base) = entry.base
-                    && !mask.base_fits(base)
-                {
-                    return false;
-                }
-            }
-            (None, Some(target)) => {
-                if target >= index {
-                    return false;
-                }
-                let span_end = chord.entries.get(index + 1).map_or(end, |next| next.loc);
-                let source_end = chord.entries.get(target + 1).map_or(end, |next| next.loc);
-                let span = span_end.saturating_sub(entry.loc);
-                let source = source_end.saturating_sub(chord.entries[target].loc);
-                if span == 0
-                    || !span.is_multiple_of(16)
-                    || !source.is_multiple_of(16)
-                    || span != source
-                    || !entry.loc.is_multiple_of(16)
-                    || !chord.entries[target].loc.is_multiple_of(16)
-                {
-                    return false;
-                }
-            }
-            _ => return false,
-        }
-    }
-    true
+    validate_chord_rules(chord.bars, &chord.entries).is_ok()
 }
 
 /// Change a progression's `bars`, refusing (never pruning) an edit that cuts a span.

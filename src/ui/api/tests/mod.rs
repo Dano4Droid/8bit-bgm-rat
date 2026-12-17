@@ -3,6 +3,7 @@
 //! Every server binds an ephemeral port; every app lives in a temp dir.
 
 mod app_family;
+mod chord_progression_create;
 mod cli;
 mod curl;
 mod doc_edits;

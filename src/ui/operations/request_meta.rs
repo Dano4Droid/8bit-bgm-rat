@@ -62,6 +62,7 @@ impl OperationRequest {
             | Self::SetDrumRows { .. }
             | Self::SetRhythmCell { .. }
             | Self::SetChordBars { .. }
+            | Self::CreateChordProgression { .. }
             | Self::AddChordEntry { .. }
             | Self::DeleteChordEntry { .. }
             | Self::SetChordEntryLoc { .. }
@@ -143,6 +144,7 @@ impl OperationRequest {
             Self::SetDrumRows { .. } => "set_drum_rows",
             Self::SetRhythmCell { .. } => "set_rhythm_cell",
             Self::SetChordBars { .. } => "set_chord_bars",
+            Self::CreateChordProgression { .. } => "create_chord_progression",
             Self::AddChordEntry { .. } => "add_chord_entry",
             Self::DeleteChordEntry { .. } => "delete_chord_entry",
             Self::SetChordEntryLoc { .. } => "set_chord_entry_loc",

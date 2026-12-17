@@ -4,7 +4,7 @@
 //! focus, cursor/selection, dialogs, help) has no variant here by design.
 
 use crate::generator::Timing;
-use crate::model::chord::{ChordMask, Role};
+use crate::model::chord::{ChordEntry, ChordMask, Role};
 use crate::model::drum::DrumRow;
 use crate::model::ids::{ChordId, PatternId, ToneId};
 use crate::model::layout::Layout;
@@ -221,6 +221,13 @@ pub enum OperationRequest {
     },
     /// Set a chord progression's `bars` (the bars-row commit rules).
     SetChordBars { id: u32, bars: u16 },
+    /// Create a whole chord progression in one atomic call: `name`, `bars`
+    /// and ordered `entries` (notes masks or earlier-entry repeats).
+    CreateChordProgression {
+        name: String,
+        bars: u16,
+        entries: Vec<ChordEntry>,
+    },
     /// Append a progression entry after the bar holding entry `at_index`,
     /// exactly like the Chords page's add-entry key.
     AddChordEntry { id: u32, at_index: usize },
