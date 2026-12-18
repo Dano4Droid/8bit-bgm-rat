@@ -43,7 +43,8 @@ pub trait Audio {
         AudioState::Unavailable
     }
 
-    /// Update the library audition resolves ids from; backends without sound ignore it.
+    /// Update the audition library (tones and instruments only); backends without
+    /// sound ignore it.
     fn set_library(&mut self, _library: &Library) {}
 
     fn preview_note(&mut self, note: u8, tone: ToneId);
@@ -86,8 +87,9 @@ enum Backend {
 /// The audio handle: a working pyxel backend or the silent fallback.
 pub struct AudioSystem {
     backend: Backend,
-    /// The library audition resolves tone and instrument ids from; the shell updates it
-    /// whenever the open song's library changes.
+    /// Audition-only library subset: tone and instrument items, the only families
+    /// preview resolves. The shell updates it whenever the open song's library changes;
+    /// other families are dropped so that update stays a shallow copy.
     library: Library,
 }
 
@@ -113,9 +115,10 @@ impl AudioSystem {
         }
     }
 
-    /// Replace the library audition resolves ids from.
+    /// Replace the audition library, keeping only the tones and instruments preview
+    /// resolves (vector order and first-match lookup semantics preserved).
     pub fn set_library(&mut self, library: &Library) {
-        self.library = library.clone();
+        self.library = audition_library(library);
     }
 
     /// Play the song transport's slot range; the seam passes no slice offset or seek.
@@ -227,6 +230,15 @@ impl Audio for AudioSystem {
     }
 }
 
+/// The subset of `library` audition can resolve: tones and instruments in source order.
+fn audition_library(library: &Library) -> Library {
+    Library {
+        tones: library.tones.clone(),
+        instruments: library.instruments.clone(),
+        ..Library::default()
+    }
+}
+
 /// Run one initialization attempt; `true` only when it returned `Ok`.
 fn guard_init<F>(attempt: F) -> bool
 where
@@ -257,6 +269,69 @@ mod test_support;
 mod tests {
     use super::test_support::{FakeClock, compiled};
     use super::*;
+    use crate::model::instrument::Instrument;
+    use crate::model::layout::Layout;
+    use crate::model::preset::Preset;
+    use crate::model::tone::{Tone, Wave};
+
+    #[test]
+    fn set_library_keeps_only_audition_families() {
+        let source = Library {
+            presets: vec![Preset {
+                id: 4,
+                name: "Preset".into(),
+                speed: 216,
+                chord: 0,
+                bass: 0,
+                bass_quantize: 1,
+                drums: 0,
+                melo_tone: 3,
+                sub_tone: 3,
+                melo_lowest_note: 28,
+                melo_density: 2,
+                melo_use16: true,
+                layout: Layout::SUB_DRUMS,
+            }],
+            tones: vec![Tone {
+                id: 3,
+                name: "Tone".into(),
+                wave: Wave::Triangle,
+                attack: 0,
+                decay: 0,
+                sustain: 100,
+                release: 0,
+                vibrato: 0,
+            }],
+            instruments: vec![Instrument {
+                id: 5,
+                key: 1,
+                abbr: "BD".into(),
+                name: "Bass Drum".into(),
+                wave: Wave::Noise,
+                notes: vec![36],
+                decay: 8,
+                sustain: 0,
+                velocity: 100,
+            }],
+            ..Library::default()
+        };
+        let mut audio = AudioSystem::silent();
+        audio.set_library(&source);
+        assert!(audio.library.presets.is_empty());
+        assert_eq!(audio.library.tones, source.tones);
+        assert_eq!(audio.library.instruments, source.instruments);
+        assert_eq!(
+            audio.library.tone(3).map(|tone| tone.name.as_str()),
+            Some("Tone")
+        );
+        assert_eq!(
+            audio
+                .library
+                .instrument(5)
+                .map(|instrument| instrument.name.as_str()),
+            Some("Bass Drum")
+        );
+    }
 
     #[test]
     fn an_init_error_selects_the_silent_backend() {
