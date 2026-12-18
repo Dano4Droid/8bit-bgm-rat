@@ -185,3 +185,47 @@ fn inherited_baseline_failures_name_the_baseline_context_and_mutate_nothing() {
     assert_eq!(app.song, before);
     assert!(app.undo.is_empty() && !app.dirty);
 }
+
+#[test]
+fn inherited_baseline_preset_reference_validation_stays_like_the_legacy_path() {
+    let (_directory, mut app, ids) = generated_app();
+    let id = ids[0];
+    app.song
+        .as_mut()
+        .expect("song")
+        .patterns
+        .iter_mut()
+        .find(|pattern| pattern.id == id)
+        .expect("pattern")
+        .origin
+        .as_mut()
+        .expect("origin")
+        .params
+        .preset = Some(999_999);
+    let before = app.song.clone();
+    let error = execute(&mut app, regen(id, false, None, false, None, Vec::new()))
+        .expect_err("missing inherited origin preset rejects");
+    assert_eq!(error.code(), "validation_failed");
+    assert!(error.message().contains("preset"), "{}", error.message());
+    assert_eq!(app.song, before);
+    assert!(app.undo.is_empty() && !app.dirty);
+
+    let (_directory, mut app, ids) = generated_app();
+    let id = ids[0];
+    {
+        let song = app.song.as_mut().expect("song");
+        song.generator.preset = Some(999_999);
+        song.patterns
+            .iter_mut()
+            .find(|pattern| pattern.id == id)
+            .expect("pattern")
+            .origin = None;
+    }
+    let before = app.song.clone();
+    let error = execute(&mut app, regen(id, false, None, true, None, Vec::new()))
+        .expect_err("missing inherited generator preset rejects");
+    assert_eq!(error.code(), "validation_failed");
+    assert!(error.message().contains("preset"), "{}", error.message());
+    assert_eq!(app.song, before);
+    assert!(app.undo.is_empty() && !app.dirty);
+}

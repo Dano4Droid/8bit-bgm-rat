@@ -98,6 +98,13 @@ pub(crate) fn regenerate_candidate(
             rows.1 = drums_row;
         }
     }
+    if let Some(preset) = params.preset
+        && song.libraries.preset(preset).is_none()
+    {
+        return Err(validation_failed(format!(
+            "generator preset {preset} does not exist in the library"
+        )));
+    }
 
     let source_layout = source.layout.unwrap_or(song.generator.layout);
     let freeze: FreezeSet = resolve_freeze(freeze_tokens, source_layout)
