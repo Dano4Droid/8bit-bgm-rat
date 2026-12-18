@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use super::App;
 use crate::audio::AudioState;
+use crate::ui::operations::song_duration;
 
 /// How long a transient message stays visible.
 pub const MESSAGE_TTL: Duration = Duration::from_secs(2);
@@ -44,7 +45,7 @@ impl StatusLine {
 }
 
 /// The full status line text for `app`.
-pub fn line(app: &App) -> String {
+pub fn line(app: &mut App) -> String {
     let mut parts = String::new();
     parts.push_str("8bit BGM rat");
     parts.push_str("  ");
@@ -60,6 +61,9 @@ pub fn line(app: &App) -> String {
     }
     let (bpm, slot, step) = app.transport_summary();
     parts.push_str(&format!("  BPM {bpm}  slot {slot}  step {step}"));
+    if let Some(duration) = song_duration::measure_transport(app) {
+        parts.push_str(&format!("  {}", song_duration::format_transport(&duration)));
+    }
     parts.push_str("  ");
     let audio_state = app.audio_state();
     parts.push_str(&audio_text(&audio_state));
@@ -81,6 +85,24 @@ fn audio_text(state: &AudioState) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::step::Meter;
+    use crate::ui::operations::song_duration::SongDurationFacts;
+
+    fn facts(estimated_seconds: f64) -> SongDurationFacts {
+        SongDurationFacts {
+            bpm: 120,
+            speed: 240,
+            meter: Meter { num: 4, den: 4 },
+            step: 16,
+            seconds_per_bar: 2.0,
+            play_start: 0,
+            play_end: 0,
+            play_range_bars: 1,
+            estimated_seconds,
+            looping: true,
+            has_timing_overrides: false,
+        }
+    }
 
     #[test]
     fn transient_messages_expire_after_two_seconds() {

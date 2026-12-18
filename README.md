@@ -33,11 +33,18 @@ Help is a content-area overlay opened from anywhere.
 
 Every screen keeps the status line, tab row and piano strip visible. The status line shows
 the app name, the open file (or `untitled`), a `*` when the song is dirty, BPM, the current
-slot and step, the audio state, and a transient message. The BPM is the effective tempo at
-the slot and step shown beside it: while playing it matches the playhead in the song, the
-tracker or a library preview; when stopped it is arrangement slot 0 step 0, falling back
-to the song default when the arrangement is empty or that slot's pattern is missing, and
-`-` when no song is open. Below 30 terminal
+slot and step, the estimated play-range duration, the audio state, and a transient message.
+The duration sits beside the BPM as `~m:ss` (total minutes may exceed 59; no hour field),
+rounded to the nearest whole second with exact halves up, measured over the current play
+range with the same shared estimator `get_song_duration` reports — per-step timing
+overrides included. It refreshes after every song edit, undo/redo restore and
+document replacement, and is omitted (never a bogus `0:00`) when there is no open song,
+the arrangement is empty, the play range is invalid, or the song does not compile.
+
+The BPM is the effective tempo at the slot and step shown beside it: while playing it
+matches the playhead in the song, the tracker or a library preview; when stopped it is
+arrangement slot 0 step 0, falling back to the song default when the arrangement is empty
+or that slot's pattern is missing, and `-` when no song is open. Below 30 terminal
 rows the hint row is dropped; below 29 the drum abbreviations go; below 28 the
 range-bar row goes. The two piano key rows never drop.
 

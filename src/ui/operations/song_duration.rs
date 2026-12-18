@@ -81,3 +81,20 @@ pub(crate) fn measure(song: &Song) -> Result<SongDurationFacts, String> {
         has_timing_overrides,
     })
 }
+
+/// Measure the open song for the transport line. A failed measurement is
+/// `None`, so the status line omits the segment instead of showing a stale
+/// or fabricated figure.
+pub(crate) fn measure_transport(app: &mut crate::ui::app::App) -> Option<SongDurationFacts> {
+    app.song.as_ref().and_then(|song| measure(song).ok())
+}
+
+/// The transport line's `~m:ss` segment: total minutes (which may exceed
+/// 59), seconds zero-padded, `estimated_seconds` rounded to the nearest
+/// whole second with exact halves up. `None` when there is no measurement.
+pub(crate) fn format_transport(facts: &SongDurationFacts) -> String {
+    // `f64::round` rounds exact halves away from zero, i.e. up for these
+    // positive durations: 19.5 s rounds to 20 s as the spec pins.
+    let seconds = facts.estimated_seconds.round() as u64;
+    format!("~{}:{:02}", seconds / 60, seconds % 60)
+}

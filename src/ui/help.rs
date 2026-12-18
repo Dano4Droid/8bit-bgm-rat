@@ -83,6 +83,10 @@ const TOPICS: &[Topic] = &[
                 "cycle the song-default BPM up / down through the eight tempos (wraps); stops song playback if playing",
             ),
             TopicBlock::entry(
+                "status",
+                "beside the BPM the estimated play-range duration shows as ~m:ss from the shared duration measurement (timing overrides included); omitted when there is no measurable play range",
+            ),
+            TopicBlock::entry(
                 "header",
                 "the first line shows BPM <n>, the song-default BPM the shortcut cycles",
             ),

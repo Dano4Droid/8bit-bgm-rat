@@ -99,7 +99,7 @@ pub fn tab_rects(area: Rect) -> Vec<(Tab, Rect)> {
 }
 
 /// Draw the status line.
-pub fn draw_status(frame: &mut Frame, app: &App, area: Rect) {
+pub fn draw_status(frame: &mut Frame, app: &mut App, area: Rect) {
     if area.height == 0 {
         return;
     }
