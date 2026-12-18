@@ -199,7 +199,7 @@ impl App {
 
     /// Handle one mouse event against the latest render's registry.
     pub(crate) fn handle_mouse(&mut self, mouse: MouseEvent) {
-        if self.dialog.is_some() || self.song_info {
+        if self.dialog.is_some() || self.song_info || self.warnings_open {
             return;
         }
         match mouse.kind {

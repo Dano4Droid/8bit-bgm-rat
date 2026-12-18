@@ -186,7 +186,9 @@ key or mouse event reaches the page while it is open.
 
 Warnings are informational and never block editing or fix anything. With the pool
 focused, `w` (or `W`) opens a read-only `Warnings` popup; `Esc` or `w` closes it and
-editing stays unblocked while it is open. The popup has two sections:
+keyboard editing stays unblocked while it is open. Like the pattern-info popup it
+blocks page mouse input while open; the piano strip stays live. The popup has two
+sections:
 
 - `Analysis` — the live shared-analysis warnings of the current song, one line per
   warned pattern in the exact wording `analyze_song` reports (`pattern <id> (<name>):

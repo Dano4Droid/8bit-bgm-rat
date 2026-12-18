@@ -400,10 +400,6 @@ pub const MOUSE_TOPIC: Topic = Topic {
             "click a strip octave arrow to shift the input octave (clamped 0-4)",
         ),
         TopicBlock::entry(
-            "dialog/info",
-            "dialogs and the pattern-info popup block all mouse input, strip clicks included",
-        ),
-        TopicBlock::entry(
             "dialog/info/warnings",
             "dialogs, the pattern-info popup and the Warnings popup block page input; the strip and tab clicks stay live for dialogs",
         ),

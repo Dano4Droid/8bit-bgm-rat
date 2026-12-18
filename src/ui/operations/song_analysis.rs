@@ -68,6 +68,12 @@ pub(crate) fn live_analysis(song: Option<&Song>) -> Option<SongAnalysis> {
     song.map(analyze)
 }
 
+/// The `loop seam: {warning}` line both the Song header and the `w` popup
+/// render, so the two surfaces cannot drift apart.
+pub(crate) fn seam_line(seam: &LoopSeam) -> String {
+    format!("loop seam: {}", seam.warning)
+}
+
 /// The open song's analysis under the same visibility as the structured
 /// result: the GUI reads it for its warning surfaces.
 pub(crate) fn analyze(song: &Song) -> SongAnalysis {

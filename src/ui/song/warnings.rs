@@ -89,15 +89,15 @@ fn popup_lines(app: &App) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default();
-    let seam = analysis.as_ref().and_then(|analysis| {
-        analysis
-            .loop_seam
-            .as_ref()
-            .map(|seam| format!("loop seam: {}", seam.warning))
-    });
+    let seam = analysis
+        .as_ref()
+        .and_then(|analysis| analysis.loop_seam.as_ref().map(song_analysis::seam_line));
     let analysis_entries = !pattern_warnings.is_empty() || seam.is_some();
+    // A recorded generation section is a section even when its list is
+    // empty: that empty list renders as `none` so a clean generation stays
+    // distinguishable from never having generated.
+    let generation_entries = app.latest_generation_warnings.is_some();
     let generation = app.latest_generation_warnings.as_ref();
-    let generation_entries = generation.is_some_and(|warnings| !warnings.is_empty());
 
     let mut lines = Vec::new();
     if !analysis_entries && !generation_entries {

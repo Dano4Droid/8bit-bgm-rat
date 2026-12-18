@@ -39,14 +39,19 @@ impl App {
     /// generation that produced them, so both would describe a song that
     /// no longer exists.
     pub(crate) fn clear_for_restore(&mut self) {
-        self.latest_generation_warnings = None;
-        self.warnings_open = false;
+        self.clear_warnings_state();
     }
 
     /// Drop the latest-generation section and close the Warnings popup
     /// after the open document was replaced (UI open/new or API
     /// open_song/new_song): warnings describe the previous song.
     pub(crate) fn clear_for_replacement(&mut self) {
+        self.clear_warnings_state();
+    }
+
+    /// The shared body: both warning surfaces describe the song they were
+    /// produced from and must not survive any restore or replacement.
+    fn clear_warnings_state(&mut self) {
         self.latest_generation_warnings = None;
         self.warnings_open = false;
     }
