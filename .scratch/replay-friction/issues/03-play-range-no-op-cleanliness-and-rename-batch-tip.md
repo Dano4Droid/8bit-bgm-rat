@@ -47,11 +47,13 @@ files are largely disjoint from 02 apart from the skill).
 
 ## Answer
 
-Committed as `cc3d08e`: `feat(play-range): no-op writes leave the song clean; batch-rename tip`.
+Committed as `cc3d08e` (`feat(play-range): no-op writes leave the song clean; batch-rename tip`), ticket resolution `e2518a6`, and review fix `74cad19` (`fix(range): keep manual GUI handle setters dirty on no-op per review`).
 
 - `src/ui/operations/arrangement_ops.rs`: `set_play_range` and `reset_play_range` only write the range, call `mark_edited`, and stop playback when `changed` is true; no-op calls return the same `changed: false` result with no summary and take no snapshot. The changed-range `Set play range a-b` summary, dirty mark, status/export clear, playback stop and no-snapshot carve-out are unchanged.
-- `src/ui/song/range_ops.rs`: the manual GUI reset wrapper keeps its historical dirty-on-write behavior on a no-op, matching `manual_gui_reset_keeps_its_dirty_no_op_behavior`; only the operation API's reset aligns.
+- `src/ui/song/range_ops.rs`: the manual GUI handlers keep their historical dirty-on-write behavior on a no-op — reset always (including an empty arrangement, as before), and the `set_play_start`/`set_play_end` handle setters on a non-empty arrangement (empty arrangement remains a silent early return); only the operation API's `set_play_range`/`reset_play_range` align. Covered by `manual_gui_play_range_handlers_keep_their_dirty_no_op_behavior`.
 - `src/ui/operations/requests.rs`, `src/ui/api/reference.rs`, `assets/omp-skills/bgmrat-api/SKILL.md`: request docs, both operation-reference entries, and the eight-rename `apply_ops` skill paragraph updated.
-- Tests: operation-seam no-op set/reset cleanliness and playback preservation, changed-range summary/dirty/status/export/playback/no-snapshot coverage, manual GUI reset parity, batch all-no-op play-range guarantee, API pinning-test updates with clean no-op assertions, and wire-level all-no-op batch coverage.
-- Checks: `cargo fmt --check` clean; `cargo test` 1142 passed, 0 failed, 3 ignored plus 2 end-to-end passed; `python -B -m unittest discover -s docs/api/tests -t docs/api/tests` 90 passed.
-- Code review: two-axis review verdicts pending; appended when the parallel review completes.
+- Tests: operation-seam no-op set/reset cleanliness and playback preservation, changed-range summary/dirty/status/export/playback/no-snapshot coverage, manual GUI reset/set-handle parity, batch all-no-op play-range guarantee, API pinning-test updates with clean no-op assertions, and wire-level all-no-op batch coverage.
+- Checks after the review fix: `cargo fmt --check` clean; `cargo test` 1142 passed, 0 failed, 3 ignored plus 2 end-to-end passed; `python -B -m unittest discover -s docs/api/tests -t docs/api/tests` 90 passed.
+- Code review (skill://code-review, two parallel read-only reviewers over `16983a8...HEAD`):
+  - First pass: **Standards — APPROVE** (no hard violations or blockers; four judgement-call notes about duplicated no-op write block/test setup/reference phrasing and the GUI compensation branch). **Spec — one finding** (GUI drag/keyboard handle setters had inherited API no-op cleanliness; conflict with "GUI unchanged" and "manual GUI reset path keeps its own behavior"). Fixed in `74cad19`: `set_play_start`/`set_play_end` now route through `set_manual_play_range` and preserve dirty-on-write on non-empty no-op, with the parity test expanded.
+  - Re-review after fix: **Standards — APPROVE** (no hard violations or blockers; remaining notes are judgement calls only). **Spec — APPROVE** (previous finding resolved; no missing requirements, no scope creep, no wrong implementations; verdict "correct", confidence 0.96).
