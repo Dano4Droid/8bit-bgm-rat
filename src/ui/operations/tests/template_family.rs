@@ -34,7 +34,7 @@ fn seed_template(directory: &std::path::Path, name: &str, library: Library) {
 #[test]
 fn list_templates_reads_the_directory_without_touching_app_state() {
     let (directory, mut app, _log) = app();
-    seed_template(directory.path(), "Kit", app.builtin.clone());
+    seed_template(directory.path(), "Kit", app.builtin.as_ref().clone());
     std::fs::write(template_path(directory.path(), "Broken"), b"not a template")
         .expect("corrupt seed");
     app.templates = vec![crate::ui::configs::ConfigRow {
@@ -81,7 +81,7 @@ fn create_template_writes_the_builtin_snapshot_behind_the_overwrite_flag() {
     assert_eq!(output.summary().as_deref(), Some("Saved template \"Kit\""));
     let path = template_path(directory.path(), "Kit");
     let created = load_template(&path).expect("created template loads");
-    assert_eq!(created.libraries, app.builtin);
+    assert_eq!(created.libraries, *app.builtin);
     let bytes_before = std::fs::read(&path).unwrap();
 
     let refused = execute(&mut app, request(ConfirmFlags::none())).expect_err("existing name");
@@ -116,8 +116,8 @@ fn create_template_writes_the_builtin_snapshot_behind_the_overwrite_flag() {
 #[test]
 fn rename_template_moves_the_file_behind_the_overwrite_flag() {
     let (directory, mut app, _log) = app();
-    seed_template(directory.path(), "One", app.builtin.clone());
-    seed_template(directory.path(), "Two", app.builtin.clone());
+    seed_template(directory.path(), "One", app.builtin.as_ref().clone());
+    seed_template(directory.path(), "Two", app.builtin.as_ref().clone());
     let one = template_path(directory.path(), "One");
     let two = template_path(directory.path(), "Two");
 
@@ -205,7 +205,7 @@ fn rename_template_moves_the_file_behind_the_overwrite_flag() {
 #[test]
 fn delete_template_requires_the_confirm_flag() {
     let (directory, mut app, _log) = app();
-    seed_template(directory.path(), "Kit", app.builtin.clone());
+    seed_template(directory.path(), "Kit", app.builtin.as_ref().clone());
     let path = template_path(directory.path(), "Kit");
     let request = |flags| OperationRequest::DeleteTemplate {
         name: "Kit".to_owned(),
@@ -238,7 +238,7 @@ fn delete_template_requires_the_confirm_flag() {
 #[test]
 fn save_template_from_song_writes_the_song_library_behind_the_overwrite_flag() {
     let (directory, mut app, _log) = app();
-    seed_template(directory.path(), "Kit", app.builtin.clone());
+    seed_template(directory.path(), "Kit", app.builtin.as_ref().clone());
     app.song.as_mut().unwrap().libraries.tones[0].name = "song tone".to_owned();
     let path = template_path(directory.path(), "Kit");
     let before = std::fs::read(&path).unwrap();
@@ -281,7 +281,7 @@ fn save_template_from_song_writes_the_song_library_behind_the_overwrite_flag() {
 #[test]
 fn save_template_from_song_refuses_an_invalid_library_without_touching_the_file() {
     let (directory, mut app, _log) = app();
-    seed_template(directory.path(), "Kit", app.builtin.clone());
+    seed_template(directory.path(), "Kit", app.builtin.as_ref().clone());
     let path = template_path(directory.path(), "Kit");
     let before = std::fs::read(&path).unwrap();
     app.song.as_mut().unwrap().libraries.tones.clear();
@@ -302,7 +302,7 @@ fn save_template_from_song_refuses_an_invalid_library_without_touching_the_file(
 #[test]
 fn apply_template_swaps_the_library_with_one_undo_step() {
     let (directory, mut app, log) = app();
-    let mut library = app.builtin.clone();
+    let mut library = app.builtin.as_ref().clone();
     library.tones[0].name = "templated".to_owned();
     seed_template(directory.path(), "Kit", library);
     let original = app.song.as_ref().unwrap().libraries.clone();
@@ -348,7 +348,7 @@ fn apply_template_swaps_the_library_with_one_undo_step() {
 #[test]
 fn apply_template_refusals_leave_the_song_untouched() {
     let (directory, mut app, _log) = app();
-    seed_template(directory.path(), "Kit", app.builtin.clone());
+    seed_template(directory.path(), "Kit", app.builtin.as_ref().clone());
 
     let missing = execute(
         &mut app,
@@ -407,7 +407,7 @@ fn apply_template_refusals_leave_the_song_untouched() {
 #[test]
 fn apply_template_refuses_progression_changes_while_patterns_exist() {
     let (directory, mut app, _log) = app();
-    let mut library = app.builtin.clone();
+    let mut library = app.builtin.as_ref().clone();
     library.chords[0].name = "Renamed".to_owned();
     seed_template(directory.path(), "Kit", library);
     let song = app.song.as_mut().unwrap();
@@ -438,8 +438,8 @@ fn apply_template_refuses_progression_changes_while_patterns_exist() {
 #[test]
 fn rename_template_case_only_renames_never_need_overwrite_and_never_lose_the_file() {
     let (directory, mut app, _log) = app();
-    seed_template(directory.path(), "Kit", app.builtin.clone());
-    seed_template(directory.path(), "Äthem", app.builtin.clone());
+    seed_template(directory.path(), "Kit", app.builtin.as_ref().clone());
+    seed_template(directory.path(), "Äthem", app.builtin.as_ref().clone());
 
     // ASCII case-only: the target is the source itself, so no flag.
     let output = execute(

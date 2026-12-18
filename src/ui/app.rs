@@ -8,6 +8,7 @@
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::time::Instant;
 
 use ratatui::Frame;
@@ -58,8 +59,8 @@ pub struct App {
     pub(crate) dir: PathBuf,
     pub(crate) settings: SettingsStore,
     pub(crate) audio: Box<dyn Audio>,
-    /// The compiled-in library, used when no song is open.
-    pub(crate) builtin: Library,
+    /// The compiled-in library, used when no song is open; shared by handle.
+    pub(crate) builtin: Rc<Library>,
     pub(crate) input_octave: u8,
     pub(crate) tab: Tab,
     pub(crate) help_open: bool,
@@ -130,8 +131,7 @@ pub struct App {
     pub(crate) redo: Vec<Song>,
     /// What the transport is currently playing.
     pub(crate) playing: super::playback::PlaybackKind,
-    /// The play-range drag in progress; a tie drag resolves to `Start`/`End` by the
-    /// first drag direction after the click.
+    /// The play-range drag; a tie resolves by the first drag direction.
     pub(crate) play_drag: Option<super::song::PlayDrag>,
     /// The range strip's rectangle and slot count, rebuilt each Song-page frame.
     pub(crate) range_strip: Option<(Rect, usize)>,
@@ -139,9 +139,7 @@ pub struct App {
     pub(crate) library: super::library::LibraryState,
     /// The running Library pattern preview, if any.
     pub(crate) preview: Option<super::library::PreviewState>,
-    /// The lazily started localhost HTTPS operation API (ticket 03). Holds
-    /// the UI-side receiver of the server thread's job channel; nothing is
-    /// bound until `start_api` runs.
+    /// The lazily started localhost HTTPS operation API (ticket 03); holds the UI-side receiver.
     pub(crate) api: super::api::ApiServer,
     /// Chat tab state: transcript, history, live run buffers and focus.
     pub(crate) chat: super::chat::ChatState,
@@ -163,7 +161,7 @@ impl App {
             dir,
             settings,
             audio,
-            builtin: builtin_library().unwrap_or_default(),
+            builtin: Rc::new(builtin_library().unwrap_or_default()),
             input_octave,
             tab: Tab::Song,
             help_open: false,
@@ -347,7 +345,7 @@ impl App {
     pub fn library(&self) -> &Library {
         self.song
             .as_ref()
-            .map_or(&self.builtin, |song| &song.libraries)
+            .map_or(self.builtin.as_ref(), |song| &song.libraries)
     }
 
     /// Draw one frame: chrome, content, the one strip, hints and any dialog.
@@ -395,6 +393,7 @@ impl App {
 
 mod build;
 mod edit;
+mod transaction;
 
 #[cfg(test)]
 mod tests;

@@ -18,7 +18,7 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     let library = app
         .song
         .as_ref()
-        .map_or(&app.builtin, |song| &song.libraries);
+        .map_or(app.builtin.as_ref(), |song| &song.libraries);
     let values = state.values(library);
     let title = title(app);
     let block = Block::bordered().title(title);

@@ -126,7 +126,7 @@ fn cycle_row(app: &mut App, delta: i32) {
     let library = app
         .song
         .as_ref()
-        .map_or(&app.builtin, |song| &song.libraries);
+        .map_or(app.builtin.as_ref(), |song| &song.libraries);
     let Some(state) = app.regeneration.as_mut() else {
         return;
     };

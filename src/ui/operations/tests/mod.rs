@@ -5,6 +5,7 @@
 mod app_family;
 mod arrangement_edits;
 mod batch;
+mod batch_isolation;
 mod batch_support;
 mod batch_sync;
 mod chord_mask_tests;

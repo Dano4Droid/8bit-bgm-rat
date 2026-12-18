@@ -250,7 +250,7 @@ fn cycle(app: &mut App, delta: i32) {
     let library = app
         .song
         .as_ref()
-        .map_or(&app.builtin, |song| &song.libraries);
+        .map_or(app.builtin.as_ref(), |song| &song.libraries);
     state.form.cycle(row, delta, library);
     state.error = None;
 }

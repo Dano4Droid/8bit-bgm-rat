@@ -99,7 +99,7 @@ pub(crate) fn create_template(
     flags: &ConfirmFlags,
 ) -> Result<OperationOutput, OperationError> {
     validate_file_name(name)?;
-    write_template(app, name, flags, app.builtin.clone())
+    write_template(app, name, flags, app.builtin.as_ref().clone())
 }
 
 /// Rename the template file `name` to `new_name`. Renaming onto an
