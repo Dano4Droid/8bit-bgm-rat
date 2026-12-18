@@ -43,7 +43,7 @@ pub(crate) fn generate_song_op(
     flags: &ConfirmFlags,
 ) -> Result<OperationOutput, OperationError> {
     let song = open_song(app)?;
-    let stored_block = generator.is_none();
+    let stored_mode = generator.is_none();
     let generator = generator.unwrap_or_else(|| song.generator.clone());
     validate_params(&GeneratorParams::from(&generator), &song.libraries)?;
     if !song.patterns.is_empty() {
@@ -60,7 +60,7 @@ pub(crate) fn generate_song_op(
     let warnings = melody_warnings(&generated.patterns);
     let bars = generator.bars;
     app.push_undo();
-    if !stored_block {
+    if !stored_mode {
         open_song_mut(app)?.generator = generator;
     }
     app.apply_generated_song(

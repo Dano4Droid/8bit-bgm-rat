@@ -2,7 +2,7 @@
 //! execution to the open song's stored generator block, validates and
 //! confirms exactly like an explicit block, and commits nothing new.
 
-use super::super::{ConfirmFlags, OperationError, OperationOutput, OperationRequest, execute};
+use super::super::{ConfirmFlags, OperationOutput, OperationRequest, execute};
 use super::batch_support::{BatchApp, batch_app, run, song};
 use super::generator_tests::empty_pool_app;
 use crate::generator::generate_song;
@@ -200,17 +200,4 @@ fn a_failing_later_entry_rolls_the_configure_generate_batch_back() {
     assert!(error.to_string().contains("op 2 (rename_pattern)"));
     assert_eq!(app.song, before, "the whole batch rolled back");
     assert!(app.undo.is_empty() && !app.dirty);
-}
-
-#[test]
-fn update_generator_op_alias_matches_the_request_shape() {
-    // Keeps the local import honest: the batch entries above are the
-    // same request type `execute` dispatches.
-    let request: OperationRequest = Req::UpdateGenerator {
-        fields: GeneratorUpdateFields::default(),
-    };
-    assert_eq!(request.name(), "update_generator");
-    let _ = OperationError::ValidationFailed {
-        message: String::new(),
-    };
 }

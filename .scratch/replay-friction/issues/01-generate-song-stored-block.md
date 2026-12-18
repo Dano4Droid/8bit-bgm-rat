@@ -56,7 +56,19 @@ explicit block as the documented alternative.
 
 ## Answer
 
-Implemented in commits `3d25740`, `7233ce1` and `7135245` on `main` (feature, ticket update).
+Implemented in commits `3d25740`, `7233ce1`, `7135245`, `f0a29e1` and the
+review-fix commit on `main`.
+
+- **Code review:** both axes APPROVE — Standards 0 blockers / 0 majors
+  (1 minor: mixed ticket-status vocabulary; sibling-feature tickets 02/03 are
+  the other agent's files), Spec 0 blockers / 0 majors (1 minor: the
+  reference `request_example` no longer demonstrates an explicit block; the
+  description text still documents the explicit path). The addressable
+  review findings were fixed: the wiring-only tautology test was deleted,
+  `stored_block` renamed to `stored_mode`, and the now-626-line
+  `library_generator.rs` test file was split by behavior family — the
+  `generate_song` tests moved to `src/ui/api/tests/generate_song.rs`
+  (9 tests, all green).
 
 - **Core:** `OperationRequest::GenerateSong.generator` became
   `Option<SongGenerator>`; `generate_song_op` resolves `None` at execution to

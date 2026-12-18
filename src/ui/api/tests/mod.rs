@@ -9,6 +9,7 @@ mod cli;
 mod curl;
 mod doc_edits;
 mod file_ops;
+mod generate_song;
 mod generator_update;
 mod guards;
 mod library_chord_symbols;
