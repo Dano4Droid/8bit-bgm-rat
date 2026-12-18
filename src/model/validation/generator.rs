@@ -230,6 +230,8 @@ pub(crate) fn check_regeneration_references(
     check_references(
         context,
         [
+            ("bass", params.bass, library.bass(params.bass).is_some()),
+            ("drums", params.drums, library.drums(params.drums).is_some()),
             (
                 "melo_tone",
                 params.melo_tone,

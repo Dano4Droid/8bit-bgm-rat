@@ -118,29 +118,24 @@ pub fn validate_library(library: &Library) -> Result<(), ValidationError> {
         check_lowest_note(&context, preset.melo_lowest_note)?;
         check_density(&context, preset.melo_density)?;
         check_layout(&context, preset.layout)?;
-        for (kind, present, id) in [
-            ("chord", library.chord(preset.chord).is_some(), preset.chord),
-            ("bass", library.bass(preset.bass).is_some(), preset.bass),
-            ("drums", library.drums(preset.drums).is_some(), preset.drums),
-            (
-                "tone",
-                library.tone(preset.melo_tone).is_some(),
-                preset.melo_tone,
-            ),
-            (
-                "tone",
-                library.tone(preset.sub_tone).is_some(),
-                preset.sub_tone,
-            ),
-        ] {
-            if !present {
-                return Err(ValidationError::MissingReference {
-                    context: context.clone(),
-                    kind,
-                    id,
-                });
-            }
-        }
+        check_references(
+            &context,
+            [
+                ("chord", preset.chord, library.chord(preset.chord).is_some()),
+                ("bass", preset.bass, library.bass(preset.bass).is_some()),
+                ("drums", preset.drums, library.drums(preset.drums).is_some()),
+                (
+                    "tone",
+                    preset.melo_tone,
+                    library.tone(preset.melo_tone).is_some(),
+                ),
+                (
+                    "tone",
+                    preset.sub_tone,
+                    library.tone(preset.sub_tone).is_some(),
+                ),
+            ],
+        )?;
     }
 
     for chord in &library.chords {

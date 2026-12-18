@@ -20,8 +20,7 @@ use super::outputs::OperationOutput;
 use super::support::validation_failed;
 use super::support::{SnapshotMode, open_song, open_song_mut};
 use super::types::{
-    GeneratorUpdateFields, InstrumentFields, LibraryKind, OperationError, OverrideField,
-    PresetFields, ToneFields,
+    GeneratorUpdateFields, InstrumentFields, LibraryKind, OperationError, OverrideField, ToneFields,
 };
 
 /// Partially update the song generator block (fresh mode). Only the

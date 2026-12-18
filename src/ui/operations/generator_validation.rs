@@ -99,15 +99,23 @@ pub(super) fn validate_requested_library_ids(
         (
             "sub_tone",
             fields.sub_tone,
-            fields.sub_tone.map(|value| library.tone(value).is_some()),
+            fields.sub_tone.is_some_and(|id| library.tone(id).is_some()),
         ),
-    ] {
-        if exists == Some(false) {
-            return Err(validation_failed(format!(
-                "generator {field} {} does not exist in the library",
-                value.unwrap_or_default()
-            )));
-        }
+    ];
+    check_references(
+        "generator",
+        references
+            .into_iter()
+            .filter_map(|(kind, id, present)| id.map(|id| (kind, id, present))),
+    )
+    .map_err(failed)
+}
+
+/// Validate the ranges of a partial preset update at the `preset <id>` surface.
+pub(super) fn validate_preset_fields(id: u32, fields: &PresetFields) -> Result<(), OperationError> {
+    let context = format!("preset {id}");
+    if let Some(speed) = fields.speed {
+        check_speed(&context, speed).map_err(failed)?;
     }
     if let Some(value) = fields.bass_quantize {
         check_bass_quantize(&context, value).map_err(failed)?;
@@ -122,4 +130,50 @@ pub(super) fn validate_requested_library_ids(
         check_layout(&context, layout).map_err(failed)?;
     }
     Ok(())
+}
+
+/// Check only the library ids present in a partial preset update, in request
+/// order: chord, bass, drums, melo_tone, sub_tone.
+pub(super) fn validate_preset_references(
+    id: u32,
+    fields: &PresetFields,
+    library: &Library,
+) -> Result<(), OperationError> {
+    let context = format!("preset {id}");
+    let references = [
+        (
+            "chord",
+            fields.chord,
+            fields.chord.is_some_and(|id| library.chord(id).is_some()),
+        ),
+        (
+            "bass",
+            fields.bass,
+            fields.bass.is_some_and(|id| library.bass(id).is_some()),
+        ),
+        (
+            "drums",
+            fields.drums,
+            fields.drums.is_some_and(|id| library.drums(id).is_some()),
+        ),
+        (
+            "melo_tone",
+            fields.melo_tone,
+            fields
+                .melo_tone
+                .is_some_and(|id| library.tone(id).is_some()),
+        ),
+        (
+            "sub_tone",
+            fields.sub_tone,
+            fields.sub_tone.is_some_and(|id| library.tone(id).is_some()),
+        ),
+    ];
+    check_references(
+        &context,
+        references
+            .into_iter()
+            .filter_map(|(kind, id, present)| id.map(|id| (kind, id, present))),
+    )
+    .map_err(failed)
 }

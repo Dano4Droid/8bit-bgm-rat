@@ -8,8 +8,9 @@ use super::super::ids::PatternId;
 use super::super::song::{PATTERN_STEPS, SONG_FORMAT, Song};
 use super::super::template::{TEMPLATE_FORMAT, Template};
 use super::{
-    GeneratorRanges, GeneratorRefs, ValidationError, check_base, check_generator_ranges,
-    check_generator_references, check_header, check_layout, check_step, validate_library,
+    GeneratorRanges, GeneratorRefs, ValidationError, check_bars, check_base,
+    check_generator_ranges, check_generator_references, check_header, check_layout, check_step,
+    validate_library,
 };
 
 /// Validate a template document: header, then the library bundle.
