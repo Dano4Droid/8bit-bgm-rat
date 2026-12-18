@@ -3,7 +3,7 @@
 
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
-use super::regeneration_slot::{
+use super::regeneration_slot_support::{
     clean_baseline, find_text, frame, open_slot_overlay, shared_slot_setup, unique_slot_setup,
 };
 use super::{app, click, generated, press, press_with, select_regen_row};
@@ -154,13 +154,12 @@ fn empty_arrangement_opens_no_slot_overlay() {
     press(&mut app, KeyCode::Char('r'));
     assert!(app.regeneration.is_none(), "no slot target, no overlay");
     let buffer = draw(&mut app, 100, 30);
-    if let Some((x, y)) = find_text(&buffer, "[Regenerate]") {
-        click(&mut app, x, y);
-        assert!(
-            app.regeneration.is_none(),
-            "button opens nothing without a slot"
-        );
-    }
+    let (x, y) = find_text(&buffer, "[Regenerate]").expect("arrangement bar has Regenerate");
+    click(&mut app, x, y);
+    assert!(
+        app.regeneration.is_none(),
+        "button opens nothing without a slot"
+    );
     assert_eq!(app.current_screen(), Screen::Song);
 }
 

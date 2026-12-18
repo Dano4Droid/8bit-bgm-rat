@@ -41,6 +41,7 @@ mod regeneration_mapping;
 mod regeneration_overlay;
 mod regeneration_slot;
 mod regeneration_slot_stale;
+mod regeneration_slot_support;
 mod shell_render;
 mod song;
 mod song_bpm;
@@ -150,6 +151,13 @@ pub fn type_text(app: &mut App, text: &str) {
 /// Apply a full preset generation to the open app, as Generate song would.
 pub fn generated(app: &mut App) {
     app.new_song();
+    // A fresh song draws a random seed; pin it so generation-based tests do
+    // not flip between warning-bearing and clean candidates across runs.
+    app.song
+        .as_mut()
+        .expect("a new song is open")
+        .generator
+        .seed = 42;
     let song = app.song.as_ref().expect("a new song is open");
     let generated =
         crate::generator::generate_song(&song.generator, &song.libraries).expect("generates");

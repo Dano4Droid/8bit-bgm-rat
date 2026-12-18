@@ -157,9 +157,9 @@ const TOPICS: &[Topic] = &[
     super::help_topics_overlays::TRACKER_TOPIC,
     super::help_topics_overlays::POPUPS_TOPIC,
     super::help_topics_overlays::GENERATOR_TOPIC,
-    super::help_topics_overlays::REGENERATION_TOPIC,
-    super::help_topics_overlays::DIALOGS_TOPIC,
-    super::help_topics_overlays::MOUSE_TOPIC,
+    super::help_topics_regeneration::REGENERATION_TOPIC,
+    super::help_topics_dialogs_mouse::DIALOGS_TOPIC,
+    super::help_topics_dialogs_mouse::MOUSE_TOPIC,
 ];
 
 /// Draw the help content, recomputing pagination for this frame's rectangle

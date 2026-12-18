@@ -843,8 +843,14 @@ Rows are a seed field and `keep seed` toggle, all twelve partial overrides with 
   slot in both cases.
 - A slot target is stale when preview/commit runs after undo/redo or another document
   change removes the captured pattern or changes the slot's pattern. The overlay shows an
-  inline validation error and changes nothing (no snapshot, dirty flag or playback stop).
+  inline validation error and changes nothing (no snapshot, dirty flag or playback stop). After
+  a shared-slot clone commit the overlay keeps targeting that slot's new clone, so further
+  previews and commits work without reopening.
 - Editing any field clears the inline error and the previous preview/commit result block.
+
+The overlay is a GUI-only surface: it mutates concrete patterns through the existing
+operations and persists no overrides, recipes or new fields. The song format stays version
+1 and the API/CLI contract is unchanged.
 
 ### Help (overlay)
 

@@ -2,8 +2,6 @@
 //! the shared pattern-regeneration operation; the overlay owns only its
 //! result block, inline error and pool-selection follow-up.
 
-use crate::model::melody::CandidateStats;
-
 use super::super::app::App;
 use super::super::operations::{OperationOutput, OperationRequest, execute};
 use super::RegenerationResult;
@@ -55,9 +53,7 @@ fn stale_target_error(app: &App, target: &RegenerationTarget) -> Option<String> 
     else {
         return None;
     };
-    let Some(song) = app.song.as_ref() else {
-        return Some("no song is open".to_owned());
-    };
+    let song = app.song.as_ref()?;
     match song.arrangement.get(*slot) {
         None => Some(format!(
             "arrangement slot {slot} no longer exists; expected pattern {pattern_id}"
@@ -136,7 +132,6 @@ pub(crate) fn commit(app: &mut App) {
                     candidate,
                     ..
                 } => {
-                    let candidate: CandidateStats = candidate;
                     set_result(
                         app,
                         RegenerationResult {
@@ -150,10 +145,10 @@ pub(crate) fn commit(app: &mut App) {
                     slot,
                     pattern_id,
                     cloned,
+                    name,
                     candidate,
                     ..
                 } => {
-                    let candidate: CandidateStats = candidate;
                     set_result(
                         app,
                         RegenerationResult {
@@ -164,6 +159,19 @@ pub(crate) fn commit(app: &mut App) {
                     app.arrangement_selection = slot;
                     if cloned {
                         app.pool_selection = Some(pattern_id);
+                        // The commit repointed this slot to the clone, so the
+                        // overlay's fixed slot target advances to that clone
+                        // for further previews/commits.
+                        if let Some(state) = app.regeneration.as_mut()
+                            && let RegenerationTarget::ArrangementSlot {
+                                pattern_id: captured,
+                                name: captured_name,
+                                ..
+                            } = &mut state.target
+                        {
+                            *captured = pattern_id;
+                            *captured_name = name;
+                        }
                     }
                 }
                 _ => set_error(app, "unexpected regeneration result".to_owned()),

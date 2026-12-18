@@ -47,7 +47,7 @@ pub(crate) fn open_selected_pool(app: &mut App) {
 
 /// Open the overlay for one arrangement slot, capturing the source pattern id
 /// and name it currently references.
-pub(crate) fn open_slot(app: &mut App, slot: usize) {
+fn open_slot(app: &mut App, slot: usize) {
     let Some((pattern_id, name)) = app.song.as_ref().and_then(|song| {
         let pattern_id = *song.arrangement.get(slot)?;
         let pattern = song.pattern(pattern_id)?;

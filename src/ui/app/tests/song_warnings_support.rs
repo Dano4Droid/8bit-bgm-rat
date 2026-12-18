@@ -33,6 +33,9 @@ pub(super) fn warnings_app() -> (tempfile::TempDir, crate::ui::App) {
     app.new_empty_pattern();
     let id = app.selected_pool().expect("a pool pattern exists");
     let song = app.song.as_mut().expect("open song");
+    // Regeneration falls back to the song generator when the hand-made
+    // pattern has no origin; pin it so candidate warnings are deterministic.
+    song.generator.seed = 42;
     song.arrangement = vec![id];
     set_melody(&mut app, &[36, 40, 43, 47, 36, 40, 43, 47]);
     app.undo.clear();
