@@ -7,7 +7,7 @@
 use crate::model::ids::ToneId;
 use crate::model::instrument::Instrument;
 use crate::model::library::Library;
-use crate::model::note::{LaneNote, NOTE_MAX, NOTE_MIN};
+use crate::model::note::{LaneNote, NOTE_MAX, NOTE_MIN, lowercase_pitch_class_name};
 use crate::model::tone::Wave;
 
 use super::compile::CompileError;

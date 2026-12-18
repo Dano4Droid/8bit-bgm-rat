@@ -10,6 +10,7 @@
 use crate::model::ids::ToneId;
 use crate::model::layout::Layout;
 use crate::model::note::LaneNote;
+pub use crate::model::note::bpm;
 use crate::model::song::{PATTERN_STEPS, Pattern, Song};
 use crate::model::step::{Lane, LaneStep, Meter, Step};
 
