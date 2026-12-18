@@ -683,13 +683,10 @@ fn the_popup_span_lines_show_the_shared_symbols() {
     // Step 0: C major. Step 8: Dm7 with the root two octaves past the base
     // tone (a mixed interval layout that must sort back to 0,3,7,10).
     app.song.as_mut().unwrap().patterns[0].chord_spans = vec![
-        crate::model::chord::ChordSpan::new(
-            0,
-            crate::model::chord::ChordMask::parse("209019030909").unwrap(),
-        ),
+        crate::model::chord::ChordSpan::new(0, mask("209019030909")),
         crate::model::chord::ChordSpan {
             loc: 8,
-            notes: crate::model::chord::ChordMask::parse("102001000309").unwrap(),
+            notes: mask("102001000309"),
             base: Some(2),
         },
     ];

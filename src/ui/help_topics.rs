@@ -104,10 +104,8 @@ pub const LIBRARY_TOPIC: Topic = Topic {
         TopicBlock::entry("Space", "cycle a note role"),
         TopicBlock::entry("0/1/3/9", "set a role: unused, required, tone, extension"),
         TopicBlock::entry("2/r", "set the root role"),
-        TopicBlock::entry(
-            "Backspace",
-            "clear a note role (or zero the step draft); entry rows show the shared chord symbol (Am, Dm7), no Roman prefix",
-        ),
+        TopicBlock::entry("Backspace", "clear a note role, or zero the step draft"),
+        TopicBlock::entry("mask", "entry rows show the shared chord symbol (Am, Dm7)"),
         TopicBlock::entry("click", "a role cell cycles its role"),
         TopicBlock::subheading("Bass"),
         TopicBlock::entry("Up/Down", "switch between the basic and final rows"),
