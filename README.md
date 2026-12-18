@@ -146,9 +146,11 @@ allowed.
   handles overlap on one cell, dragging that cell left moves `S` and right moves `E`, so a
   collapsed range can be dragged back open; click a pool row or arrangement row to
   select and focus that pane.
-- The action buttons follow the focus: the pool offers `New`, `Copy`, `Generate`, `Delete`,
-  `Info` and `Open`; the arrangement offers `Insert ref`, `Duplicate`, `Remove` and `Open`.
-  `Generate` opens the Generator targeting one new pattern.
+- The action buttons follow the focus: the pool offers `New`, `Copy`, `Generate`,
+  `Regenerate`, `Delete`, `Info` and `Open`; the arrangement offers `Insert ref`,
+  `Duplicate`, `Remove` and `Open`. `Generate` opens the Generator targeting one new
+  pattern; `Regenerate` (or `r` with the pool focused) opens the Regeneration overlay for
+  the selected pool pattern.
 
 Pattern and arrangement mutations push undo snapshots; copying a pattern and changing the
 loop or play range do not.
@@ -785,11 +787,57 @@ on, every pitched note in the target is shifted in place; the commit is refused 
 would leave `0..59`. With `keep notes` off, the value is only staged for the next
 generation.
 
+### Regeneration (overlay)
+
+With the pattern pool focused on the Song page, `r` or the pool's `Regenerate` action
+button opens the full-screen, keyboard-only Regeneration overlay for the selected pool
+pattern. Its fixed title is `Regeneration — pattern <id> (<name>)`; it owns content input
+while open (Song keys and tracker/generator shortcuts are inert, and there are no mouse
+actions inside the overlay). `Esc` or the `Close` action row closes it with no song side
+effects and restores the previous screen and selection.
+
+Rows are a seed field and `keep seed` toggle, all twelve partial overrides with an
+`unchanged` sentinel, the ten freeze toggles, and the action rows `Preview candidate`,
+`Commit regeneration` and `Close`.
+
+- `Up` / `Down` move between rows with auto-scroll; `Left` / `Right` cycle enumerated and
+  optional rows backward/forward including `unchanged` and toggle boolean rows.
+- `Enter` toggles boolean and freeze rows and runs the selected action row.
+- On `seed`, digits `0`–`9` append decimal digits, `Backspace` removes the last digit
+  (becoming blank when empty), and `Delete` clears to blank. A blank seed renders
+  `(blank)` and sends no explicit seed with the `keep seed` toggle deciding next-seed
+  (`off`) versus keep-current-seed (`on`). An explicit seed renders `(seed set)` on the
+  disabled `keep seed` row and sends `seed: Some(value), keep_seed: false`; clearing the
+  seed restores the blank-seed toggle behavior. Overflowing a `u64` shows an inline error
+  and keeps the previous value; a conflicting seed/keep-seed request is never emitted.
+- Every override row starts `unchanged` and cycles the existing generator-form domains
+  with `unchanged` first: `bass`, `drums`, `bass quantize`, `melody tone`, `sub tone`,
+  `lowest note`, `density`, `use 16ths`, `transpose`, `default layout` (using the existing
+  layout display text), `bass row` and `drums row`. Only explicitly set fields are sent as
+  `Some` overrides; `Backspace`/`Delete` resets an override row to `unchanged`.
+- Freeze rows `freeze melody`, `freeze bass`, `freeze sub`, `freeze drums`, `freeze
+  reverb`, `freeze timing` and `freeze channel 1` through `freeze channel 4` render
+  `[x]`/`[ ]`; `Enter` toggles and `Backspace`/`Delete` unselects. Selected tokens are sent
+  in row order, and duplicate/alias validation errors come from the existing freeze
+  resolver as inline errors that change nothing.
+- `Preview candidate` runs the shared dry-run with the current form and shows a result
+  block headed `Preview — seed <seed>` with `melody <n> onsets  pitches <list>`,
+  `bass <n> onsets`, `sub <n> onsets`, `drums <n> onsets` and `warnings: <semicolon-joined
+  or none>`. It takes no snapshot, marks nothing dirty, changes no playback and never
+  replaces the retained Latest generation warnings.
+- `Commit regeneration` uses the existing pattern-regeneration operation, keeps the
+  overlay open, and shows `Committed — <summary>` plus the same candidate stat/warning
+  lines. A successful commit takes one undo snapshot, marks the song dirty and applies the
+  operation's playback-stop rules (even when the candidate matches the source); a
+  validation refusal changes nothing and takes no snapshot. Pool selection stays on the
+  regenerated pattern.
+- Editing any field clears the inline error and the previous preview/commit result block.
+
 ### Help (overlay)
 
 `?` opens a content-area keymap overlay listing the complete keymap in topic order:
-Global, Songs, Configs, Song, Library, Export, Chat, Tracker, Popups, Generator, Dialogs
-and Mouse. The keymap flows across pages inside the overlay: unmodified `Up` /
+Global, Songs, Configs, Song, Library, Export, Chat, Tracker, Popups, Generator,
+Regeneration, Dialogs and Mouse. The keymap flows across pages inside the overlay: unmodified `Up` /
 `Down` move between pages, clamped at the first and last page, and scrolling the wheel
 over the help content pages backward / forward one page per scroll, clamped the same way.
 The border title shows `Help — keymap (n/m) · ↑/↓ pages` only when there is more than one
@@ -843,8 +891,8 @@ only while resume is enabled), and those Ctrl shortcuts plus
 `Alt+Left` / `Alt+Right` stay global there too (see Chat). `Up` / `Down` page through help
 only while the help overlay is open; they are not global bindings, and the wheel over the
 help content pages the same way. A dialog captures every key, then the
-pattern-info popup, then the help overlay, then the tracker or generator, and only then the
-active page.
+pattern-info popup, then the help overlay, then the regeneration overlay, then the tracker
+or generator, and only then the active page.
 
 The mouse registry is rebuilt every frame; the topmost target under the pointer wins. Click
 tab labels, buttons (`[Label]`), list rows, pool and arrangement rows, library sub-tabs,
@@ -853,8 +901,9 @@ it; right-clicking one clears it. Wheel scrolling moves the Songs and Configs se
 three rows; over the help overlay it pages backward / forward one page at a time instead of
 scrolling the list beneath; over the Chat transcript it scrolls the transcript, and clicking
 the Chat input row, Session id box or transcript area focuses that surface. Dialogs
-and the pattern-info popup block all mouse input, strip clicks included; the tracker, generator and help
-overlays block content and tab clicks while the piano strip stays live.
+and the pattern-info popup block all mouse input, strip clicks included; the tracker,
+generator, regeneration and help overlays block content and tab clicks while the piano
+strip stays live.
 
 ### Piano strip
 

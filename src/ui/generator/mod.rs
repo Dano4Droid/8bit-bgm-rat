@@ -21,7 +21,10 @@ use crate::model::library::Library;
 
 use super::app::App;
 use super::format::layout_text;
-pub(crate) use form::{GeneratorForm, GeneratorTarget, Row};
+pub(crate) use form::{
+    BASS_QUANTIZE, DENSITIES, GeneratorForm, GeneratorTarget, LOWEST_NOTES, Row, TRANSPOSE_MAX,
+    TRANSPOSE_MIN,
+};
 
 /// The open overlay's state: the form, the cursor row and the last inline error.
 #[derive(Debug, Clone)]

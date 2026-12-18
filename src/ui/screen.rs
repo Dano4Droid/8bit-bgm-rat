@@ -7,7 +7,9 @@
 use ratatui::Frame;
 use ratatui::layout::Rect;
 
-use super::{App, chat, configs, export, generator, help, library, song, songs, tracker};
+use super::{
+    App, chat, configs, export, generator, help, library, regeneration, song, songs, tracker,
+};
 
 /// One of the mode tabs, in `[`/`]` order. `Chat` is Windows-only and
 /// absent from [`Tab::ALL`] (hence from the tab row and cycling) elsewhere.
@@ -91,6 +93,7 @@ pub enum Screen {
     Chat,
     Tracker,
     Generator,
+    Regeneration,
     Help,
 }
 
@@ -105,7 +108,7 @@ pub struct ScreenEntry {
 /// The registry the shell dispatches and the tests iterate. Nine entries
 /// on Windows (Chat included); eight elsewhere, where Chat is hidden.
 #[cfg(windows)]
-pub const SCREENS: [ScreenEntry; 9] = [
+pub const SCREENS: [ScreenEntry; 10] = [
     ScreenEntry {
         screen: Screen::Songs,
         title: "Songs",
@@ -147,6 +150,11 @@ pub const SCREENS: [ScreenEntry; 9] = [
         render: generator::draw,
     },
     ScreenEntry {
+        screen: Screen::Regeneration,
+        title: "Regeneration",
+        render: regeneration::draw,
+    },
+    ScreenEntry {
         screen: Screen::Help,
         title: "Help",
         render: help::draw,
@@ -155,7 +163,7 @@ pub const SCREENS: [ScreenEntry; 9] = [
 
 /// The non-Windows registry: no Chat entry, the tab is hidden entirely.
 #[cfg(not(windows))]
-pub const SCREENS: [ScreenEntry; 8] = [
+pub const SCREENS: [ScreenEntry; 9] = [
     ScreenEntry {
         screen: Screen::Songs,
         title: "Songs",
@@ -192,6 +200,11 @@ pub const SCREENS: [ScreenEntry; 8] = [
         render: generator::draw,
     },
     ScreenEntry {
+        screen: Screen::Regeneration,
+        title: "Regeneration",
+        render: regeneration::draw,
+    },
+    ScreenEntry {
         screen: Screen::Help,
         title: "Help",
         render: help::draw,
@@ -209,7 +222,7 @@ impl Screen {
             Self::Library => Some(Tab::Library),
             Self::Export => Some(Tab::Export),
             Self::Chat => Some(Tab::Chat),
-            Self::Tracker | Self::Generator => Some(Tab::Song),
+            Self::Tracker | Self::Generator | Self::Regeneration => Some(Tab::Song),
             Self::Help => None,
         }
     }

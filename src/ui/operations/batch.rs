@@ -193,6 +193,7 @@ fn transaction_app(live: &App, song: Song) -> App {
         // Preset creation reads the live open form; a batch creates exactly
         // the preset a standalone call would.
         generator: live.generator.clone(),
+        regeneration: None,
         undo: Vec::new(),
         redo: Vec::new(),
         playing: PlaybackKind::Stopped,

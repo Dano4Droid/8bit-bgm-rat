@@ -10,6 +10,8 @@ mod key;
 mod ops;
 mod range_ops;
 mod regen_rows;
+
+pub(crate) use self::regen_rows::row_label;
 mod rows;
 mod warnings;
 
@@ -210,11 +212,20 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     let actions = Rect::new(area.x, area.bottom().saturating_sub(1), area.width, 1);
     let (labels, commands): (&[&str], &[SongPatternCommand]) = if app.song_focus == SongPane::Pool {
         (
-            &["New", "Copy", "Generate", "Delete", "Info", "Open"],
+            &[
+                "New",
+                "Copy",
+                "Generate",
+                "Regenerate",
+                "Delete",
+                "Info",
+                "Open",
+            ],
             &[
                 SongPatternCommand::New,
                 SongPatternCommand::Copy,
                 SongPatternCommand::Generate,
+                SongPatternCommand::Regenerate,
                 SongPatternCommand::Delete,
                 SongPatternCommand::Info,
                 SongPatternCommand::Open,

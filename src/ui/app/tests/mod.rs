@@ -34,6 +34,11 @@ mod library_subtabs;
 mod library_templates;
 mod pages;
 mod regen_playback;
+mod regeneration_actions;
+mod regeneration_feedback;
+mod regeneration_keymap;
+mod regeneration_mapping;
+mod regeneration_overlay;
 mod shell_render;
 mod song;
 mod song_bpm;
@@ -195,6 +200,19 @@ pub fn lane(
     app.song.as_ref().unwrap().pattern(id).unwrap().steps[step]
         .lane(lane)
         .to_owned()
+}
+
+/// Move the open Regeneration overlay cursor to a row.
+pub fn select_regen_row(app: &mut App, row: crate::ui::regeneration::Row) {
+    let index = app
+        .regeneration
+        .as_ref()
+        .expect("regeneration overlay open")
+        .rows()
+        .iter()
+        .position(|candidate| *candidate == row)
+        .expect("row is visible in the open overlay");
+    app.regeneration.as_mut().expect("overlay open").row = index;
 }
 
 /// The overlay row's index in the open form's visible list.

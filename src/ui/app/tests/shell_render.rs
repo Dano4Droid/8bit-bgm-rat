@@ -21,6 +21,13 @@ fn stage_screen(app: &mut crate::ui::App, screen: Screen) {
             crate::ui::generator::open(app, crate::ui::generator::GeneratorTarget::Song);
             assert!(app.generator.is_some(), "the overlay opened");
         }
+        Screen::Regeneration => {
+            app.new_song();
+            app.new_empty_pattern();
+            let id = app.selected_pool().expect("pattern");
+            crate::ui::regeneration::open_pattern(app, id);
+            assert!(app.regeneration.is_some(), "the overlay opened");
+        }
         _ => {}
     }
     if let Some(tab) = screen.tab() {

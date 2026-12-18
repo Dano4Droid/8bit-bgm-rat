@@ -23,6 +23,7 @@ pub enum SongPatternCommand {
     New,
     Copy,
     Generate,
+    Regenerate,
     Delete,
     Info,
     Insert,

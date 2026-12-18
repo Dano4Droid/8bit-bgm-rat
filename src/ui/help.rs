@@ -114,6 +114,10 @@ const TOPICS: &[Topic] = &[
                 "Generate",
                 "the pool's Generate button opens the generator for one pattern",
             ),
+            TopicBlock::entry(
+                "r / Regenerate",
+                "open the Regeneration overlay for the selected pool pattern",
+            ),
             TopicBlock::entry("F2", "rename the selected pool pattern"),
             TopicBlock::entry("i", "pattern info popup"),
             TopicBlock::entry(
@@ -149,6 +153,7 @@ const TOPICS: &[Topic] = &[
     super::help_topics_overlays::TRACKER_TOPIC,
     super::help_topics_overlays::POPUPS_TOPIC,
     super::help_topics_overlays::GENERATOR_TOPIC,
+    super::help_topics_overlays::REGENERATION_TOPIC,
     super::help_topics_overlays::DIALOGS_TOPIC,
     super::help_topics_overlays::MOUSE_TOPIC,
 ];

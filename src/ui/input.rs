@@ -12,6 +12,7 @@ use super::format::move_selection;
 use super::generator;
 use super::library;
 use super::mouse::{ConfigCommand, ListId, MouseAction, SongCommand};
+use super::regeneration;
 use super::screen::Tab;
 use super::song;
 use super::songs;
@@ -103,7 +104,9 @@ impl App {
                 }
             }
             if !global {
-                if self.tracker.is_some() {
+                if self.regeneration.is_some() {
+                    regeneration::key(self, key);
+                } else if self.tracker.is_some() {
                     tracker::key(self, key);
                 } else if self.generator.is_some() {
                     generator::key(self, key);
@@ -126,6 +129,10 @@ impl App {
             self.help_page = 0;
             self.help_page_count = 1;
             self.last_strip_note = None;
+            return self.control();
+        }
+        if self.regeneration.is_some() {
+            regeneration::key(self, key);
             return self.control();
         }
         if self.tracker.is_some() {
@@ -189,12 +196,18 @@ impl App {
     /// generator overlay over it. Dialog, song-info and help return
     /// earlier in `handle_key`, so they need no check here.
     fn chat_owns_input(&self) -> bool {
-        self.tab == Tab::Chat && self.tracker.is_none() && self.generator.is_none()
+        self.tab == Tab::Chat
+            && self.tracker.is_none()
+            && self.generator.is_none()
+            && self.regeneration.is_none()
     }
 
     /// Whether a content-area overlay (help, tracker, generator) owns input.
     fn overlay_owns_input(&self) -> bool {
-        self.help_open || self.tracker.is_some() || self.generator.is_some()
+        self.help_open
+            || self.tracker.is_some()
+            || self.generator.is_some()
+            || self.regeneration.is_some()
     }
 
     /// Handle one mouse event against the latest render's registry.

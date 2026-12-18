@@ -1,0 +1,205 @@
+//! The full-screen Regeneration overlay: a keyboard-only form over the Song
+//! page for a fixed regeneration target.
+//!
+//! `↑`/`↓` move with auto-scroll, `←`/`→` cycle optional rows including the
+//! `unchanged` sentinel, `Enter` toggles booleans/freeze rows and runs action
+//! rows, digits type the optional seed (`Backspace` pops a digit, `Delete`
+//! clears), and `Backspace`/`Delete` reset override/freeze rows. Editing any
+//! field clears the inline error and prior result block.
+
+mod actions;
+mod form;
+mod render;
+
+mod state;
+
+pub(crate) use form::{RegenerationTarget, Row};
+pub(crate) use state::{RegenerationResult, RegenerationState};
+
+use ratatui::Frame;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
+
+use crate::model::ids::PatternId;
+
+use super::app::App;
+
+/// Open the overlay for a pool pattern, capturing its identity and name.
+pub(crate) fn open_pattern(app: &mut App, pattern_id: PatternId) {
+    let Some(name) = app
+        .song
+        .as_ref()
+        .and_then(|song| song.pattern(pattern_id))
+        .map(|pattern| pattern.name.clone())
+    else {
+        return;
+    };
+    let target = RegenerationTarget::Pattern { pattern_id, name };
+    app.regeneration = Some(RegenerationState::new(target));
+}
+
+/// Open the overlay for the selected pool pattern, if there is one.
+pub(crate) fn open_selected_pool(app: &mut App) {
+    if let Some(id) = app.selected_pool() {
+        open_pattern(app, id);
+    }
+}
+
+/// Close the overlay with no song side effects; the form is discarded.
+pub(crate) fn close(app: &mut App) {
+    app.regeneration = None;
+}
+
+/// Dispatch one key press while the overlay is open; it owns content input.
+pub(crate) fn key(app: &mut App, key: KeyEvent) -> bool {
+    if app.regeneration.is_none() {
+        return false;
+    }
+    if key.modifiers.contains(KeyModifiers::CONTROL) {
+        return true;
+    }
+    match key.code {
+        KeyCode::Esc => close(app),
+        KeyCode::Up => move_row(app, -1),
+        KeyCode::Down => move_row(app, 1),
+        KeyCode::Left => cycle_row(app, -1),
+        KeyCode::Right => cycle_row(app, 1),
+        KeyCode::Enter => activate(app),
+        KeyCode::Backspace => backspace_row(app),
+        KeyCode::Delete => delete_row(app),
+        KeyCode::Char(character) => {
+            if let Some(digit) = character.to_digit(10) {
+                type_digit(app, digit as u8);
+            }
+        }
+        _ => {}
+    }
+    true
+}
+
+fn move_row(app: &mut App, delta: i32) {
+    let Some(state) = app.regeneration.as_mut() else {
+        return;
+    };
+    let count = state.rows().len() as i32;
+    state.row = (state.row as i32 + delta).rem_euclid(count) as usize;
+}
+
+fn cycle_row(app: &mut App, delta: i32) {
+    if app.regeneration.is_none() {
+        return;
+    }
+    let library = app
+        .song
+        .as_ref()
+        .map_or(&app.builtin, |song| &song.libraries);
+    let Some(state) = app.regeneration.as_mut() else {
+        return;
+    };
+    let row = state.current();
+    if state.form.cycle(row, delta, library) {
+        state.clear_feedback();
+    }
+}
+
+fn activate(app: &mut App) {
+    let Some(row) = app.regeneration.as_ref().map(RegenerationState::current) else {
+        return;
+    };
+    match row {
+        Row::KeepSeed => {
+            if let Some(state) = app.regeneration.as_mut()
+                && state.form.toggle_keep_seed()
+            {
+                state.clear_feedback();
+            }
+        }
+        Row::Use16 => {
+            if let Some(state) = app.regeneration.as_mut() {
+                state.form.toggle_use16();
+                state.clear_feedback();
+            }
+        }
+        Row::PreviewCandidate => actions::preview(app),
+        Row::CommitRegeneration => actions::commit(app),
+        Row::Close => close(app),
+        row if row.is_freeze() => {
+            if let Some(state) = app.regeneration.as_mut() {
+                state.form.toggle_freeze(row);
+                state.clear_feedback();
+            }
+        }
+        _ => {}
+    }
+}
+
+fn backspace_row(app: &mut App) {
+    let Some(row) = app.regeneration.as_ref().map(RegenerationState::current) else {
+        return;
+    };
+    if row == Row::Seed {
+        if let Some(state) = app.regeneration.as_mut() {
+            let before = state.form.seed_text.clone();
+            state.form.backspace_seed();
+            if state.form.seed_text != before {
+                state.clear_feedback();
+            }
+        }
+        return;
+    }
+    reset_or_clear(app, row);
+}
+
+fn delete_row(app: &mut App) {
+    let Some(row) = app.regeneration.as_ref().map(RegenerationState::current) else {
+        return;
+    };
+    if row == Row::Seed {
+        if let Some(state) = app.regeneration.as_mut() {
+            let before = state.form.seed_text.clone();
+            state.form.clear_seed();
+            if state.form.seed_text != before {
+                state.clear_feedback();
+            }
+        }
+        return;
+    }
+    reset_or_clear(app, row);
+}
+
+fn reset_or_clear(app: &mut App, row: Row) {
+    let Some(state) = app.regeneration.as_mut() else {
+        return;
+    };
+    if row.is_override() {
+        state.form.reset_override(row);
+        state.clear_feedback();
+    } else if row.is_freeze() {
+        state.form.clear_freeze(row);
+        state.clear_feedback();
+    }
+}
+
+fn type_digit(app: &mut App, digit: u8) {
+    let Some(row) = app.regeneration.as_ref().map(RegenerationState::current) else {
+        return;
+    };
+    if row != Row::Seed {
+        return;
+    }
+    let Some(state) = app.regeneration.as_mut() else {
+        return;
+    };
+    state.clear_feedback();
+    if state.form.append_seed_digit(digit).is_err() {
+        state.error = Some(format!(
+            "seed {} overflows the unsigned 64-bit maximum",
+            format!("{}{digit}", state.form.seed_text)
+        ));
+    }
+}
+
+/// Draw the overlay into the content area.
+pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
+    render::draw(app, frame, area);
+}

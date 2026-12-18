@@ -80,6 +80,7 @@ impl App {
         self.tracker = None;
         self.tracker_clipboard = None;
         self.generator = None;
+        self.regeneration = None;
         // Latest-generation warnings describe the replaced document; the
         // operation layer's replace_document runs the same hook, so API
         // open/new cannot leave stale UI state either.

@@ -102,6 +102,8 @@ pub struct App {
     pub(crate) latest_generation_warnings: Option<Vec<String>>,
     /// The open generator overlay, if any.
     pub(crate) generator: Option<GeneratorState>,
+    /// The open Regeneration overlay, if any.
+    pub(crate) regeneration: Option<RegenerationState>,
     /// Song-snapshot undo and redo stacks.
     pub(crate) undo: Vec<Song>,
     pub(crate) redo: Vec<Song>,
@@ -180,6 +182,7 @@ impl App {
             warnings_open: false,
             latest_generation_warnings: None,
             generator: None,
+            regeneration: None,
             undo: Vec::new(),
             redo: Vec::new(),
             playing: super::playback::PlaybackKind::Stopped,
@@ -291,6 +294,8 @@ impl App {
     pub fn current_screen(&self) -> Screen {
         if self.help_open {
             Screen::Help
+        } else if self.regeneration.is_some() {
+            Screen::Regeneration
         } else if self.tracker.is_some() {
             Screen::Tracker
         } else if self.generator.is_some() {

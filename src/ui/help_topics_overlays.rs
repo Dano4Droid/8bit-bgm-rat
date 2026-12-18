@@ -308,6 +308,61 @@ pub const GENERATOR_TOPIC: Topic = Topic {
     ],
 };
 
+/// The Regeneration overlay topic: the Song page pool pattern target.
+pub const REGENERATION_TOPIC: Topic = Topic {
+    title: "Regeneration",
+    blocks: &[
+        TopicBlock::entry(
+            "open",
+            "on the Song page with the pool focused, r or the Regenerate action button opens the full-screen keyboard-only overlay for the selected pool pattern; its fixed title is Regeneration — pattern <id> (<name>)",
+        ),
+        TopicBlock::entry(
+            "close",
+            "Esc or the Close action closes with no song side effects and restores the previous screen and selection; while open the overlay owns content input (Song keys and tracker/generator shortcuts are inert) and has no mouse actions",
+        ),
+        TopicBlock::entry(
+            "Left/Right",
+            "cycle enumerated/optional rows backward/forward, including the unchanged sentinel; toggle booleans",
+        ),
+        TopicBlock::entry(
+            "Enter",
+            "toggle boolean and freeze rows and run the selected action row",
+        ),
+        TopicBlock::entry(
+            "seed",
+            "digits append decimal digits; Backspace removes the last digit and clears to blank; Delete clears; an overflowing u64 shows an inline error and keeps the previous value",
+        ),
+        TopicBlock::entry(
+            "seed/keep seed",
+            "blank seed renders (blank) and sends seed None with keep seed off (next seed) or on (keep current); an explicit seed renders (seed set) on keep seed, disables it and sends seed Some(value) with keep_seed false; no conflicting pair is emitted",
+        ),
+        TopicBlock::entry(
+            "overrides",
+            "bass, drums, bass quantize, melody tone, sub tone, lowest note, density, use 16ths, transpose, default layout, bass row and drums row start unchanged and cycle the generator-form domains, unchanged first; only explicitly set fields are sent; Backspace/Delete resets to unchanged",
+        ),
+        TopicBlock::entry(
+            "layout",
+            "default layout renders with the existing layout text helper (none, sub+drums, reverb, ...)",
+        ),
+        TopicBlock::entry(
+            "freeze",
+            "freeze melody, free bass, sub, drums, reverb, timing and freeze channel 1-4 render [ ]/[x]; Enter toggles and Backspace/Delete unselects; selected tokens are sent in row order and duplicate/alias validation errors show inline and change nothing",
+        ),
+        TopicBlock::entry(
+            "Preview candidate",
+            "dry-run with the current form; renders Preview — seed <seed> with melody onsets/pitches, bass/sub/drums onsets and warnings (semicolon-joined or none); takes no snapshot, marks nothing dirty, changes no playback and never replaces retained generation warnings",
+        ),
+        TopicBlock::entry(
+            "Commit regeneration",
+            "commits through the existing pattern-regeneration operation and keeps the overlay open with Committed — <summary> plus the candidate stats/warnings; success takes one snapshot, marks dirty, applies playback-stop rules and keeps pool selection on the pattern; validation refusal changes nothing and takes no snapshot",
+        ),
+        TopicBlock::entry(
+            "edit",
+            "editing any field clears the inline error and the prior preview/commit result block",
+        ),
+    ],
+};
+
 /// The Dialogs topic: the dirty prompt, confirmations and text prompts.
 pub const DIALOGS_TOPIC: Topic = Topic {
     title: "Dialogs",
@@ -405,7 +460,7 @@ pub const MOUSE_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "overlay",
-            "tracker, generator and help block content and tab clicks; the strip stays live (audition, octave arrows, an active range drag)",
+            "tracker, generator, regeneration and help block content and tab clicks; the strip stays live (audition, octave arrows, an active range drag)",
         ),
     ],
 };

@@ -27,6 +27,7 @@ mod mouse;
 pub mod operations;
 mod pattern_actions;
 mod playback;
+mod regeneration;
 mod screen;
 mod session;
 mod shell;
