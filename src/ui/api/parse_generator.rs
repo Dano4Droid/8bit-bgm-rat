@@ -5,37 +5,17 @@
 use serde_json::Value;
 
 use crate::generator::Timing;
-use crate::model::layout::Layout;
 use crate::model::song::{GeneratorParams, SongGenerator};
 use crate::model::step::Meter;
 use crate::ui::operations::{GeneratorUpdateFields, OperationRequest};
 
 use super::dispatch::ApiRejection;
 use super::fields::{
-    meter_value, optional_i8, optional_present_bool, optional_u8, optional_u16, optional_u64,
-    optional_usize, override_field, pattern_id, require_object, required_i32, required_u8,
-    required_usize, unsigned_value,
+    layout_optional, meter_value, optional_i8, optional_present_bool, optional_u8, optional_u16,
+    optional_u32, optional_u64, optional_usize, override_field, parse_object, pattern_id,
+    required_i32, required_u8, required_u16, required_usize, unsigned_value,
 };
 
-fn optional_u32(
-    object: &serde_json::Map<String, Value>,
-    field: &str,
-) -> Result<Option<u32>, ApiRejection> {
-    match object.get(field) {
-        None | Some(Value::Null) => Ok(None),
-        Some(value) => {
-            let value = unsigned_value(value, field)?;
-            u32::try_from(value)
-                .map(Some)
-                .map_err(|_| ApiRejection::validation_failed(format!("{field} is out of range")))
-        }
-    }
-}
-fn required_u16(object: &serde_json::Map<String, Value>, field: &str) -> Result<u16, ApiRejection> {
-    let value = required_usize(object, field)?;
-    u16::try_from(value)
-        .map_err(|_| ApiRejection::validation_failed(format!("{field} must be in 0..=65535")))
-}
 fn timing(object: &serde_json::Map<String, Value>) -> Result<Timing, ApiRejection> {
     let Value::Object(map) = object.get("timing").cloned().unwrap_or(Value::Null) else {
         return Err(ApiRejection::validation_failed(
@@ -85,15 +65,6 @@ fn params(object: &serde_json::Map<String, Value>) -> Result<GeneratorParams, Ap
             "params is required (the generator params block)",
         )),
     }
-}
-
-fn parse_object(
-    body: &Value,
-    operation: &str,
-    parse: impl FnOnce(&serde_json::Map<String, Value>) -> Result<OperationRequest, ApiRejection>,
-) -> Result<OperationRequest, ApiRejection> {
-    let object = require_object(operation, body)?;
-    parse(object)
 }
 
 /// Parse one generator operation payload, or `None` when the
@@ -209,18 +180,7 @@ pub(super) fn parse_generator_operation(
                     melo_density: optional_u8(object, "melo_density")?,
                     melo_use16: optional_present_bool(object, "melo_use16")?,
                     transpose: optional_i8(object, "transpose")?,
-                    layout: match object.get("layout") {
-                        None | Some(Value::Null) => None,
-                        Some(value) => {
-                            let layout: Layout =
-                                serde_json::from_value(value.clone()).map_err(|error| {
-                                    ApiRejection::validation_failed(format!(
-                                        "layout is invalid: {error}"
-                                    ))
-                                })?;
-                            Some(layout)
-                        }
-                    },
+                    layout: layout_optional(object)?,
                 },
             })
         }),

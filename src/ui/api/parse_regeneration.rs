@@ -109,19 +109,9 @@ fn transpose_field(value: &Value) -> Result<i8, ApiRejection> {
         .map_err(|_| ApiRejection::validation_failed("overrides.transpose = out of range"))
 }
 
-fn row_field(key: &str, value: &Value) -> Result<RowChoice, ApiRejection> {
-    let value = non_null(key, value)?;
-    match value {
-        Value::String(text) if text == "basic" => Ok(RowChoice::Basic),
-        Value::String(text) if text == "final" => Ok(RowChoice::Final),
-        _ => Err(ApiRejection::validation_failed(format!(
-            "overrides.{key} must be \"basic\" or \"final\""
-        ))),
-    }
-}
-
-fn layout_field(value: &Value) -> Result<Layout, ApiRejection> {
-    let value = non_null("layout", value)?;
+/// Strict layout override value: exactly `sub`, `drums` and `reverb`
+/// booleans, no other keys.
+fn strict_layout_value(value: &Value) -> Result<Layout, ApiRejection> {
     let Value::Object(map) = value else {
         return Err(ApiRejection::validation_failed(
             "overrides.layout must be an object with sub, drums and reverb booleans",
@@ -147,6 +137,17 @@ fn layout_field(value: &Value) -> Result<Layout, ApiRejection> {
         drums: flag("drums")?,
         reverb: flag("reverb")?,
     })
+}
+
+fn row_field(key: &str, value: &Value) -> Result<RowChoice, ApiRejection> {
+    let value = non_null(key, value)?;
+    match value {
+        Value::String(text) if text == "basic" => Ok(RowChoice::Basic),
+        Value::String(text) if text == "final" => Ok(RowChoice::Final),
+        _ => Err(ApiRejection::validation_failed(format!(
+            "overrides.{key} must be \"basic\" or \"final\""
+        ))),
+    }
 }
 
 /// Parse `overrides`: absent/null is no overrides; an object is a partial
@@ -184,7 +185,10 @@ pub(super) fn regen_overrides(
             "melo_density" => overrides.melo_density = Some(u8_field(key, value)?),
             "melo_use16" => overrides.melo_use16 = Some(bool_field(key, value)?),
             "transpose" => overrides.transpose = Some(transpose_field(value)?),
-            "layout" => overrides.layout = Some(layout_field(value)?),
+            "layout" => {
+                let value = non_null("layout", value)?;
+                overrides.layout = Some(strict_layout_value(value)?);
+            }
             "bass_row" => overrides.bass_row = Some(row_field(key, value)?),
             "drums_row" => overrides.drums_row = Some(row_field(key, value)?),
             _ => unreachable!("allowed override key handled"),

@@ -4,7 +4,6 @@ use serde_json::Value;
 
 use crate::model::chord::{ChordEntry, ChordMask, Role};
 use crate::model::drum::DrumRow;
-use crate::model::layout::Layout;
 use crate::model::rhythm::RhythmCell;
 use crate::model::tone::Wave;
 use crate::ui::operations::{
@@ -13,8 +12,9 @@ use crate::ui::operations::{
 
 use super::dispatch::ApiRejection;
 use super::fields::{
-    chord_mask, optional_bool, optional_string, optional_usize, require_object, required_string,
-    required_u8, required_usize, unsigned_value,
+    chord_mask, layout_optional, optional_bool, optional_present_bool, optional_string,
+    optional_u8, optional_u32, parse_object, required_string, required_u16, required_usize,
+    unsigned_value,
 };
 
 fn id(object: &serde_json::Map<String, Value>) -> Result<u32, ApiRejection> {
@@ -44,18 +44,6 @@ fn kind(object: &serde_json::Map<String, Value>) -> Result<LibraryKind, ApiRejec
     }
 }
 
-fn optional_u16(
-    object: &serde_json::Map<String, Value>,
-    field: &str,
-) -> Result<Option<u16>, ApiRejection> {
-    match optional_usize(object, field)? {
-        None => Ok(None),
-        Some(value) => u16::try_from(value)
-            .map(Some)
-            .map_err(|_| ApiRejection::validation_failed(format!("{field} must be in 0..=65535"))),
-    }
-}
-
 fn wave(object: &serde_json::Map<String, Value>) -> Result<Option<Wave>, ApiRejection> {
     match object.get("wave") {
         None | Some(Value::Null) => Ok(None),
@@ -65,20 +53,6 @@ fn wave(object: &serde_json::Map<String, Value>) -> Result<Option<Wave>, ApiReje
             ))
         }),
         Some(_) => Err(ApiRejection::validation_failed("wave must be a string")),
-    }
-}
-
-fn layout_optional(
-    object: &serde_json::Map<String, Value>,
-) -> Result<Option<Layout>, ApiRejection> {
-    match object.get("layout") {
-        None | Some(Value::Null) => Ok(None),
-        Some(value) => {
-            let layout: Layout = serde_json::from_value(value.clone()).map_err(|error| {
-                ApiRejection::validation_failed(format!("layout is invalid: {error}"))
-            })?;
-            Ok(Some(layout))
-        }
     }
 }
 
@@ -148,17 +122,15 @@ fn rhythm_cell(object: &serde_json::Map<String, Value>) -> Result<RhythmCell, Ap
 fn notes(object: &serde_json::Map<String, Value>) -> Result<Option<Vec<u8>>, ApiRejection> {
     match object.get("notes") {
         None | Some(Value::Null) => Ok(None),
-        Some(Value::Array(items)) => {
-            let mut values = Vec::with_capacity(items.len());
-            for item in items {
+        Some(Value::Array(items)) => items
+            .iter()
+            .map(|item| {
                 let value = unsigned_value(item, "notes")?;
-                values
-                    .push(u8::try_from(value).map_err(|_| {
-                        ApiRejection::validation_failed("notes must be in 0..=255")
-                    })?);
-            }
-            Ok(Some(values))
-        }
+                u8::try_from(value)
+                    .map_err(|_| ApiRejection::validation_failed("notes must be in 0..=255"))
+            })
+            .collect::<Result<Vec<_>, _>>()
+            .map(Some),
         Some(_) => Err(ApiRejection::validation_failed(
             "notes must be an array of unsigned integers",
         )),
@@ -214,33 +186,21 @@ pub(super) fn parse_library_operation(
             Ok(OperationRequest::UpdatePreset {
                 id: id(object)?,
                 fields: PresetFields {
-                    speed: optional_u16(object, "speed")?,
+                    // `speed` keeps its present-value-only rule: null is
+                    // rejected rather than treated as unchanged.
+                    speed: match object.get("speed") {
+                        None => None,
+                        Some(_) => Some(required_u16(object, "speed")?),
+                    },
                     chord: optional_u32(object, "chord")?,
                     bass: optional_u32(object, "bass")?,
-                    bass_quantize: match object.get("bass_quantize") {
-                        None | Some(Value::Null) => None,
-                        Some(_) => Some(required_u8(object, "bass_quantize")?),
-                    },
+                    bass_quantize: optional_u8(object, "bass_quantize")?,
                     drums: optional_u32(object, "drums")?,
                     melo_tone: optional_u32(object, "melo_tone")?,
                     sub_tone: optional_u32(object, "sub_tone")?,
-                    melo_lowest_note: match object.get("melo_lowest_note") {
-                        None | Some(Value::Null) => None,
-                        Some(_) => Some(required_u8(object, "melo_lowest_note")?),
-                    },
-                    melo_density: match object.get("melo_density") {
-                        None | Some(Value::Null) => None,
-                        Some(_) => Some(required_u8(object, "melo_density")?),
-                    },
-                    melo_use16: match object.get("melo_use16") {
-                        None | Some(Value::Null) => None,
-                        Some(Value::Bool(value)) => Some(*value),
-                        Some(_) => {
-                            return Err(ApiRejection::validation_failed(
-                                "melo_use16 must be a boolean",
-                            ));
-                        }
-                    },
+                    melo_lowest_note: optional_u8(object, "melo_lowest_note")?,
+                    melo_density: optional_u8(object, "melo_density")?,
+                    melo_use16: optional_present_bool(object, "melo_use16")?,
                     layout: layout_optional(object)?,
                 },
             })
@@ -251,11 +211,11 @@ pub(super) fn parse_library_operation(
                 fields: ToneFields {
                     name: optional_string(object, "name")?,
                     wave: wave(object)?,
-                    attack: optional_u8_in(object, "attack")?,
-                    decay: optional_u8_in(object, "decay")?,
-                    sustain: optional_u8_in(object, "sustain")?,
-                    release: optional_u8_in(object, "release")?,
-                    vibrato: optional_u8_in(object, "vibrato")?,
+                    attack: optional_u8(object, "attack")?,
+                    decay: optional_u8(object, "decay")?,
+                    sustain: optional_u8(object, "sustain")?,
+                    release: optional_u8(object, "release")?,
+                    vibrato: optional_u8(object, "vibrato")?,
                 },
             })
         }),
@@ -263,14 +223,14 @@ pub(super) fn parse_library_operation(
             Ok(OperationRequest::UpdateInstrument {
                 id: id(object)?,
                 fields: InstrumentFields {
-                    key: optional_u8_in(object, "key")?,
+                    key: optional_u8(object, "key")?,
                     abbr: optional_string(object, "abbr")?,
                     name: optional_string(object, "name")?,
                     wave: wave(object)?,
                     notes: notes(object)?,
-                    decay: optional_u8_in(object, "decay")?,
-                    sustain: optional_u8_in(object, "sustain")?,
-                    velocity: optional_u8_in(object, "velocity")?,
+                    decay: optional_u8(object, "decay")?,
+                    sustain: optional_u8(object, "sustain")?,
+                    velocity: optional_u8(object, "velocity")?,
                 },
             })
         }),
@@ -401,89 +361,32 @@ fn chord_progression_entry(index: usize, value: &Value) -> Result<ChordEntry, Ap
             "entry {index} must be an object"
         )));
     };
+    let invalid =
+        |message: &str| ApiRejection::validation_failed(format!("entry {index}: {message}"));
     let loc = match entry.get("loc") {
         Some(value) => {
             let value = unsigned_value(value, "loc")?;
-            u16::try_from(value).map_err(|_| {
-                ApiRejection::validation_failed(format!("entry {index}: loc must be in 0..=65535"))
-            })?
+            u16::try_from(value).map_err(|_| invalid("loc must be in 0..=65535"))?
         }
-        None => {
-            return Err(ApiRejection::validation_failed(format!(
-                "entry {index}: loc is required (unsigned integer)"
-            )));
-        }
+        None => return Err(invalid("loc is required (unsigned integer)")),
     };
     let notes = entry.get("notes");
     let repeat = entry.get("repeat");
     match (notes, repeat) {
-        (None, None) => Err(ApiRejection::validation_failed(format!(
-            "entry {index}: exactly one of notes or repeat is required"
-        ))),
-        (Some(_), Some(_)) => Err(ApiRejection::validation_failed(format!(
-            "entry {index}: notes and repeat cannot both be present"
-        ))),
+        (None, None) => Err(invalid("exactly one of notes or repeat is required")),
+        (Some(_), Some(_)) => Err(invalid("notes and repeat cannot both be present")),
         (Some(Value::String(text)), None) => {
-            let mask = ChordMask::parse(text).map_err(|error| {
-                ApiRejection::validation_failed(format!(
-                    "entry {index}: notes is not a chord mask: {error}"
-                ))
-            })?;
+            let mask = ChordMask::parse(text)
+                .map_err(|error| invalid(&format!("notes is not a chord mask: {error}")))?;
             Ok(ChordEntry::notes(loc, mask, None))
         }
-        (Some(Value::Null), None) => Err(ApiRejection::validation_failed(format!(
-            "entry {index}: notes must not be null"
-        ))),
-        (Some(_), None) => Err(ApiRejection::validation_failed(format!(
-            "entry {index}: notes must be a 12-cell chord mask string"
-        ))),
-        (None, Some(Value::Null)) => Err(ApiRejection::validation_failed(format!(
-            "entry {index}: repeat must not be null"
-        ))),
+        (Some(Value::Null), None) => Err(invalid("notes must not be null")),
+        (Some(_), None) => Err(invalid("notes must be a 12-cell chord mask string")),
+        (None, Some(Value::Null)) => Err(invalid("repeat must not be null")),
         (None, Some(value)) => {
             let value = unsigned_value(value, "repeat")?;
-            let target = usize::try_from(value).map_err(|_| {
-                ApiRejection::validation_failed(format!("entry {index}: repeat is too large"))
-            })?;
+            let target = usize::try_from(value).map_err(|_| invalid("repeat is too large"))?;
             Ok(ChordEntry::repeat(loc, target))
         }
     }
-}
-
-fn optional_u8_in(
-    object: &serde_json::Map<String, Value>,
-    field: &str,
-) -> Result<Option<u8>, ApiRejection> {
-    match object.get(field) {
-        None | Some(Value::Null) => Ok(None),
-        Some(_) => required_u8(object, field).map(Some),
-    }
-}
-
-fn parse_object(
-    body: &Value,
-    operation: &str,
-    parse: impl FnOnce(&serde_json::Map<String, Value>) -> Result<OperationRequest, ApiRejection>,
-) -> Result<OperationRequest, ApiRejection> {
-    let object = require_object(operation, body)?;
-    parse(object)
-}
-fn optional_u32(
-    object: &serde_json::Map<String, Value>,
-    field: &str,
-) -> Result<Option<u32>, ApiRejection> {
-    match object.get(field) {
-        None | Some(Value::Null) => Ok(None),
-        Some(value) => {
-            let value = unsigned_value(value, field)?;
-            u32::try_from(value)
-                .map(Some)
-                .map_err(|_| ApiRejection::validation_failed(format!("{field} is out of range")))
-        }
-    }
-}
-fn required_u16(object: &serde_json::Map<String, Value>, field: &str) -> Result<u16, ApiRejection> {
-    let value = required_usize(object, field)?;
-    u16::try_from(value)
-        .map_err(|_| ApiRejection::validation_failed(format!("{field} must be in 0..=65535")))
 }

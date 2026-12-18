@@ -9,7 +9,7 @@ use crate::model::chord::ChordMask;
 use crate::model::layout::Layout;
 use crate::model::note::LaneNote;
 use crate::model::step::{Lane, Meter};
-use crate::ui::operations::{ConfirmFlags, OverrideField, RegenLane};
+use crate::ui::operations::{ConfirmFlags, OperationRequest, OverrideField, RegenLane};
 
 use super::dispatch::ApiRejection;
 
@@ -25,17 +25,21 @@ pub(super) fn require_object<'a>(
     }
 }
 
+pub(super) fn parse_object(
+    body: &Value,
+    operation: &str,
+    parse: impl FnOnce(&serde_json::Map<String, Value>) -> Result<OperationRequest, ApiRejection>,
+) -> Result<OperationRequest, ApiRejection> {
+    let object = require_object(operation, body)?;
+    parse(object)
+}
+
 pub(super) fn pattern_id(object: &serde_json::Map<String, Value>) -> Result<u64, ApiRejection> {
     match object.get("pattern_id") {
-        Some(Value::Number(number)) => number.as_u64().ok_or_else(|| {
-            ApiRejection::validation_failed("pattern_id must be an unsigned integer")
-        }),
-        Some(_) => Err(ApiRejection::validation_failed(
-            "pattern_id must be an unsigned integer",
-        )),
         None => Err(ApiRejection::validation_failed(
             "pattern_id is required (unsigned integer)",
         )),
+        Some(value) => unsigned_value(value, "pattern_id"),
     }
 }
 
@@ -43,13 +47,15 @@ pub(super) fn required_string(
     object: &serde_json::Map<String, Value>,
     field: &str,
 ) -> Result<String, ApiRejection> {
-    match object.get(field) {
-        Some(Value::String(value)) => Ok(value.clone()),
-        Some(_) => Err(ApiRejection::validation_failed(format!(
-            "{field} must be a string"
-        ))),
-        None => Err(ApiRejection::validation_failed(format!(
+    let Some(value) = object.get(field) else {
+        return Err(ApiRejection::validation_failed(format!(
             "{field} is required"
+        )));
+    };
+    match value {
+        Value::String(value) => Ok(value.clone()),
+        _ => Err(ApiRejection::validation_failed(format!(
+            "{field} must be a string"
         ))),
     }
 }
@@ -73,12 +79,7 @@ fn unsigned(
 ) -> Result<Option<u64>, ApiRejection> {
     match object.get(field) {
         None => Ok(None),
-        Some(Value::Number(number)) => number.as_u64().map(Some).ok_or_else(|| {
-            ApiRejection::validation_failed(format!("{field} must be an unsigned integer"))
-        }),
-        Some(_) => Err(ApiRejection::validation_failed(format!(
-            "{field} must be an unsigned integer"
-        ))),
+        Some(value) => unsigned_value(value, field).map(Some),
     }
 }
 
@@ -108,21 +109,28 @@ pub(super) fn optional_usize(
     object: &serde_json::Map<String, Value>,
     field: &str,
 ) -> Result<Option<usize>, ApiRejection> {
-    match unsigned(object, field)? {
-        None => Ok(None),
-        Some(value) => usize::try_from(value)
-            .map(Some)
-            .map_err(|_| ApiRejection::validation_failed(format!("{field} is too large"))),
-    }
+    unsigned(object, field)?
+        .map(|value| {
+            usize::try_from(value)
+                .map_err(|_| ApiRejection::validation_failed(format!("{field} is too large")))
+        })
+        .transpose()
 }
 
 pub(super) fn required_u8(
     object: &serde_json::Map<String, Value>,
     field: &str,
 ) -> Result<u8, ApiRejection> {
-    let value = required_usize(object, field)?;
-    u8::try_from(value)
+    u8::try_from(required_usize(object, field)?)
         .map_err(|_| ApiRejection::validation_failed(format!("{field} must be in 0..=255")))
+}
+
+pub(super) fn required_u16(
+    object: &serde_json::Map<String, Value>,
+    field: &str,
+) -> Result<u16, ApiRejection> {
+    u16::try_from(required_usize(object, field)?)
+        .map_err(|_| ApiRejection::validation_failed(format!("{field} must be in 0..=65535")))
 }
 
 pub(super) fn optional_u8(
@@ -142,21 +150,23 @@ pub(super) fn required_i32(
     object: &serde_json::Map<String, Value>,
     field: &str,
 ) -> Result<i32, ApiRejection> {
-    match object.get(field) {
-        Some(Value::Number(number)) => number
-            .as_i64()
-            .ok_or_else(|| ApiRejection::validation_failed(format!("{field} must be an integer"))),
-        Some(_) => Err(ApiRejection::validation_failed(format!(
-            "{field} must be an integer"
-        ))),
-        None => Err(ApiRejection::validation_failed(format!(
-            "{field} is required (integer)"
-        ))),
-    }
-    .and_then(|value| {
-        i32::try_from(value)
-            .map_err(|_| ApiRejection::validation_failed(format!("{field} is out of range")))
-    })
+    let value = match object.get(field) {
+        Some(Value::Number(number)) => number.as_i64().ok_or_else(|| {
+            ApiRejection::validation_failed(format!("{field} must be an integer"))
+        })?,
+        Some(_) => {
+            return Err(ApiRejection::validation_failed(format!(
+                "{field} must be an integer"
+            )));
+        }
+        None => {
+            return Err(ApiRejection::validation_failed(format!(
+                "{field} is required (integer)"
+            )));
+        }
+    };
+    i32::try_from(value)
+        .map_err(|_| ApiRejection::validation_failed(format!("{field} is out of range")))
 }
 
 pub(super) fn regen_lane(
@@ -171,9 +181,22 @@ pub(super) fn regen_lane(
     }
 }
 
-/// The `layout` field: required, `null` clears the override, an object sets
-/// it. Legality (sub+reverb and friends) is re-checked in the operation
-/// layer so UI and API share one rule.
+fn layout_value(value: &Value) -> Result<Layout, ApiRejection> {
+    serde_json::from_value(value.clone())
+        .map_err(|error| ApiRejection::validation_failed(format!("layout is invalid: {error}")))
+}
+
+/// Optional `layout` field: absent or `null` leaves it unchanged.
+pub(super) fn layout_optional(
+    object: &serde_json::Map<String, Value>,
+) -> Result<Option<Layout>, ApiRejection> {
+    match object.get("layout") {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => layout_value(value).map(Some),
+    }
+}
+
+/// Required `layout`: `null` clears it, an object sets it.
 pub(super) fn layout_field(
     object: &serde_json::Map<String, Value>,
 ) -> Result<Option<Layout>, ApiRejection> {
@@ -182,12 +205,7 @@ pub(super) fn layout_field(
             "layout is required (object or null)",
         )),
         Some(Value::Null) => Ok(None),
-        Some(value) => {
-            let layout: Layout = serde_json::from_value(value.clone()).map_err(|error| {
-                ApiRejection::validation_failed(format!("layout is invalid: {error}"))
-            })?;
-            Ok(Some(layout))
-        }
+        Some(value) => layout_value(value).map(Some),
     }
 }
 
@@ -213,8 +231,7 @@ pub(super) fn override_field<T>(
     }
 }
 
-/// A required boolean field; absent or null is a validation failure,
-/// never a silent `false`.
+/// Required boolean; absent or null is a validation failure.
 pub(super) fn required_bool(
     object: &serde_json::Map<String, Value>,
     field: &str,
@@ -240,9 +257,7 @@ pub(super) fn optional_bool(
     }
 }
 
-/// Null-tolerant optional unsigned field: absent or `null` leaves the
-/// field unchanged (`None`), so partial updates can tell "not named"
-/// apart from any present value.
+/// Optional unsigned: absent or `null` is `None`.
 pub(super) fn optional_u64(
     object: &serde_json::Map<String, Value>,
     field: &str,
@@ -262,6 +277,18 @@ pub(super) fn optional_u16(
         Some(value) => u16::try_from(value)
             .map(Some)
             .map_err(|_| ApiRejection::validation_failed(format!("{field} must be in 0..=65535"))),
+    }
+}
+
+pub(super) fn optional_u32(
+    object: &serde_json::Map<String, Value>,
+    field: &str,
+) -> Result<Option<u32>, ApiRejection> {
+    match optional_u64(object, field)? {
+        None => Ok(None),
+        Some(value) => u32::try_from(value)
+            .map(Some)
+            .map_err(|_| ApiRejection::validation_failed(format!("{field} is out of range"))),
     }
 }
 
@@ -285,9 +312,7 @@ pub(super) fn optional_i8(
     }
 }
 
-/// Null-tolerant optional boolean: absent or `null` leaves the field
-/// unchanged (`None`). Unlike [`optional_bool`] — where absent reads
-/// as `false` — "not named" stays distinguishable from `false`.
+/// Optional boolean where absent or `null` is `None`, unlike [`optional_bool`].
 pub(super) fn optional_present_bool(
     object: &serde_json::Map<String, Value>,
     field: &str,
@@ -338,9 +363,7 @@ pub(super) fn lanes_field(
     }
 }
 
-/// The `note` field in the file format's spelling: `null` hold, `-1` rest,
-/// `0..=59` pitch, or a `":<hex>"` drum key. The model's own deserializer
-/// enforces the ranges.
+/// The `note` field in the file format's spelling (`null`, `-1`, pitch, drum key).
 pub(super) fn note_field(
     object: &serde_json::Map<String, Value>,
 ) -> Result<LaneNote, ApiRejection> {
@@ -351,8 +374,7 @@ pub(super) fn note_field(
     }
 }
 
-/// The `meter` override value: a `{num, den}` object. Legality of the meter
-/// itself is re-checked in the operation layer.
+/// The `meter` override value: a `{num, den}` object.
 pub(super) fn meter_value(value: &Value) -> Result<Meter, ApiRejection> {
     serde_json::from_value(value.clone())
         .map_err(|error| ApiRejection::validation_failed(format!("meter is invalid: {error}")))
