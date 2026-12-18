@@ -41,6 +41,16 @@ pub enum Control {
     Quit,
 }
 
+/// What owns the content area and content input right now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ActiveOverlay {
+    Help,
+    Regeneration,
+    Tracker,
+    Generator,
+    Page(Tab),
+}
+
 /// The whole application.
 pub struct App {
     pub(crate) dir: PathBuf,
@@ -296,18 +306,33 @@ impl App {
             .expect("summary was just computed")
     }
 
+    /// The overlay or tab owning the content area and content input.
+    ///
+    /// Precedence: help, regeneration, tracker, generator, then the active
+    /// tab. Storage stays layered — a tracker can remain live under an open
+    /// regeneration overlay.
+    pub(crate) fn active_overlay(&self) -> ActiveOverlay {
+        if self.help_open {
+            ActiveOverlay::Help
+        } else if self.regeneration.is_some() {
+            ActiveOverlay::Regeneration
+        } else if self.tracker.is_some() {
+            ActiveOverlay::Tracker
+        } else if self.generator.is_some() {
+            ActiveOverlay::Generator
+        } else {
+            ActiveOverlay::Page(self.tab)
+        }
+    }
+
     /// The screen the shell renders: help, then the overlays, then the active tab.
     pub fn current_screen(&self) -> Screen {
-        if self.help_open {
-            Screen::Help
-        } else if self.regeneration.is_some() {
-            Screen::Regeneration
-        } else if self.tracker.is_some() {
-            Screen::Tracker
-        } else if self.generator.is_some() {
-            Screen::Generator
-        } else {
-            self.tab.screen()
+        match self.active_overlay() {
+            ActiveOverlay::Help => Screen::Help,
+            ActiveOverlay::Regeneration => Screen::Regeneration,
+            ActiveOverlay::Tracker => Screen::Tracker,
+            ActiveOverlay::Generator => Screen::Generator,
+            ActiveOverlay::Page(tab) => tab.screen(),
         }
     }
 

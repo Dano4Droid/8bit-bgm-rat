@@ -4,7 +4,7 @@ use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 
-use super::app::{App, Control};
+use super::app::{ActiveOverlay, App, Control};
 use super::chat;
 use super::configs;
 use super::export;
@@ -104,14 +104,18 @@ impl App {
                 }
             }
             if !global {
-                if self.regeneration.is_some() {
-                    regeneration::key(self, key);
-                } else if self.tracker.is_some() {
-                    tracker::key(self, key);
-                } else if self.generator.is_some() {
-                    generator::key(self, key);
-                } else {
-                    self.handle_page_key(key);
+                match self.active_overlay() {
+                    ActiveOverlay::Regeneration => {
+                        regeneration::key(self, key);
+                    }
+                    ActiveOverlay::Tracker => {
+                        tracker::key(self, key);
+                    }
+                    ActiveOverlay::Generator => {
+                        generator::key(self, key);
+                    }
+                    ActiveOverlay::Help => {}
+                    ActiveOverlay::Page(_) => self.handle_page_key(key),
                 }
             }
             return self.control();
@@ -131,32 +135,35 @@ impl App {
             self.last_strip_note = None;
             return self.control();
         }
-        if self.regeneration.is_some() {
-            regeneration::key(self, key);
-            return self.control();
-        }
-        if self.tracker.is_some() {
-            tracker::key(self, key);
-            return self.control();
-        }
-        if self.generator.is_some() {
-            generator::key(self, key);
-            return self.control();
-        }
-
-        match key.code {
-            // Bare brackets switch main tabs. Shift+[ / Shift+] (reported as
-            // `[`/`]` with SHIFT, or as `{`/`}`) must not: on the Library tab
-            // they fall through to the Library handler, which owns them.
-            KeyCode::Char('[') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
-                self.set_tab(self.tab.previous())
+        match self.active_overlay() {
+            ActiveOverlay::Regeneration => {
+                regeneration::key(self, key);
+                return self.control();
             }
-            KeyCode::Char(']') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
-                self.set_tab(self.tab.next())
+            ActiveOverlay::Tracker => {
+                tracker::key(self, key);
+                return self.control();
             }
-            _ => {
-                self.handle_page_key(key);
+            ActiveOverlay::Generator => {
+                generator::key(self, key);
+                return self.control();
             }
+            // Help was handled at the top of `handle_key`; `?` opened it above.
+            ActiveOverlay::Help => return self.control(),
+            ActiveOverlay::Page(tab) => match key.code {
+                // Bare brackets switch main tabs. Shift+[ / Shift+] (reported as
+                // `[`/`]` with SHIFT, or as `{`/`}`) must not: on the Library tab
+                // they fall through to the Library handler, which owns them.
+                KeyCode::Char('[') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
+                    self.set_tab(tab.previous())
+                }
+                KeyCode::Char(']') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
+                    self.set_tab(tab.next())
+                }
+                _ => {
+                    self.handle_page_key(key);
+                }
+            },
         }
         self.control()
     }
@@ -192,22 +199,17 @@ impl App {
         }
     }
 
-    /// Whether the Chat tab owns input: shown, with no tracker or
-    /// generator overlay over it. Dialog, song-info and help return
+    /// Whether the Chat tab owns input: shown, with no tracker, generator or
+    /// regeneration overlay over it. Dialog, song-info and help return
     /// earlier in `handle_key`, so they need no check here.
     fn chat_owns_input(&self) -> bool {
-        self.tab == Tab::Chat
-            && self.tracker.is_none()
-            && self.generator.is_none()
-            && self.regeneration.is_none()
+        matches!(self.active_overlay(), ActiveOverlay::Page(Tab::Chat))
     }
 
-    /// Whether a content-area overlay (help, tracker, generator) owns input.
+    /// Whether a content-area overlay (help, regeneration, tracker, generator)
+    /// owns input.
     fn overlay_owns_input(&self) -> bool {
-        self.help_open
-            || self.tracker.is_some()
-            || self.generator.is_some()
-            || self.regeneration.is_some()
+        !matches!(self.active_overlay(), ActiveOverlay::Page(_))
     }
 
     /// Handle one mouse event against the latest render's registry.
