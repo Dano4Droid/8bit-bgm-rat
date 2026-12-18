@@ -30,6 +30,32 @@ fn entry_at(entries: &[ChordEntry], index: usize) -> Result<&ChordEntry, Operati
         .ok_or_else(|| validation_failed(format!("entry index {index} is out of range")))
 }
 
+/// Install `changed` over the progression at `index` under `mode`, returning
+/// whether it differs from `current`.
+///
+/// Fresh calls skip unchanged writes without a snapshot or dirty mark, and
+/// push an undo snapshot when changed. Session calls never push and always
+/// install and mark edited — the same mechanics the repeat-target set's
+/// no-snapshot carve-out needs.
+fn commit_chord_change(
+    app: &mut App,
+    index: usize,
+    current: &Chord,
+    changed: Chord,
+    mode: SnapshotMode,
+) -> Result<bool, OperationError> {
+    let changed_flag = changed != *current;
+    if mode == SnapshotMode::Fresh && !changed_flag {
+        return Ok(false);
+    }
+    if mode == SnapshotMode::Fresh {
+        app.push_undo();
+    }
+    open_song_mut(app)?.libraries.chords[index] = changed;
+    app.mark_edited();
+    Ok(changed_flag)
+}
+
 /// Set a progression's `bars` with the bars-row commit rules.
 pub(crate) fn set_chord_bars(
     app: &mut App,
@@ -41,22 +67,13 @@ pub(crate) fn set_chord_bars(
     let current = open_song(app)?.libraries.chords[index].clone();
     let mut changed = current.clone();
     change_bars(&mut changed, bars).map_err(validation_failed)?;
-    if changed.bars == current.bars {
-        return Ok(OperationOutput::ChordBarsSet {
-            id,
-            name: current.name,
-            bars: current.bars,
-            changed: false,
-        });
-    }
-    app.push_undo();
-    open_song_mut(app)?.libraries.chords[index].bars = changed.bars;
-    app.mark_edited();
+    let new_bars = changed.bars;
+    let changed_flag = commit_chord_change(app, index, &current, changed, SnapshotMode::Fresh)?;
     Ok(OperationOutput::ChordBarsSet {
         id,
         name: current.name,
-        bars: changed.bars,
-        changed: true,
+        bars: if changed_flag { new_bars } else { current.bars },
+        changed: changed_flag,
     })
 }
 
@@ -135,9 +152,7 @@ pub(crate) fn add_chord_entry(
     if !entries_are_valid(&changed) {
         return Err(validation_failed("the new entry would break a span"));
     }
-    app.push_undo();
-    open_song_mut(app)?.libraries.chords[index] = changed;
-    app.mark_edited();
+    commit_chord_change(app, index, &current, changed, SnapshotMode::Fresh)?;
     Ok(OperationOutput::ChordEntryAdded {
         id,
         name: current.name,
@@ -177,9 +192,7 @@ pub(crate) fn delete_chord_entry(
     if !entries_are_valid(&changed) {
         return Err(validation_failed("deleting that entry would break a span"));
     }
-    app.push_undo();
-    open_song_mut(app)?.libraries.chords[index] = changed;
-    app.mark_edited();
+    commit_chord_change(app, index, &current, changed, SnapshotMode::Fresh)?;
     Ok(OperationOutput::ChordEntryDeleted {
         id,
         name: current.name,
@@ -217,24 +230,13 @@ pub(crate) fn set_chord_entry_loc(
         .iter()
         .position(|entry| entry.loc == loc)
         .unwrap_or(entry_index);
-    if changed.entries == current.entries {
-        return Ok(OperationOutput::ChordEntryLocSet {
-            id,
-            name: current.name,
-            index: new_index,
-            loc,
-            changed: false,
-        });
-    }
-    app.push_undo();
-    open_song_mut(app)?.libraries.chords[index] = changed;
-    app.mark_edited();
+    let changed_flag = commit_chord_change(app, index, &current, changed, SnapshotMode::Fresh)?;
     Ok(OperationOutput::ChordEntryLocSet {
         id,
         name: current.name,
         index: new_index,
         loc,
-        changed: true,
+        changed: changed_flag,
     })
 }
 
@@ -267,9 +269,7 @@ pub(crate) fn toggle_chord_entry_kind(
     if !entries_are_valid(&changed) {
         return Err(validation_failed("that entry kind is not valid here"));
     }
-    app.push_undo();
-    open_song_mut(app)?.libraries.chords[index] = changed;
-    app.mark_edited();
+    commit_chord_change(app, index, &current, changed, SnapshotMode::Fresh)?;
     Ok(OperationOutput::ChordEntryKindToggled {
         id,
         name: current.name,
@@ -308,15 +308,15 @@ pub(crate) fn set_chord_entry_repeat(
             bar_step(changed.entries.get(target).map_or(0, |entry| entry.loc))
         )));
     }
-    let chord = &mut open_song_mut(app)?.libraries.chords[index];
-    chord.entries[entry_index].repeat = Some(target);
-    app.mark_edited();
+    // The repeat-target carve-out never snapshots and dirties on every apply.
+    let changed_flag = commit_chord_change(app, index, &current, changed, SnapshotMode::Session)?;
+    debug_assert_eq!(changed_flag, target != previous);
     Ok(OperationOutput::ChordEntryRepeatSet {
         id,
         name: current.name,
         index: entry_index,
         target,
-        changed: target != previous,
+        changed: changed_flag,
     })
 }
 
@@ -348,22 +348,14 @@ pub(crate) fn set_chord_entry_mask(
             "base {base} does not land on a 1, 2 or 3 cell in the new mask"
         )));
     }
-    if entry.notes == Some(notes) {
-        return Ok(OperationOutput::ChordEntryMaskSet {
-            id,
-            name: current.name,
-            index: entry_index,
-            changed: false,
-        });
-    }
-    app.push_undo();
-    open_song_mut(app)?.libraries.chords[index].entries[entry_index].notes = Some(notes);
-    app.mark_edited();
+    let mut changed = current.clone();
+    changed.entries[entry_index].notes = Some(notes);
+    let changed_flag = commit_chord_change(app, index, &current, changed, SnapshotMode::Fresh)?;
     Ok(OperationOutput::ChordEntryMaskSet {
         id,
         name: current.name,
         index: entry_index,
-        changed: true,
+        changed: changed_flag,
     })
 }
 
@@ -437,31 +429,18 @@ fn apply_role(
             base = derived.last().copied();
         }
     }
-    let changed = entry.notes != Some(mask) || entry.base != base;
-    if mode == SnapshotMode::Fresh && !changed {
-        return Ok(OperationOutput::ChordEntryRoleSet {
-            id,
-            name: current.name,
-            index: entry_index,
-            cell,
-            role,
-            changed: false,
-        });
-    }
-    if mode == SnapshotMode::Fresh {
-        app.push_undo();
-    }
-    let target = &mut open_song_mut(app)?.libraries.chords[index].entries[entry_index];
+    let mut changed = current.clone();
+    let target = &mut changed.entries[entry_index];
     target.notes = Some(mask);
     target.repeat = None;
     target.base = base;
-    app.mark_edited();
+    let changed_flag = commit_chord_change(app, index, &current, changed, mode)?;
     Ok(OperationOutput::ChordEntryRoleSet {
         id,
         name: current.name,
         index: entry_index,
         cell,
         role,
-        changed,
+        changed: changed_flag,
     })
 }
