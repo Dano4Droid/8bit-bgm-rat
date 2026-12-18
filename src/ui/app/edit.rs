@@ -4,6 +4,7 @@ use std::time::Instant;
 
 use crate::model::song::Song;
 
+use super::super::operations::song_analysis::{LoopSeam, SongAnalysis};
 use super::super::operations::song_duration::SongDurationFacts;
 use super::super::status;
 use super::App;
@@ -48,5 +49,15 @@ impl App {
     /// document revision.
     pub(crate) fn cached_duration(&self, song: &Song) -> Result<SongDurationFacts, String> {
         self.derived.duration(song, self.document_revision())
+    }
+
+    /// The cached compile-free loop seam for `song` at the current revision.
+    pub(crate) fn cached_seam(&self, song: &Song) -> Option<LoopSeam> {
+        self.derived.seam(song, self.document_revision())
+    }
+
+    /// The cached full song analysis for `song` at the current revision.
+    pub(crate) fn cached_analysis(&self, song: &Song) -> SongAnalysis {
+        self.derived.analysis(song, self.document_revision())
     }
 }

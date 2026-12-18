@@ -49,6 +49,8 @@ fn analyze_song_encodes_all_four_sections_without_side_effects() {
             entries: Vec::new(),
         });
     }
+    server.app.mark_edited();
+    server.app.dirty = false;
 
     let analysis = ok_result(&post(&mut server, "analyze_song", json!({})));
     assert!(analysis.get("summary").is_none(), "{analysis}");

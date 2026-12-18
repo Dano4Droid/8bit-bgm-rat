@@ -38,6 +38,7 @@ pub(super) fn warnings_app() -> (tempfile::TempDir, crate::ui::App) {
     song.generator.seed = 42;
     song.arrangement = vec![id];
     set_melody(&mut app, &[36, 40, 43, 47, 36, 40, 43, 47]);
+    app.mark_edited();
     app.undo.clear();
     app.redo.clear();
     app.dirty = false;

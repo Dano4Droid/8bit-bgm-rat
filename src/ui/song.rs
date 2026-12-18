@@ -79,9 +79,9 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
             .pool_selection
             .and_then(|id| ids.iter().position(|candidate| *candidate == id))
             .or_else(|| (!ids.is_empty()).then_some(0));
-        // Live shared analysis: the loop seam the `w` popup lists, so the
-        // header can never contradict it.
-        let loop_seam = song_analysis::live_analysis(app).and_then(|analysis| analysis.loop_seam);
+        // Compile-free seam finding cached per revision: the same rule the
+        // shared analysis reports, without forcing full analysis or a compile.
+        let loop_seam = app.cached_seam(song);
         (
             pool_rows,
             arrangement_rows(song),

@@ -57,18 +57,16 @@ pub struct SongAnalysis {
 /// or chat-history entry; no open song answers `not_found`.
 pub(crate) fn analyze_song(app: &App) -> Result<OperationOutput, OperationError> {
     let song = open_song(app)?;
-    let duration = app.cached_duration(song).ok();
-    Ok(OperationOutput::SongAnalyzed(analyze(song, duration)))
+    Ok(OperationOutput::SongAnalyzed(app.cached_analysis(song)))
 }
 
-/// The live analysis of the open song, `None` without one: what the Song
-/// page's markers, header line and `w` popup read. Computed per call from the
-/// live document through the same rules the `analyze_song` read reports, so
-/// GUI and API never contradict each other and no warning cache can go stale.
+/// The live analysis of the open song, `None` without one: what the `w`
+/// warnings popup reads. Cached per document revision through the same rules
+/// the `analyze_song` read reports, so GUI and API never contradict each other
+/// and every committed edit refreshes it.
 pub(crate) fn live_analysis(app: &App) -> Option<SongAnalysis> {
     let song = app.song.as_ref()?;
-    let duration = app.cached_duration(song).ok();
-    Some(analyze(song, duration))
+    Some(app.cached_analysis(song))
 }
 
 /// The `loop seam: {warning}` line both the Song header and the `w` popup
@@ -135,7 +133,9 @@ fn has_baked_drum_fill(pattern: &Pattern) -> bool {
         .is_some_and(|origin| origin.drums_row == RowChoice::Final && origin.params.layout.drums)
 }
 
-fn loop_seam(song: &Song) -> Option<LoopSeam> {
+/// The compile-free loop-seam finding: depends only on looping, the valid
+/// play range, and the boundary patterns' last/first chord spans.
+pub(crate) fn loop_seam(song: &Song) -> Option<LoopSeam> {
     if !song.playback.looping {
         return None;
     }

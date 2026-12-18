@@ -13,8 +13,10 @@ use crate::model::song::{
 };
 use crate::model::step::{Meter, Step};
 use crate::ui::App;
+use crate::ui::operations::song_analysis;
 use crate::ui::operations::song_analysis::SongAnalysis;
 use crate::ui::operations::{OperationOutput, OperationRequest, execute};
+use crate::ui::test_support::{full_song_compiles, reset_full_song_compiles};
 
 fn blank_pattern(id: PatternId, name: &str) -> Pattern {
     Pattern {
@@ -72,6 +74,10 @@ fn measurable_app() -> (tempfile::TempDir, App, PatternId) {
     song.playback.play_start = 0;
     song.playback.play_end = 0;
     song.playback.looping = true;
+    app.mark_edited();
+    app.undo.clear();
+    app.redo.clear();
+    app.dirty = false;
     (directory, app, id)
 }
 
@@ -105,6 +111,7 @@ fn empty_pool_and_arrangement_return_empty_sections_with_null_duration() {
     let song = app.song.as_mut().expect("open song");
     song.patterns.clear();
     song.arrangement.clear();
+    app.mark_edited();
 
     let analysis = analyzed(&mut app);
     assert!(analysis.duration.is_none());
@@ -156,6 +163,7 @@ fn invalid_play_ranges_null_duration_and_seam_but_keep_the_read() {
         let song = app.song.as_mut().expect("song");
         song.playback.play_start = start;
         song.playback.play_end = end;
+        app.mark_edited();
 
         let analysis = analyzed(&mut app);
         assert!(analysis.duration.is_none(), "{start}..={end}");
@@ -169,6 +177,7 @@ fn uncompilable_song_nulls_only_the_duration() {
     let (_directory, mut app, id) = app_with_pattern();
     let name = app.song.as_ref().expect("song").patterns[0].name.clone();
     app.song.as_mut().expect("song").arrangement = vec![999];
+    app.mark_edited();
 
     let analysis = analyzed(&mut app);
     assert!(analysis.duration.is_none());
@@ -208,6 +217,7 @@ fn patterns_report_the_lowest_span_symbol_counts_and_pitches() {
     );
     let empty = blank_pattern(9, "Empty");
     app.song.as_mut().expect("song").patterns = vec![lead, empty];
+    app.mark_edited();
 
     let analysis = analyzed(&mut app);
     let lead = &analysis.patterns[0];
@@ -262,6 +272,7 @@ fn warning_categories_keep_the_shipped_precedence_and_add_concentrated() {
 
     let (_directory, mut app, _id) = app_with_pattern();
     app.song.as_mut().expect("song").patterns = vec![empty, single, sparse, concentrated, spread];
+    app.mark_edited();
 
     let analysis = analyzed(&mut app);
     let warnings: Vec<&str> = analysis
@@ -296,6 +307,7 @@ fn arrangement_drum_fill_follows_stored_origin_and_generation_layout() {
     song.arrangement = vec![id, id, 7, 8, 999];
     // A later generator-layout edit never changes what generation baked.
     song.generator.layout.drums = true;
+    app.mark_edited();
 
     let analysis = analyzed(&mut app);
     let slots = &analysis.arrangement;
@@ -332,6 +344,7 @@ fn loop_seam_follows_the_play_range_and_last_first_spans() {
     song.playback.play_start = 1;
     song.playback.play_end = 2;
     song.playback.looping = true;
+    app.mark_edited();
 
     let analysis = analyzed(&mut app);
     let seam = analysis.loop_seam.expect("Am -> Am seam");
@@ -342,15 +355,18 @@ fn loop_seam_follows_the_play_range_and_last_first_spans() {
     // A different arriving chord clears the finding.
     app.song.as_mut().expect("song").patterns[2].chord_spans[0] =
         chord_span(0, "209019030909", None);
+    app.mark_edited();
     assert!(analyzed(&mut app).loop_seam.is_none());
 
     // Looping off and an invalid range are both silent.
     let song = app.song.as_mut().expect("song");
     song.patterns[2].chord_spans[0] = chord_span(0, "109039090209", None);
     song.playback.looping = false;
+    app.mark_edited();
     assert!(analyzed(&mut app).loop_seam.is_none());
     app.song.as_mut().expect("song").playback.looping = true;
     app.song.as_mut().expect("song").playback.play_end = 7;
+    app.mark_edited();
     assert!(analyzed(&mut app).loop_seam.is_none());
 
     // The departing pattern's *last* span decides: removing the arriving
@@ -359,5 +375,47 @@ fn loop_seam_follows_the_play_range_and_last_first_spans() {
     app.song.as_mut().expect("song").patterns[2]
         .chord_spans
         .clear();
+    app.mark_edited();
     assert!(analyzed(&mut app).loop_seam.is_none());
+}
+
+#[test]
+fn loop_seam_is_pure_compile_free_and_matches_analysis_during_compile_failure() {
+    let (_directory, mut app, id) = measurable_app();
+    let song = app.song.as_mut().expect("song");
+    let pattern = song
+        .patterns
+        .iter_mut()
+        .find(|pattern| pattern.id == id)
+        .expect("pattern");
+    pattern.chord_spans = vec![chord_span(0, "109039090209", None)];
+    song.libraries.tones.clear();
+    app.mark_edited();
+    reset_full_song_compiles();
+
+    let seam = song_analysis::loop_seam(app.song.as_ref().expect("song"))
+        .expect("Am loop seam is independent of compilation");
+    assert_eq!(
+        full_song_compiles(),
+        0,
+        "the pure seam calculation invokes no compile"
+    );
+
+    let analysis = analyzed(&mut app);
+    assert!(
+        analysis.duration.is_none(),
+        "compile failure nulls duration"
+    );
+    assert_eq!(analysis.loop_seam.as_ref(), Some(&seam));
+    assert_eq!(
+        full_song_compiles(),
+        1,
+        "analysis attempts the compile once"
+    );
+    assert_eq!(analyzed(&mut app), analysis);
+    assert_eq!(
+        full_song_compiles(),
+        1,
+        "repeated read reuses the cached failure"
+    );
 }
