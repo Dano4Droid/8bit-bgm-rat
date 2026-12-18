@@ -75,6 +75,7 @@ fn reference_lists_every_implemented_operation_and_the_envelope() {
         "generate_song",
         "generate_pattern",
         "regenerate_pattern",
+        "regenerate_arrangement_slot",
         "rebuild_pattern",
         "commit_transpose",
         "start_song_playback",
@@ -203,6 +204,7 @@ fn reference_operation_table_matches_the_dispatchable_set() {
             "generate_song",
             "generate_pattern",
             "regenerate_pattern",
+            "regenerate_arrangement_slot",
             "rebuild_pattern",
             "commit_transpose",
             "start_song_playback",
@@ -398,6 +400,10 @@ fn reference_examples_parse_to_their_operations() {
             "regenerate_pattern",
             "{\"pattern_id\": 1, \"seed\": 42, \"overrides\": {\"melo_density\": 4, \"bass_row\": \"final\", \"layout\": {\"sub\": true, \"drums\": false, \"reverb\": false}}, \"freeze\": [1, \"timing\"]}",
         ),
+        (
+            "regenerate_arrangement_slot",
+            "{\"slot\": 9, \"seed\": 42, \"overrides\": {\"bass_row\": \"final\", \"layout\": {\"sub\": true, \"drums\": false, \"reverb\": false}}, \"freeze\": [1, \"timing\"]}",
+        ),
         ("rebuild_pattern", "{\"pattern_id\": 1}"),
         (
             "commit_transpose",
@@ -486,6 +492,30 @@ fn reference_documents_regenerate_overrides_freeze_and_post_freeze_candidates() 
         "NoMelody",
         "post-freeze candidate",
         "result pattern's layout field",
+    ] {
+        assert!(text.contains(needle), "reference contains {needle}");
+    }
+}
+
+#[test]
+fn reference_documents_regenerate_arrangement_slot_contract() {
+    let text = operation_reference();
+    for needle in [
+        "same seed/keep_seed/dry_run/overrides/freeze payload",
+        "count == 1",
+        "in place with the same id and name",
+        "count > 1",
+        "max(existing pattern ids)+1",
+        "<source name>*",
+        "repoints only the target slot",
+        "prospective clone identity",
+        "unique-source warnings use the source identity",
+        "dry_run: true, changed: false, candidate: {melody_onsets, melody_pitches, warnings}",
+        "Regenerated pattern \"<name>\" at arrangement slot <slot>",
+        "one undo snapshot",
+        "undo/redo restores the pool",
+        "channel selectors 1-4",
+        "apply_ops",
     ] {
         assert!(text.contains(needle), "reference contains {needle}");
     }

@@ -11,6 +11,37 @@ use crate::ui::operations::RegenOverrides;
 use crate::ui::operations::regeneration::validate_override_values;
 
 use super::dispatch::ApiRejection;
+use super::fields::{optional_bool, optional_present_bool, optional_u64};
+
+/// The shared optional payload of both regeneration operations.
+pub(super) struct RegenPayload {
+    pub keep_seed: bool,
+    pub seed: Option<u64>,
+    pub dry_run: bool,
+    pub overrides: Option<RegenOverrides>,
+    pub freeze: Vec<FreezeToken>,
+}
+
+/// Parse the shared `seed`/`keep_seed`/`dry_run`/`overrides`/`freeze`
+/// payload for `regenerate_pattern` and `regenerate_arrangement_slot`.
+pub(super) fn regen_payload(
+    object: &serde_json::Map<String, Value>,
+) -> Result<RegenPayload, ApiRejection> {
+    let seed = optional_u64(object, "seed")?;
+    let keep_seed_present = optional_present_bool(object, "keep_seed")?;
+    if seed.is_some() && keep_seed_present.is_some() {
+        return Err(ApiRejection::validation_failed(
+            "seed and keep_seed conflict: supply seed or keep_seed, not both",
+        ));
+    }
+    Ok(RegenPayload {
+        keep_seed: keep_seed_present.unwrap_or(false),
+        seed,
+        dry_run: optional_bool(object, "dry_run")?,
+        overrides: regen_overrides(object)?,
+        freeze: regen_freeze(object)?,
+    })
+}
 
 const OVERRIDE_FIELDS: [&str; 12] = [
     "bass",

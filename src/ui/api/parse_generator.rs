@@ -126,22 +126,26 @@ pub(super) fn parse_generator_operation(
         }),
         "regenerate_pattern" => parse_object(body, operation, |object| {
             let pattern_id = pattern_id(object)?;
-            let seed = optional_u64(object, "seed")?;
-            let keep_seed_present = optional_present_bool(object, "keep_seed")?;
-            if seed.is_some() && keep_seed_present.is_some() {
-                return Err(ApiRejection::validation_failed(
-                    "seed and keep_seed conflict: supply seed or keep_seed, not both",
-                ));
-            }
-            let keep_seed = keep_seed_present.unwrap_or(false);
-            let dry_run = optional_bool(object, "dry_run")?;
+            let payload = super::parse_regeneration::regen_payload(object)?;
             Ok(OperationRequest::RegeneratePattern {
                 pattern_id,
-                keep_seed,
-                seed,
-                dry_run,
-                overrides: super::parse_regeneration::regen_overrides(object)?,
-                freeze: super::parse_regeneration::regen_freeze(object)?,
+                keep_seed: payload.keep_seed,
+                seed: payload.seed,
+                dry_run: payload.dry_run,
+                overrides: payload.overrides,
+                freeze: payload.freeze,
+            })
+        }),
+        "regenerate_arrangement_slot" => parse_object(body, operation, |object| {
+            let slot = required_usize(object, "slot")?;
+            let payload = super::parse_regeneration::regen_payload(object)?;
+            Ok(OperationRequest::RegenerateArrangementSlot {
+                slot,
+                keep_seed: payload.keep_seed,
+                seed: payload.seed,
+                dry_run: payload.dry_run,
+                overrides: payload.overrides,
+                freeze: payload.freeze,
             })
         }),
         "rebuild_pattern" => parse_object(body, operation, |object| {

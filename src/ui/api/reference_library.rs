@@ -374,6 +374,37 @@ pub const LIBRARY_OPERATIONS: &[OperationSpec] = &[
         response_example: r#"{"pattern_id": 1, "name": "Pattern 1", "seed": 42, "keep_seed": false, "warnings": [], "summary": "Regenerated pattern \"Pattern 1\""}"#,
     },
     OperationSpec {
+        name: "regenerate_arrangement_slot",
+        description: "Regenerate one arrangement occurrence at slot (0-based, inside the current \
+            arrangement) using the same seed/keep_seed/dry_run/overrides/freeze payload and validation \
+            rules as regenerate_pattern, including the overrides baseline and errors, freeze channel \
+            selectors 1-4 resolved from the source pattern's effective display lanes even when \
+            overrides.layout is supplied, duplicate/type rejections and seed/keep_seed conflict. \
+            Target rule: count the arrangement slots referencing the slot's pattern. count == 1 \
+            regenerates the pool pattern in place with the same id and name, unchanged slot reference \
+            and pool length, returning cloned: false. count > 1 appends a new concrete pool pattern \
+            variant with id max(existing pattern ids)+1 and name \"<source name>*\", records its \
+            post-freeze steps/params/layout/chord spans/origin, and repoints only the target slot, \
+            leaving the source pattern and other occurrences untouched (cloned: true); frozen lanes \
+            and timing copy from the source pattern including tracker edits and controls. Unknown \
+            slots, dangling slot pattern ids and invalid payloads reject validation_failed and mutate \
+            nothing. Dry-run returns {slot, source_pattern_id, seed, dry_run: true, changed: false, \
+            candidate: {melody_onsets, melody_pitches, warnings}} with no clone, slot change, snapshot, \
+            dirty mark, playback stop, marker change, tracker refresh, summary or chat-history entry; \
+            the candidate is computed after freeze, and warnings use the prospective clone identity \
+            (max id + 1, <source name>*) for a shared source matching commit, while unique-source \
+            warnings use the source identity. Commit returns {slot, pattern_id, source_pattern_id, \
+            cloned, name, seed, keep_seed, warnings, summary} with exact summary Regenerated pattern \
+            \"<name>\" at arrangement slot <slot> and the effective seed reported and stored in origin. \
+            Commit is one atomic document mutation: on success it pushes one undo snapshot, marks \
+            dirty, stops affected transport, clears markers and refreshes tracker display lanes; \
+            undo/redo restores the pool (removing an appended variant) and the slot reference \
+            together. Both regeneration operations are document mutations allowed in apply_ops, \
+            participating in upfront parse, shared batch snapshot/rollback and batch summaries.",
+        request_example: r#"{"slot": 9, "seed": 42, "overrides": {"bass_row": "final", "layout": {"sub": true, "drums": false, "reverb": false}}, "freeze": [1, "timing"]}"#,
+        response_example: r#"{"slot": 9, "pattern_id": 8, "source_pattern_id": 4, "cloned": true, "name": "Am 2*", "seed": 42, "keep_seed": false, "warnings": [], "summary": "Regenerated pattern \"Am 2*\" at arrangement slot 9"}"#,
+    },
+    OperationSpec {
         name: "rebuild_pattern",
         description: "Keep pattern_id's melody and re-roll its accompaniment from its \
             stored settings at origin seed + 1. One undo snapshot and dirty.",

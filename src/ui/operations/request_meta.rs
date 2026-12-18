@@ -74,6 +74,7 @@ impl OperationRequest {
             | Self::GenerateSong { .. }
             | Self::GeneratePattern { .. }
             | Self::RegeneratePattern { .. }
+            | Self::RegenerateArrangementSlot { .. }
             | Self::RebuildPattern { .. }
             | Self::CommitTranspose { .. }
             | Self::SetSongLooping { .. }
@@ -158,6 +159,7 @@ impl OperationRequest {
             Self::GenerateSong { .. } => "generate_song",
             Self::GeneratePattern { .. } => "generate_pattern",
             Self::RegeneratePattern { .. } => "regenerate_pattern",
+            Self::RegenerateArrangementSlot { .. } => "regenerate_arrangement_slot",
             Self::RebuildPattern { .. } => "rebuild_pattern",
             Self::CommitTranspose { .. } => "commit_transpose",
             Self::NewSong { .. } => "new_song",

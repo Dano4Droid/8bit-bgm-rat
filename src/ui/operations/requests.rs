@@ -288,6 +288,18 @@ pub enum OperationRequest {
         overrides: Option<RegenOverrides>,
         freeze: Vec<FreezeToken>,
     },
+    /// Regenerate one arrangement occurrence at `slot` with the same payload
+    /// as [`Self::RegeneratePattern`]. A pattern referenced only by that slot
+    /// regenerates in place; a shared pattern appends a `*` variant and
+    /// repoints only this slot. `dry_run` previews without side effects.
+    RegenerateArrangementSlot {
+        slot: usize,
+        keep_seed: bool,
+        seed: Option<u64>,
+        dry_run: bool,
+        overrides: Option<RegenOverrides>,
+        freeze: Vec<FreezeToken>,
+    },
     /// Keep a pattern's melody and re-roll its accompaniment.
     RebuildPattern { pattern_id: PatternId },
     /// Commit a transpose: with `keep_notes`, shift the target's pitches in

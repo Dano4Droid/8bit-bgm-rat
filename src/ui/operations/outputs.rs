@@ -392,6 +392,26 @@ pub enum OperationOutput {
         melody_pitches: Vec<u8>,
         warnings: Vec<String>,
     },
+    /// One arrangement slot was regenerated in place or as a cloned variant.
+    ArrangementSlotRegenerated {
+        slot: usize,
+        pattern_id: PatternId,
+        source_pattern_id: PatternId,
+        cloned: bool,
+        name: String,
+        seed: u64,
+        keep_seed: bool,
+        warnings: Vec<String>,
+    },
+    /// A dry-run arrangement-slot candidate with no live side effects.
+    ArrangementSlotRegenerationPreviewed {
+        slot: usize,
+        source_pattern_id: PatternId,
+        seed: u64,
+        melody_onsets: usize,
+        melody_pitches: Vec<u8>,
+        warnings: Vec<String>,
+    },
     PatternRebuilt {
         pattern_id: PatternId,
         name: String,

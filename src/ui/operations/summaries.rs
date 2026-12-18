@@ -366,6 +366,10 @@ impl OperationOutput {
                 Some(format!("Regenerated pattern \"{name}\""))
             }
             Self::PatternRegenerationPreviewed { .. } => None,
+            Self::ArrangementSlotRegenerated { name, slot, .. } => Some(format!(
+                "Regenerated pattern \"{name}\" at arrangement slot {slot}"
+            )),
+            Self::ArrangementSlotRegenerationPreviewed { .. } => None,
             Self::PatternRebuilt { name, .. } => Some(format!("Rebuilt pattern \"{name}\"")),
             Self::TransposeCommitted {
                 transpose, changed, ..

@@ -232,6 +232,108 @@ pub(crate) fn regenerate_pattern_op(
     })
 }
 
+/// Regenerate one arrangement slot from its pattern's stored spans and origin
+/// settings. A slot that uniquely references its pattern regenerates it in
+/// place; a shared pattern appends a `*` variant at `max id + 1` and repoints
+/// only this slot.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn regenerate_arrangement_slot_op(
+    app: &mut App,
+    slot: usize,
+    keep_seed: bool,
+    explicit_seed: Option<u64>,
+    dry_run: bool,
+    overrides: Option<RegenOverrides>,
+    freeze: &[FreezeToken],
+) -> Result<OperationOutput, OperationError> {
+    let (source_id, source_name, shared, new_id) = {
+        let song = open_song(app)?;
+        let len = song.arrangement.len();
+        let Some(&source_id) = song.arrangement.get(slot) else {
+            return Err(validation_failed(format!(
+                "arrangement slot {slot} is out of range for {len} slot(s)"
+            )));
+        };
+        let Some(source) = song.pattern(source_id) else {
+            return Err(validation_failed(format!(
+                "arrangement slot {slot} references missing pattern {source_id}"
+            )));
+        };
+        let shared = song
+            .arrangement
+            .iter()
+            .filter(|&&id| id == source_id)
+            .count()
+            > 1;
+        let new_id = if shared {
+            song.patterns
+                .iter()
+                .map(|pattern| pattern.id)
+                .max()
+                .unwrap_or(0)
+                + 1
+        } else {
+            source_id
+        };
+        (source_id, source.name.clone(), shared, new_id)
+    };
+    let RegenerationCandidate {
+        pattern: mut fresh,
+        seed: effective_seed,
+    } = regenerate_candidate(app, source_id, keep_seed, explicit_seed, overrides, freeze)?;
+    let name = if shared {
+        let name = format!("{source_name}*");
+        fresh.id = new_id;
+        fresh.name = name.clone();
+        name
+    } else {
+        fresh.name.clone()
+    };
+    let warnings = melody_warnings(std::slice::from_ref(&fresh));
+    if dry_run {
+        let stats = melody_stats(&fresh);
+        return Ok(OperationOutput::ArrangementSlotRegenerationPreviewed {
+            slot,
+            source_pattern_id: source_id,
+            seed: effective_seed,
+            melody_onsets: stats.onsets,
+            melody_pitches: stats.pitches,
+            warnings,
+        });
+    }
+    app.push_undo();
+    let fresh_id = fresh.id;
+    {
+        let song = open_song_mut(app)?;
+        if shared {
+            song.patterns.push(fresh);
+            song.arrangement[slot] = new_id;
+        } else if let Some(existing) = song
+            .patterns
+            .iter_mut()
+            .find(|pattern| pattern.id == fresh_id)
+        {
+            *existing = fresh;
+        }
+    }
+    app.stop_playback_if_pattern_regenerated(fresh_id);
+    app.markers.clear();
+    app.mark_edited();
+    if app.tracker.is_some() {
+        super::super::tracker::refresh_lanes(app);
+    }
+    Ok(OperationOutput::ArrangementSlotRegenerated {
+        slot,
+        pattern_id: fresh_id,
+        source_pattern_id: source_id,
+        cloned: shared,
+        name,
+        seed: effective_seed,
+        keep_seed,
+        warnings,
+    })
+}
+
 /// Keep the pattern's melody and re-roll its accompaniment.
 pub(crate) fn rebuild_pattern_op(
     app: &mut App,
