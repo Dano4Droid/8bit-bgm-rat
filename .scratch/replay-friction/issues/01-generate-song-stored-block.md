@@ -1,4 +1,40 @@
 Status: resolved
+
+# 01: `generate_song` generates from the stored generator block
+
+**What to build:** After `update_generator` stores the intended block,
+`generate_song {"confirm": true}` works with no `generator` field at all — the
+operation uses the song's current stored generator block verbatim, exactly the
+block `get_song_generator` reads and the same block the GUI overlay generates
+from. Sending a full explicit `generator` block keeps working verbatim
+(validated, generated from, and committed as the song's generator block on
+success — today's behavior untouched). The read-and-resend round trip
+(read block → strip nothing → heredoc resend) is no longer necessary.
+
+The payload field `generator` becomes optional: absent or JSON `null` passes
+parse and resolves at execution — the block is whatever the song holds when
+the operation runs, which makes the `apply_ops` sequence "update_generator
+entry → generate_song entry (no `generator` field)" generate from the block
+the first entry just stored. Every song always has a generator block, so the
+absent path never fails to resolve.
+
+Validation order is unchanged and stays exactly as shipped: absent/explicit
+resolution first, then generator validation, then the
+confirm-over-non-empty-pool rule, then generation. A stored block that fails
+validation is rejected `validation_failed` with the same message an explicit
+block would give, changing nothing — no block commit, no pool replacement.
+The result shape stays `{patterns, bars, warnings, summary}` in both modes;
+`warnings` semantics unchanged; the confirm rule is enforced identically in
+both modes.
+
+Reference and skill updates land in this ticket: the `generate_song`
+reference entry documents the optional field and the absent-means-stored
+rule; the skill's generation guidance leads with the stored-block path
+(`update_generator` → `generate_song` with no `generator` field), keeping the
+explicit block as the documented alternative.
+
+**Blocked by:** None (can start immediately).
+
 - [x] `generate_song` with `generator` absent or `null` generates from the song's current stored block, with a result identical (same `patterns`, `bars`, `warnings`, `summary` shape) to sending that block explicitly
   - Evidence: `ui::operations::tests::generate_stored_block_tests::absent_generator_generates_from_the_stored_block_like_sending_it_explicitly` (absent vs explicit outputs equal, song equals the pure `generate_song` result, generator block byte-identical after); wire: `library_generator::generate_song_without_generator_uses_the_stored_block_over_the_wire` (absent and null, per-key equality with the explicit run).
 - [x] The absent path validates the stored block through the same validation as an explicit block; an invalid stored block fails `validation_failed` before anything changes (no block commit, no pool replacement, no snapshot)
@@ -17,6 +53,7 @@ Status: resolved
   - Evidence: `reference_library.rs` entry rewritten (examples still parse per `reference_examples_parse_to_their_operations`); new needle test `reference::reference_documents_generate_song_stored_block`; all 10 reference tests green.
 - [x] The `bgmrat-api` skill's generation guidance leads with the stored-block path and keeps the explicit block documented as the alternative
   - Evidence: `assets/omp-skills/bgmrat-api/SKILL.md` "Partial generator updates" now opens with "Generate from what is stored" (update_generator then generate_song with no field, batch sequence, validation parity, explicit block as the alternative).
+
 ## Answer
 
 Implemented in commit `3d257405` on `main`.
