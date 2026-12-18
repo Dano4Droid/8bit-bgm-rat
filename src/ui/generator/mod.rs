@@ -27,6 +27,7 @@ pub(crate) use form::{
     BASS_QUANTIZE, DENSITIES, GeneratorForm, GeneratorTarget, LOWEST_NOTES, Row, TRANSPOSE_MAX,
     TRANSPOSE_MIN,
 };
+pub(crate) use preset::{PresetCarriedFields, default_generator};
 
 /// The open overlay's state: the form, the cursor row and the last inline error.
 #[derive(Debug, Clone)]

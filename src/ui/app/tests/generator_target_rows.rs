@@ -159,7 +159,11 @@ fn pattern_form_renders_only_pattern_rows_and_pattern_actions() {
     press(&mut app, KeyCode::Char('2'));
     assert_eq!(form(&mut app).generator.seed, 42);
     press(&mut app, KeyCode::Backspace);
-    assert_eq!(form(&mut app).seed, 0, "Backspace zeroes a typed row");
+    assert_eq!(
+        form(&mut app).generator.seed,
+        0,
+        "Backspace zeroes a typed row"
+    );
 }
 
 #[test]
@@ -177,11 +181,17 @@ fn pattern_form_keeps_hidden_values_seeded_and_records_them_in_the_origin() {
     open_pattern_target(&mut app);
     {
         let form = form(&mut app);
-        assert_eq!(form.bars, 12, "the hidden bars row keeps its seeded value");
-        assert!(!form.share_identical);
-        assert_eq!(form.bass_final_bar, 9);
-        assert_eq!(form.drums_final_bar, 7);
-        assert_eq!(form.chord, 2, "the hidden chord progression stays seeded");
+        assert_eq!(
+            form.generator.bars, 12,
+            "the hidden bars row keeps its seeded value"
+        );
+        assert!(!form.generator.share_identical);
+        assert_eq!(form.generator.bass_final_bar, 9);
+        assert_eq!(form.generator.drums_final_bar, 7);
+        assert_eq!(
+            form.generator.chord, 2,
+            "the hidden chord progression stays seeded"
+        );
         assert_eq!(form.pattern_chord, 2);
         form.pattern_chord = 1;
     }
@@ -210,7 +220,10 @@ fn preset_on_the_pattern_form_writes_the_hidden_song_fields_too() {
     let before = form(&mut app).generator.preset;
     press(&mut app, KeyCode::Right);
     let (preset_id, speed, chord) = {
-        let preset_id = form(&mut app).preset.expect("a preset is applied");
+        let preset_id = form(&mut app)
+            .generator
+            .preset
+            .expect("a preset is applied");
         let preset = app
             .song
             .as_ref()
@@ -224,7 +237,10 @@ fn preset_on_the_pattern_form_writes_the_hidden_song_fields_too() {
     };
     assert_ne!(Some(preset_id), before);
     let form = form(&mut app);
-    assert_eq!(form.chord, chord, "the hidden chord progression is written");
+    assert_eq!(
+        form.generator.chord, chord,
+        "the hidden chord progression is written"
+    );
     assert_eq!(form.pattern_chord, chord);
     assert_eq!(form.generator.speed, speed);
     let lines = overlay_lines(&mut app);
@@ -357,7 +373,10 @@ fn pattern_chord_shows_its_name_and_names_follow_cycling() {
 
     select_row(&mut app, Row::Preset);
     press(&mut app, KeyCode::Right);
-    let preset = form(&mut app).preset.expect("a preset is applied");
+    let preset = form(&mut app)
+        .generator
+        .preset
+        .expect("a preset is applied");
     let lines = overlay_lines(&mut app);
     assert_eq!(
         shown_value(&lines, "preset"),

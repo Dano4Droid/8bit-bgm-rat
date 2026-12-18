@@ -8,7 +8,9 @@ use ratatui::widgets::Paragraph;
 
 use super::super::app::App;
 use super::super::format::layout_text;
-use super::super::generator::{GeneratorForm, GeneratorTarget, Row};
+use super::super::generator::{
+    GeneratorForm, GeneratorTarget, PresetCarriedFields, Row, default_generator,
+};
 use super::super::mouse::MouseAction;
 use super::super::operations::preset_ops::update_preset_session;
 use super::LibraryState;

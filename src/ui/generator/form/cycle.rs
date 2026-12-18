@@ -93,7 +93,7 @@ impl GeneratorForm {
                 self.edited();
             }
             Row::SubTone => {
-                self.sub_tone = self.cycle_tone(self.sub_tone, delta, library);
+                self.generator.sub_tone = self.cycle_tone(self.generator.sub_tone, delta, library);
                 self.edited();
             }
             Row::LowestNote => {

@@ -77,9 +77,13 @@ impl GeneratorForm {
                     .saturating_mul(10)
                     .saturating_add(u64::from(digit));
             }
-            Row::Bars => self.bars = typed_value(self.bars, digit),
-            Row::BassFinalBar => self.bass_final_bar = typed_value(self.bass_final_bar, digit),
-            Row::DrumsFinalBar => self.drums_final_bar = typed_value(self.drums_final_bar, digit),
+            Row::Bars => self.generator.bars = typed_value(self.generator.bars, digit),
+            Row::BassFinalBar => {
+                self.generator.bass_final_bar = typed_value(self.generator.bass_final_bar, digit);
+            }
+            Row::DrumsFinalBar => {
+                self.generator.drums_final_bar = typed_value(self.generator.drums_final_bar, digit);
+            }
             _ => return,
         }
         self.edited();

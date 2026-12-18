@@ -56,7 +56,10 @@ fn transpose_refuses_and_keeps_the_previous_value_when_a_pitch_would_leave_the_r
     press(&mut app, KeyCode::Enter);
 
     let state = app.generator.as_ref().unwrap();
-    assert_eq!(state.form.transpose, 0, "the staged value reverts");
+    assert_eq!(
+        state.form.generator.transpose, 0,
+        "the staged value reverts"
+    );
     assert!(
         state
             .error

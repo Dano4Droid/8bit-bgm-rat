@@ -103,9 +103,17 @@ fn overlay_rows_cycle_toggle_and_type_by_their_kind() {
     press(&mut app, KeyCode::Char('9'));
     assert_eq!(form(&mut app).generator.bars, 99);
     press(&mut app, KeyCode::Char('9'));
-    assert_eq!(form(&mut app).bars, 256, "digits clamp to the row maximum");
+    assert_eq!(
+        form(&mut app).generator.bars,
+        256,
+        "digits clamp to the row maximum"
+    );
     press(&mut app, KeyCode::Backspace);
-    assert_eq!(form(&mut app).bars, 0, "Backspace zeroes a typed row");
+    assert_eq!(
+        form(&mut app).generator.bars,
+        0,
+        "Backspace zeroes a typed row"
+    );
 
     // Only seed and bars accept digits: typing on an enumerated row does nothing.
     select_row(&mut app, Row::Tempo);
