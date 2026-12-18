@@ -37,6 +37,19 @@ pub struct Resolved {
     pub lanes: Vec<(Lane, ResolvedLane)>,
 }
 
+/// One tracker row resolved from a single shared replay pass.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct ResolvedRow {
+    pub speed: u16,
+    pub meter: Meter,
+    pub step: u8,
+    pub speed_explicit: bool,
+    pub meter_explicit: bool,
+    pub step_explicit: bool,
+    /// Lane state indexed by [`lane_index`], or `None` for a lane not shown by the layout.
+    pub lanes: [Option<ResolvedLane>; 5],
+}
+
 /// The pattern's effective layout.
 pub fn effective_layout(song: &Song, pattern: &Pattern) -> Layout {
     pattern.layout.unwrap_or(song.generator.layout)
@@ -49,8 +62,38 @@ pub fn effective_layout(song: &Song, pattern: &Pattern) -> Layout {
 /// resolution every display and playback path shares; `step` clamps like
 /// [`resolve`], so the pad row resolves step 15.
 pub fn effective_timing(song: &Song, pattern: &Pattern, step: usize) -> (u16, Meter, u8) {
-    let resolved = resolve(song, pattern, None, step);
-    (resolved.speed, resolved.meter, resolved.step)
+    let mut speed = song.generator.speed;
+    let mut meter = song.generator.meter;
+    let mut step_den = song.generator.step;
+    for row in 0..=step.min(PATTERN_STEPS - 1) {
+        if let Some(source) = pattern.steps.get(row) {
+            apply_timing(source, &mut speed, &mut meter, &mut step_den);
+        }
+    }
+    (speed, meter, step_den)
+}
+
+/// Resolve every pattern step from one shared replay of the arrangement prefix.
+pub(super) fn resolve_rows(
+    song: &Song,
+    pattern: &Pattern,
+    anchor: Option<usize>,
+) -> Vec<ResolvedRow> {
+    let display_lanes = effective_layout(song, pattern).display_lanes();
+    let mut rows = Vec::with_capacity(PATTERN_STEPS);
+    let state = replay(song, pattern, anchor, PATTERN_STEPS - 1, |row, state| {
+        debug_assert_eq!(rows.len(), row);
+        let explicit = pattern.steps.get(row).copied().unwrap_or_default();
+        rows.push(state.resolved_row(&explicit, display_lanes));
+    });
+    // An out-of-range anchor never replays a target slot; every row then shows
+    // the final lane state with the untouched song-default timing.
+    while rows.len() < PATTERN_STEPS {
+        let row = rows.len();
+        let explicit = pattern.steps.get(row).copied().unwrap_or_default();
+        rows.push(state.resolved_row(&explicit, display_lanes));
+    }
+    rows
 }
 
 /// Whole BPM for a raw speed: `28800 / speed`, and `0` for a zero speed.
@@ -64,17 +107,103 @@ fn default_tone(song: &Song) -> ToneId {
 
 /// Resolve the state at `step` for `pattern`, optionally anchored at an arrangement slot.
 pub fn resolve(song: &Song, pattern: &Pattern, anchor: Option<usize>, step: usize) -> Resolved {
-    let mut speed = song.generator.speed;
-    let mut meter = song.generator.meter;
-    let mut step_den = song.generator.step;
-    let tone = default_tone(song);
-    let mut lane_states: [LaneStep; 5] = std::array::from_fn(|_| LaneStep::hold());
-    for state in &mut lane_states {
-        state.tone = Some(tone);
-        state.volume = Some(7);
-        state.gate = Some(16);
+    let state = replay(song, pattern, anchor, step, |_, _| {});
+    let layout = effective_layout(song, pattern);
+    let explicit = pattern.steps.get(step).copied().unwrap_or_default();
+    let lanes = layout
+        .display_lanes()
+        .into_iter()
+        .map(|lane| (lane, state.lane_state(lane, explicit.lane(lane))))
+        .collect();
+
+    Resolved {
+        speed: state.speed,
+        meter: state.meter,
+        step: state.step,
+        speed_explicit: explicit.speed.is_some(),
+        meter_explicit: explicit.meter.is_some(),
+        step_explicit: explicit.step.is_some(),
+        lanes,
+    }
+}
+
+struct Replay {
+    speed: u16,
+    meter: Meter,
+    step: u8,
+    tone: ToneId,
+    lanes: [LaneStep; 5],
+}
+
+impl Replay {
+    fn new(song: &Song) -> Self {
+        let tone = default_tone(song);
+        let mut lanes: [LaneStep; 5] = std::array::from_fn(|_| LaneStep::hold());
+        for state in &mut lanes {
+            state.tone = Some(tone);
+            state.volume = Some(7);
+            state.gate = Some(16);
+        }
+        Self {
+            speed: song.generator.speed,
+            meter: song.generator.meter,
+            step: song.generator.step,
+            tone,
+            lanes,
+        }
     }
 
+    fn reset_timing(&mut self, song: &Song) {
+        self.speed = song.generator.speed;
+        self.meter = song.generator.meter;
+        self.step = song.generator.step;
+    }
+
+    fn apply(&mut self, source: &Step, timing: bool) {
+        if timing {
+            apply_timing(source, &mut self.speed, &mut self.meter, &mut self.step);
+        }
+        apply_lane_controls(source, &mut self.lanes);
+    }
+
+    fn lane_state(&self, lane: Lane, own: &LaneStep) -> ResolvedLane {
+        let state = &self.lanes[lane_index(lane)];
+        ResolvedLane {
+            tone: state.tone.unwrap_or(self.tone),
+            volume: state.volume.unwrap_or(7),
+            gate: state.gate.unwrap_or(16),
+            note: own.note,
+            explicit_tone: own.tone.is_some(),
+            explicit_volume: own.volume.is_some(),
+            explicit_gate: own.gate.is_some(),
+        }
+    }
+
+    fn resolved_row(&self, explicit: &Step, display_lanes: [Lane; 4]) -> ResolvedRow {
+        let mut lanes = [None; 5];
+        for lane in display_lanes {
+            lanes[lane_index(lane)] = Some(self.lane_state(lane, explicit.lane(lane)));
+        }
+        ResolvedRow {
+            speed: self.speed,
+            meter: self.meter,
+            step: self.step,
+            speed_explicit: explicit.speed.is_some(),
+            meter_explicit: explicit.meter.is_some(),
+            step_explicit: explicit.step.is_some(),
+            lanes,
+        }
+    }
+}
+
+fn replay(
+    song: &Song,
+    pattern: &Pattern,
+    anchor: Option<usize>,
+    step: usize,
+    mut on_target_row: impl FnMut(usize, &Replay),
+) -> Replay {
+    let mut state = Replay::new(song);
     let target_slot = anchor.unwrap_or(0);
     let slot_count = anchor.map_or(1, |slot| {
         slot.min(song.arrangement.len().saturating_sub(1)) + 1
@@ -86,9 +215,7 @@ pub fn resolve(song: &Song, pattern: &Pattern, anchor: Option<usize>, step: usiz
             // (before the pattern lookup, so a missing slot falls back to the
             // defaults); only the target pattern's own steps may move it from
             // there, up to the cursor. Earlier slots replay lanes only.
-            speed = song.generator.speed;
-            meter = song.generator.meter;
-            step_den = song.generator.step;
+            state.reset_timing(song);
         }
         let slot_pattern = if anchor.is_none() {
             pattern
@@ -104,58 +231,28 @@ pub fn resolve(song: &Song, pattern: &Pattern, anchor: Option<usize>, step: usiz
             PATTERN_STEPS - 1
         };
         for row in 0..=last_step {
-            let Some(source) = slot_pattern.steps.get(row) else {
-                continue;
-            };
-            if is_target {
-                apply_timing(source, &mut speed, &mut meter, &mut step_den);
+            if let Some(source) = slot_pattern.steps.get(row) {
+                state.apply(source, is_target);
             }
-            apply_lane_controls(source, &mut lane_states);
+            if is_target {
+                on_target_row(row, &state);
+            }
         }
         if anchor.is_none() {
             break;
         }
     }
-
-    let layout = effective_layout(song, pattern);
-    let explicit = pattern.steps.get(step).copied().unwrap_or_default();
-    let lanes = layout
-        .display_lanes()
-        .into_iter()
-        .map(|lane| {
-            let state = &lane_states[lane_index(lane)];
-            let own = explicit.lane(lane);
-            (
-                lane,
-                ResolvedLane {
-                    tone: state.tone.unwrap_or(tone),
-                    volume: state.volume.unwrap_or(7),
-                    gate: state.gate.unwrap_or(16),
-                    note: own.note,
-                    explicit_tone: own.tone.is_some(),
-                    explicit_volume: own.volume.is_some(),
-                    explicit_gate: own.gate.is_some(),
-                },
-            )
-        })
-        .collect();
-
-    Resolved {
-        speed,
-        meter,
-        step: step_den,
-        speed_explicit: explicit.speed.is_some(),
-        meter_explicit: explicit.meter.is_some(),
-        step_explicit: explicit.step.is_some(),
-        lanes,
-    }
+    state
 }
 
-fn lane_index(lane: Lane) -> usize {
-    Lane::ALL
-        .iter()
-        .position(|candidate| *candidate == lane)
-        .unwrap_or(0)
+pub(super) fn lane_index(lane: Lane) -> usize {
+    match lane {
+        Lane::Melody => 0,
+        Lane::Bass => 1,
+        Lane::Sub => 2,
+        Lane::Drums => 3,
+        Lane::Reverb => 4,
+    }
 }
 
 fn apply_timing(source: &Step, speed: &mut u16, meter: &mut Meter, step_den: &mut u8) {
@@ -171,8 +268,7 @@ fn apply_timing(source: &Step, speed: &mut u16, meter: &mut Meter, step_den: &mu
 }
 
 fn apply_lane_controls(source: &Step, lanes: &mut [LaneStep; 5]) {
-    for lane in Lane::ALL {
-        let index = lane_index(lane);
+    for (index, lane) in Lane::ALL.into_iter().enumerate() {
         let input = source.lane(lane);
         if let Some(tone) = input.tone {
             lanes[index].tone = Some(tone);

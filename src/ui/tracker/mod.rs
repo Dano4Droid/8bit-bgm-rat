@@ -321,18 +321,3 @@ pub(crate) fn current_lane_tone(app: &App) -> Option<ToneId> {
         .map(|(_, lane)| lane.tone)
 }
 
-/// The line prefix for a lane's note cell.
-pub(crate) fn note_text(note: crate::model::note::LaneNote) -> String {
-    use crate::model::note::LaneNote;
-    const NAMES: [&str; 12] = [
-        "c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b",
-    ];
-    match note {
-        LaneNote::Hold => "---".to_owned(),
-        LaneNote::Rest => "RST".to_owned(),
-        LaneNote::Pitch(note) => {
-            format!("{}{}", NAMES[usize::from(note % 12)], note / 12)
-        }
-        LaneNote::DrumKey(key) => format!(":{}", key.label().to_ascii_lowercase()),
-    }
-}
