@@ -1,3 +1,9 @@
+# 02: Transport bar estimated duration
+
+**What to build:** The global status/transport line shows the estimated play-range duration beside the existing BPM as `~m:ss`, sourced from the shared duration estimator for the open song's current play range (including per-step timing overrides). The value updates after song edits, undo/redo restores, and UI/API document replacements. It is omitted whenever duration measurement fails (no open song, empty arrangement, invalid play range, compile failure). Existing status-line BPM/slot/step/audio/message behavior and the Song page header are unchanged; the status line is the only duration surface.
+
+**Blocked by:** None (can start immediately)
+
 **Status:** done
 - [x] With a valid arrangement, the status row shows the rounded `~m:ss` duration beside the existing BPM, matching the shared duration facts (for example 20.0 s → `~0:20`); a timing override changes the displayed duration to match the shared estimator.
   Evidence: `valid_arrangement_shows_rounded_duration_beside_the_existing_bpm` (2.0 s slots → `~0:02` beside `BPM 120`), `a_timing_override_changes_the_displayed_duration` (step-0 speed 120 → `~0:01`, no stale `~0:02`).
