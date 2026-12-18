@@ -51,7 +51,7 @@ skill file, landing one at a time in dependency order).
 
 ## Answer
 
-Committed as `0a3f3b2` (feat): whole-candidate stats on regeneration previews, echoed on commit.
+Committed as `bc32f56` (feat): whole-candidate stats on regeneration previews, echoed on commit.
 
 - Shared counting helper `lane_onsets` + `is_onset` and the `CandidateStats`/`candidate_stats` collector live in `src/model/melody.rs` — one rule for all four lanes (pitch or drum key; holds/rests excluded), melody stats and warnings reused, no second formula. Reverb excluded by construction.
 - The four `OperationOutput` variants (`src/ui/operations/outputs.rs`) now carry the candidate: previews as `candidate: CandidateStats`, commits replacing their flat `warnings` with the same `candidate` (top-level `warnings` stays in the JSON beside the echoed object). Preview construction sites in `generator_ops.rs` read the same post-freeze `fresh` pattern the melody stats already used, so frozen lanes count as stored and overridden rows as overridden.
