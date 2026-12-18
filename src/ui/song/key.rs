@@ -7,6 +7,7 @@ use super::super::app::App;
 use super::super::dialog::{ConfirmAction, Dialog};
 use super::super::generator;
 use super::super::mouse::SongPatternCommand;
+use super::super::regeneration;
 use super::super::screen::Tab;
 use super::SongPane;
 use super::info;

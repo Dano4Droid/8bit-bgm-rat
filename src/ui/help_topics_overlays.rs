@@ -321,6 +321,10 @@ pub const REGENERATION_TOPIC: Topic = Topic {
             "Esc or the Close action closes with no song side effects and restores the previous screen and selection; while open the overlay owns content input (Song keys and tracker/generator shortcuts are inert) and has no mouse actions",
         ),
         TopicBlock::entry(
+            "Up/Down",
+            "move between field and action rows, wrapping with auto-scroll",
+        ),
+        TopicBlock::entry(
             "Left/Right",
             "cycle enumerated/optional rows backward/forward, including the unchanged sentinel; toggle booleans",
         ),

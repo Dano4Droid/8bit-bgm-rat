@@ -26,6 +26,7 @@ use super::dialog::Dialog;
 use super::export::{self, Summary};
 use super::generator::GeneratorState;
 use super::mouse::{MouseAction, MouseRegistry};
+use super::regeneration::RegenerationState;
 use super::screen::{Screen, Tab};
 use super::shell::{self, ShellLayout};
 use super::songs::{self, SongRow};

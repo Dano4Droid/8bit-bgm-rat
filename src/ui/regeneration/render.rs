@@ -9,6 +9,7 @@ use ratatui::widgets::{Block, Paragraph};
 
 use super::super::app::App;
 use super::super::format::ensure_visible;
+use super::form::Row;
 
 /// Draw the overlay inside the shell's content area.
 pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
