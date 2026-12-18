@@ -204,29 +204,37 @@ pub(crate) fn check_regeneration_references(
     library: &Library,
     params: &GeneratorParams,
 ) -> Result<(), ValidationError> {
-    require(
+    check_sound_references(
         context,
-        "bass",
-        library.bass(params.bass).is_some(),
+        library,
         params.bass,
-    )?;
-    require(
-        context,
-        "drums",
-        library.drums(params.drums).is_some(),
         params.drums,
-    )?;
+        params.melo_tone,
+        params.sub_tone,
+    )
+}
+
+fn check_sound_references(
+    context: &str,
+    library: &Library,
+    bass: u32,
+    drums: u32,
+    melo_tone: u32,
+    sub_tone: u32,
+) -> Result<(), ValidationError> {
+    require(context, "bass", library.bass(bass).is_some(), bass)?;
+    require(context, "drums", library.drums(drums).is_some(), drums)?;
     require(
         context,
         "melo_tone",
-        library.tone(params.melo_tone).is_some(),
-        params.melo_tone,
+        library.tone(melo_tone).is_some(),
+        melo_tone,
     )?;
     require(
         context,
         "sub_tone",
-        library.tone(params.sub_tone).is_some(),
-        params.sub_tone,
+        library.tone(sub_tone).is_some(),
+        sub_tone,
     )
 }
 
@@ -253,20 +261,7 @@ pub(crate) fn check_generator_references(
         )?;
     }
     require(context, "chord", library.chord(chord).is_some(), chord)?;
-    require(context, "bass", library.bass(bass).is_some(), bass)?;
-    require(context, "drums", library.drums(drums).is_some(), drums)?;
-    require(
-        context,
-        "melo_tone",
-        library.tone(melo_tone).is_some(),
-        melo_tone,
-    )?;
-    require(
-        context,
-        "sub_tone",
-        library.tone(sub_tone).is_some(),
-        sub_tone,
-    )
+    check_sound_references(context, library, bass, drums, melo_tone, sub_tone)
 }
 
 fn require(

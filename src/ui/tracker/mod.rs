@@ -87,7 +87,9 @@ impl TrackerState {
             self.spans = None;
             return false;
         };
-        self.lanes = resolve::display_lanes(resolve::effective_layout(song, pattern));
+        self.lanes = resolve::effective_layout(song, pattern)
+            .display_lanes()
+            .to_vec();
         if self.column > self.lanes.len() {
             self.column = self.lanes.len();
         }
@@ -113,7 +115,7 @@ pub(crate) fn open(app: &mut App, pattern_id: PatternId, anchor: Option<usize>) 
         return;
     };
     let layout = resolve::effective_layout(song, pattern);
-    let lanes = resolve::display_lanes(layout);
+    let lanes = layout.display_lanes().to_vec();
     let mut state = TrackerState {
         pattern_id,
         anchor,
@@ -151,7 +153,9 @@ pub(crate) fn refresh_lanes(app: &mut App) {
     let Some(pattern) = song.pattern(tracker.pattern_id) else {
         return;
     };
-    tracker.lanes = resolve::display_lanes(resolve::effective_layout(song, pattern));
+    tracker.lanes = resolve::effective_layout(song, pattern)
+        .display_lanes()
+        .to_vec();
     if tracker.column > tracker.lanes.len() {
         tracker.column = tracker.lanes.len();
     }

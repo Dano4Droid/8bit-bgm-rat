@@ -9,6 +9,7 @@ use serde_json::Value;
 use thiserror::Error;
 
 use crate::model::layout::Layout;
+use crate::model::song::Pattern;
 use crate::model::step::Lane;
 
 /// One validated freeze entry before channel resolution.
@@ -56,6 +57,16 @@ pub enum FreezeError {
     UnknownToken(String),
     #[error("freeze selects {0} more than once")]
     Duplicate(&'static str),
+}
+
+/// Parse and resolve a raw `freeze` payload against the source pattern's
+/// current effective layout: its own layout field, else the song generator's.
+pub fn freeze_for_pattern(
+    value: Option<&Value>,
+    pattern: &Pattern,
+    generator_layout: Layout,
+) -> Result<FreezeSet, FreezeError> {
+    freeze_from_value(value, pattern.layout.unwrap_or(generator_layout))
 }
 
 /// Parse a raw `freeze` JSON value: `null`/absent and `[]` freeze nothing.

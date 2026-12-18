@@ -182,6 +182,37 @@ fn merged_params_validate_ranges_layout_and_references_without_mutating_inputs()
 }
 
 #[test]
+fn validation_context_names_the_supplied_override_context() {
+    let library = library();
+    let chord = song_chord(&library);
+    let params = params(&library, Layout::DRUMS);
+    let source = one_bar_pattern(&library, &params, Layout::DRUMS, 5, "Context");
+    let mut invalid = params.clone();
+    invalid.bass = 999;
+    let error = crate::generator::regenerate_bar(&crate::generator::RegenerationInput {
+        pattern: &source,
+        params: &invalid,
+        rows: None,
+        layout: Some(Layout::SUB_DRUMS),
+        library: &library,
+        song_chord: chord,
+        seed: 6,
+        defaults: super::regeneration::DEFAULTS,
+        freeze: FreezeSet::default(),
+        params_context: "overrides",
+    })
+    .expect_err("missing override reference rejects");
+    assert_eq!(
+        error,
+        GeneratorError::InvalidParams(ValidationError::MissingReference {
+            context: "overrides".into(),
+            kind: "bass",
+            id: 999,
+        })
+    );
+}
+
+#[test]
 fn identical_inputs_produce_deterministic_output() {
     let library = library();
     let chord = song_chord(&library);

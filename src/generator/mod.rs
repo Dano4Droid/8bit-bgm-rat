@@ -29,8 +29,8 @@ use crate::model::step::Meter;
 
 pub use accompaniment::preview_bass_note;
 pub use freeze::{
-    FreezeError, FreezeSet, FreezeToken, freeze_from_value, parse_freeze_token, parse_freeze_value,
-    resolve_freeze,
+    FreezeError, FreezeSet, FreezeToken, freeze_for_pattern, freeze_from_value, parse_freeze_token,
+    parse_freeze_value, resolve_freeze,
 };
 pub use one_bar::{
     RegenerationInput, generate_pattern, rebuild_accompaniment, regenerate_bar, regenerate_pattern,

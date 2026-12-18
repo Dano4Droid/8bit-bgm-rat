@@ -37,11 +37,6 @@ pub struct Resolved {
     pub lanes: Vec<(Lane, ResolvedLane)>,
 }
 
-/// The four display lanes: melody and bass, active optionals, then inactive ones.
-pub fn display_lanes(layout: Layout) -> Vec<Lane> {
-    layout.display_lanes().to_vec()
-}
-
 /// The pattern's effective layout.
 pub fn effective_layout(song: &Song, pattern: &Pattern) -> Layout {
     pattern.layout.unwrap_or(song.generator.layout)
@@ -124,7 +119,8 @@ pub fn resolve(song: &Song, pattern: &Pattern, anchor: Option<usize>, step: usiz
 
     let layout = effective_layout(song, pattern);
     let explicit = pattern.steps.get(step).copied().unwrap_or_default();
-    let lanes = display_lanes(layout)
+    let lanes = layout
+        .display_lanes()
         .into_iter()
         .map(|lane| {
             let state = &lane_states[lane_index(lane)];

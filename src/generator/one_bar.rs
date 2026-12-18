@@ -8,7 +8,8 @@ use crate::model::library::Library;
 use crate::model::song::{GeneratorParams, PATTERN_STEPS, Pattern, PatternOrigin, RowChoice};
 use crate::model::step::{Lane, Step};
 use crate::model::validation::{
-    GeneratorRanges, ValidationError, check_generator_ranges, check_regeneration_references,
+    GeneratorRanges, ValidationError, check_generator_ranges, check_layout,
+    check_regeneration_references,
 };
 
 use super::engine::Engine;
@@ -96,6 +97,10 @@ pub struct RegenerationInput<'a> {
     pub seed: u64,
     pub defaults: Timing,
     pub freeze: FreezeSet,
+    /// Context used when validating the merged params (for example
+    /// `"origin.params"` for inherited baseline values or `"overrides"` for
+    /// caller-supplied override fields).
+    pub params_context: &'a str,
 }
 
 /// Fresh deterministic one-bar generation from a pattern's stored spans and settings.
@@ -123,6 +128,7 @@ pub fn regenerate_pattern(
         seed,
         defaults,
         freeze: FreezeSet::default(),
+        params_context: "origin.params",
     })
 }
 
@@ -151,10 +157,10 @@ pub fn regenerate_bar(input: &RegenerationInput<'_>) -> Result<Pattern, Generato
         .unwrap_or_else(|| input.pattern.layout.unwrap_or(input.params.layout));
     let result_layout = input.layout.or(input.pattern.layout);
     let rows = input.rows.unwrap_or_else(|| stored_rows(input.pattern));
-    validate_regeneration_params(input.params, input.library)?;
+    validate_regeneration_params(input.params, input.library, input.params_context)?;
     let mut effective = input.params.clone();
     effective.layout = effective_layout;
-    validate_regeneration_params(&effective, input.library)?;
+    check_layout(input.params_context, effective_layout).map_err(GeneratorError::InvalidParams)?;
     let (specs, stored) = resolve_spans(input.pattern, input.song_chord)?;
     let form = Timing::from(&effective);
     let entries = provenance_entries(input.pattern);
@@ -193,8 +199,8 @@ pub fn regenerate_bar(input: &RegenerationInput<'_>) -> Result<Pattern, Generato
 fn validate_regeneration_params(
     params: &GeneratorParams,
     library: &Library,
+    context: &str,
 ) -> Result<(), GeneratorError> {
-    let context = "origin.params";
     check_generator_ranges(GeneratorRanges::from_params(context, params))
         .and_then(|()| check_regeneration_references(context, library, params))
         .map_err(GeneratorError::InvalidParams)

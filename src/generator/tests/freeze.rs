@@ -3,8 +3,8 @@
 use super::regen_rows::one_bar_pattern;
 use super::*;
 use crate::generator::{
-    FreezeError, FreezeSet, FreezeToken, RegenerationInput, freeze_from_value, parse_freeze_value,
-    regenerate_bar, resolve_freeze,
+    FreezeError, FreezeSet, FreezeToken, RegenerationInput, freeze_for_pattern, freeze_from_value,
+    parse_freeze_value, regenerate_bar, resolve_freeze,
 };
 use crate::model::chord::Chord;
 use crate::model::library::Library;
@@ -39,6 +39,7 @@ pub(super) fn run_all(
         seed,
         defaults,
         freeze,
+        params_context: "origin.params",
     })
 }
 
@@ -185,6 +186,30 @@ fn channels_resolve_through_the_source_layout_display_lane_order() {
             "{layout:?} column 4"
         );
     }
+}
+
+#[test]
+fn freeze_for_pattern_uses_pattern_layout_then_generator_layout() {
+    let library = library();
+    let params = params(&library, Layout::DRUMS);
+    let mut source = one_bar_pattern(&library, &params, Layout::DRUMS, 5, "Channels");
+    source.layout = None;
+    source.origin.as_mut().unwrap().params.layout = Layout::DRUMS;
+
+    let resolved = freeze_for_pattern(Some(&json!([3])), &source, Layout::SUB).unwrap();
+    assert_eq!(
+        resolved,
+        one_lane(Lane::Sub),
+        "origin params layout does not decide the source effective layout"
+    );
+
+    source.layout = Some(Layout::DRUMS);
+    let resolved = freeze_for_pattern(Some(&json!([3])), &source, Layout::SUB).unwrap();
+    assert_eq!(
+        resolved,
+        one_lane(Lane::Drums),
+        "an explicit pattern layout beats the generator layout"
+    );
 }
 
 #[test]
