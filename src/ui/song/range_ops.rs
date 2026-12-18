@@ -44,14 +44,17 @@ impl App {
 
     /// Run a manually issued range operation, marking the song dirty even on
     /// an unchanged answer; the operation API keeps the changed-only rule.
+    /// Setting either handle on an empty arrangement stays a silent early
+    /// return, while reset still marks its historical dirty-on-write no-op.
     fn execute_manual_play_range(&mut self, request: OperationRequest) {
         if self.song.is_none() {
             return;
         }
-        if self
-            .song
-            .as_ref()
-            .is_some_and(|song| song.arrangement.is_empty())
+        if matches!(&request, OperationRequest::SetPlayRange { .. })
+            && self
+                .song
+                .as_ref()
+                .is_some_and(|song| song.arrangement.is_empty())
         {
             return;
         }
