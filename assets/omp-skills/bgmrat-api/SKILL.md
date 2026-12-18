@@ -262,7 +262,88 @@ python "$BGMRAT_API_CLI" op apply_ops '{"ops": [
 |---|---|
 | `duplicate_arrangement_slot` | Exact repeat of a slot. |
 | `insert_arrangement_reference` | Insert a pool pattern *at* a slot (slot may equal the arrangement length to append); shifts later slots and extends the play range when the insert is within it or the range already covers the whole arrangement. |
-| `duplicate_arrangement_slot_as_pattern` | Varied reprise: grows the pattern pool, then edit the new pattern's cells. |
+| `regenerate_arrangement_slot` | Per-occurrence variation: regenerate one occurrence with its own seed/row/param overrides and optional freeze. Unique source regenerates in place; shared source clones `<source name>*` and repoints only that slot. |
+| `duplicate_arrangement_slot_as_pattern` | Manual varied reprise: grows the pattern pool, then edit the new pattern's cells. Prefer `regenerate_arrangement_slot` for a regenerated variant. |
+
+### Per-occurrence variation and `freeze`
+
+Prefer `regenerate_arrangement_slot` over manually duplicating and editing a
+pattern for a one-off variant (a closing drum fill, another drum pattern,
+reverb variant, transposition or density). It takes the same
+`seed`/`keep_seed`/`dry_run`/`overrides`/`freeze` payload as
+`regenerate_pattern`:
+
+```sh
+# Audition a closing-slot fill: keep melody/bass/timing, re-roll drums from the final row.
+python "$BGMRAT_API_CLI" op regenerate_arrangement_slot '{"slot": 7, "dry_run": true,
+  "overrides": {"drums": 4, "drums_row": "final"},
+  "freeze": ["melody", "bass", "timing"]}'
+# Commit the chosen seed with the same payload (omit dry_run).
+python "$BGMRAT_API_CLI" op regenerate_arrangement_slot '{"slot": 7, "seed": 123,
+  "overrides": {"drums": 4, "drums_row": "final"},
+  "freeze": ["melody", "bass", "timing"]}'
+```
+
+- **Target rule:** count the arrangement slots that reference the slot's
+  pattern. A unique source (`count == 1`) regenerates the pool pattern **in
+  place** — same id and name, no pool growth, `cloned: false`. A shared source
+  (`count > 1`) appends a concrete pool variant with id
+  `max(existing pattern ids) + 1` and name `<source name>*`, and repoints
+  **only** the focused slot (`cloned: true`); the source pattern, other
+  occurrences and their audio stay untouched. The pool can grow across
+  repeated slot edits. Commit returns `slot`, `pattern_id`,
+  `source_pattern_id`, `cloned`, `name`, `seed`, `keep_seed`, `warnings` and
+  summary `Regenerated pattern "<name>" at arrangement slot <slot>`.
+- **`overrides` (partial):** omitted keys keep the baseline — the pattern's
+  stored `origin.params`/rows when it has an origin, else current generator
+  values and `basic`/`basic` rows. Accepted keys: generator settings `bass`,
+  `drums`, `bass_quantize`, `melo_tone`, `sub_tone`, `melo_lowest_note`,
+  `melo_density`, `melo_use16`, `transpose`, a **complete** `layout`
+  (`{sub, drums, reverb}` all three booleans, one of the six legal layouts —
+  it replaces the base and writes the result pattern's layout field), plus
+  distinct row keys `bass_row`/`drums_row` (`"basic"`/`"final"`). Old
+  three-key payloads still work. Unknown/excluded keys, `null` inside the
+  object, wrong types, out-of-range values, illegal layouts and missing
+  library ids reject `validation_failed` naming `overrides.<field>` and
+  mutate nothing. The effective seed, merged params (with effective layout),
+  rows and carried entries are stored in `origin`, so later regenerations
+  inherit the chosen settings.
+- **`freeze`:** array of zero or more entries, any order — lane/timing names
+  `melody`, `bass`, `sub`, `drums`, `reverb`, `timing`, or integer channel
+  selectors `1`–`4`. A channel is a 1-based column of what `pattern <id>`
+  shows for the **source** pattern under its current effective layout
+  (`pattern.layout` else `song.generator.layout`): melody, bass, active
+  optionals in fixed order `sub`/`drums`/`reverb`, then inactive optionals
+  filling the remaining columns up to four. Channel `1` is exactly
+  `"melody"` (same melody input and `NoMelody` failure); `2` is `bass`;
+  `3`/`4` depend on the layout. Channel resolution uses the source layout
+  even when `overrides.layout` is supplied. Frozen lanes copy their complete
+  stored cells (note plus `tone`/`volume`/`gate`, **including tracker edits**)
+  from the source; frozen `timing` copies stored per-step `speed`/`meter`/
+  `step`. Frozen melody feeds regenerated sub/reverb and fails like rebuild
+  when stored melody has no pitch. Frozen lanes stay stored even if a new
+  layout disables them (inert in playback, possibly hidden by the four-column
+  tracker display). Wrong types (e.g. `"3"`, `1.0`, booleans), integers
+  outside `1`–`4`, unknown tokens (e.g. `layout`, `controls`) and any
+  duplicate after channel-to-lane resolution (e.g. `[1, 1]` or `["melody", 1]`,
+  or `["sub", 3]` when sub is column 3) reject `validation_failed` naming
+  `freeze`.
+- **Tracker truth:** tracker edits are stored concrete steps and play for
+  every occurrence where the lane is active under the effective layout; there
+  is no hidden compile-time substitution. Layout-disabled lane edits remain
+  stored but inert. Regenerating later overwrites non-frozen lanes; freeze
+  preserves chosen cells. To isolate one occurrence, use
+  `regenerate_arrangement_slot`.
+- **Dry-run and warnings:** dry-run previews the post-freeze candidate
+  (`melody_onsets`, `melody_pitches`, `warnings`) with `changed: false` and no
+  clone, slot change, snapshot, dirty mark, playback stop, marker change,
+  summary or history entry. On a shared source the preview warnings use the
+  prospective clone identity (`max id + 1`, `<source name>*`) so they match
+  commit. Warnings are computed after freeze merges.
+- **Undo/redo:** a commit takes one snapshot; `op undo '{}'` restores both the
+  pattern pool (removing an appended variant) and the arrangement slot
+  reference together, and `op redo '{}'` reapplies both. Both regeneration
+  operations are document mutations allowed in `apply_ops`.
 
 Loop seam: `op analyze_song '{}'` reports `loop_seam` only when
 looping is on, the play range is valid, both seam patterns carry chord
@@ -353,7 +434,9 @@ Run after generation, before arranging — fix bad patterns first:
 
 Fix bad patterns *before* arranging via
 `regenerate_pattern {"pattern_id": <id>, "keep_seed": false}` (or
-commit an auditioned `seed` as above).
+commit an auditioned `seed` as above). To keep chosen lanes or timing while
+re-rolling the rest — including tracker edits — add `overrides` and/or
+`freeze` as documented under "Per-occurrence variation and `freeze`".
 Regeneration advances the seed, but it is reversible: `op undo '{}'`
 restores the whole song to before the last snapshot-producing
 operation, and `op redo '{}'` reapplies it — so a bad re-roll can be
