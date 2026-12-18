@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use crate::model::chord::{ChordEntry, Role};
 use crate::model::chord_symbol::chord_symbol;
 use crate::model::library::Library;
+use crate::model::melody::CandidateStats;
 use crate::ui::operations::OperationOutput;
 use crate::ui::operations::song_duration::SongDurationFacts;
 
@@ -22,6 +23,20 @@ fn role_digit(role: Role) -> &'static str {
 
 fn cell_value(value: Option<u8>) -> Value {
     value.map_or(Value::Null, |value| json!(value))
+}
+
+/// The whole-candidate object regeneration previews and commits carry:
+/// the melody keys unchanged, the accompaniment lane counts by the same
+/// onset rule, and the melody warnings.
+fn candidate_json(candidate: &CandidateStats) -> Value {
+    json!({
+        "melody_onsets": candidate.melody_onsets,
+        "melody_pitches": candidate.melody_pitches,
+        "bass_onsets": candidate.bass_onsets,
+        "sub_onsets": candidate.sub_onsets,
+        "drum_onsets": candidate.drum_onsets,
+        "warnings": candidate.warnings,
+    })
 }
 
 /// Encode the shared duration object both `get_song_duration` and
@@ -290,26 +305,21 @@ pub(super) fn result_json_library(output: &OperationOutput) -> Option<Value> {
             name,
             seed,
             keep_seed,
-            warnings,
+            candidate,
         } => json!({
             "pattern_id": pattern_id, "name": name, "seed": seed,
-            "keep_seed": keep_seed, "warnings": warnings, "summary": output.summary(),
+            "keep_seed": keep_seed, "warnings": candidate.warnings,
+            "candidate": candidate_json(candidate), "summary": output.summary(),
         }),
         OperationOutput::PatternRegenerationPreviewed {
             pattern_id,
             name,
             seed,
-            melody_onsets,
-            melody_pitches,
-            warnings,
+            candidate,
         } => json!({
             "pattern_id": pattern_id, "name": name, "seed": seed,
             "dry_run": true, "changed": false,
-            "candidate": {
-                "melody_onsets": melody_onsets,
-                "melody_pitches": melody_pitches,
-                "warnings": warnings,
-            },
+            "candidate": candidate_json(candidate),
         }),
         OperationOutput::ArrangementSlotRegenerated {
             slot,
@@ -319,28 +329,23 @@ pub(super) fn result_json_library(output: &OperationOutput) -> Option<Value> {
             name,
             seed,
             keep_seed,
-            warnings,
+            candidate,
         } => json!({
             "slot": slot, "pattern_id": pattern_id,
             "source_pattern_id": source_pattern_id, "cloned": cloned,
             "name": name, "seed": seed, "keep_seed": keep_seed,
-            "warnings": warnings, "summary": output.summary(),
+            "warnings": candidate.warnings, "candidate": candidate_json(candidate),
+            "summary": output.summary(),
         }),
         OperationOutput::ArrangementSlotRegenerationPreviewed {
             slot,
             source_pattern_id,
             seed,
-            melody_onsets,
-            melody_pitches,
-            warnings,
+            candidate,
         } => json!({
             "slot": slot, "source_pattern_id": source_pattern_id,
             "seed": seed, "dry_run": true, "changed": false,
-            "candidate": {
-                "melody_onsets": melody_onsets,
-                "melody_pitches": melody_pitches,
-                "warnings": warnings,
-            },
+            "candidate": candidate_json(candidate),
         }),
         OperationOutput::PatternRebuilt { pattern_id, name } => json!({
             "pattern_id": pattern_id, "name": name, "summary": output.summary(),

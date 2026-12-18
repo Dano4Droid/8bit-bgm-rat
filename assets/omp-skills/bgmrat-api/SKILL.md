@@ -339,12 +339,18 @@ python "$BGMRAT_API_CLI" op regenerate_arrangement_slot '{"slot": 7, "seed": 123
   stored but inert. Regenerating later overwrites non-frozen lanes; freeze
   preserves chosen cells. To isolate one occurrence, use
   `regenerate_arrangement_slot`.
-- **Dry-run and warnings:** dry-run previews the post-freeze candidate
-  (`melody_onsets`, `melody_pitches`, `warnings`) with `changed: false` and no
-  clone, slot change, snapshot, dirty mark, playback stop, marker change,
-  summary or history entry. On a shared source the preview warnings use the
-  prospective clone identity (`max id + 1`, `<source name>*`) so they match
-  commit. Warnings are computed after freeze merges.
+- **Dry-run and warnings:** dry-run previews the post-freeze candidate with
+  `changed: false` and no clone, slot change, snapshot, dirty mark, playback
+  stop, marker change, summary or history entry. The candidate object is
+  `{melody_onsets, melody_pitches, bass_onsets, sub_onsets, drum_onsets,
+  warnings}`: one onset rule for all four lanes — a stored cell counts when
+  its note is a pitch or a drum key; holds and rests are not onsets; the
+  reverb lane is deliberately not counted. A lane with no stored cells counts
+  `0`; frozen lanes count as stored and overridden rows as overridden, so the
+  preview describes exactly what commit will write. On a shared source the
+  preview warnings use the prospective clone identity (`max id + 1`,
+  `<source name>*`) so they match commit. Warnings are computed after freeze
+  merges.
 - **Undo/redo:** a commit takes one snapshot; `op undo '{}'` restores both the
   pattern pool (removing an appended variant) and the arrangement slot
   reference together, and `op redo '{}'` reapplies both. Both regeneration
@@ -392,13 +398,19 @@ Run after generation, before arranging — fix bad patterns first:
 - Audition before committing: `regenerate_pattern {"pattern_id": <id>,
   "seed": <n>, "dry_run": true}` previews that explicit candidate
   without changing anything. The result carries the effective `seed`
-  and `candidate` (`melody_onsets`, `melody_pitches`, `warnings` using
-  the same shipped three rules as a commit; `changed` is always
-  `false` and there is no snapshot, dirty mark, playback stop, marker
-  clear, tracker refresh, summary or chat-history entry). Try a few
-  seeds, then commit the chosen one with the same `seed` (omitting
-  `dry_run`): the commit stores it verbatim as the pattern's origin
-  seed and returns the same `seed` and candidate warnings. `seed`
+  and the whole-candidate `candidate` block — `melody_onsets`,
+  `melody_pitches`, `bass_onsets`, `sub_onsets`, `drum_onsets`,
+  `warnings` — so you can judge the melody and the accompaniment
+  numerically (the four lanes count by one rule: pitch or drum key
+  cells count, holds and rests do not; the shipped three melody rules
+  are the `warnings`). `changed` is always `false` and there is no
+  snapshot, dirty mark, playback stop, marker clear, tracker refresh,
+  summary or chat-history entry. Try a few seeds, then commit the
+  chosen one with the same `seed` (omitting `dry_run`): the commit
+  stores it verbatim as the pattern's origin seed and echoes the
+  identical `candidate` object beside `warnings`, so confirming "the
+  commit did what the preview said" needs no post-commit re-read.
+  `seed`
   must not be combined with a non-null `keep_seed` (`true` or even
   explicit `false` rejects as a conflict; omit `keep_seed` or pass
   `null`). Omitting or nulling `seed` keeps derived behavior:

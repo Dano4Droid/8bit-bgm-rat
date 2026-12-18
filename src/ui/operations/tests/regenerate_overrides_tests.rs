@@ -85,7 +85,7 @@ fn partial_overrides_layer_over_origin_params_rows_layout_seed_and_entries() {
     let OperationOutput::PatternRegenerated {
         pattern_id,
         seed,
-        warnings,
+        candidate,
         ..
     } = output
     else {
@@ -93,7 +93,7 @@ fn partial_overrides_layer_over_origin_params_rows_layout_seed_and_entries() {
     };
     assert_eq!(pattern_id, id);
     assert_eq!(seed, 77);
-    assert!(warnings.len() <= 1);
+    assert!(candidate.warnings.len() <= 1);
 
     let stored = source(&app, id);
     let mut expected_params = before.origin.as_ref().expect("origin").params.clone();

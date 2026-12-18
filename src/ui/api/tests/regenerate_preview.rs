@@ -161,8 +161,21 @@ fn regenerate_preview_and_commit_shapes_over_the_wire() {
     candidate_keys.sort_unstable();
     assert_eq!(
         candidate_keys,
-        ["melody_onsets", "melody_pitches", "warnings"]
+        [
+            "bass_onsets",
+            "drum_onsets",
+            "melody_onsets",
+            "melody_pitches",
+            "sub_onsets",
+            "warnings"
+        ]
     );
+    for lane in ["bass_onsets", "sub_onsets", "drum_onsets"] {
+        assert!(
+            candidate[lane].is_u64(),
+            "{lane} is always present: {candidate:?}"
+        );
+    }
     assert_eq!(
         server.app.song, song_before,
         "dry run leaves the live song untouched"
@@ -184,6 +197,7 @@ fn regenerate_preview_and_commit_shapes_over_the_wire() {
     assert_eq!(
         keys,
         [
+            "candidate",
             "keep_seed",
             "name",
             "pattern_id",
@@ -201,6 +215,10 @@ fn regenerate_preview_and_commit_shapes_over_the_wire() {
         json!(format!("Regenerated pattern \"{name}\""))
     );
     assert_eq!(commit["warnings"], preview["candidate"]["warnings"]);
+    assert_eq!(
+        commit["candidate"], preview["candidate"],
+        "the commit echoes the candidate the preview promised"
+    );
     assert_eq!(
         server
             .app

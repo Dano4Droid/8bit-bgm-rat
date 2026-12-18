@@ -159,7 +159,7 @@ fn regenerate_pattern_warnings_cover_empty_single_and_sparse_lanes() {
         .expect("regenerate through operation");
         let expected_summary = format!("Regenerated pattern \"{name}\"");
         assert_eq!(output.summary().as_deref(), Some(expected_summary.as_str()));
-        let OperationOutput::PatternRegenerated { warnings, .. } = output else {
+        let OperationOutput::PatternRegenerated { candidate, .. } = output else {
             panic!("expected regenerated pattern");
         };
         assert_eq!(warnings, [format!("pattern {id} ({name}): {tail}")]);
@@ -197,12 +197,13 @@ fn regenerate_clean_pattern_yields_no_warnings_despite_degenerate_siblings() {
         },
     )
     .expect("regenerate clean pattern");
-    let OperationOutput::PatternRegenerated { warnings, .. } = output else {
+    let OperationOutput::PatternRegenerated { candidate, .. } = output else {
         panic!("expected regenerated pattern");
     };
     assert!(
-        warnings.is_empty(),
-        "clean regeneration warns about nothing: {warnings:?}"
+        candidate.warnings.is_empty(),
+        "clean regeneration warns about nothing: {:?}",
+        candidate.warnings
     );
     let song = app.song.as_ref().expect("song");
     let sibling_pattern = song.pattern(sibling).expect("sibling");

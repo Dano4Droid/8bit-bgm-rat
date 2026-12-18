@@ -62,9 +62,7 @@ fn dry_run_previews_after_freeze_with_prospective_identity_and_no_side_effects()
         slot,
         source_pattern_id,
         seed,
-        melody_onsets,
-        melody_pitches,
-        warnings,
+        candidate,
     } = dry.clone()
     else {
         panic!("expected a slot preview");
@@ -72,10 +70,10 @@ fn dry_run_previews_after_freeze_with_prospective_identity_and_no_side_effects()
     assert_eq!(slot, 1);
     assert_eq!(source_pattern_id, source_id);
     assert_eq!(seed, 8);
-    assert_eq!(melody_onsets, 1);
-    assert_eq!(melody_pitches, vec![30]);
+    assert_eq!(candidate.melody_onsets, 1);
+    assert_eq!(candidate.melody_pitches, vec![30]);
     assert_eq!(
-        warnings,
+        candidate.warnings,
         [format!(
             "pattern {prospective_id} ({prospective_name}): single-pitch melody"
         )],
@@ -109,7 +107,7 @@ fn dry_run_previews_after_freeze_with_prospective_identity_and_no_side_effects()
         pattern_id,
         cloned,
         name,
-        warnings: commit_warnings,
+        candidate: commit_candidate,
         ..
     } = commit
     else {
@@ -119,8 +117,12 @@ fn dry_run_previews_after_freeze_with_prospective_identity_and_no_side_effects()
     assert_eq!(pattern_id, prospective_id);
     assert_eq!(name, prospective_name);
     assert_eq!(
-        commit_warnings, warnings,
+        commit_candidate.warnings, candidate.warnings,
         "commit warnings match the dry-run candidate"
+    );
+    assert_eq!(
+        commit_candidate, candidate,
+        "the commit echoes the candidate the preview promised"
     );
 }
 
@@ -136,11 +138,11 @@ fn dry_run_unique_source_warning_uses_source_identity() {
         slot_regen(0, false, Some(8), true, None, vec![FreezeToken::Channel(1)]),
     )
     .expect("unique slot dry run");
-    let OperationOutput::ArrangementSlotRegenerationPreviewed { warnings, .. } = dry else {
+    let OperationOutput::ArrangementSlotRegenerationPreviewed { candidate, .. } = dry else {
         panic!("expected a slot preview");
     };
     assert_eq!(
-        warnings,
+        candidate.warnings,
         [format!("pattern {source_id} ({name}): single-pitch melody")]
     );
 }
@@ -304,6 +306,7 @@ fn shared_clone_commit_reports_keep_seed_and_frozen_bass() {
         seed,
         pattern_id,
         cloned,
+        candidate: _,
         ..
     } = output
     else {

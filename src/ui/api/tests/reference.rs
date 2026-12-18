@@ -457,10 +457,15 @@ fn reference_documents_regenerate_seed_conflict_dry_run_and_effective_seed() {
         "dry_run (boolean, default false)",
         "dry_run: true",
         "changed: false",
-        "candidate: {melody_onsets, melody_pitches, warnings}",
+        "candidate: {melody_onsets, melody_pitches, bass_onsets, sub_onsets, drum_onsets, warnings}",
         "no snapshot, dirty mark, playback stop, marker clear, tracker refresh, summary or chat-history entry",
         "effective top-level seed",
         "changed is always false (document not changed)",
+        "a stored cell counts when its note is a pitch or a drum key",
+        "holds and rests are not onsets",
+        "except lanes kept verbatim by freeze",
+        "the reverb lane is deliberately excluded",
+        "candidate key echoing the identical candidate object the preview of the same seed promised",
     ] {
         assert!(text.contains(needle), "reference contains {needle}");
     }
@@ -510,7 +515,8 @@ fn reference_documents_regenerate_arrangement_slot_contract() {
         "repoints only the target slot",
         "prospective clone identity",
         "unique-source warnings use the source identity",
-        "dry_run: true, changed: false, candidate: {melody_onsets, melody_pitches, warnings}",
+        "dry_run: true, changed: false, candidate: {melody_onsets, melody_pitches, bass_onsets, sub_onsets, drum_onsets, warnings}",
+        "the candidate key echoes the identical candidate object the preview of the same seed promised",
         "Regenerated pattern \"<name>\" at arrangement slot <slot>",
         "one undo snapshot",
         "undo/redo restores the pool",

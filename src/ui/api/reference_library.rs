@@ -350,9 +350,16 @@ pub const LIBRARY_OPERATIONS: &[OperationSpec] = &[
             integer, absent/null keeps the derived seed) uses an explicit candidate seed verbatim and stores it as the pattern's origin seed \
             on commit; seed with a non-null keep_seed rejects as a conflict naming both fields. Optional dry_run (boolean, default false) runs \
             the same validation and generation and returns {pattern_id, name, seed, dry_run: true, changed: false, candidate: {melody_onsets, \
-            melody_pitches, warnings}} with no snapshot, dirty mark, playback stop, marker clear, tracker refresh, summary or chat-history entry; \
-            changed is always false (document not changed). Both commit and dry-run report the effective top-level seed; candidate statistics \
-            and warnings are computed from the final post-freeze candidate and use the same shipped three rules as commit. \
+            melody_pitches, bass_onsets, sub_onsets, drum_onsets, warnings}} with no snapshot, dirty mark, playback stop, marker clear, tracker \
+            refresh, summary or chat-history entry; changed is always false (document not changed). Both commit and dry-run report the effective \
+            top-level seed; candidate statistics and warnings are computed from the final post-freeze candidate and use the same shipped three \
+            rules as commit. Counting is one rule for all four lanes: a stored cell counts when its note is a pitch or a drum key; holds and \
+            rests are not onsets. The four counts are always present: a lane with no stored cells counts 0; a layout without the lane generates \
+            no cells for it, except lanes kept verbatim by freeze, which count their stored cells even when the candidate's layout disables \
+            that lane; frozen lanes count as stored and overridden rows as overridden, so preview numbers describe exactly what commit will \
+            write (the reverb lane is deliberately excluded). Commit returns the same fields as today plus a candidate key echoing the \
+            identical candidate object the preview of the same seed promised (candidate: {melody_onsets, melody_pitches, bass_onsets, \
+            sub_onsets, drum_onsets, warnings}). \
             Optional overrides (object or null; absent/null/{} means no overrides) is a partial overlay: omitted keys keep the baseline, \
             which is the pattern's origin params and rows when it has an origin, else current generator values and basic/basic rows. It \
             accepts generator settings with the generator's names, types and ranges: bass, drums, bass_quantize, melo_tone, sub_tone, \
@@ -381,7 +388,7 @@ pub const LIBRARY_OPERATIONS: &[OperationSpec] = &[
             only and worded like generate_song's: an empty, single-pitch or sparse (2-3 onsets, at least two pitches) melody lane warns; \
             warnings never fail regeneration.",
         request_example: r#"{"pattern_id": 1, "seed": 42, "overrides": {"melo_density": 4, "bass_row": "final", "layout": {"sub": true, "drums": false, "reverb": false}}, "freeze": [1, "timing"]}"#,
-        response_example: r#"{"pattern_id": 1, "name": "Pattern 1", "seed": 42, "keep_seed": false, "warnings": [], "summary": "Regenerated pattern \"Pattern 1\""}"#,
+        response_example: r#"{"pattern_id": 1, "name": "Pattern 1", "seed": 42, "keep_seed": false, "warnings": [], "candidate": {"melody_onsets": 6, "melody_pitches": [30, 32, 33, 35], "bass_onsets": 8, "sub_onsets": 5, "drum_onsets": 7, "warnings": []}, "summary": "Regenerated pattern \"Pattern 1\""}"#,
     },
     OperationSpec {
         name: "regenerate_arrangement_slot",
@@ -399,20 +406,24 @@ pub const LIBRARY_OPERATIONS: &[OperationSpec] = &[
             and timing copy from the source pattern including tracker edits and controls. Unknown \
             slots, dangling slot pattern ids and invalid payloads reject validation_failed and mutate \
             nothing. Dry-run returns {slot, source_pattern_id, seed, dry_run: true, changed: false, \
-            candidate: {melody_onsets, melody_pitches, warnings}} with no clone, slot change, snapshot, \
-            dirty mark, playback stop, marker change, tracker refresh, summary or chat-history entry; \
-            the candidate is computed after freeze, and warnings use the prospective clone identity \
+            candidate: {melody_onsets, melody_pitches, bass_onsets, sub_onsets, drum_onsets, \
+            warnings}} with no clone, slot change, snapshot, dirty mark, playback stop, marker \
+            change, tracker refresh, summary or chat-history entry; the candidate is computed after \
+            freeze with the same four-lane counting rule as regenerate_pattern (pitch or drum key \
+            counts, holds and rests do not), and warnings use the prospective clone identity \
             (max id + 1, <source name>*) for a shared source matching commit, while unique-source \
             warnings use the source identity. Commit returns {slot, pattern_id, source_pattern_id, \
-            cloned, name, seed, keep_seed, warnings, summary} with exact summary Regenerated pattern \
-            \"<name>\" at arrangement slot <slot> and the effective seed reported and stored in origin. \
+            cloned, name, seed, keep_seed, warnings, candidate, summary} — the candidate key echoes \
+            the identical candidate object the preview of the same seed promised — with exact \
+            summary Regenerated pattern \"<name>\" at arrangement slot <slot> and the effective seed \
+            reported and stored in origin. \
             Commit is one atomic document mutation: on success it pushes one undo snapshot, marks \
             dirty, stops affected transport, clears markers and refreshes tracker display lanes; \
             undo/redo restores the pool (removing an appended variant) and the slot reference \
             together. Both regeneration operations are document mutations allowed in apply_ops, \
             participating in upfront parse, shared batch snapshot/rollback and batch summaries.",
         request_example: r#"{"slot": 9, "seed": 42, "overrides": {"bass_row": "final", "layout": {"sub": true, "drums": false, "reverb": false}}, "freeze": [1, "timing"]}"#,
-        response_example: r#"{"slot": 9, "pattern_id": 8, "source_pattern_id": 4, "cloned": true, "name": "Am 2*", "seed": 42, "keep_seed": false, "warnings": [], "summary": "Regenerated pattern \"Am 2*\" at arrangement slot 9"}"#,
+        response_example: r#"{"slot": 9, "pattern_id": 8, "source_pattern_id": 4, "cloned": true, "name": "Am 2*", "seed": 42, "keep_seed": false, "warnings": [], "candidate": {"melody_onsets": 6, "melody_pitches": [30, 32, 33, 35], "bass_onsets": 8, "sub_onsets": 5, "drum_onsets": 7, "warnings": []}, "summary": "Regenerated pattern \"Am 2*\" at arrangement slot 9"}"#,
     },
     OperationSpec {
         name: "rebuild_pattern",

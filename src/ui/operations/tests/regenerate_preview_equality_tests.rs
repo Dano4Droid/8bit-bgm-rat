@@ -21,7 +21,8 @@ fn melody_stats(pattern: &crate::model::song::Pattern) -> (usize, Vec<u8>) {
 
 struct PreviewRoundTrip {
     preview: (u64, usize, Vec<u8>, Vec<String>),
-    commit: (u64, Vec<String>, u64),
+    candidate: crate::model::melody::CandidateStats,
+    commit: (u64, u64),
     committed_stats: (usize, Vec<u8>),
 }
 
@@ -35,9 +36,7 @@ fn preview_then_commit(
         .expect("preview with explicit seed and overrides");
     let OperationOutput::PatternRegenerationPreviewed {
         seed: preview_seed,
-        melody_onsets,
-        melody_pitches,
-        warnings: preview_warnings,
+        candidate,
         ..
     } = preview
     else {
@@ -47,7 +46,7 @@ fn preview_then_commit(
         .expect("commit with the same seed and overrides");
     let OperationOutput::PatternRegenerated {
         seed: commit_seed,
-        warnings: commit_warnings,
+        candidate: commit_candidate,
         ..
     } = commit
     else {
@@ -62,13 +61,13 @@ fn preview_then_commit(
     PreviewRoundTrip {
         preview: (
             preview_seed,
-            melody_onsets,
-            melody_pitches,
-            preview_warnings,
+            candidate.melody_onsets,
+            candidate.melody_pitches.clone(),
+            candidate.warnings.clone(),
         ),
+        candidate: commit_candidate.clone(),
         commit: (
             commit_seed,
-            commit_warnings,
             committed.origin.as_ref().expect("origin").seed,
         ),
         committed_stats: melody_stats(committed),
@@ -100,7 +99,7 @@ fn dry_run_candidate_equals_the_commit_for_explicit_seed_and_overrides() {
         }),
     );
     let (preview_seed, preview_onsets, preview_pitches, preview_warnings) = round_trip.preview;
-    let (commit_seed, commit_warnings, origin_seed) = round_trip.commit;
+    let (commit_seed, origin_seed) = round_trip.commit;
     assert_eq!(preview_seed, 6);
     assert_eq!(preview_onsets, 0);
     assert!(preview_pitches.is_empty());
@@ -110,7 +109,10 @@ fn dry_run_candidate_equals_the_commit_for_explicit_seed_and_overrides() {
     );
     assert_eq!(commit_seed, preview_seed);
     assert_eq!(origin_seed, 6);
-    assert_eq!(commit_warnings, preview_warnings);
+    assert_eq!(
+        round_trip.candidate.warnings, preview_warnings,
+        "the commit echoes the candidate the preview promised"
+    );
     assert_eq!(round_trip.committed_stats, (0, Vec::new()));
 
     // Healthy 4+ onset melody whose onsets all land in steps 0..=4: no
@@ -129,7 +131,7 @@ fn dry_run_candidate_equals_the_commit_for_explicit_seed_and_overrides() {
         }),
     );
     let (preview_seed, preview_onsets, preview_pitches, preview_warnings) = round_trip.preview;
-    let (commit_seed, commit_warnings, origin_seed) = round_trip.commit;
+    let (commit_seed, origin_seed) = round_trip.commit;
     assert_eq!(preview_seed, 238);
     assert_eq!(preview_onsets, 4);
     assert_eq!(preview_pitches, [28, 29]);
@@ -139,7 +141,10 @@ fn dry_run_candidate_equals_the_commit_for_explicit_seed_and_overrides() {
     );
     assert_eq!(commit_seed, preview_seed);
     assert_eq!(origin_seed, 238);
-    assert_eq!(commit_warnings, preview_warnings);
+    assert_eq!(
+        round_trip.candidate.warnings, preview_warnings,
+        "the commit echoes the candidate the preview promised"
+    );
     assert_eq!(
         round_trip.committed_stats,
         (preview_onsets, preview_pitches)

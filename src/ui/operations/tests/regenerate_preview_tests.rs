@@ -65,7 +65,7 @@ fn explicit_seed_commits_that_seed_as_origin_and_matches_the_pure_generator() {
         name: output_name,
         seed,
         keep_seed,
-        warnings,
+        candidate,
     } = output
     else {
         panic!("expected a committed regeneration");
@@ -75,7 +75,7 @@ fn explicit_seed_commits_that_seed_as_origin_and_matches_the_pure_generator() {
     assert_eq!(seed, 77);
     assert!(!keep_seed);
     assert_eq!(
-        warnings,
+        candidate.warnings,
         [format!("pattern {id} ({name}): sparse melody (3 onsets)")]
     );
     let song = app.song.as_ref().expect("song");
@@ -268,9 +268,7 @@ fn dry_run_previews_without_any_live_side_effects_or_summary() {
         pattern_id,
         name: output_name,
         seed,
-        melody_onsets,
-        melody_pitches,
-        warnings,
+        candidate,
     } = output
     else {
         panic!("expected a dry-run preview");
@@ -278,10 +276,10 @@ fn dry_run_previews_without_any_live_side_effects_or_summary() {
     assert_eq!(pattern_id, id);
     assert_eq!(output_name, name);
     assert_eq!(seed, 77);
-    assert_eq!(melody_onsets, 3);
-    assert_eq!(melody_pitches, [28, 31]);
+    assert_eq!(candidate.melody_onsets, 3);
+    assert_eq!(candidate.melody_pitches, [28, 31]);
     assert_eq!(
-        warnings,
+        candidate.warnings,
         [format!("pattern {id} ({name}): sparse melody (3 onsets)")]
     );
 

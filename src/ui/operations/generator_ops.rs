@@ -25,7 +25,7 @@ use super::support::{distinct_arrangement_ids, open_song, open_song_mut, pattern
 use super::types::{
     ConfirmFlags, ConfirmationKind, OperationError, RegenOverrides, require_confirmation,
 };
-use crate::model::melody::{melody_stats, melody_warnings};
+use crate::model::melody::{candidate_stats, melody_warnings};
 
 /// Generate the whole song and commit the block as the song defaults.
 ///
@@ -223,16 +223,13 @@ pub(crate) fn regenerate_pattern_op(
         seed: effective_seed,
     } = regenerate_candidate(app, pattern_id, keep_seed, explicit_seed, overrides, freeze)?;
     let name = fresh.name.clone();
-    let warnings = melody_warnings(std::slice::from_ref(&fresh));
+    let candidate = candidate_stats(&fresh);
     if dry_run {
-        let stats = melody_stats(&fresh);
         return Ok(OperationOutput::PatternRegenerationPreviewed {
             pattern_id,
             name,
             seed: effective_seed,
-            melody_onsets: stats.onsets,
-            melody_pitches: stats.pitches,
-            warnings,
+            candidate,
         });
     }
     replace(app, fresh);
@@ -241,7 +238,7 @@ pub(crate) fn regenerate_pattern_op(
         name,
         seed: effective_seed,
         keep_seed,
-        warnings,
+        candidate,
     })
 }
 
@@ -302,16 +299,13 @@ pub(crate) fn regenerate_arrangement_slot_op(
     } else {
         fresh.name.clone()
     };
-    let warnings = melody_warnings(std::slice::from_ref(&fresh));
+    let candidate = candidate_stats(&fresh);
     if dry_run {
-        let stats = melody_stats(&fresh);
         return Ok(OperationOutput::ArrangementSlotRegenerationPreviewed {
             slot,
             source_pattern_id: source_id,
             seed: effective_seed,
-            melody_onsets: stats.onsets,
-            melody_pitches: stats.pitches,
-            warnings,
+            candidate,
         });
     }
     app.push_undo();
@@ -343,7 +337,7 @@ pub(crate) fn regenerate_arrangement_slot_op(
         name,
         seed: effective_seed,
         keep_seed,
-        warnings,
+        candidate,
     })
 }
 

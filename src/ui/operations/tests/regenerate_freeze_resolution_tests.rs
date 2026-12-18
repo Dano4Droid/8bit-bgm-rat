@@ -179,9 +179,7 @@ fn dry_run_after_freeze_reports_final_candidate_stats_and_matches_commit() {
         pattern_id,
         name: preview_name,
         seed,
-        melody_onsets,
-        melody_pitches,
-        warnings: preview_warnings,
+        candidate: preview_candidate,
     } = preview
     else {
         panic!("expected preview");
@@ -189,10 +187,13 @@ fn dry_run_after_freeze_reports_final_candidate_stats_and_matches_commit() {
     assert_eq!(pattern_id, id);
     assert_eq!(preview_name, name);
     assert_eq!(seed, 77);
-    assert_eq!(melody_onsets, 3, "statistics use the frozen melody");
-    assert_eq!(melody_pitches, vec![30, 32]);
+    assert_eq!(
+        preview_candidate.melody_onsets, 3,
+        "statistics use the frozen melody"
+    );
+    assert_eq!(preview_candidate.melody_pitches, vec![30, 32]);
     let expected_warning = format!("pattern {id} ({name}): sparse melody (3 onsets)");
-    assert_eq!(preview_warnings, [expected_warning.clone()]);
+    assert_eq!(preview_candidate.warnings, [expected_warning.clone()]);
     assert_eq!(app.song, before, "dry run leaves the live song untouched");
     assert!(app.undo.is_empty() && !app.dirty);
     assert_eq!(app.playing, PlaybackKind::Song);
@@ -203,7 +204,7 @@ fn dry_run_after_freeze_reports_final_candidate_stats_and_matches_commit() {
     let OperationOutput::PatternRegenerated {
         pattern_id,
         seed,
-        warnings,
+        candidate: commit_candidate,
         ..
     } = commit
     else {
@@ -211,7 +212,11 @@ fn dry_run_after_freeze_reports_final_candidate_stats_and_matches_commit() {
     };
     assert_eq!(pattern_id, id);
     assert_eq!(seed, 77);
-    assert_eq!(warnings, [expected_warning]);
+    assert_eq!(commit_candidate.warnings, [expected_warning]);
+    assert_eq!(
+        commit_candidate, preview_candidate,
+        "the commit echoes the candidate the preview promised"
+    );
     assert_eq!(app.undo.len(), 1);
     assert!(app.dirty);
     let committed = source(&app, id);

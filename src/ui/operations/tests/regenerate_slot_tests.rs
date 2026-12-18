@@ -256,7 +256,7 @@ fn shared_reference_slot_appends_variant_and_repoints_only_target_slot() {
         cloned,
         name,
         seed,
-        warnings,
+        candidate,
         ..
     } = output.clone()
     else {
@@ -270,7 +270,7 @@ fn shared_reference_slot_appends_variant_and_repoints_only_target_slot() {
     assert!(cloned);
     assert_eq!(seed, 7);
     assert_eq!(
-        warnings,
+        candidate.warnings,
         [format!(
             "pattern {} ({}): single-pitch melody",
             max_id + 1,

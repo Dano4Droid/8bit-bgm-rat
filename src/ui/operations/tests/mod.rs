@@ -20,6 +20,7 @@ mod mutations;
 mod regenerate_commit_tests;
 mod regenerate_freeze_resolution_tests;
 mod regenerate_freeze_tests;
+mod regenerate_lane_stats_tests;
 mod regenerate_override_validation_tests;
 mod regenerate_overrides_tests;
 mod regenerate_preview_equality_tests;

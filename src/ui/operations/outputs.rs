@@ -8,6 +8,7 @@ use crate::model::ids::{PatternId, ToneId};
 use crate::model::instrument::Instrument;
 use crate::model::layout::Layout;
 use crate::model::library::Library;
+use crate::model::melody::CandidateStats;
 use crate::model::note::LaneNote;
 use crate::model::preset::Preset;
 use crate::model::rhythm::RhythmCell;
@@ -381,16 +382,16 @@ pub enum OperationOutput {
         name: String,
         seed: u64,
         keep_seed: bool,
-        warnings: Vec<String>,
+        /// The whole-candidate facts, echoed so the caller sees the numbers
+        /// the preview of the same seed promised.
+        candidate: CandidateStats,
     },
     /// A dry-run regeneration candidate with no live side effects.
     PatternRegenerationPreviewed {
         pattern_id: PatternId,
         name: String,
         seed: u64,
-        melody_onsets: usize,
-        melody_pitches: Vec<u8>,
-        warnings: Vec<String>,
+        candidate: CandidateStats,
     },
     /// One arrangement slot was regenerated in place or as a cloned variant.
     ArrangementSlotRegenerated {
@@ -401,16 +402,16 @@ pub enum OperationOutput {
         name: String,
         seed: u64,
         keep_seed: bool,
-        warnings: Vec<String>,
+        /// The whole-candidate facts, echoed so the caller sees the numbers
+        /// the preview of the same seed promised.
+        candidate: CandidateStats,
     },
     /// A dry-run arrangement-slot candidate with no live side effects.
     ArrangementSlotRegenerationPreviewed {
         slot: usize,
         source_pattern_id: PatternId,
         seed: u64,
-        melody_onsets: usize,
-        melody_pitches: Vec<u8>,
-        warnings: Vec<String>,
+        candidate: CandidateStats,
     },
     PatternRebuilt {
         pattern_id: PatternId,

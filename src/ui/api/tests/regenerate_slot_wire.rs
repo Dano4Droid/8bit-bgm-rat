@@ -94,10 +94,23 @@ fn wire_dry_run_and_commit_shapes_for_unique_and_shared_slots() {
     candidate_keys.sort_unstable();
     assert_eq!(
         candidate_keys,
-        ["melody_onsets", "melody_pitches", "warnings"]
+        [
+            "bass_onsets",
+            "drum_onsets",
+            "melody_onsets",
+            "melody_pitches",
+            "sub_onsets",
+            "warnings"
+        ]
     );
     assert_eq!(preview["candidate"]["melody_onsets"], json!(1));
     assert_eq!(preview["candidate"]["melody_pitches"], json!([30]));
+    for lane in ["bass_onsets", "sub_onsets", "drum_onsets"] {
+        assert!(
+            preview["candidate"][lane].is_u64(),
+            "{lane} is always present: {preview}"
+        );
+    }
     assert_eq!(
         preview["candidate"]["warnings"],
         json!([format!("pattern {id} ({name}): single-pitch melody")])
@@ -120,6 +133,7 @@ fn wire_dry_run_and_commit_shapes_for_unique_and_shared_slots() {
     assert_eq!(
         keys,
         [
+            "candidate",
             "cloned",
             "keep_seed",
             "name",
@@ -145,6 +159,10 @@ fn wire_dry_run_and_commit_shapes_for_unique_and_shared_slots() {
         ))
     );
     assert_eq!(commit["warnings"], preview["candidate"]["warnings"]);
+    assert_eq!(
+        commit["candidate"], preview["candidate"],
+        "the commit echoes the candidate the preview promised"
+    );
     assert_eq!(server.app.undo.len(), 1);
     assert!(server.app.dirty);
 
@@ -181,6 +199,10 @@ fn wire_dry_run_and_commit_shapes_for_unique_and_shared_slots() {
     assert_eq!(commit["seed"], json!(77));
     assert_eq!(commit["keep_seed"], json!(false));
     assert_eq!(commit["warnings"], preview["candidate"]["warnings"]);
+    assert_eq!(
+        commit["candidate"], preview["candidate"],
+        "the shared clone commit echoes the same candidate object"
+    );
     assert_eq!(
         commit["summary"],
         json!(format!(
