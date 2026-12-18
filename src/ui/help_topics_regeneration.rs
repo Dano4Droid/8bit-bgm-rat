@@ -10,6 +10,18 @@ pub const REGENERATION_TOPIC: Topic = Topic {
             "on the Song page with the pool focused, r or the Regenerate action button opens the full-screen keyboard-only overlay for the selected pool pattern; its fixed title is Regeneration — pattern <id> (<name>)",
         ),
         TopicBlock::entry(
+            "tracker target",
+            "on the tracker, Ctrl+E opens the overlay for the current pattern with the fixed pattern title, prefilled from that pattern's retained settings; while the overlay is open the tracker Ctrl+R, Ctrl+Shift+R and Ctrl+E are inert",
+        ),
+        TopicBlock::entry(
+            "retained settings",
+            "Esc or Close on a tracker overlay stores its seed, keep seed, explicitly set overrides and freeze selection in memory for the current pattern (preview is never retained); reopening prefills them, and Ctrl+R/Ctrl+Shift+R apply the retained overrides and freeze. They survive quick regenerations, edits and undo/redo while that pattern stays open, and clear on tracker close, another pattern, an undo/redo clamp to a different pattern, or song replacement/open/new; Song-tab overlays always start fresh and never write them",
+        ),
+        TopicBlock::entry(
+            "quick keys",
+            "with a retained explicit seed both Ctrl+R and Ctrl+Shift+R send that seed; with a blank retained seed Ctrl+R means next seed and Ctrl+Shift+R keeps the current seed",
+        ),
+        TopicBlock::entry(
             "arrangement target",
             "on the Song page with the arrangement focused, r or the arrangement's Regenerate action button opens the same overlay for the selected slot; its fixed title is Regeneration — slot <n> (<name>) and it captures the source pattern id occupying that slot",
         ),

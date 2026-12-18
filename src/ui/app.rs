@@ -105,6 +105,10 @@ pub struct App {
     pub(crate) generator: Option<GeneratorState>,
     /// The open Regeneration overlay, if any.
     pub(crate) regeneration: Option<RegenerationState>,
+    /// The Tracker's retained Regeneration form for its current pattern,
+    /// stored when a Tracker-originated overlay closes and reused by `Ctrl+E`
+    /// and the quick regenerate keys until that pattern or song changes.
+    pub(crate) tracker_regeneration: Option<super::regeneration::RetainedRegeneration>,
     /// Song-snapshot undo and redo stacks.
     pub(crate) undo: Vec<Song>,
     pub(crate) redo: Vec<Song>,
@@ -184,6 +188,7 @@ impl App {
             latest_generation_warnings: None,
             generator: None,
             regeneration: None,
+            tracker_regeneration: None,
             undo: Vec::new(),
             redo: Vec::new(),
             playing: super::playback::PlaybackKind::Stopped,

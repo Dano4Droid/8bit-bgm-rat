@@ -255,7 +255,7 @@ fn regenerating_another_pattern_keeps_tracker_playback() {
     let before = steps_of(&app, other);
     log.borrow_mut().clear();
 
-    crate::ui::pattern_actions::regenerate(&mut app, other, false);
+    crate::ui::pattern_actions::regenerate_tracker(&mut app, other, false);
 
     assert_ne!(steps_of(&app, other), before, "regeneration ran");
     assert_eq!(app.playing, PlaybackKind::Tracker);
@@ -278,7 +278,7 @@ fn regenerating_a_pool_pattern_keeps_a_library_preview_playing() {
     let before = steps_of(&app, id);
     log.borrow_mut().clear();
 
-    crate::ui::pattern_actions::regenerate(&mut app, id, false);
+    crate::ui::pattern_actions::regenerate_tracker(&mut app, id, false);
 
     assert_ne!(steps_of(&app, id), before, "regeneration ran");
     assert_eq!(app.playing, PlaybackKind::Preview);

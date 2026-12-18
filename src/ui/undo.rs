@@ -93,5 +93,16 @@ impl App {
         } else if tracker_open {
             self.tracker_lane_tone = super::tracker::current_lane_tone(self);
         }
+        // The restored song may have clamped the Tracker onto another
+        // pattern; retained regeneration settings must never follow it.
+        let retained_stale = self.tracker_regeneration.as_ref().is_some_and(|retained| {
+            !self
+                .tracker
+                .as_ref()
+                .is_some_and(|tracker| tracker.pattern_id == retained.pattern_id)
+        });
+        if retained_stale {
+            self.tracker_regeneration = None;
+        }
     }
 }

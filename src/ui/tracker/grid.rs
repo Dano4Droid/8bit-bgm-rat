@@ -175,12 +175,16 @@ fn control_key(app: &mut App, key: KeyEvent) -> bool {
         }
         KeyCode::Char('r') | KeyCode::Char('R') => {
             if let Some(id) = app.tracker.as_ref().map(|tracker| tracker.pattern_id) {
-                super::super::pattern_actions::regenerate(
+                super::super::pattern_actions::regenerate_tracker(
                     app,
                     id,
                     key.modifiers.contains(KeyModifiers::SHIFT),
                 );
             }
+            true
+        }
+        KeyCode::Char('e') | KeyCode::Char('E') => {
+            super::super::regeneration::open_tracker_pattern(app);
             true
         }
         KeyCode::Char('b') | KeyCode::Char('B') => {

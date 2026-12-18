@@ -649,7 +649,10 @@ pattern's slot in song playback.
 - `Ctrl+C` copies the current block, `Ctrl+V` pastes it at the cursor (refused when it would
   leave the grid or the lane columns), and `Ctrl+O` / `Ctrl+I` transpose.
 - `Ctrl+R` regenerates the pattern with a new seed and `Ctrl+Shift+R` regenerates with the
-  stored seed; `Ctrl+B` rebuilds the accompaniment while keeping the melody.
+  stored seed; both apply the current pattern's retained Regeneration-overlay overrides
+  and freeze, and an explicit retained seed is sent unchanged (see Regeneration below).
+  `Ctrl+E` opens that overlay for the current pattern; `Ctrl+B` rebuilds the accompaniment
+  while keeping the melody.
 - `Ctrl+Z` / `Ctrl+Y` undo and redo.
 - `Ctrl+K` opens the chord-span editor for the current pattern (see below). Opening it is
   refused while playback runs.
@@ -796,11 +799,13 @@ pattern; with the arrangement focused, `r` or the arrangement's `Regenerate` but
 it for the selected arrangement slot. The fixed title is
 `Regeneration — pattern <id> (<name>)` for a pool target or
 `Regeneration — slot <n> (<name>)` for a slot target, whose source pattern id is captured
-at open. The overlay owns content input while open (Song keys and tracker/generator
-shortcuts are inert, and there are no mouse actions inside the overlay). `Esc` or the
-`Close` action row closes it with no song side effects and restores the previous screen
-and selection; Song-tab overlays start from the default form every time, so closing
-discards the entered values.
+at open. In the Tracker, `Ctrl+E` opens the same overlay for the current pattern
+(`Regeneration — pattern <id> (<name>)`), prefilled from that pattern's retained settings.
+The overlay owns content input while open (Song keys and tracker/generator shortcuts are
+inert, and there are no mouse actions inside the overlay). `Esc` or the `Close` action row
+closes it with no song side effects and restores the previous screen and selection;
+Song-tab overlays start from the default form every time and never write Tracker retained
+settings, so closing one discards the entered values.
 
 Rows are a seed field and `keep seed` toggle, all twelve partial overrides with an
 `unchanged` sentinel, the ten freeze toggles, and the action rows `Preview candidate`,
@@ -847,6 +852,22 @@ Rows are a seed field and `keep seed` toggle, all twelve partial overrides with 
   a shared-slot clone commit the overlay keeps targeting that slot's new clone, so further
   previews and commits work without reopening.
 - Editing any field clears the inline error and the previous preview/commit result block.
+
+#### Retained Tracker settings
+
+Closing a Tracker-originated overlay (`Esc` or `Close`; a commit keeps it open) stores the
+current form in memory under the Tracker's pattern id: the optional explicit seed, the
+keep-seed state for a blank seed, the explicitly set overrides and the freeze selection.
+The preview/dry-run flag and result are never retained. `Ctrl+E` reopens prefilled from
+that form, and the Tracker's `Ctrl+R` / `Ctrl+Shift+R` apply the retained overrides and
+freeze. An explicit retained seed is sent by both quick keys with `keep_seed: false`; a
+blank seed keeps their usual meaning (`Ctrl+R` next seed, `Ctrl+Shift+R` keep current).
+
+Retained settings survive repeated quick regenerations, previews, commits, ordinary edits
+and undo/redo while the same pattern stays open. They are discarded on `Esc` when an
+undo/redo clamp or close moved the Tracker off the overlay's original pattern, and clear
+on Tracker close, opening another pattern, an undo/redo clamp changing the pattern id, or
+any song replacement/open/new (including the API). They are never written to the song.
 
 The overlay is a GUI-only surface: it mutates concrete patterns through the existing
 operations and persists no overrides, recipes or new fields. The song format stays version

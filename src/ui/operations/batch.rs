@@ -194,6 +194,7 @@ fn transaction_app(live: &App, song: Song) -> App {
         // the preset a standalone call would.
         generator: live.generator.clone(),
         regeneration: None,
+        tracker_regeneration: None,
         undo: Vec::new(),
         redo: Vec::new(),
         playing: PlaybackKind::Stopped,

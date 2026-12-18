@@ -14,7 +14,9 @@ mod render;
 mod state;
 
 pub(crate) use form::{RegenerationTarget, Row};
-pub(crate) use state::{RegenerationResult, RegenerationState};
+pub(crate) use state::{
+    RegenerationOrigin, RegenerationResult, RegenerationState, RetainedRegeneration,
+};
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -35,7 +37,33 @@ pub(crate) fn open_pattern(app: &mut App, pattern_id: PatternId) {
         return;
     };
     let target = RegenerationTarget::Pattern { pattern_id, name };
-    app.regeneration = Some(RegenerationState::new(target));
+    app.regeneration = Some(RegenerationState::new(target, RegenerationOrigin::Song));
+}
+
+/// Open the overlay for the Tracker's current pattern, prefilled from that
+/// pattern's retained form when there is one.
+pub(crate) fn open_tracker_pattern(app: &mut App) {
+    let Some(pattern_id) = app.tracker.as_ref().map(|tracker| tracker.pattern_id) else {
+        return;
+    };
+    let Some(name) = app
+        .song
+        .as_ref()
+        .and_then(|song| song.pattern(pattern_id))
+        .map(|pattern| pattern.name.clone())
+    else {
+        return;
+    };
+    let target = RegenerationTarget::Pattern { pattern_id, name };
+    let mut state = RegenerationState::new(target, RegenerationOrigin::Tracker);
+    if let Some(retained) = app
+        .tracker_regeneration
+        .as_ref()
+        .filter(|retained| retained.pattern_id == pattern_id)
+    {
+        state.form = retained.form.clone();
+    }
+    app.regeneration = Some(state);
 }
 
 /// Open the overlay for the selected pool pattern, if there is one.
@@ -60,7 +88,7 @@ fn open_slot(app: &mut App, slot: usize) {
         pattern_id,
         name,
     };
-    app.regeneration = Some(RegenerationState::new(target));
+    app.regeneration = Some(RegenerationState::new(target, RegenerationOrigin::Song));
 }
 
 /// Open the overlay for the selected arrangement slot, if there is one.
@@ -69,9 +97,26 @@ pub(crate) fn open_selected_slot(app: &mut App) {
     open_slot(app, slot);
 }
 
-/// Close the overlay with no song side effects; the form is discarded.
+/// Close the overlay with no song side effects. A Tracker-originated overlay
+/// stores its form under the original pattern id only while the Tracker is
+/// still open on that same pattern; otherwise the values are discarded rather
+/// than written to a different pattern.
 pub(crate) fn close(app: &mut App) {
-    app.regeneration = None;
+    let Some(state) = app.regeneration.take() else {
+        return;
+    };
+    if state.origin == RegenerationOrigin::Tracker
+        && let RegenerationTarget::Pattern { pattern_id, .. } = state.target
+        && app
+            .tracker
+            .as_ref()
+            .is_some_and(|tracker| tracker.pattern_id == pattern_id)
+    {
+        app.tracker_regeneration = Some(RetainedRegeneration {
+            pattern_id,
+            form: state.form,
+        });
+    }
 }
 
 /// Dispatch one key press while the overlay is open; it owns content input.

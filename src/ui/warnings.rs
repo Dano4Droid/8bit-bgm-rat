@@ -47,6 +47,9 @@ impl App {
     /// open_song/new_song): warnings describe the previous song.
     pub(crate) fn clear_for_replacement(&mut self) {
         self.clear_warnings_state();
+        // Retained Tracker regeneration settings describe the replaced
+        // document's pattern ids; they must not survive a replacement.
+        self.tracker_regeneration = None;
     }
 
     /// The shared body: both warning surfaces describe the song they were

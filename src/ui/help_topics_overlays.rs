@@ -72,11 +72,15 @@ pub const TRACKER_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "Ctrl+R",
-            "regenerate the pattern with a new seed (stored seed plus one)",
+            "regenerate the pattern with a new seed (stored seed plus one), applying this pattern's retained Regeneration form overrides and freeze; an explicit retained seed is sent as-is",
         ),
         TopicBlock::entry(
             "Ctrl+Shift+R",
-            "regenerate the pattern keeping its stored seed",
+            "regenerate the pattern keeping its stored seed, applying the retained overrides and freeze; an explicit retained seed is sent as-is",
+        ),
+        TopicBlock::entry(
+            "Ctrl+E",
+            "open the Regeneration overlay for the current pattern, prefilled with that pattern's retained settings",
         ),
         TopicBlock::entry("Ctrl+B", "rebuild the accompaniment, keeping the melody"),
         TopicBlock::entry("Ctrl+Z/Y", "undo / redo"),

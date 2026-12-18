@@ -1,9 +1,27 @@
 //! The regeneration overlay's state: fixed target, form, cursor, last inline
 //! error and the latest preview/commit result block.
 
+use crate::model::ids::PatternId;
 use crate::model::melody::CandidateStats;
 
 use super::form::{RegenerationForm, RegenerationTarget, Row};
+
+/// Which surface opened the overlay. Only a Tracker-originated overlay stores
+/// its form into the Tracker's retained settings on close.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RegenerationOrigin {
+    Song,
+    Tracker,
+}
+
+/// A Tracker pattern's retained form: the last values entered in its
+/// Regeneration overlay, reused by `Ctrl+E` and the quick regenerate keys
+/// while that pattern stays open.
+#[derive(Debug, Clone)]
+pub(crate) struct RetainedRegeneration {
+    pub pattern_id: PatternId,
+    pub form: RegenerationForm,
+}
 
 /// The latest preview or commit result block, replaced by the next action and
 /// cleared by any field edit.
@@ -49,6 +67,7 @@ impl RegenerationResult {
 #[derive(Debug, Clone)]
 pub(crate) struct RegenerationState {
     pub target: RegenerationTarget,
+    pub origin: RegenerationOrigin,
     pub form: RegenerationForm,
     pub row: usize,
     pub scroll: usize,
@@ -57,9 +76,10 @@ pub(crate) struct RegenerationState {
 }
 
 impl RegenerationState {
-    pub(super) fn new(target: RegenerationTarget) -> Self {
+    pub(super) fn new(target: RegenerationTarget, origin: RegenerationOrigin) -> Self {
         Self {
             target,
+            origin,
             form: RegenerationForm::default(),
             row: 0,
             scroll: 0,

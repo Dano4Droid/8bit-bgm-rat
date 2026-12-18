@@ -140,6 +140,9 @@ pub(crate) fn open(app: &mut App, pattern_id: PatternId, anchor: Option<usize>) 
     }
     app.tracker = Some(state);
     app.tracker_lane_tone = Some(tone);
+    // Retained regeneration settings belong to the pattern the Tracker was
+    // open on; entering another pattern starts fresh.
+    app.tracker_regeneration = None;
     app.step_view = None;
 }
 
@@ -169,6 +172,7 @@ pub(crate) fn close(app: &mut App) {
     }
     app.tracker = None;
     app.tracker_lane_tone = None;
+    app.tracker_regeneration = None;
     app.step_view = None;
 }
 
