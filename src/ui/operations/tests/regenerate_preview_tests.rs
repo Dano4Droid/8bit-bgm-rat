@@ -24,6 +24,7 @@ pub(super) fn regenerate(
         seed,
         dry_run,
         overrides,
+        freeze: Vec::new(),
     }
 }
 

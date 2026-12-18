@@ -14,6 +14,7 @@ mod parse_app;
 mod parse_batch;
 mod parse_generator;
 mod parse_library;
+mod parse_regeneration;
 mod reference;
 mod reference_app;
 mod reference_batch;

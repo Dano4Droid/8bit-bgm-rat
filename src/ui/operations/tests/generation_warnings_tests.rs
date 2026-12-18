@@ -148,10 +148,12 @@ fn regenerate_pattern_warnings_cover_empty_single_and_sparse_lanes() {
                 seed: None,
                 dry_run: false,
                 overrides: Some(RegenOverrides {
-                    melo_density: 0,
-                    melo_use16: false,
-                    melo_lowest_note: lowest,
+                    melo_density: Some(0),
+                    melo_use16: Some(false),
+                    melo_lowest_note: Some(lowest),
+                    ..RegenOverrides::default()
                 }),
+                freeze: Vec::new(),
             },
         )
         .expect("regenerate through operation");
@@ -191,6 +193,7 @@ fn regenerate_clean_pattern_yields_no_warnings_despite_degenerate_siblings() {
             seed: None,
             dry_run: false,
             overrides: None,
+            freeze: Vec::new(),
         },
     )
     .expect("regenerate clean pattern");

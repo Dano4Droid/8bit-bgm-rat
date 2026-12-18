@@ -394,7 +394,10 @@ fn reference_examples_parse_to_their_operations() {
             "generate_pattern",
             "{\"seed\": 42, \"pattern_chord\": 0, \"pattern_entry\": 0, \"params\": {\"preset\": 0, \"share_identical\": true, \"speed\": 216, \"meter\": {\"num\": 4, \"den\": 4}, \"step\": 16, \"chord\": 0, \"bass\": 4, \"bass_quantize\": 14, \"bass_final_bar\": 8, \"drums\": 4, \"drums_final_bar\": 4, \"melo_tone\": 11, \"sub_tone\": 11, \"melo_lowest_note\": 28, \"melo_density\": 2, \"melo_use16\": true, \"transpose\": 0, \"layout\": {\"sub\": true, \"drums\": true, \"reverb\": false}}, \"timing\": {\"speed\": 216, \"meter\": {\"num\": 4, \"den\": 4}, \"step\": 16}}",
         ),
-        ("regenerate_pattern", "{\"pattern_id\": 1, \"seed\": 42}"),
+        (
+            "regenerate_pattern",
+            "{\"pattern_id\": 1, \"seed\": 42, \"overrides\": {\"melo_density\": 4, \"bass_row\": \"final\", \"layout\": {\"sub\": true, \"drums\": false, \"reverb\": false}}, \"freeze\": [1, \"timing\"]}",
+        ),
         ("rebuild_pattern", "{\"pattern_id\": 1}"),
         (
             "commit_transpose",
@@ -452,6 +455,37 @@ fn reference_documents_regenerate_seed_conflict_dry_run_and_effective_seed() {
         "no snapshot, dirty mark, playback stop, marker clear, tracker refresh, summary or chat-history entry",
         "effective top-level seed",
         "changed is always false (document not changed)",
+    ] {
+        assert!(text.contains(needle), "reference contains {needle}");
+    }
+}
+
+#[test]
+fn reference_documents_regenerate_overrides_freeze_and_post_freeze_candidates() {
+    let text = operation_reference();
+    for needle in [
+        "partial overlay",
+        "omitted keys keep the baseline",
+        "origin params and rows",
+        "current generator values and basic/basic rows",
+        "bass_row",
+        "drums_row",
+        "complete layout",
+        "unknown layout keys",
+        "null values inside the object",
+        "excluded keys (seed, chord, entries, preset, share_identical",
+        "melo_density/melo_use16/melo_lowest_note",
+        "naming overrides.<field>",
+        "channel selectors 1-4",
+        "four displayed tracker lanes",
+        "Channel resolution uses the source layout even when overrides.layout is supplied",
+        "duplicates after channel-to-lane resolution reject",
+        "naming freeze",
+        "frozen timing copies stored per-step speed/meter/step",
+        "frozen melody is the melody input",
+        "NoMelody",
+        "post-freeze candidate",
+        "result pattern's layout field",
     ] {
         assert!(text.contains(needle), "reference contains {needle}");
     }

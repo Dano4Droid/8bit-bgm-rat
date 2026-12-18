@@ -29,6 +29,7 @@ pub(crate) mod library_ops;
 mod outputs;
 mod outputs_app;
 mod outputs_file;
+mod regeneration;
 mod request_meta;
 mod requests;
 mod save_as_ops;

@@ -116,6 +116,7 @@ fn play_range_and_regeneration_changes_stop_the_song_transport() {
                 seed: None,
                 dry_run: false,
                 overrides: None,
+                freeze: Vec::new(),
             },
             OperationRequest::RenamePattern {
                 pattern_id: id,
@@ -238,6 +239,7 @@ fn regeneration_inside_a_batch_refreshes_the_open_tracker_lanes() {
                 seed: None,
                 dry_run: false,
                 overrides: None,
+                freeze: Vec::new(),
             },
             OperationRequest::RenamePattern {
                 pattern_id: id,

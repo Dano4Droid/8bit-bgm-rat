@@ -29,9 +29,10 @@ pub(crate) fn regenerate_with(
     overrides: Option<MelodyOverrides>,
 ) {
     let overrides = overrides.map(|overrides| RegenOverrides {
-        melo_density: overrides.melo_density,
-        melo_use16: overrides.melo_use16,
-        melo_lowest_note: overrides.melo_lowest_note,
+        melo_density: Some(overrides.melo_density),
+        melo_use16: Some(overrides.melo_use16),
+        melo_lowest_note: Some(overrides.melo_lowest_note),
+        ..RegenOverrides::default()
     });
     if let Err(error) = execute(
         app,
@@ -41,6 +42,7 @@ pub(crate) fn regenerate_with(
             seed: None,
             dry_run: false,
             overrides,
+            freeze: Vec::new(),
         },
     ) {
         app.set_status(error.message());

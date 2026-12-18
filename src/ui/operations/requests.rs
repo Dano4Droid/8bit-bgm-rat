@@ -3,7 +3,7 @@
 //! UI actions stay direct until their own slice. UI-only view state (tab
 //! focus, cursor/selection, dialogs, help) has no variant here by design.
 
-use crate::generator::Timing;
+use crate::generator::{FreezeToken, Timing};
 use crate::model::chord::{ChordEntry, ChordMask, Role};
 use crate::model::drum::DrumRow;
 use crate::model::ids::{ChordId, PatternId, ToneId};
@@ -286,6 +286,7 @@ pub enum OperationRequest {
         seed: Option<u64>,
         dry_run: bool,
         overrides: Option<RegenOverrides>,
+        freeze: Vec<FreezeToken>,
     },
     /// Keep a pattern's melody and re-roll its accompaniment.
     RebuildPattern { pattern_id: PatternId },

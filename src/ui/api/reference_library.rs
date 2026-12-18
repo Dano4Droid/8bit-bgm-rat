@@ -335,28 +335,76 @@ pub const LIBRARY_OPERATIONS: &[OperationSpec] = &[
     },
     OperationSpec {
         name: "regenerate_pattern",
-        description: "Regenerate pattern_id from its stored spans and origin settings \
-            (a pattern without an origin starts from the song generator). \
-            keep_seed false re-rolls the seed (origin seed + 1), true reuses \
-            it. Optional seed (unsigned 64-bit integer, absent/null keeps the \
-            derived seed) uses an explicit candidate seed verbatim and stores \
-            it as the pattern's origin seed on commit; seed with a non-null \
-            keep_seed rejects as a conflict naming both fields. Optional \
-            dry_run (boolean, default false) runs the same validation and \
-            generation and returns {pattern_id, name, seed, dry_run: true, \
-            changed: false, candidate: {melody_onsets, melody_pitches, \
-            warnings}} with no snapshot, dirty mark, playback stop, marker \
-            clear, tracker refresh, summary or chat-history entry; changed is \
-            always false (document not changed). Both commit and dry-run \
-            report the effective top-level seed; candidate warnings use the \
-            same shipped three rules as commit. overrides optionally layers \
-            melo_density, melo_use16 and melo_lowest_note over the stored \
-            settings. One undo snapshot on commit. The result always carries \
-            warnings (possibly empty), scoped to this pattern only and worded \
-            like generate_song's: an empty, single-pitch or sparse (2-3 \
-            onsets, at least two pitches) melody lane warns; warnings never \
-            fail regeneration.",
-        request_example: r#"{"pattern_id": 1, "seed": 42}"#,
+        description: "Regenerate pattern_id in place from its stored spans and origin \
+            settings (a pattern without an origin starts from the song generator \
+            values and basic/basic rows). keep_seed false re-rolls the seed \
+            (origin seed + 1), true reuses it. Optional seed (unsigned 64-bit \
+            integer, absent/null keeps the derived seed) uses an explicit \
+            candidate seed verbatim and stores it as the pattern's origin seed \
+            on commit; seed with a non-null keep_seed rejects as a conflict \
+            naming both fields. Optional dry_run (boolean, default false) runs \
+            the same validation and generation and returns {pattern_id, name, \
+            seed, dry_run: true, changed: false, candidate: {melody_onsets, \
+            melody_pitches, warnings}} with no snapshot, dirty mark, playback \
+            stop, marker clear, tracker refresh, summary or chat-history entry; \
+            changed is always false (document not changed). Both commit and \
+            dry-run report the effective top-level seed; candidate statistics \
+            and warnings are computed from the final post-freeze candidate and \
+            use the same shipped three rules as commit. \
+            Optional overrides (object or null; absent/null/{} means no \
+            overrides) is a partial overlay: omitted keys keep the baseline, \
+            which is the pattern's origin params and rows when it has an \
+            origin, else current generator values and basic/basic rows. It \
+            accepts generator settings with the generator's names, types and \
+            ranges: bass, drums, bass_quantize, melo_tone, sub_tone, \
+            melo_lowest_note, melo_density, melo_use16, transpose, and complete \
+            layout ({sub, drums, reverb} all three booleans, one of the six \
+            legal layouts, no partial merge), plus distinct row choices \
+            bass_row and drums_row (each \"basic\" or \"final\"). The legacy \
+            melo_density/melo_use16/melo_lowest_note payloads still work \
+            identically and those keys are now optional like every other key. \
+            Unknown or excluded keys (seed, chord, entries, preset, \
+            share_identical, timing speed/meter/step, bass_final_bar, \
+            drums_final_bar), null values inside the object, wrong types, \
+            out-of-range values, illegal or incomplete layouts, unknown layout \
+            keys, and missing bass/drums/melo_tone/sub_tone library ids reject \
+            validation_failed naming overrides.<field> (or the inherited \
+            baseline field context) before any mutation. Merged params are \
+            validated for ranges, layout and library references before \
+            generation. Optional freeze (array or null; absent/null/[] freezes \
+            nothing) takes zero or more entries in any order: lane/timing names \
+            melody, bass, sub, drums, reverb, timing, or integer channel \
+            selectors 1-4 resolved from the source pattern's four displayed \
+            tracker lanes in its current effective layout (pattern.layout else \
+            song.generator.layout: melody, bass, then active optionals in fixed \
+            order sub/drums/reverb, then inactive optionals filling to four); \
+            1 is melody (including melody input and NoMelody), 2 is bass, 3/4 \
+            follow that layout. Channel resolution uses the source layout even \
+            when overrides.layout is supplied, and a channel-selected lane \
+            still freezes its stored cells when inactive. Wrong types (strings \
+            like \"3\", floats, booleans), integers outside 1-4, unknown tokens \
+            and duplicates after channel-to-lane resolution reject \
+            validation_failed naming freeze. Frozen lanes copy complete stored \
+            cells (note plus tone/volume/gate, including tracker edits) from \
+            the current pattern; frozen timing copies stored per-step \
+            speed/meter/step; a frozen melody is the melody input for \
+            regenerated sub/reverb and fails like rebuild when no stored melody \
+            pitch exists. Other parts regenerate from merged params, effective \
+            rows, effective layout and effective seed. overrides.layout sets \
+            the result pattern's layout field; otherwise the source pattern's \
+            layout field is preserved under the existing effective-layout rule. \
+            The result origin stores the effective seed, merged params with the \
+            effective layout, effective rows and carried sorted/deduplicated \
+            entries; stored chord spans win, else the current generator chord \
+            progression's entry 0 spans are stored (a missing progression or \
+            generation failure is validation_failed). One undo snapshot on \
+            commit, plus dirty, playback stop for the pattern, markers cleared \
+            and tracker lanes refreshed; failures mutate nothing. The result \
+            always carries warnings (possibly empty), scoped to this pattern \
+            only and worded like generate_song's: an empty, single-pitch or \
+            sparse (2-3 onsets, at least two pitches) melody lane warns; \
+            warnings never fail regeneration.",
+        request_example: r#"{"pattern_id": 1, "seed": 42, "overrides": {"melo_density": 4, "bass_row": "final", "layout": {"sub": true, "drums": false, "reverb": false}}, "freeze": [1, "timing"]}"#,
         response_example: r#"{"pattern_id": 1, "name": "Pattern 1", "seed": 42, "keep_seed": false, "warnings": [], "summary": "Regenerated pattern \"Pattern 1\""}"#,
     },
     OperationSpec {

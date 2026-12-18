@@ -16,9 +16,10 @@ fn parse(body: Value) -> Result<OperationRequest, ApiRejection> {
 #[test]
 fn regenerate_parses_seed_dry_run_and_overrides_without_collapsing_nulls() {
     let overrides = RegenOverrides {
-        melo_density: 4,
-        melo_use16: false,
-        melo_lowest_note: 30,
+        melo_density: Some(4),
+        melo_use16: Some(false),
+        melo_lowest_note: Some(30),
+        ..RegenOverrides::default()
     };
     assert_eq!(
         parse(json!({
@@ -34,6 +35,7 @@ fn regenerate_parses_seed_dry_run_and_overrides_without_collapsing_nulls() {
             seed: Some(42),
             dry_run: true,
             overrides: Some(overrides),
+            freeze: Vec::new(),
         }
     );
     assert_eq!(
@@ -50,6 +52,7 @@ fn regenerate_parses_seed_dry_run_and_overrides_without_collapsing_nulls() {
             seed: None,
             dry_run: false,
             overrides: None,
+            freeze: Vec::new(),
         }
     );
     assert_eq!(
@@ -61,6 +64,7 @@ fn regenerate_parses_seed_dry_run_and_overrides_without_collapsing_nulls() {
             seed: None,
             dry_run: false,
             overrides: None,
+            freeze: Vec::new(),
         }
     );
     let max = parse(

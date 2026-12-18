@@ -215,6 +215,7 @@ fn regenerate_and_rebuild_match_the_pure_generator() {
             seed: None,
             dry_run: false,
             overrides: None,
+            freeze: Vec::new(),
         },
     )
     .expect("regenerate through operation");

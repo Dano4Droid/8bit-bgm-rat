@@ -17,6 +17,7 @@ mod lifecycle;
 mod operations;
 mod pattern_chord_symbols;
 mod reference;
+mod regenerate_overrides;
 mod regenerate_preview;
 mod song_analysis;
 mod undo_redo;

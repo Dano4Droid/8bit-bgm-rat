@@ -9,7 +9,7 @@
 //! (dirty, no snapshot, refused atomically out of range).
 
 use crate::generator::{
-    Timing, generate_pattern, generate_song, next_seed, rebuild_accompaniment, regenerate_pattern,
+    FreezeToken, Timing, generate_pattern, generate_song, next_seed, rebuild_accompaniment,
 };
 use crate::model::ids::PatternId;
 use crate::model::note::{NOTE_MAX, NOTE_MIN};
@@ -19,6 +19,7 @@ use crate::model::step::{Lane, Step};
 use super::super::app::App;
 use super::generator_validation::{validate_params, validate_timing_values};
 use super::outputs::OperationOutput;
+use super::regeneration::{RegenerationCandidate, regenerate_candidate};
 use super::support::validation_failed;
 use super::support::{distinct_arrangement_ids, open_song, open_song_mut, pattern};
 use super::types::{
@@ -192,7 +193,9 @@ fn replace(app: &mut App, fresh: Pattern) {
     }
 }
 
-/// Regenerate `pattern_id` from its stored spans and origin settings.
+/// Regenerate `pattern_id` from its stored spans and origin settings, layering
+/// optional partial overrides and freeze selectors over the source.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn regenerate_pattern_op(
     app: &mut App,
     pattern_id: PatternId,
@@ -200,27 +203,12 @@ pub(crate) fn regenerate_pattern_op(
     explicit_seed: Option<u64>,
     dry_run: bool,
     overrides: Option<RegenOverrides>,
+    freeze: &[FreezeToken],
 ) -> Result<OperationOutput, OperationError> {
-    let prepared = prepared(app, pattern_id, keep_seed, explicit_seed)?;
-    let effective_seed = prepared.seed;
-    let mut params = prepared.params;
-    if let Some(overrides) = overrides {
-        params.melo_density = overrides.melo_density;
-        params.melo_use16 = overrides.melo_use16;
-        params.melo_lowest_note = overrides.melo_lowest_note;
-    }
-    validate_params(&params, &prepared.library)?;
-    let mut fresh = regenerate_pattern(
-        &prepared.pattern,
-        &params,
-        &prepared.library,
-        &prepared.chord,
-        prepared.seed,
-        prepared.defaults,
-    )
-    .map_err(|error| validation_failed(error.to_string()))?;
-    fresh.id = prepared.pattern.id;
-    fresh.name = prepared.pattern.name.clone();
+    let RegenerationCandidate {
+        pattern: fresh,
+        seed: effective_seed,
+    } = regenerate_candidate(app, pattern_id, keep_seed, explicit_seed, overrides, freeze)?;
     let name = fresh.name.clone();
     let warnings = melody_warnings(std::slice::from_ref(&fresh));
     if dry_run {

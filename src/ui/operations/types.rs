@@ -293,11 +293,22 @@ pub struct InstrumentFields {
     pub velocity: Option<u8>,
 }
 
-/// The melody fields layered over a pattern's stored settings when the
-/// generator overlay regenerates it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Partial generator settings and row choices layered over a pattern's stored
+/// origin params (or current generator values for origin-less patterns) when
+/// it regenerates. `None` leaves a field at its baseline value; there is no
+/// way to clear a field back to a default.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct RegenOverrides {
-    pub melo_density: u8,
-    pub melo_use16: bool,
-    pub melo_lowest_note: u8,
+    pub bass: Option<u32>,
+    pub drums: Option<u32>,
+    pub bass_quantize: Option<u8>,
+    pub melo_tone: Option<u32>,
+    pub sub_tone: Option<u32>,
+    pub melo_lowest_note: Option<u8>,
+    pub melo_density: Option<u8>,
+    pub melo_use16: Option<bool>,
+    pub transpose: Option<i8>,
+    pub layout: Option<crate::model::layout::Layout>,
+    pub bass_row: Option<crate::model::song::RowChoice>,
+    pub drums_row: Option<crate::model::song::RowChoice>,
 }

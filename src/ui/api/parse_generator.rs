@@ -8,7 +8,7 @@ use crate::generator::Timing;
 use crate::model::layout::Layout;
 use crate::model::song::{GeneratorParams, SongGenerator};
 use crate::model::step::Meter;
-use crate::ui::operations::{GeneratorUpdateFields, OperationRequest, RegenOverrides};
+use crate::ui::operations::{GeneratorUpdateFields, OperationRequest};
 
 use super::dispatch::ApiRejection;
 use super::fields::{
@@ -82,29 +82,6 @@ fn params(object: &serde_json::Map<String, Value>) -> Result<GeneratorParams, Ap
     }
 }
 
-fn overrides(
-    object: &serde_json::Map<String, Value>,
-) -> Result<Option<RegenOverrides>, ApiRejection> {
-    match object.get("overrides") {
-        None | Some(Value::Null) => Ok(None),
-        Some(Value::Object(map)) => Ok(Some(RegenOverrides {
-            melo_density: required_u8(map, "melo_density")?,
-            melo_use16: match map.get("melo_use16") {
-                Some(Value::Bool(value)) => *value,
-                _ => {
-                    return Err(ApiRejection::validation_failed(
-                        "overrides.melo_use16 is required (boolean)",
-                    ));
-                }
-            },
-            melo_lowest_note: required_u8(map, "melo_lowest_note")?,
-        })),
-        Some(_) => Err(ApiRejection::validation_failed(
-            "overrides must be an object or null",
-        )),
-    }
-}
-
 fn parse_object(
     body: &Value,
     operation: &str,
@@ -163,7 +140,8 @@ pub(super) fn parse_generator_operation(
                 keep_seed,
                 seed,
                 dry_run,
-                overrides: overrides(object)?,
+                overrides: super::parse_regeneration::regen_overrides(object)?,
+                freeze: super::parse_regeneration::regen_freeze(object)?,
             })
         }),
         "rebuild_pattern" => parse_object(body, operation, |object| {

@@ -93,9 +93,10 @@ fn dry_run_candidate_equals_the_commit_for_explicit_seed_and_overrides() {
         id,
         6,
         Some(RegenOverrides {
-            melo_density: 0,
-            melo_use16: false,
-            melo_lowest_note: 28,
+            melo_density: Some(0),
+            melo_use16: Some(false),
+            melo_lowest_note: Some(28),
+            ..RegenOverrides::default()
         }),
     );
     let (preview_seed, preview_onsets, preview_pitches, preview_warnings) = round_trip.preview;
@@ -121,9 +122,10 @@ fn dry_run_candidate_equals_the_commit_for_explicit_seed_and_overrides() {
         id,
         238,
         Some(RegenOverrides {
-            melo_density: 2,
-            melo_use16: true,
-            melo_lowest_note: 28,
+            melo_density: Some(2),
+            melo_use16: Some(true),
+            melo_lowest_note: Some(28),
+            ..RegenOverrides::default()
         }),
     );
     let (preview_seed, preview_onsets, preview_pitches, preview_warnings) = round_trip.preview;
@@ -183,9 +185,10 @@ fn dry_run_and_commit_refuse_identically_without_changing_anything() {
     let id = ids[0];
     let before = app.song.clone();
     let bad = Some(RegenOverrides {
-        melo_density: 7,
-        melo_use16: true,
-        melo_lowest_note: 28,
+        melo_density: Some(7),
+        melo_use16: Some(true),
+        melo_lowest_note: Some(28),
+        ..RegenOverrides::default()
     });
     let dry = execute(&mut app, regenerate(id, false, None, true, bad))
         .expect_err("dry run invalid params");
