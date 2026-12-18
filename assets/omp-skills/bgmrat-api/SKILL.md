@@ -274,13 +274,17 @@ reverb variant, transposition or density). It takes the same
 `regenerate_pattern`:
 
 ```sh
-# Audition a closing-slot fill: keep melody/bass/timing, re-roll drums from the final row.
+# Audition a closing-slot fill: keep melody/bass/timing, re-roll drums from the
+# final row. The complete layout replaces the base — drums must be true for
+# the fill to sound (sub+reverb are mutually exclusive, at most two optionals).
 python "$BGMRAT_API_CLI" op regenerate_arrangement_slot '{"slot": 7, "dry_run": true,
-  "overrides": {"drums": 4, "drums_row": "final"},
+  "overrides": {"drums": 4, "drums_row": "final",
+                "layout": {"sub": false, "drums": true, "reverb": false}},
   "freeze": ["melody", "bass", "timing"]}'
 # Commit the chosen seed with the same payload (omit dry_run).
 python "$BGMRAT_API_CLI" op regenerate_arrangement_slot '{"slot": 7, "seed": 123,
-  "overrides": {"drums": 4, "drums_row": "final"},
+  "overrides": {"drums": 4, "drums_row": "final",
+                "layout": {"sub": false, "drums": true, "reverb": false}},
   "freeze": ["melody", "bass", "timing"]}'
 ```
 
@@ -310,11 +314,12 @@ python "$BGMRAT_API_CLI" op regenerate_arrangement_slot '{"slot": 7, "seed": 123
   inherit the chosen settings.
 - **`freeze`:** array of zero or more entries, any order — lane/timing names
   `melody`, `bass`, `sub`, `drums`, `reverb`, `timing`, or integer channel
-  selectors `1`–`4`. A channel is a 1-based column of what `pattern <id>`
-  shows for the **source** pattern under its current effective layout
+  selectors `1`–`4`. A channel is a 1-based column of the source pattern's
+  four **displayed tracker lanes** under its current effective layout
   (`pattern.layout` else `song.generator.layout`): melody, bass, active
   optionals in fixed order `sub`/`drums`/`reverb`, then inactive optionals
-  filling the remaining columns up to four. Channel `1` is exactly
+  filling the remaining columns up to four. (`pattern <id>` always prints all
+  five lanes in model order and does not define channel numbering.) Channel `1` is exactly
   `"melody"` (same melody input and `NoMelody` failure); `2` is `bass`;
   `3`/`4` depend on the layout. Channel resolution uses the source layout
   even when `overrides.layout` is supplied. Frozen lanes copy their complete
