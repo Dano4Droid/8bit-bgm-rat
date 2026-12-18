@@ -12,7 +12,6 @@ pub(crate) use rows::{RegenerationTarget, Row};
 use crate::generator::FreezeToken;
 use crate::model::ids::{BassId, DrumId, ToneId};
 use crate::model::layout::Layout;
-use crate::model::library::Library;
 use crate::model::song::RowChoice;
 use crate::model::step::Lane;
 use crate::ui::operations::RegenOverrides;
@@ -192,6 +191,7 @@ impl RegenerationForm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::library::Library;
 
     #[test]
     fn seed_and_keep_seed_never_conflict_and_overflow_keeps_the_previous_value() {
