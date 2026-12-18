@@ -76,6 +76,7 @@ fn require_discard(
 fn replace_document(app: &mut App, song: Song, filename: Option<String>) {
     app.audio.set_library(&song.libraries);
     app.song = Some(song);
+    app.bump_document_revision();
     app.filename = filename;
     app.dirty = false;
     app.undo.clear();

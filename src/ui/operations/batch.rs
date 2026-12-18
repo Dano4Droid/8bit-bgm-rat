@@ -160,6 +160,8 @@ fn transaction_app(live: &App, song: Song) -> App {
         help_page: 0,
         help_page_count: 1,
         song: Some(song),
+        document_revision: 0,
+        derived: super::super::derived::DerivedCache::new(),
         filename: live.filename.clone(),
         dirty: false,
         songs: Vec::new(),

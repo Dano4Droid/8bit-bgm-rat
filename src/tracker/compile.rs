@@ -43,12 +43,36 @@ pub enum CompileError {
 }
 /// Compile the song's arrangement into four pyxel channels.
 pub fn compile(song: &Song) -> Result<CompiledSong, CompileError> {
+    #[cfg(test)]
+    record_full_song_compile();
     if song.libraries.tones.is_empty() {
         return Err(CompileError::NoTone);
     }
 
     let slots = build_slots(song)?;
     compile_slots(song, &slots)
+}
+
+#[cfg(test)]
+thread_local! {
+    static FULL_SONG_COMPILES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn record_full_song_compile() {
+    FULL_SONG_COMPILES.with(|count| count.set(count.get() + 1));
+}
+
+/// Reset the test-only full-song compile counter.
+#[cfg(test)]
+pub(crate) fn reset_full_song_compiles() {
+    FULL_SONG_COMPILES.with(|count| count.set(0));
+}
+
+/// Read the test-only full-song compile counter.
+#[cfg(test)]
+pub(crate) fn full_song_compiles() -> usize {
+    FULL_SONG_COMPILES.with(|count| count.get())
 }
 
 /// Compile one pattern as a single-slot song from the song defaults.

@@ -24,6 +24,7 @@ fn duration_app() -> (tempfile::TempDir, crate::ui::App) {
     song.arrangement = vec![id];
     song.playback.play_start = 0;
     song.playback.play_end = 0;
+    app.mark_edited();
     app.undo.clear();
     app.redo.clear();
     app.dirty = false;
@@ -60,6 +61,7 @@ fn a_timing_override_changes_the_displayed_duration() {
     let (_directory, mut app) = duration_app();
     // Speed 120 at step 0: the slot plays 1.0 s instead of 2.0 s.
     app.song.as_mut().expect("song").patterns[0].steps[0].speed = Some(120);
+    app.mark_edited();
     let status = status_row(&mut app);
     assert!(status.contains("~0:01"), "override halves it: {status}");
     assert!(!status.contains("~0:02"), "no stale figure: {status}");
@@ -81,6 +83,7 @@ fn the_song_page_header_stays_bpm_only_without_a_second_duration() {
 fn no_open_song_omits_the_duration_segment() {
     let (_directory, mut app) = duration_app();
     app.song = None;
+    app.bump_document_revision();
     let status = status_row(&mut app);
     assert!(status.contains("BPM -"), "songless BPM dash: {status}");
     assert!(!status.contains("~"), "no fabricated figure: {status}");
@@ -90,6 +93,7 @@ fn no_open_song_omits_the_duration_segment() {
 fn empty_arrangement_omits_the_duration_segment() {
     let (_directory, mut app) = duration_app();
     app.song.as_mut().expect("song").arrangement.clear();
+    app.mark_edited();
     let status = status_row(&mut app);
     assert!(status.contains("BPM"), "{status}");
     assert!(!status.contains("~"), "no fabricated figure: {status}");
@@ -99,6 +103,7 @@ fn empty_arrangement_omits_the_duration_segment() {
 fn invalid_play_range_omits_the_duration_segment() {
     let (_directory, mut app) = duration_app();
     app.song.as_mut().expect("song").playback.play_end = 7;
+    app.mark_edited();
     let status = status_row(&mut app);
     assert!(status.contains("BPM"), "{status}");
     assert!(!status.contains("~"), "no fabricated figure: {status}");
@@ -108,6 +113,7 @@ fn invalid_play_range_omits_the_duration_segment() {
 fn compile_failure_omits_the_duration_segment() {
     let (_directory, mut app) = duration_app();
     app.song.as_mut().expect("song").arrangement = vec![999];
+    app.mark_edited();
     let status = status_row(&mut app);
     assert!(status.contains("BPM"), "{status}");
     assert!(!status.contains("~"), "no fabricated figure: {status}");
@@ -120,6 +126,7 @@ fn the_display_refreshes_after_play_range_and_tempo_edits() {
     song.arrangement.push(song.patterns[0].id);
     song.playback.play_end = 1;
 
+    app.mark_edited();
     let status = status_row(&mut app);
     assert!(status.contains("~0:04"), "two slots: {status}");
 
@@ -193,6 +200,7 @@ fn playback_position_and_selection_changes_do_not_alter_the_estimate() {
     let song = app.song.as_mut().expect("song");
     song.arrangement.push(song.patterns[0].id);
     song.playback.play_end = 1;
+    app.mark_edited();
     let before = status_row(&mut app);
 
     app.move_song_selection(1);

@@ -17,6 +17,7 @@ mod chat_session_disabled_gating;
 mod chat_session_lifecycle;
 mod chat_session_lifecycle_reset;
 mod chat_session_lifecycle_summaries;
+mod derived_duration_cache;
 mod effective_tempo;
 mod generator;
 mod generator_target_navigation;

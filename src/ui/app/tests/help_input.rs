@@ -132,6 +132,7 @@ fn an_active_range_drag_stays_live_while_help_is_open() {
     draw(&mut app, 100, 30);
     let (rect, len) = app.range_strip.expect("range strip");
     app.song.as_mut().expect("song").playback.play_end = 0;
+    app.mark_edited();
     app.play_drag = Some(PlayDrag::Handle(RangeHandle::End));
 
     press(&mut app, KeyCode::Char('?'));

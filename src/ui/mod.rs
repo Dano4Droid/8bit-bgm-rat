@@ -9,6 +9,7 @@ mod app;
 mod audition;
 mod chat;
 mod configs;
+mod derived;
 mod dialog;
 mod document;
 mod drums_grid;

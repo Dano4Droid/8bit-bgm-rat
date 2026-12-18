@@ -23,6 +23,7 @@ use crate::model::step::Lane;
 use crate::storage::{SETTINGS_FILE_NAME, SettingsStore};
 
 use super::configs::{self, ConfigRow};
+use super::derived::DerivedCache;
 use super::dialog::Dialog;
 use super::export::{self, Summary};
 use super::generator::GeneratorState;
@@ -67,6 +68,10 @@ pub struct App {
     /// The page count the renderer last computed; one before the first draw.
     pub(crate) help_page_count: usize,
     pub(crate) song: Option<Song>,
+    /// Monotonic revision of the open song document; runtime state only.
+    pub(crate) document_revision: u64,
+    /// App-owned derived facts keyed by [`Self::document_revision`].
+    pub(crate) derived: DerivedCache,
     pub(crate) filename: Option<String>,
     pub(crate) dirty: bool,
     pub(crate) songs: Vec<SongRow>,
@@ -165,6 +170,8 @@ impl App {
             help_page: 0,
             help_page_count: 1,
             song: None,
+            document_revision: 0,
+            derived: DerivedCache::new(),
             filename: None,
             dirty: false,
             songs: Vec::new(),
@@ -295,6 +302,24 @@ impl App {
         self.status.clear();
         self.dirty = true;
         self.export_summary = None;
+        self.bump_document_revision();
+    }
+
+    /// The open document's monotonic revision; runtime process state only.
+    pub(crate) fn document_revision(&self) -> u64 {
+        self.document_revision
+    }
+
+    /// Advance the document revision after a committed song change.
+    /// Over-bumping a harmless non-change is acceptable; missing a bump is a
+    /// defect.
+    pub(crate) fn bump_document_revision(&mut self) {
+        self.document_revision = self.document_revision.saturating_add(1);
+    }
+
+    /// The app-owned derived cache for the current document revision.
+    pub(crate) fn derived(&self) -> &DerivedCache {
+        &self.derived
     }
 
     /// The export summary, recompiled only when the song changed.

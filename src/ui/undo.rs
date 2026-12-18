@@ -68,6 +68,7 @@ impl App {
     fn after_restore(&mut self) {
         self.dirty = true;
         self.export_summary = None;
+        self.bump_document_revision();
         // The restored snapshot predates the generation that produced the
         // retained warnings; both are invalidated here, the one path undo
         // and redo share.

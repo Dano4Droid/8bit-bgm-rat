@@ -246,6 +246,16 @@ impl ChatRunner for FakeChatRunner {
     }
 }
 
+/// Reset the test-only full-song compile counter.
+pub fn reset_full_song_compiles() {
+    crate::tracker::compile::reset_full_song_compiles();
+}
+
+/// Read the test-only full-song compile counter.
+pub fn full_song_compiles() -> usize {
+    crate::tracker::compile::full_song_compiles()
+}
+
 /// Render one frame and return its buffer.
 pub fn draw(app: &mut App, width: u16, height: u16) -> Buffer {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).expect("test terminal");

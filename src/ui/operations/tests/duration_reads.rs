@@ -179,6 +179,7 @@ fn play_range_slice_measures_only_the_slice() {
     // outside the range neither moves the estimate nor flags.
     app.song.as_mut().expect("song").playback.play_end = 0;
     app.song.as_mut().expect("song").playback.play_start = 0;
+    app.mark_edited();
     let output = read_duration(&mut app);
     let fields = duration_fields(&output);
     assert_eq!(fields.estimated_seconds, 2.0, "only the plain slot");
@@ -210,6 +211,7 @@ fn inconsistent_play_range_is_validation_failed() {
 
     let (_directory, mut app, _id) = duration_app();
     app.song.as_mut().expect("song").playback.play_end = 7;
+    app.mark_edited();
     let error = execute(&mut app, OperationRequest::GetSongDuration)
         .expect_err("range past the arrangement refuses");
     assert_eq!(error.code(), "validation_failed");
@@ -267,6 +269,7 @@ fn generator_read_gains_top_level_bpm_beside_the_unchanged_block() {
 
     // Zero speed derives bpm 0, mirroring the checked derivation.
     app.song.as_mut().expect("song").generator.speed = 0;
+    app.mark_edited();
     let output = execute(&mut app, OperationRequest::GetSongGenerator)
         .expect("generator read at zero speed");
     let OperationOutput::SongGeneratorSnapshot { bpm, .. } = &output else {

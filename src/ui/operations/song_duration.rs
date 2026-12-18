@@ -82,11 +82,12 @@ pub(crate) fn measure(song: &Song) -> Result<SongDurationFacts, String> {
     })
 }
 
-/// Measure the open song for the transport line. A failed measurement is
-/// `None`, so the status line omits the segment instead of showing a stale
-/// or fabricated figure.
+/// Measure the open song for the transport line through the app's derived
+/// cache. A failed measurement is `None`, so the status line omits the
+/// segment instead of showing a stale or fabricated figure.
 pub(crate) fn measure_transport(app: &crate::ui::app::App) -> Option<SongDurationFacts> {
-    app.song.as_ref().and_then(|song| measure(song).ok())
+    let song = app.song.as_ref()?;
+    app.derived().duration(song, app.document_revision()).ok()
 }
 
 /// The transport line's `~m:ss` segment from `estimated_seconds`: total
