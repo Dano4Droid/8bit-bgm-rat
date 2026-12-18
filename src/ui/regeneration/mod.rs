@@ -45,6 +45,30 @@ pub(crate) fn open_selected_pool(app: &mut App) {
     }
 }
 
+/// Open the overlay for one arrangement slot, capturing the source pattern id
+/// and name it currently references.
+pub(crate) fn open_slot(app: &mut App, slot: usize) {
+    let Some((pattern_id, name)) = app.song.as_ref().and_then(|song| {
+        let pattern_id = *song.arrangement.get(slot)?;
+        let pattern = song.pattern(pattern_id)?;
+        Some((pattern_id, pattern.name.clone()))
+    }) else {
+        return;
+    };
+    let target = RegenerationTarget::ArrangementSlot {
+        slot,
+        pattern_id,
+        name,
+    };
+    app.regeneration = Some(RegenerationState::new(target));
+}
+
+/// Open the overlay for the selected arrangement slot, if there is one.
+pub(crate) fn open_selected_slot(app: &mut App) {
+    let slot = app.arrangement_selection;
+    open_slot(app, slot);
+}
+
 /// Close the overlay with no song side effects; the form is discarded.
 pub(crate) fn close(app: &mut App) {
     app.regeneration = None;

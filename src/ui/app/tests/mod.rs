@@ -39,6 +39,8 @@ mod regeneration_feedback;
 mod regeneration_keymap;
 mod regeneration_mapping;
 mod regeneration_overlay;
+mod regeneration_slot;
+mod regeneration_slot_stale;
 mod shell_render;
 mod song;
 mod song_bpm;

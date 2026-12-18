@@ -111,11 +111,10 @@ pub fn key(app: &mut App, key: KeyEvent) -> bool {
             app.cycle_song_bpm(-1)
         }
         KeyCode::Char('t') if no_ctrl_alt => app.cycle_song_bpm(1),
-        KeyCode::Char('r') | KeyCode::Char('R')
-            if no_ctrl_alt && app.song_focus == SongPane::Pool =>
-        {
-            regeneration::open_selected_pool(app);
-        }
+        KeyCode::Char('r') | KeyCode::Char('R') if no_ctrl_alt => match app.song_focus {
+            SongPane::Pool => regeneration::open_selected_pool(app),
+            SongPane::Arrangement => regeneration::open_selected_slot(app),
+        },
         KeyCode::Char('G') if no_ctrl_alt => {
             generator::open(app, generator::GeneratorTarget::Pattern);
         }
@@ -170,7 +169,10 @@ pub(crate) fn command(app: &mut App, command: SongPatternCommand) {
         SongPatternCommand::Generate => {
             generator::open(app, generator::GeneratorTarget::Pattern);
         }
-        SongPatternCommand::Regenerate => regeneration::open_selected_pool(app),
+        SongPatternCommand::Regenerate => match app.song_focus {
+            SongPane::Pool => regeneration::open_selected_pool(app),
+            SongPane::Arrangement => regeneration::open_selected_slot(app),
+        },
         SongPatternCommand::Delete => match app.song_focus {
             SongPane::Pool => request_delete_pattern(app),
             SongPane::Arrangement => app.remove_arrangement_slot(),

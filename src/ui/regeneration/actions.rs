@@ -21,15 +21,54 @@ fn request(
     form: &RegenerationForm,
     dry_run: bool,
 ) -> OperationRequest {
-    let pattern_id = target.pattern_id();
     let (seed, keep_seed) = form.seed_request();
-    OperationRequest::RegeneratePattern {
-        pattern_id,
-        keep_seed,
-        seed,
-        dry_run,
-        overrides: form.overrides(),
-        freeze: form.freeze_tokens(),
+    let overrides = form.overrides();
+    let freeze = form.freeze_tokens();
+    match target {
+        RegenerationTarget::Pattern { pattern_id, .. } => OperationRequest::RegeneratePattern {
+            pattern_id: *pattern_id,
+            keep_seed,
+            seed,
+            dry_run,
+            overrides,
+            freeze,
+        },
+        RegenerationTarget::ArrangementSlot { slot, .. } => {
+            OperationRequest::RegenerateArrangementSlot {
+                slot: *slot,
+                keep_seed,
+                seed,
+                dry_run,
+                overrides,
+                freeze,
+            }
+        }
+    }
+}
+
+/// Refuse a slot target whose captured source pattern no longer occupies the
+/// captured slot, before an operation could regenerate the wrong pattern.
+fn stale_target_error(app: &App, target: &RegenerationTarget) -> Option<String> {
+    let RegenerationTarget::ArrangementSlot {
+        slot, pattern_id, ..
+    } = target
+    else {
+        return None;
+    };
+    let Some(song) = app.song.as_ref() else {
+        return Some("no song is open".to_owned());
+    };
+    match song.arrangement.get(*slot) {
+        None => Some(format!(
+            "arrangement slot {slot} no longer exists; expected pattern {pattern_id}"
+        )),
+        Some(current) if current != pattern_id => Some(format!(
+            "arrangement slot {slot} now references pattern {current}; expected target pattern {pattern_id}"
+        )),
+        Some(_) if song.pattern(*pattern_id).is_none() => Some(format!(
+            "arrangement slot {slot} target pattern {pattern_id} is missing"
+        )),
+        Some(_) => None,
     }
 }
 
@@ -52,8 +91,15 @@ pub(crate) fn preview(app: &mut App) {
     let Some((target, form)) = snapshot(app) else {
         return;
     };
+    if let Some(error) = stale_target_error(app, &target) {
+        set_error(app, error);
+        return;
+    }
     match execute(app, request(&target, &form, true)) {
         Ok(OperationOutput::PatternRegenerationPreviewed {
+            seed, candidate, ..
+        })
+        | Ok(OperationOutput::ArrangementSlotRegenerationPreviewed {
             seed, candidate, ..
         }) => {
             set_result(
@@ -70,35 +116,58 @@ pub(crate) fn preview(app: &mut App) {
 }
 
 /// Commit the current form through the existing regeneration operation. The
-/// overlay stays open; a successful commit selects the regenerated pattern.
+/// overlay stays open; a successful commit keeps selection on the result.
 pub(crate) fn commit(app: &mut App) {
     let Some((target, form)) = snapshot(app) else {
         return;
     };
+    if let Some(error) = stale_target_error(app, &target) {
+        set_error(app, error);
+        return;
+    }
     match execute(app, request(&target, &form, false)) {
         Ok(output) => {
-            let OperationOutput::PatternRegenerated {
-                pattern_id,
-                candidate,
-                ..
-            } = &output
-            else {
-                set_error(app, "unexpected regeneration result".to_owned());
-                return;
-            };
-            let candidate: CandidateStats = candidate.clone();
             let summary = output.summary().unwrap_or_else(|| {
                 format!("Regenerated pattern \"{}\"", target_pattern_name(&target))
             });
-            let pattern_id = *pattern_id;
-            set_result(
-                app,
-                RegenerationResult {
-                    header: format!("Committed — {summary}"),
+            match output {
+                OperationOutput::PatternRegenerated {
+                    pattern_id,
                     candidate,
-                },
-            );
-            app.pool_selection = Some(pattern_id);
+                    ..
+                } => {
+                    let candidate: CandidateStats = candidate;
+                    set_result(
+                        app,
+                        RegenerationResult {
+                            header: format!("Committed — {summary}"),
+                            candidate,
+                        },
+                    );
+                    app.pool_selection = Some(pattern_id);
+                }
+                OperationOutput::ArrangementSlotRegenerated {
+                    slot,
+                    pattern_id,
+                    cloned,
+                    candidate,
+                    ..
+                } => {
+                    let candidate: CandidateStats = candidate;
+                    set_result(
+                        app,
+                        RegenerationResult {
+                            header: format!("Committed — {summary}"),
+                            candidate,
+                        },
+                    );
+                    app.arrangement_selection = slot;
+                    if cloned {
+                        app.pool_selection = Some(pattern_id);
+                    }
+                }
+                _ => set_error(app, "unexpected regeneration result".to_owned()),
+            }
         }
         Err(error) => set_error(app, error.message()),
     }
@@ -106,6 +175,7 @@ pub(crate) fn commit(app: &mut App) {
 
 fn target_pattern_name(target: &RegenerationTarget) -> &str {
     match target {
-        RegenerationTarget::Pattern { name, .. } => name,
+        RegenerationTarget::Pattern { name, .. }
+        | RegenerationTarget::ArrangementSlot { name, .. } => name,
     }
 }

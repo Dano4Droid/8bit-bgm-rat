@@ -4,10 +4,19 @@
 use crate::model::ids::PatternId;
 
 /// Which regeneration target the overlay was opened for. Captured at open and
-/// fixed while the overlay is open.
+/// fixed while the overlay is open. A slot target also captures the source
+/// pattern id occupying that slot so stale targets can be refused inline.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum RegenerationTarget {
-    Pattern { pattern_id: PatternId, name: String },
+    Pattern {
+        pattern_id: PatternId,
+        name: String,
+    },
+    ArrangementSlot {
+        slot: usize,
+        pattern_id: PatternId,
+        name: String,
+    },
 }
 
 impl RegenerationTarget {
@@ -17,13 +26,9 @@ impl RegenerationTarget {
             Self::Pattern { pattern_id, name } => {
                 format!("Regeneration — pattern {pattern_id} ({name})")
             }
-        }
-    }
-
-    /// The pattern id a pattern target regenerates.
-    pub fn pattern_id(&self) -> PatternId {
-        match self {
-            Self::Pattern { pattern_id, .. } => *pattern_id,
+            Self::ArrangementSlot { slot, name, .. } => {
+                format!("Regeneration — slot {slot} ({name})")
+            }
         }
     }
 }

@@ -76,7 +76,11 @@ workflow.
   inert in compile, potentially hidden by the tracker's display).
 - `overrides.layout` sets the resulting pattern's layout field; without it the
   existing regeneration layout rule is preserved.
-- GUI remains frozen: existing GUI regenerate calls remain compatible (new
-  fields optional); the new slot op is API/operation surface only.
+- GUI surface: the Song page's Regeneration overlay now exposes these same
+  pattern and arrangement-slot regeneration operations with seed/keep-seed,
+  partial overrides, freeze toggles and dry-run preview. Shared-source slots
+  still clone a concrete pool variant and unique-reference slots regenerate
+  in place; no override map, recipe or other new field is persisted. The song
+  format stays version 1 and the API/CLI contract is unchanged.
 - The prior live-override-map ADR/spec draft is discarded; this ADR is the
   first accepted ADR in the repository.

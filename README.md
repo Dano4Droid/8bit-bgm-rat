@@ -148,9 +148,10 @@ allowed.
   select and focus that pane.
 - The action buttons follow the focus: the pool offers `New`, `Copy`, `Generate`,
   `Regenerate`, `Delete`, `Info` and `Open`; the arrangement offers `Insert ref`,
-  `Duplicate`, `Remove` and `Open`. `Generate` opens the Generator targeting one new
-  pattern; `Regenerate` (or `r` with the pool focused) opens the Regeneration overlay for
-  the selected pool pattern.
+  `Replace`, `Duplicate`, `Regenerate`, `Remove` and `Open`. `Generate` opens the
+  Generator targeting one new pattern; `Regenerate` (or `r` with the pool focused) opens
+  the Regeneration overlay for the selected pool pattern, and with the arrangement
+  focused the same button or `r` opens it for the selected arrangement slot.
 
 Pattern and arrangement mutations push undo snapshots; copying a pattern and changing the
 loop or play range do not.
@@ -791,10 +792,15 @@ generation.
 
 With the pattern pool focused on the Song page, `r` or the pool's `Regenerate` action
 button opens the full-screen, keyboard-only Regeneration overlay for the selected pool
-pattern. Its fixed title is `Regeneration — pattern <id> (<name>)`; it owns content input
-while open (Song keys and tracker/generator shortcuts are inert, and there are no mouse
-actions inside the overlay). `Esc` or the `Close` action row closes it with no song side
-effects and restores the previous screen and selection.
+pattern; with the arrangement focused, `r` or the arrangement's `Regenerate` button opens
+it for the selected arrangement slot. The fixed title is
+`Regeneration — pattern <id> (<name>)` for a pool target or
+`Regeneration — slot <n> (<name>)` for a slot target, whose source pattern id is captured
+at open. The overlay owns content input while open (Song keys and tracker/generator
+shortcuts are inert, and there are no mouse actions inside the overlay). `Esc` or the
+`Close` action row closes it with no song side effects and restores the previous screen
+and selection; Song-tab overlays start from the default form every time, so closing
+discards the entered values.
 
 Rows are a seed field and `keep seed` toggle, all twelve partial overrides with an
 `unchanged` sentinel, the ten freeze toggles, and the action rows `Preview candidate`,
@@ -825,12 +831,19 @@ Rows are a seed field and `keep seed` toggle, all twelve partial overrides with 
   `bass <n> onsets`, `sub <n> onsets`, `drums <n> onsets` and `warnings: <semicolon-joined
   or none>`. It takes no snapshot, marks nothing dirty, changes no playback and never
   replaces the retained Latest generation warnings.
-- `Commit regeneration` uses the existing pattern-regeneration operation, keeps the
-  overlay open, and shows `Committed — <summary>` plus the same candidate stat/warning
-  lines. A successful commit takes one undo snapshot, marks the song dirty and applies the
-  operation's playback-stop rules (even when the candidate matches the source); a
-  validation refusal changes nothing and takes no snapshot. Pool selection stays on the
-  regenerated pattern.
+- `Commit regeneration` uses the existing pattern- or arrangement-slot regeneration
+  operation, keeps the overlay open, and shows `Committed — <summary>` plus the same
+  candidate stat/warning lines. A successful commit takes one undo snapshot, marks the
+  song dirty and applies the operation's playback-stop rules (even when the candidate
+  matches the source); a validation refusal changes nothing and takes no snapshot. Pool
+  selection stays on the regenerated pattern. For a slot target, a slot that uniquely
+  references its pattern regenerates it in place (pool selection is left as-is); a
+  shared source appends a `<name>*` clone at max id + 1 and repoints only that slot, and
+  pool selection moves to the new clone. Arrangement selection stays on the committed
+  slot in both cases.
+- A slot target is stale when preview/commit runs after undo/redo or another document
+  change removes the captured pattern or changes the slot's pattern. The overlay shows an
+  inline validation error and changes nothing (no snapshot, dirty flag or playback stop).
 - Editing any field clears the inline error and the previous preview/commit result block.
 
 ### Help (overlay)

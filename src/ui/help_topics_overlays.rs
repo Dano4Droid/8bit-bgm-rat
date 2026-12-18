@@ -317,6 +317,18 @@ pub const REGENERATION_TOPIC: Topic = Topic {
             "on the Song page with the pool focused, r or the Regenerate action button opens the full-screen keyboard-only overlay for the selected pool pattern; its fixed title is Regeneration — pattern <id> (<name>)",
         ),
         TopicBlock::entry(
+            "arrangement target",
+            "on the Song page with the arrangement focused, r or the arrangement's Regenerate action button opens the same overlay for the selected slot; its fixed title is Regeneration — slot <n> (<name>) and it captures the source pattern id occupying that slot",
+        ),
+        TopicBlock::entry(
+            "slot commit",
+            "preview and commit use the shared arrangement-slot regeneration operation: a slot that uniquely references its pattern regenerates it in place; a shared source appends a <name>* clone at max id + 1 and repoints only that slot, then pool selection moves to the new clone while arrangement selection stays on the slot",
+        ),
+        TopicBlock::entry(
+            "stale target",
+            "if undo/redo or another document change removes the captured pattern or changes the slot's pattern, preview/commit show an inline validation error and change nothing",
+        ),
+        TopicBlock::entry(
             "close",
             "Esc or the Close action closes with no song side effects and restores the previous screen and selection; while open the overlay owns content input (Song keys and tracker/generator shortcuts are inert) and has no mouse actions",
         ),

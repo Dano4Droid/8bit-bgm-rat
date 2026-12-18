@@ -233,11 +233,19 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
         )
     } else {
         (
-            &["Insert ref", "Replace", "Duplicate", "Remove", "Open"],
+            &[
+                "Insert ref",
+                "Replace",
+                "Duplicate",
+                "Regenerate",
+                "Remove",
+                "Open",
+            ],
             &[
                 SongPatternCommand::Insert,
                 SongPatternCommand::Replace,
                 SongPatternCommand::Duplicate,
+                SongPatternCommand::Regenerate,
                 SongPatternCommand::Remove,
                 SongPatternCommand::Open,
             ],

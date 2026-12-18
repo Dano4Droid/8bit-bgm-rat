@@ -134,6 +134,10 @@ const TOPICS: &[Topic] = &[
             TopicBlock::entry("n", "append a new empty pattern"),
             TopicBlock::entry("Del", "delete the selected pool pattern"),
             TopicBlock::subheading("Arrangement"),
+            TopicBlock::entry(
+                "r / Regenerate",
+                "open the Regeneration overlay for the selected arrangement slot",
+            ),
             TopicBlock::entry("p", "replace the reference at the arrangement cursor"),
             TopicBlock::entry(
                 "Shift+P",
