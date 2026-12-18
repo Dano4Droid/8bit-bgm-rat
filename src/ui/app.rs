@@ -252,7 +252,7 @@ impl App {
     }
 
     /// The full status line text.
-    pub fn status_text(&mut self) -> String {
+    pub fn status_text(&self) -> String {
         status::line(self)
     }
 

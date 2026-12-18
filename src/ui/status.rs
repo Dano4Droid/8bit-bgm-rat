@@ -45,7 +45,7 @@ impl StatusLine {
 }
 
 /// The full status line text for `app`.
-pub fn line(app: &mut App) -> String {
+pub fn line(app: &App) -> String {
     let mut parts = String::new();
     parts.push_str("8bit BGM rat");
     parts.push_str("  ");
@@ -62,7 +62,10 @@ pub fn line(app: &mut App) -> String {
     let (bpm, slot, step) = app.transport_summary();
     parts.push_str(&format!("  BPM {bpm}  slot {slot}  step {step}"));
     if let Some(duration) = song_duration::measure_transport(app) {
-        parts.push_str(&format!("  {}", song_duration::format_transport(&duration)));
+        parts.push_str(&format!(
+            "  {}",
+            song_duration::format_transport(duration.estimated_seconds)
+        ));
     }
     parts.push_str("  ");
     let audio_state = app.audio_state();
@@ -85,50 +88,32 @@ fn audio_text(state: &AudioState) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::step::Meter;
-    use crate::ui::operations::song_duration::SongDurationFacts;
-
-    fn facts(estimated_seconds: f64) -> SongDurationFacts {
-        SongDurationFacts {
-            bpm: 120,
-            speed: 240,
-            meter: Meter { num: 4, den: 4 },
-            step: 16,
-            seconds_per_bar: 2.0,
-            play_start: 0,
-            play_end: 0,
-            play_range_bars: 1,
-            estimated_seconds,
-            looping: true,
-            has_timing_overrides: false,
-        }
-    }
 
     #[test]
     fn whole_seconds_format_without_fraction() {
-        assert_eq!(song_duration::format_transport(&facts(20.0)), "~0:20");
-        assert_eq!(song_duration::format_transport(&facts(0.0)), "~0:00");
+        assert_eq!(song_duration::format_transport(20.0), "~0:20");
+        assert_eq!(song_duration::format_transport(0.0), "~0:00");
     }
 
     #[test]
     fn fractional_seconds_round_to_the_nearest_whole_second_with_halves_up() {
         assert_eq!(
-            song_duration::format_transport(&facts(19.5)),
+            song_duration::format_transport(19.5),
             "~0:20",
             "exact half rounds up"
         );
         assert_eq!(
-            song_duration::format_transport(&facts(19.49)),
+            song_duration::format_transport(19.49),
             "~0:19",
             "below the half rounds down"
         );
         assert_eq!(
-            song_duration::format_transport(&facts(1.25)),
+            song_duration::format_transport(1.25),
             "~0:01",
             "quarter rounds down"
         );
         assert_eq!(
-            song_duration::format_transport(&facts(1.75)),
+            song_duration::format_transport(1.75),
             "~0:02",
             "three quarters rounds up"
         );
@@ -136,13 +121,13 @@ mod tests {
 
     #[test]
     fn seconds_carry_and_minutes_exceed_fifty_nine_without_an_hour_field() {
-        assert_eq!(song_duration::format_transport(&facts(65.0)), "~1:05");
+        assert_eq!(song_duration::format_transport(65.0), "~1:05");
         assert_eq!(
-            song_duration::format_transport(&facts(3600.0)),
+            song_duration::format_transport(3600.0),
             "~60:00",
             "total minutes, no hour field"
         );
-        assert_eq!(song_duration::format_transport(&facts(3661.25)), "~61:01");
+        assert_eq!(song_duration::format_transport(3661.25), "~61:01");
     }
 
     #[test]
