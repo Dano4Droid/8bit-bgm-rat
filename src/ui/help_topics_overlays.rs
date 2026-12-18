@@ -307,4 +307,3 @@ pub const GENERATOR_TOPIC: Topic = Topic {
         ),
     ],
 };
-
