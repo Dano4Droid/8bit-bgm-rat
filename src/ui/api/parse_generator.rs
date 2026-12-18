@@ -12,9 +12,9 @@ use crate::ui::operations::{GeneratorUpdateFields, OperationRequest};
 
 use super::dispatch::ApiRejection;
 use super::fields::{
-    meter_value, optional_bool, optional_i8, optional_present_bool, optional_u8, optional_u16,
-    optional_u64, optional_usize, override_field, pattern_id, require_object, required_i32,
-    required_u8, required_usize, unsigned_value,
+    meter_value, optional_i8, optional_present_bool, optional_u8, optional_u16, optional_u64,
+    optional_usize, override_field, pattern_id, require_object, required_i32, required_u8,
+    required_usize, unsigned_value,
 };
 
 fn optional_u32(
