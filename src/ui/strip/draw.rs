@@ -28,27 +28,24 @@ pub fn draw(
 
     let band_style = Style::default().bg(Color::Rgb(28, 28, 34));
     let input_style = Style::default().bg(Color::Rgb(52, 52, 66));
-    let strip_rows: Vec<u16> = [
+    let strip_rows = [
         bar_row.map(|row| row.y),
         Some(sharp_row.y),
         Some(white_row.y),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
+    ];
     // Every key sits on the neutral band background; the writable input band is lit up.
-    for y in &strip_rows {
+    for y in strip_rows.into_iter().flatten() {
         for x in band.clone() {
-            if *y < limit.bottom() {
-                buffer[(x, *y)].set_style(band_style);
+            if y < limit.bottom() {
+                buffer[(x, y)].set_style(band_style);
             }
         }
     }
     for note in layout.band.clone() {
         if let Some(rect) = key_rect(note, layout.area.x + ARROW_CELLS) {
-            for y in &strip_rows {
+            for y in strip_rows.into_iter().flatten() {
                 for x in rect.x..rect.x + rect.width {
-                    highlight(buffer, x, *y, input_style);
+                    highlight(buffer, x, y, input_style);
                 }
             }
         }
@@ -89,11 +86,11 @@ pub fn draw(
     // Song name on the sharp row.
     if let Some(name) = &layout.song_name {
         for (offset, c) in name.text.chars().enumerate() {
-            put(
+            put_char(
                 buffer,
                 name.x + offset as u16,
                 sharp_row.y,
-                &c.to_string(),
+                c,
                 Style::default().add_modifier(Modifier::BOLD),
             );
         }
@@ -108,13 +105,7 @@ pub fn draw(
                 Style::default().add_modifier(Modifier::DIM)
             };
             for (offset, c) in label.text.chars().enumerate() {
-                put(
-                    buffer,
-                    label.x + offset as u16,
-                    row.y,
-                    &c.to_string(),
-                    style,
-                );
+                put_char(buffer, label.x + offset as u16, row.y, c, style);
             }
         }
     }
@@ -193,6 +184,11 @@ fn put(buffer: &mut ratatui::buffer::Buffer, x: u16, y: u16, symbol: &str, style
     cell.set_style(style);
 }
 
+fn put_char(buffer: &mut ratatui::buffer::Buffer, x: u16, y: u16, symbol: char, style: Style) {
+    let mut encoded = [0u8; 4];
+    put(buffer, x, y, symbol.encode_utf8(&mut encoded), style);
+}
+
 fn paint_bar(
     buffer: &mut ratatui::buffer::Buffer,
     layout: &StripLayout,
@@ -203,7 +199,7 @@ fn paint_bar(
     let Some(rect) = key_rect(note, layout.area.x + ARROW_CELLS) else {
         return;
     };
-    put(buffer, rect.x, y, &symbol.to_string(), Style::default());
+    put_char(buffer, rect.x, y, symbol, Style::default());
 }
 
 fn paint_marker(

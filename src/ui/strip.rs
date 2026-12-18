@@ -119,10 +119,13 @@ impl MarkerCells {
 
     /// The marker cells that have a note, in lane order.
     pub fn encodings(&self) -> Vec<(Lane, u8)> {
-        Self::LANES
-            .iter()
-            .filter_map(|lane| self.note(*lane).map(|note| (*lane, note)))
-            .collect()
+        let mut markers = Vec::new();
+        for (index, lane) in Self::LANES.iter().enumerate() {
+            if let Some(note) = self.cells[index] {
+                markers.push((*lane, note));
+            }
+        }
+        markers
     }
 }
 
@@ -217,9 +220,8 @@ impl StripLayout {
 pub fn layout(input: StripInput<'_>, previous: &mut MarkerCells) -> StripLayout {
     previous.update(input.step);
     let band_origin = input.area.x + ARROW_CELLS;
-    let keys = (0..KEYBOARD_NOTES)
-        .filter_map(|note| key_rect(note, band_origin))
-        .collect();
+    let mut keys = Vec::with_capacity(KEYBOARD_NOTES as usize);
+    keys.extend((0..KEYBOARD_NOTES).filter_map(|note| key_rect(note, band_origin)));
     let low = input.melody_low.or(input.preset_low);
     let melody_bar = low.map(|low| note_range(low, MELODY_BAR_SPAN));
     let bass_bar = note_range(BASE_HIGHEST_NOTE.saturating_sub(23), 23);
@@ -288,19 +290,20 @@ pub fn key_at(cell: u16) -> Option<u8> {
     if cell >= KEY_BAND_WIDTH {
         return None;
     }
-    for note in 0..KEYBOARD_NOTES {
-        let rect = key_rect(note, 0)?;
-        if rect.sharp && rect.x == cell {
-            return Some(note);
-        }
-    }
-    for note in 0..KEYBOARD_NOTES {
-        let rect = key_rect(note, 0)?;
-        if !rect.sharp && cell >= rect.x && cell < rect.x + rect.width {
-            return Some(note);
-        }
-    }
-    None
+    let cells_per_octave = WHITE_PITCH_CLASSES.len() as u16 * WHITE_KEY_CELLS;
+    let octave = cell / cells_per_octave;
+    let offset = cell % cells_per_octave;
+    let white_index = (offset / WHITE_KEY_CELLS) as usize;
+    let pitch_class = WHITE_PITCH_CLASSES[white_index];
+    let note = if offset % WHITE_KEY_CELLS == 1 {
+        SHARP_KEYS
+            .iter()
+            .find(|(_, lower)| *lower == pitch_class)
+            .map_or(pitch_class, |(sharp, _)| *sharp)
+    } else {
+        pitch_class
+    };
+    Some(octave as u8 * 12 + note)
 }
 
 /// The notes a bar covers, clipped to the keyboard.
@@ -318,13 +321,14 @@ fn song_name(area: Rect, name: &str) -> Option<SongName> {
     if available < 8 {
         return None;
     }
-    let mut chars: Vec<char> = name.chars().collect();
-    if chars.len() > available as usize {
-        chars.truncate(available as usize - 1);
-        chars.push('…');
-    }
-    let text: String = chars.iter().collect();
-    let width = text.chars().count() as u16;
+    let char_count = name.chars().count();
+    let (text, width) = if char_count > available as usize {
+        let mut text: String = name.chars().take(available as usize - 1).collect();
+        text.push('…');
+        (text, available)
+    } else {
+        (name.to_owned(), char_count as u16)
+    };
     Some(SongName {
         x: area.x + area.width - width,
         text,
@@ -332,30 +336,49 @@ fn song_name(area: Rect, name: &str) -> Option<SongName> {
 }
 
 fn drum_labels(area: Rect, instruments: &[Instrument], highlight: Option<u8>) -> Vec<DrumLabel> {
-    let mut ordered: Vec<&Instrument> = instruments.iter().collect();
-    ordered.sort_by_key(|instrument| instrument.key);
     let mut x = area.x + STRIP_WIDTH;
+    let limit = area.x + area.width;
     let mut labels = Vec::new();
-    for instrument in ordered {
-        let text = format!(
-            "{}{}",
-            instrument.abbr,
-            char::from_digit(u32::from(instrument.key), 16)
-                .unwrap_or('0')
-                .to_ascii_uppercase()
-        );
-        if x >= area.x + area.width {
-            break;
-        }
-        labels.push(DrumLabel {
-            key: instrument.key,
-            x,
-            text: text.clone(),
-            highlighted: highlight == Some(instrument.key),
-        });
-        x += text.chars().count() as u16 + 1;
+    if instruments
+        .windows(2)
+        .all(|pair| pair[0].key <= pair[1].key)
+    {
+        collect_drum_labels(&mut labels, &mut x, limit, instruments.iter(), highlight);
+    } else {
+        let mut ordered: Vec<&Instrument> = instruments.iter().collect();
+        ordered.sort_by_key(|instrument| instrument.key);
+        collect_drum_labels(&mut labels, &mut x, limit, ordered, highlight);
     }
     labels
+}
+
+fn collect_drum_labels<'a>(
+    labels: &mut Vec<DrumLabel>,
+    x: &mut u16,
+    limit: u16,
+    instruments: impl IntoIterator<Item = &'a Instrument>,
+    highlight: Option<u8>,
+) {
+    for instrument in instruments {
+        if *x >= limit {
+            break;
+        }
+        let mut text = String::with_capacity(instrument.abbr.len() + 1);
+        text.push_str(&instrument.abbr);
+        text.push(
+            char::from_digit(u32::from(instrument.key), 16)
+                .unwrap_or('0')
+                .to_ascii_uppercase(),
+        );
+        let width = text.chars().count() as u16 + 1;
+        labels.push(DrumLabel {
+            key: instrument.key,
+            x: *x,
+            text,
+            highlighted: highlight == Some(instrument.key),
+        });
+        *x += width;
+    }
 }
 
 #[cfg(test)]

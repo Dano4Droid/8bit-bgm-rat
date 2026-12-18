@@ -10,10 +10,9 @@ use crate::model::step::Lane;
 
 impl App {
     pub(super) fn build_strip(&mut self, shell: ShellLayout) -> StripLayout {
-        let filename = self.filename.clone().unwrap_or_default();
         let song_name = match self.song.as_ref() {
-            Some(song) if !song.metadata.title.is_empty() => song.metadata.title.clone(),
-            _ => filename,
+            Some(song) if !song.metadata.title.is_empty() => song.metadata.title.as_str(),
+            _ => self.filename.as_deref().unwrap_or(""),
         };
         let melody_low = self
             .song
@@ -35,7 +34,7 @@ impl App {
         let input = StripInput {
             area: shell.area,
             input_octave: self.input_octave,
-            song_name: &song_name,
+            song_name,
             melody_low,
             preset_low,
             instruments,
@@ -59,21 +58,49 @@ impl App {
     pub(super) fn register_strip_mouse(&mut self, strip_layout: &StripLayout, shell: ShellLayout) {
         // One entry per cell, resolved by the same pure hit-test seam 4 pins; the bar row
         // only answers through its arrows.
+        let mut key_actions: Option<(u16, [Option<MouseAction>; strip::STRIP_WIDTH as usize])> =
+            None;
+        let mut bar_actions: Option<(u16, [Option<MouseAction>; strip::STRIP_WIDTH as usize])> =
+            None;
         for row in [shell.bar_row, shell.sharp_row, shell.white_row]
             .into_iter()
             .flatten()
         {
             let key_row = shell.bar_row.is_none_or(|bar| bar.y != row.y);
-            for cell in 0..strip::STRIP_WIDTH {
-                let action = match strip_layout.hit(row.x + cell, key_row) {
-                    strip::StripHit::Note(note) => MouseAction::StripKey(note),
-                    strip::StripHit::OctaveDown => MouseAction::OctaveDown,
-                    strip::StripHit::OctaveUp => MouseAction::OctaveUp,
-                    strip::StripHit::None => continue,
-                };
-                self.mouse
-                    .push(Rect::new(row.x + cell, row.y, 1, 1), action);
+            let cache = if key_row {
+                &mut key_actions
+            } else {
+                &mut bar_actions
+            };
+            if !matches!(cache, Some((cached_x, _)) if *cached_x == row.x) {
+                *cache = Some((row.x, row_actions(strip_layout, row.x, key_row)));
+            }
+            let Some((_, actions)) = cache.as_ref() else {
+                continue;
+            };
+            for (cell, action) in actions.iter().enumerate() {
+                if let Some(action) = action {
+                    self.mouse
+                        .push(Rect::new(row.x + cell as u16, row.y, 1, 1), *action);
+                }
             }
         }
     }
+}
+
+fn row_actions(
+    strip_layout: &StripLayout,
+    x: u16,
+    key_row: bool,
+) -> [Option<MouseAction>; strip::STRIP_WIDTH as usize] {
+    let mut actions = [None; strip::STRIP_WIDTH as usize];
+    for (cell, action) in actions.iter_mut().enumerate() {
+        *action = match strip_layout.hit(x + cell as u16, key_row) {
+            strip::StripHit::Note(note) => Some(MouseAction::StripKey(note)),
+            strip::StripHit::OctaveDown => Some(MouseAction::OctaveDown),
+            strip::StripHit::OctaveUp => Some(MouseAction::OctaveUp),
+            strip::StripHit::None => None,
+        };
+    }
+    actions
 }
