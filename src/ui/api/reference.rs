@@ -208,17 +208,23 @@ pub const OPERATIONS: &[OperationSpec] = &[
     OperationSpec {
         name: "set_play_range",
         description: "Set either play-range handle (play_start/play_end), clamped \
-            into the arrangement; a changed range stops song playback. \
-            Carve-out: marks dirty even when unchanged, takes NO undo snapshot, \
-            and summarises only when the range actually moves.",
+            into the arrangement. A changed range takes the \"Set play range \
+            a-b\" summary, marks dirty, clears the export summary and stops \
+            song playback; an unchanged range answers changed: false with no \
+            summary — a no-op leaves the song clean, with the dirty flag, \
+            status line and export summary untouched. Neither case takes an \
+            undo snapshot.",
         request_example: r#"{"play_start": 1, "play_end": 3}"#,
         response_example: r#"{"play_start": 1, "play_end": 3, "changed": true, "summary": "Set play range 1-3"}"#,
     },
     OperationSpec {
         name: "reset_play_range",
         description: "Reset the play range to the whole arrangement (0-0 when \
-            empty). Same carve-out as set_play_range: dirty always, no undo \
-            snapshot, summary only on an actual change.",
+            empty). A changed range takes the \"Set play range a-b\" summary, \
+            marks dirty, clears the export summary and stops song playback; \
+            an already-full range answers changed: false with no summary — a \
+            no-op leaves the song clean, with the dirty flag, status line and \
+            export summary untouched. Neither case takes an undo snapshot.",
         request_example: "{}",
         response_example: r#"{"play_start": 0, "play_end": 3, "changed": true, "summary": "Set play range 0-3"}"#,
     },

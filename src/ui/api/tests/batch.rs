@@ -165,11 +165,17 @@ fn unchanged_batch_takes_no_snapshot_and_keeps_dirty_clear() {
         json!({
             "ops": [
                 { "op": "rename_pattern", "payload": { "pattern_id": id, "name": name } },
+                { "op": "set_play_range", "payload": { "play_start": 0, "play_end": 0 } },
+                { "op": "reset_play_range" },
             ],
         }),
     ));
-    assert_eq!(result["applied"], 1);
+    assert_eq!(result["applied"], 3);
     assert_eq!(result["results"][0]["changed"], false);
+    assert_eq!(result["results"][1]["changed"], false);
+    assert_eq!(result["results"][2]["changed"], false);
+    assert_eq!(result["results"][1]["summary"], serde_json::Value::Null);
+    assert_eq!(result["results"][2]["summary"], serde_json::Value::Null);
     assert!(
         server.app.undo.is_empty(),
         "no snapshot for an unchanged song"

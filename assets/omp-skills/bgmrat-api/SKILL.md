@@ -256,6 +256,12 @@ python "$BGMRAT_API_CLI" op apply_ops '{"ops": [
   On success the app records exactly one history summary for the
   batch and none for the inner operations.
 
+Renaming a batch of patterns is a textbook `apply_ops` use: the eight
+`rename_pattern` entries that end the acceptance replay sent as one
+`apply_ops` call cost one snapshot, one dirty mark and one history
+summary, versus one each for eight standalone `op rename_pattern`
+calls. Prefer one batch for any small run of independent mutations.
+
 ### Arrangement recipes
 
 | Op | Use |

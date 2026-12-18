@@ -3,8 +3,8 @@
 //! The arrangement mutations port the Song page handlers literally —
 //! including each handler's exact snapshot timing relative to the
 //! play-range extension — so undo behaviour is unchanged. The play range
-//! keeps its carve-out (dirty marking with no undo snapshot, and a changed
-//! range stops song playback); the BPM cycle keeps its snapshot, preset
+//! keeps its no-undo-snapshot carve-out and stops playback on a real change;
+//! a no-op leaves the song clean. The BPM cycle keeps its snapshot, preset
 //! clearing and playback stop.
 
 use crate::model::ids::PatternId;
@@ -238,9 +238,9 @@ pub(crate) fn move_arrangement_slot(
 /// Set either play-range handle, clamped exactly as the drag handles clamp
 /// (start against the end, end against the (new) start).
 ///
-/// Carve-out preserved from the handlers: a non-empty arrangement marks the
-/// song dirty whether or not the range moved, takes no undo snapshot, and a
-/// changed range stops song playback.
+/// No undo snapshot in either case. A changed range marks the song dirty,
+/// clears the status line and export summary, and stops song playback; a
+/// no-op answers `changed: false` and leaves all of that untouched.
 pub(crate) fn set_play_range(
     app: &mut App,
     play_start: Option<usize>,
@@ -264,11 +264,11 @@ pub(crate) fn set_play_range(
     let next_start = play_start.map_or(current_start, |slot| slot.min(last).min(current_end));
     let next_end = play_end.map_or(current_end, |slot| slot.min(last).max(next_start));
     let changed = next_start != current_start || next_end != current_end;
-    let song = open_song_mut(app)?;
-    song.playback.play_start = next_start;
-    song.playback.play_end = next_end;
-    app.mark_edited();
     if changed {
+        let song = open_song_mut(app)?;
+        song.playback.play_start = next_start;
+        song.playback.play_end = next_end;
+        app.mark_edited();
         app.stop_playback_if_song();
     }
     Ok(OperationOutput::PlayRangeUpdated {
@@ -278,10 +278,10 @@ pub(crate) fn set_play_range(
     })
 }
 
-/// Reset the play range to the whole arrangement. Like the manual reset,
-/// this marks dirty even when the range already covers everything (or the
-/// arrangement is empty); only an actual change summarises and stops
-/// playback.
+/// Reset the play range to the whole arrangement. No undo snapshot in either
+/// case; a changed range marks the song dirty, clears the status line and
+/// export summary, and stops song playback, while an already-full range
+/// answers `changed: false` and leaves all of that untouched.
 pub(crate) fn reset_play_range(app: &mut App) -> Result<OperationOutput, OperationError> {
     let (play_start, play_end, changed) = {
         let song = open_song(app)?;
@@ -292,11 +292,11 @@ pub(crate) fn reset_play_range(app: &mut App) -> Result<OperationOutput, Operati
             song.playback.play_start != 0 || song.playback.play_end != end,
         )
     };
-    let song = open_song_mut(app)?;
-    song.playback.play_start = play_start;
-    song.playback.play_end = play_end;
-    app.mark_edited();
     if changed {
+        let song = open_song_mut(app)?;
+        song.playback.play_start = play_start;
+        song.playback.play_end = play_end;
+        app.mark_edited();
         app.stop_playback_if_song();
     }
     Ok(OperationOutput::PlayRangeUpdated {

@@ -174,15 +174,43 @@ fn play_range_and_bpm_keep_their_undo_carveouts_over_the_api() {
         "set_play_range",
         json!({ "play_start": 1 }),
     ));
+    assert_eq!(result["changed"], true);
     assert_eq!(result["summary"], "Set play range 1-1");
-    assert!(server.app.dirty, "the carve-out marks dirty");
+    assert!(server.app.dirty, "a changed range marks dirty");
     assert!(
         server.app.undo.is_empty(),
         "the carve-out takes no snapshot"
     );
 
     let result = ok_result(&post(&mut server, "reset_play_range", json!({})));
+    assert_eq!(result["changed"], true);
     assert_eq!(result["summary"], "Set play range 0-1");
+    assert!(server.app.undo.is_empty());
+
+    // Same-range writes are clean no-ops over the API too: no dirty mark, no
+    // snapshot, no summary, and the status line and export summary survive.
+    server.app.dirty = false;
+    server.app.set_status("pending");
+    let export_before = Some(crate::ui::export::summary(server.app.song.as_ref()));
+    server.app.export_summary = export_before.clone();
+    let result = ok_result(&post(
+        &mut server,
+        "set_play_range",
+        json!({ "play_start": 0, "play_end": 1 }),
+    ));
+    assert_eq!(result["changed"], false);
+    assert_eq!(result["summary"], Value::Null);
+    assert!(!server.app.dirty, "a no-op set leaves the song clean");
+    assert_eq!(server.app.status_message(), Some("pending"));
+    assert_eq!(server.app.export_summary, export_before);
+    assert!(server.app.undo.is_empty(), "no-ops take no snapshot");
+
+    let result = ok_result(&post(&mut server, "reset_play_range", json!({})));
+    assert_eq!(result["changed"], false);
+    assert_eq!(result["summary"], Value::Null);
+    assert!(!server.app.dirty, "a no-op reset leaves the song clean");
+    assert_eq!(server.app.status_message(), Some("pending"));
+    assert_eq!(server.app.export_summary, export_before);
     assert!(server.app.undo.is_empty());
 
     let result = ok_result(&post(&mut server, "cycle_song_bpm", json!({ "delta": 1 })));

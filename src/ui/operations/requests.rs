@@ -84,13 +84,13 @@ pub enum OperationRequest {
     RemoveArrangementSlot { slot: usize },
     /// Swap the arrangement slots at `slot` and `to`.
     MoveArrangementSlot { slot: usize, to: usize },
-    /// Set either play-range handle, clamped into the arrangement.
-    /// Dirty-marking carve-out: marks dirty, takes no undo snapshot.
+    /// Set either play-range handle, clamped into the arrangement. Takes no
+    /// undo snapshot; marks dirty and summarises only when the range changes.
     SetPlayRange {
         play_start: Option<usize>,
         play_end: Option<usize>,
     },
-    /// Reset the play range to the whole arrangement. Same carve-out as
+    /// Reset the play range to the whole arrangement. Same contract as
     /// [`Self::SetPlayRange`].
     ResetPlayRange,
     /// Cycle the song-default tempo by `delta` steps through the allowed

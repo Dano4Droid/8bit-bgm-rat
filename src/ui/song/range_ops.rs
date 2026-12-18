@@ -1,22 +1,28 @@
 //! Song play-range operations shared by the keyboard, the drag handles and generation.
 //!
 //! The set/reset mutations live in the shared operation layer (keeping the
-//! dirty-without-snapshot carve-out and the stop-on-change rule); this
-//! module keeps the range geometry helpers the operations and generation
-//! compose with.
+//! no-undo-snapshot carve-out and the stop-on-change rule); this module
+//! keeps the range geometry helpers the operations and generation compose
+//! with.
 
 use super::super::app::App;
-use super::super::operations::{OperationRequest, execute};
+use super::super::operations::{OperationOutput, OperationRequest, execute};
 
 impl App {
     /// Reset the play range to the whole arrangement (`0/0` when it is empty),
     /// through the operation layer.
+    ///
+    /// The manual reset keeps its historical dirty-on-write behavior even
+    /// when the range already covers everything; only the operation API's
+    /// `reset_play_range` aligns no-ops with the other document mutations.
     pub(crate) fn reset_play_range(&mut self) {
         if self.song.is_none() {
             return;
         }
-        if let Err(error) = execute(self, OperationRequest::ResetPlayRange) {
-            self.set_status(error.message());
+        match execute(self, OperationRequest::ResetPlayRange) {
+            Ok(OperationOutput::PlayRangeUpdated { changed: false, .. }) => self.mark_edited(),
+            Ok(_) => {}
+            Err(error) => self.set_status(error.message()),
         }
     }
 

@@ -111,8 +111,55 @@ fn all_no_op_batch_leaves_the_live_app_untouched() {
 }
 
 #[test]
+fn a_batch_with_only_no_op_play_range_entries_leaves_the_live_app_untouched() {
+    let BatchApp { mut app, id, .. } = batch_app();
+    {
+        let song = app.song.as_mut().expect("song");
+        song.arrangement = vec![id, id];
+        song.playback.play_start = 0;
+        song.playback.play_end = 1;
+    }
+    clean_baseline(&mut app);
+    app.set_status("pending");
+    let export_before = Some(crate::ui::export::summary(app.song.as_ref()));
+    app.export_summary = export_before.clone();
+    let before = app.song.clone();
+
+    let result = run(
+        &mut app,
+        vec![
+            OperationRequest::SetPlayRange {
+                play_start: Some(0),
+                play_end: Some(1),
+            },
+            OperationRequest::ResetPlayRange,
+        ],
+    )
+    .expect("batch runs");
+    let results = applied(result);
+    assert_eq!(results.len(), 2);
+    assert!(matches!(
+        results[0],
+        OperationOutput::PlayRangeUpdated { changed: false, .. }
+    ));
+    assert!(matches!(
+        results[1],
+        OperationOutput::PlayRangeUpdated { changed: false, .. }
+    ));
+    assert!(app.undo.is_empty(), "all-no-op batch takes no snapshot");
+    assert!(!app.dirty, "dirty flag untouched");
+    assert_eq!(app.song, before, "song untouched");
+    assert_eq!(app.status_message(), Some("pending"), "status untouched");
+    assert_eq!(
+        app.export_summary, export_before,
+        "export summary untouched"
+    );
+}
+
+#[test]
 fn a_batch_normalizes_the_play_range_snapshot_carve_out() {
-    // Unchanged: the standalone carve-out marks dirty; the batch does not.
+    // Unchanged: both standalone and batch leave the song clean; the batch
+    // takes no snapshot.
     let BatchApp { mut app, .. } = batch_app();
     run(
         &mut app,

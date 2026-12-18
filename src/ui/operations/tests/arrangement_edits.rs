@@ -326,11 +326,13 @@ fn moving_a_slot_swaps_it_with_the_target_slot() {
 }
 
 #[test]
-fn setting_the_play_range_clamps_handles_and_marks_dirty_without_a_snapshot() {
+fn setting_the_play_range_clamps_handles_and_marks_dirty_only_on_change_without_a_snapshot() {
     let (_directory, mut app, id) = app_with_pattern();
     reference_twice(&mut app, id);
     app.undo.clear();
     app.dirty = false;
+    app.set_status("pending");
+    app.export_summary = Some(crate::ui::export::summary(app.song.as_ref()));
 
     let output = execute(
         &mut app,
@@ -349,13 +351,26 @@ fn setting_the_play_range_clamps_handles_and_marks_dirty_without_a_snapshot() {
         panic!("expected a play-range result, got {output:?}");
     };
     assert_eq!((*play_start, *play_end, *changed), (1, 1, true));
-    assert!(app.dirty, "the carve-out marks dirty");
+    assert!(app.dirty, "a changed range marks dirty");
+    assert_eq!(
+        app.status_message(),
+        None,
+        "a changed range clears the status line"
+    );
+    assert_eq!(
+        app.export_summary, None,
+        "a changed range clears the export summary"
+    );
     assert!(app.undo.is_empty(), "the carve-out takes no snapshot");
     assert_eq!(output.summary().as_deref(), Some("Set play range 1-1"));
 
-    // Re-setting the same handle still marks dirty (the manual handler did),
-    // but reports no change and summarises nothing.
+    // Re-setting the same handle is a no-op: it reports no change, leaves the
+    // dirty flag, status line and export summary untouched, and takes no
+    // snapshot.
     app.dirty = false;
+    app.set_status("pending");
+    let export_before = Some(crate::ui::export::summary(app.song.as_ref()));
+    app.export_summary = export_before.clone();
     let output = execute(
         &mut app,
         OperationRequest::SetPlayRange {
@@ -364,8 +379,14 @@ fn setting_the_play_range_clamps_handles_and_marks_dirty_without_a_snapshot() {
         },
     )
     .expect("same start succeeds");
+    let OperationOutput::PlayRangeUpdated { changed, .. } = &output else {
+        panic!("expected a play-range result, got {output:?}");
+    };
+    assert!(!changed);
     assert_eq!(output.summary(), None);
-    assert!(app.dirty);
+    assert!(!app.dirty, "a no-op leaves the song clean");
+    assert_eq!(app.status_message(), Some("pending"));
+    assert_eq!(app.export_summary, export_before);
     assert!(app.undo.is_empty());
 
     // Handles clamp into the arrangement instead of refusing.
@@ -395,19 +416,97 @@ fn resetting_the_play_range_restores_the_whole_arrangement() {
     app.song.as_mut().expect("song").playback.play_start = 1;
     app.undo.clear();
     app.dirty = false;
+    app.set_status("pending");
+    app.export_summary = Some(crate::ui::export::summary(app.song.as_ref()));
 
     let output = execute(&mut app, OperationRequest::ResetPlayRange).expect("reset succeeds");
     let song = app.song.as_ref().expect("song");
     assert_eq!((song.playback.play_start, song.playback.play_end), (0, 1));
     assert!(app.dirty);
+    assert_eq!(app.status_message(), None);
+    assert_eq!(app.export_summary, None);
     assert!(app.undo.is_empty(), "reset is the no-snapshot carve-out");
     assert_eq!(output.summary().as_deref(), Some("Set play range 0-1"));
+}
+
+#[test]
+fn no_op_play_range_set_and_reset_leave_the_song_clean_and_playing() {
+    let (_directory, mut app, id) = app_with_pattern();
+    reference_twice(&mut app, id);
+    app.undo.clear();
+    app.dirty = false;
+    app.set_status("pending");
+    let export_before = Some(crate::ui::export::summary(app.song.as_ref()));
+    app.export_summary = export_before.clone();
+    app.toggle_song_transport();
+    assert!(app.is_playing(), "the song transport is running");
+
+    let output = execute(
+        &mut app,
+        OperationRequest::SetPlayRange {
+            play_start: Some(0),
+            play_end: Some(1),
+        },
+    )
+    .expect("same range succeeds");
+    let OperationOutput::PlayRangeUpdated {
+        play_start,
+        play_end,
+        changed,
+    } = &output
+    else {
+        panic!("expected a play-range result, got {output:?}");
+    };
+    assert_eq!((*play_start, *play_end, *changed), (0, 1, false));
+    assert_eq!(output.summary(), None);
+    assert!(!app.dirty, "a no-op set leaves the song clean");
+    assert_eq!(app.status_message(), Some("pending"));
+    assert_eq!(app.export_summary, export_before);
+    assert!(app.undo.is_empty(), "no-ops take no snapshot");
+    assert!(app.is_playing(), "a no-op set does not stop playback");
+
+    let output = execute(&mut app, OperationRequest::ResetPlayRange).expect("already-full reset");
+    let OperationOutput::PlayRangeUpdated {
+        play_start,
+        play_end,
+        changed,
+    } = &output
+    else {
+        panic!("expected a play-range result, got {output:?}");
+    };
+    assert_eq!((*play_start, *play_end, *changed), (0, 1, false));
+    assert_eq!(output.summary(), None);
+    assert!(!app.dirty, "a no-op reset leaves the song clean");
+    assert_eq!(app.status_message(), Some("pending"));
+    assert_eq!(app.export_summary, export_before);
+    assert!(app.undo.is_empty());
+    assert!(app.is_playing(), "a no-op reset does not stop playback");
+}
+
+#[test]
+fn manual_gui_reset_keeps_its_dirty_no_op_behavior() {
+    let (_directory, mut app, id) = app_with_pattern();
+    reference_twice(&mut app, id);
+    app.undo.clear();
+    app.dirty = false;
+    app.set_status("pending");
+    app.export_summary = Some(crate::ui::export::summary(app.song.as_ref()));
+
+    app.reset_play_range();
+
+    assert!(app.dirty, "the manual GUI reset path still marks dirty");
+    assert_eq!(app.status_message(), None);
+    assert_eq!(app.export_summary, None);
+    assert!(app.undo.is_empty(), "manual reset takes no snapshot");
 }
 
 #[test]
 fn a_changed_play_range_stops_a_running_song_transport() {
     let (_directory, mut app, id) = app_with_pattern();
     reference_twice(&mut app, id);
+    app.dirty = false;
+    app.set_status("pending");
+    app.export_summary = Some(crate::ui::export::summary(app.song.as_ref()));
     app.toggle_song_transport();
     assert!(app.is_playing(), "the song transport is running");
 
@@ -420,6 +519,20 @@ fn a_changed_play_range_stops_a_running_song_transport() {
     )
     .expect("range change succeeds");
     assert!(!app.is_playing(), "a changed range stops playback");
+    assert!(app.dirty, "a changed range marks dirty");
+    assert_eq!(
+        app.status_message(),
+        None,
+        "a changed range clears the status"
+    );
+    assert_eq!(
+        app.export_summary, None,
+        "a changed range clears the summary"
+    );
+    assert!(
+        app.undo.is_empty(),
+        "a changed range still takes no snapshot"
+    );
 }
 
 #[test]
