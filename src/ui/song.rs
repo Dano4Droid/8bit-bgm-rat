@@ -22,8 +22,9 @@ use ratatui::widgets::{Block, Paragraph};
 
 pub use self::key::key;
 pub(crate) use self::key::{command, info_key};
-use self::rows::arrangement_rows;
-pub(crate) use self::rows::{pool_columns, pool_rows};
+pub(crate) use self::rows::{SongRows, derive_rows, pool_columns};
+#[cfg(test)]
+pub(crate) use self::rows::{fresh_rows, pool_rows};
 
 use super::app::App;
 use super::format::ensure_visible;
@@ -72,25 +73,23 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
         return;
     }
 
-    let (pool_rows, arrangement, playback, pool_selection, bpm, loop_seam) = {
+    let (rows, playback, pool_selection, bpm, loop_seam) = {
         let song = app.song.as_ref().expect("song checked above");
-        let (pool_rows, ids) = pool_rows(song);
-        let selected = app
-            .pool_selection
-            .and_then(|id| ids.iter().position(|candidate| *candidate == id))
-            .or_else(|| (!ids.is_empty()).then_some(0));
+        let rows = app.cached_song_rows(song);
+        let selected = rows.pool_selection_index(app.pool_selection);
         // Compile-free seam finding cached per revision: the same rule the
         // shared analysis reports, without forcing full analysis or a compile.
         let loop_seam = app.cached_seam(song);
         (
-            pool_rows,
-            arrangement_rows(song),
+            rows,
             song.playback.clone(),
             selected,
             super::tracker::bpm(song.generator.speed),
             loop_seam,
         )
     };
+    let pool_rows = &rows.pool_rows;
+    let arrangement = &rows.arrangement_rows;
 
     let seam_lines = loop_seam
         .as_ref()
@@ -132,7 +131,7 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     let columns = pool_columns(pool_inner.width);
     let pool = Table {
         columns: &columns,
-        rows: &pool_rows,
+        rows: pool_rows,
         selected: pool_selection,
         scroll: app.song_pool_scroll,
         focused: app.song_focus == SongPane::Pool,
@@ -184,7 +183,7 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     );
     let table = Table {
         columns: &ARRANGEMENT_COLUMNS,
-        rows: &arrangement,
+        rows: arrangement,
         selected: (len > 0).then(|| app.arrangement_selection.min(len - 1)),
         scroll: app.song_arrangement_scroll,
         focused: app.song_focus == SongPane::Arrangement,

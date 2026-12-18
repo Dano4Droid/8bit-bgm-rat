@@ -104,6 +104,7 @@ fn plain_home_and_end_move_the_selection_without_changing_the_range() {
         song.playback.play_start = 1;
         song.playback.play_end = len - 2;
     }
+    app.mark_edited();
     press(&mut app, KeyCode::End);
     assert_eq!(app.arrangement_selection, len - 1);
     press(&mut app, KeyCode::Home);
@@ -125,6 +126,7 @@ fn removing_slots_clamps_both_handles_and_the_empty_arrangement_stores_zero() {
         song.playback.play_start = len - 1;
         song.playback.play_end = len - 1;
     }
+    app.mark_edited();
     app.song_focus = SongPane::Arrangement;
     for _ in 0..len {
         app.remove_arrangement_slot();
@@ -155,6 +157,7 @@ fn a_collapsed_tie_drags_left_back_to_start_and_right_back_to_end() {
         let song = app.song.as_mut().unwrap();
         song.playback.play_start = len - 1;
         song.playback.play_end = len - 1;
+        app.mark_edited();
         app.tab = Tab::Song;
         let buffer = crate::ui::test_support::draw(&mut app, 100, 30);
         let (rect, _) = app.range_strip.expect("range strip");
@@ -281,6 +284,7 @@ fn deleting_a_referenced_pattern_confirms_then_removes_its_slots() {
     app.song.as_mut().unwrap().arrangement = vec![id, id];
     app.song.as_mut().unwrap().playback.play_start = 0;
     app.song.as_mut().unwrap().playback.play_end = 1;
+    app.mark_edited();
     app.song_focus = SongPane::Pool;
     app.tab = Tab::Song;
     press(&mut app, KeyCode::Delete);
@@ -316,6 +320,7 @@ fn the_song_transport_plays_the_explicit_slot_range() {
         song.playback.play_start = 1;
         song.playback.play_end = 3;
     }
+    app.mark_edited();
     log.borrow_mut().clear();
     app.toggle_song_transport();
     let calls = log.borrow();
@@ -486,6 +491,7 @@ fn editing_a_shared_pattern_updates_every_arrangement_slot() {
     let id = app.selected_pool().unwrap();
     app.song.as_mut().unwrap().arrangement = vec![id, id, id];
     app.song.as_mut().unwrap().playback.play_end = 2;
+    app.mark_edited();
     app.song_focus = SongPane::Arrangement;
     app.tab = Tab::Song;
 
@@ -554,6 +560,7 @@ fn inserting_a_reference_inside_the_range_extends_its_end() {
     let len = arrangement.len();
     app.apply_generated_song(patterns, arrangement, speed);
     app.song.as_mut().unwrap().playback.play_end = 1;
+    app.mark_edited();
     app.arrangement_selection = 1;
 
     app.insert_arrangement_reference();
@@ -571,6 +578,7 @@ fn appending_a_reference_after_a_partial_range_leaves_the_end() {
     let len = arrangement.len();
     app.apply_generated_song(patterns, arrangement, speed);
     app.song.as_mut().unwrap().playback.play_end = 1;
+    app.mark_edited();
     app.arrangement_selection = len;
 
     app.insert_arrangement_reference();

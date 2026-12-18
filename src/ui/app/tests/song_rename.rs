@@ -165,6 +165,7 @@ fn a_rename_updates_pool_and_arrangement_rows_without_touching_slots_or_range() 
         song.playback.play_start = 1;
         song.playback.play_end = 2;
     }
+    app.mark_edited();
     let arrangement_before = app.song.as_ref().unwrap().arrangement.clone();
 
     press(&mut app, KeyCode::F(2));

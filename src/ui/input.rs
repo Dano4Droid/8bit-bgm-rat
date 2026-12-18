@@ -303,10 +303,10 @@ impl App {
             MouseAction::Export => export::export(self),
             MouseAction::SongPatternRow(index) => {
                 self.song_focus = song::SongPane::Pool;
-                self.pool_selection = self.song.as_ref().and_then(|song| {
-                    let (_, ids) = song::pool_rows(song);
-                    ids.get(index).copied()
-                });
+                self.pool_selection = self
+                    .song
+                    .as_ref()
+                    .and_then(|song| self.cached_song_rows(song).pool_id(index));
             }
             MouseAction::SongSlotRow(index) => {
                 self.stop_playback_if_song();

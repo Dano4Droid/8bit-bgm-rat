@@ -26,6 +26,7 @@ fn song_at(app: &mut crate::ui::App, raw: u16) {
     let song = app.song.as_mut().expect("a song is open");
     song.generator.speed = raw;
     song.generator.preset = Some(7);
+    app.mark_edited();
     app.dirty = false;
     app.undo.clear();
     app.redo.clear();
@@ -47,6 +48,7 @@ fn two_pattern_song(app: &mut crate::ui::App) -> (PatternId, PatternId) {
     song.playback.play_end = 1;
     let target = song.patterns.iter_mut().find(|p| p.id == explicit).unwrap();
     target.steps[0].speed = Some(288);
+    app.mark_edited();
     app.tab = Tab::Song;
     app.song_focus = SongPane::Pool;
     app.pool_selection = Some(inherited);

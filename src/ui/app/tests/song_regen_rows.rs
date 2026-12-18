@@ -46,6 +46,7 @@ fn set_rows(app: &mut crate::ui::App, id: PatternId, bass: RowChoice, drums: Row
         .expect("generated origin");
     origin.bass_row = bass;
     origin.drums_row = drums;
+    app.mark_edited();
 }
 
 /// A generated song on the Song page with that song's first pool pattern selected.
@@ -189,6 +190,7 @@ fn d_duplicates_only_with_arrangement_focus_and_b_is_inert_there() {
         song.playback.play_start = 0;
         song.playback.play_end = 0;
     }
+    app.mark_edited();
     app.song_focus = SongPane::Arrangement;
     app.arrangement_selection = 0;
     clean_baseline(&mut app);
@@ -278,6 +280,7 @@ fn shift_d_variants_clone_the_focused_slot_pattern_into_the_pool() {
         song.playback.play_start = 0;
         song.playback.play_end = 2;
     }
+    app.mark_edited();
     app.song_focus = SongPane::Arrangement;
     app.arrangement_selection = 1;
     clean_baseline(&mut app);
@@ -357,6 +360,7 @@ fn one_undo_after_shift_d_restores_pool_arrangement_and_range() {
         song.playback.play_start = 0;
         song.playback.play_end = 0;
     }
+    app.mark_edited();
     app.song_focus = SongPane::Arrangement;
     app.arrangement_selection = 0;
     clean_baseline(&mut app);
@@ -404,6 +408,9 @@ fn shift_d_without_a_pool_source_is_a_noop() {
     // Focused slot referencing a pattern missing from the pool: no half-copy.
     let missing = id + 1000;
     app.song.as_mut().unwrap().arrangement = vec![missing];
+    app.mark_edited();
+    app.dirty = false;
+    app.set_status("keep me");
     press(&mut app, KeyCode::Char('D'));
     press_with(&mut app, KeyCode::Char('d'), KeyModifiers::SHIFT);
     assert_eq!(app.song.as_ref().unwrap().arrangement, vec![missing]);
@@ -454,6 +461,7 @@ fn a_pattern_id_shared_by_two_slots_observes_the_same_regenerated_steps() {
         song.playback.play_start = 0;
         song.playback.play_end = 1;
     }
+    app.mark_edited();
     app.pool_selection = Some(id);
     clean_baseline(&mut app);
 

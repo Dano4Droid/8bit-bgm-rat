@@ -15,12 +15,13 @@ impl App {
     /// The pattern id selected in the pool.
     pub(crate) fn selected_pool(&self) -> Option<PatternId> {
         let song = self.song.as_ref()?;
+        let rows = self.cached_song_rows(song);
         if let Some(id) = self.pool_selection
-            && song.pattern(id).is_some()
+            && rows.pattern_index(id).is_some()
         {
             return Some(id);
         }
-        song.patterns.first().map(|pattern| pattern.id)
+        rows.pool_ids.first().copied()
     }
 
     /// Apply a Generate song result: pool, arrangement, whole-range handles and tempo.
@@ -196,26 +197,23 @@ impl App {
     pub(crate) fn move_song_selection(&mut self, delta: i32) {
         match self.song_focus {
             SongPane::Pool => {
-                let len = self.song.as_ref().map_or(0, |song| song.patterns.len());
-                if len == 0 {
-                    return;
-                }
-                let mut index = self
-                    .selected_pool()
-                    .and_then(|id| {
-                        self.song
-                            .as_ref()?
-                            .patterns
-                            .iter()
-                            .position(|pattern| pattern.id == id)
-                    })
-                    .unwrap_or(0);
-                move_selection(&mut index, len, delta);
-                self.pool_selection = self
-                    .song
-                    .as_ref()
-                    .and_then(|song| song.patterns.get(index))
-                    .map(|pattern| pattern.id);
+                let next = {
+                    let Some(song) = self.song.as_ref() else {
+                        return;
+                    };
+                    let rows = self.cached_song_rows(song);
+                    let len = rows.pool_ids.len();
+                    if len == 0 {
+                        return;
+                    }
+                    let mut index = self
+                        .pool_selection
+                        .and_then(|id| rows.pattern_index(id))
+                        .unwrap_or(0);
+                    move_selection(&mut index, len, delta);
+                    rows.pool_id(index)
+                };
+                self.pool_selection = next;
             }
             SongPane::Arrangement => {
                 let len = self.song.as_ref().map_or(0, |song| song.arrangement.len());
@@ -234,14 +232,17 @@ impl App {
                 let Some(id) = self.selected_pool() else {
                     return;
                 };
-                let Some(from) = self
-                    .song
-                    .as_ref()
-                    .and_then(|song| song.patterns.iter().position(|pattern| pattern.id == id))
-                else {
-                    return;
+                let (from, len) = {
+                    let Some(song) = self.song.as_ref() else {
+                        return;
+                    };
+                    let rows = self.cached_song_rows(song);
+                    let len = rows.pool_ids.len();
+                    let Some(from) = rows.pattern_index(id) else {
+                        return;
+                    };
+                    (from, len)
                 };
-                let len = self.song.as_ref().map_or(0, |song| song.patterns.len());
                 let to = (from as i32 + delta).clamp(0, len as i32 - 1) as usize;
                 if from == to {
                     return;

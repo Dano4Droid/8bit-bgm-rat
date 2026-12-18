@@ -138,17 +138,22 @@ fn request_delete_pattern(app: &mut App) {
     let Some(id) = app.selected_pool() else {
         return;
     };
-    let Some(song) = app.song.as_ref() else {
-        return;
+    let (uses, name) = {
+        let Some(song) = app.song.as_ref() else {
+            return;
+        };
+        let rows = app.cached_song_rows(song);
+        let uses = rows.uses(id);
+        let name = rows
+            .pattern_index(id)
+            .and_then(|index| song.patterns.get(index))
+            .map_or_else(|| "pattern".to_owned(), |pattern| pattern.name.clone());
+        (uses, name)
     };
-    let uses = song.arrangement.iter().filter(|slot| **slot == id).count();
     if uses == 0 {
         app.delete_pattern(id);
         return;
     }
-    let name = song
-        .pattern(id)
-        .map_or_else(|| "pattern".to_owned(), |pattern| pattern.name.clone());
     app.dialog = Some(Dialog::confirm(
         format!("Delete {name}? It is used by {uses} slot(s)."),
         &["Delete", "Cancel"],

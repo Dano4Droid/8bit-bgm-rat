@@ -27,6 +27,7 @@ fn set_arrangement(app: &mut crate::ui::App, slots: Vec<PatternId>, range: (usiz
     song.arrangement = slots;
     song.playback.play_start = range.0;
     song.playback.play_end = range.1;
+    app.mark_edited();
 }
 
 #[test]

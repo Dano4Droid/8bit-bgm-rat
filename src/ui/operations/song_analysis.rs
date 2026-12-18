@@ -76,10 +76,17 @@ pub(crate) fn seam_line(seam: &LoopSeam) -> String {
 }
 
 /// The open song's analysis under the same visibility as the structured
-/// result: the GUI reads it for its warning surfaces.
+/// result: the GUI reads it for its warning surfaces. Test-only fresh
+/// reference over the same pure rules the cache wraps.
+#[cfg(test)]
 pub(crate) fn analyze(song: &Song, duration: Option<SongDurationFacts>) -> SongAnalysis {
-    let patterns = song
-        .patterns
+    let patterns = analyze_patterns(song);
+    analyze_with_patterns(song, duration, patterns)
+}
+
+/// The compile-free per-pattern diagnostics, in pool order.
+pub(crate) fn analyze_patterns(song: &Song) -> Vec<AnalyzedPattern> {
+    song.patterns
         .iter()
         .map(|pattern| {
             let stats = melody_stats(pattern);
@@ -93,7 +100,15 @@ pub(crate) fn analyze(song: &Song, duration: Option<SongDurationFacts>) -> SongA
                 warnings: warning.into_iter().collect(),
             }
         })
-        .collect();
+        .collect()
+}
+
+/// The full analysis using already computed per-pattern diagnostics.
+pub(crate) fn analyze_with_patterns(
+    song: &Song,
+    duration: Option<SongDurationFacts>,
+    patterns: Vec<AnalyzedPattern>,
+) -> SongAnalysis {
     let arrangement = song
         .arrangement
         .iter()

@@ -91,11 +91,13 @@ pub(crate) fn generate_new_pattern(app: &mut App) {
     let Some(song) = app.song.as_ref() else {
         return;
     };
-    let target_index = app
-        .selected_pool()
-        .and_then(|id| song.patterns.iter().position(|pattern| pattern.id == id))
-        .map(|index| index + 1)
-        .unwrap_or(song.patterns.len());
+    let target_index = {
+        let rows = app.cached_song_rows(song);
+        app.selected_pool()
+            .and_then(|id| rows.pattern_index(id))
+            .map(|index| index + 1)
+            .unwrap_or(song.patterns.len())
+    };
     let slot = app.arrangement_selection;
     match execute(
         app,

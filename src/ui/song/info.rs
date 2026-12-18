@@ -83,9 +83,8 @@ pub(super) fn draw(app: &App, frame: &mut Frame, area: Rect) {
 /// The popup title and body lines for the selected pool pattern.
 fn content(app: &App) -> Option<(String, Vec<String>)> {
     let song = app.song.as_ref()?;
-    let index = app
-        .selected_pool()
-        .and_then(|id| song.patterns.iter().position(|pattern| pattern.id == id))?;
+    let rows = app.cached_song_rows(song);
+    let index = app.selected_pool().and_then(|id| rows.pattern_index(id))?;
     let pattern = &song.patterns[index];
     let title = format!("Pattern {:02} · {}", index + 1, pattern.name);
     Some((title, body(song, pattern)))

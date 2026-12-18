@@ -61,9 +61,9 @@ impl App {
     pub(crate) fn duplicate_arrangement_slot_as_pattern(&mut self) {
         let selection = self.arrangement_selection;
         let within = self.song.as_ref().is_some_and(|song| {
-            song.arrangement
-                .get(selection)
-                .is_some_and(|id| song.pattern(*id).is_some())
+            self.cached_song_rows(song)
+                .slot_pattern_index(selection)
+                .is_some()
         });
         if !within {
             return;
