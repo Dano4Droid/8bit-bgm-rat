@@ -64,7 +64,12 @@ fn changed_batch_syncs_live_audio_stops_playback_and_clears_markers() {
         "transport stopped: {calls:?}"
     );
     assert_eq!(app.playing, PlaybackKind::Stopped);
-    assert_eq!(app.markers.note(Lane::Bass), None);
+    assert!(
+        app.markers
+            .encodings()
+            .iter()
+            .all(|(lane, _)| *lane != Lane::Bass)
+    );
 }
 
 #[test]

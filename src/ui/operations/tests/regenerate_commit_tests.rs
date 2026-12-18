@@ -121,7 +121,12 @@ fn commit_lifecycle_stops_playback_clears_markers_refreshes_tracker_and_undoes()
     )
     .expect("commit lifecycle");
     assert_eq!(app.playing, PlaybackKind::Stopped);
-    assert_eq!(app.markers.note(Lane::Bass), None);
+    assert!(
+        app.markers
+            .encodings()
+            .iter()
+            .all(|(lane, _)| *lane != Lane::Bass)
+    );
     assert_eq!(
         app.tracker.as_ref().expect("tracker").lanes,
         vec![Lane::Melody, Lane::Bass, Lane::Reverb, Lane::Sub],

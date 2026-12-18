@@ -278,7 +278,7 @@ fn inner_failure_leaves_the_live_app_byte_and_view_identical() {
     );
     assert_eq!(app.playing, PlaybackKind::Song, "transport untouched");
     assert_eq!(*position.borrow(), Some(StepPosition { slot: 0, step: 1 }));
-    assert_eq!(app.markers.note(Lane::Melody), Some(40));
+    assert!(app.markers.encodings().contains(&(Lane::Melody, 40)));
     assert_eq!(pattern_name(&app, id), "Original");
 }
 

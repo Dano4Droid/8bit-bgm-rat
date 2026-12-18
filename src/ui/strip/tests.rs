@@ -144,7 +144,10 @@ fn markers_set_on_pitch_hold_on_hold_and_clear_on_rest() {
         &mut markers,
     );
     assert_eq!(built.markers, vec![(Lane::Melody, 36), (Lane::Bass, 12)]);
-    assert_eq!(markers.note(Lane::Melody), Some(36));
+    assert_eq!(
+        markers.encodings(),
+        vec![(Lane::Melody, 36), (Lane::Bass, 12)]
+    );
 
     let hold = StepView {
         slot: 0,
@@ -173,7 +176,7 @@ fn markers_set_on_pitch_hold_on_hold_and_clear_on_rest() {
         &mut markers,
     );
     assert_eq!(built.markers, vec![(Lane::Bass, 12)]);
-    assert_eq!(markers.note(Lane::Melody), None);
+    assert_eq!(markers.encodings(), vec![(Lane::Bass, 12)]);
 }
 
 #[test]
@@ -186,7 +189,11 @@ fn no_step_view_draws_no_markers_and_keeps_the_previous_cells() {
     }));
     let built = layout(input(Rect::new(0, 0, 100, 10), 2), &mut markers);
     assert!(built.markers.is_empty());
-    assert_eq!(markers.note(Lane::Sub), Some(40), "stop keeps the cell");
+    assert_eq!(
+        markers.encodings(),
+        vec![(Lane::Sub, 40)],
+        "stop keeps the cell"
+    );
 }
 
 #[test]

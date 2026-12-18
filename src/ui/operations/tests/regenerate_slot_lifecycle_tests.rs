@@ -84,7 +84,13 @@ fn dry_run_previews_after_freeze_with_prospective_identity_and_no_side_effects()
     assert!(app.undo.is_empty());
     assert!(!app.dirty);
     assert_eq!(app.playing, PlaybackKind::Song, "no playback stop");
-    assert!(app.markers.note(Lane::Bass).is_some(), "markers untouched");
+    assert!(
+        app.markers
+            .encodings()
+            .iter()
+            .any(|(lane, _)| *lane == Lane::Bass),
+        "markers untouched"
+    );
     assert_eq!(
         app.tracker.as_ref().expect("tracker").lanes,
         vec![Lane::Melody],
@@ -192,7 +198,12 @@ fn shared_clone_lifecycle_stops_transport_clears_markers_and_undo_redoes_both() 
     let new_id = song(&app).arrangement[1];
     assert_ne!(new_id, source_id);
     assert_eq!(app.playing, PlaybackKind::Stopped);
-    assert_eq!(app.markers.note(Lane::Bass), None);
+    assert!(
+        app.markers
+            .encodings()
+            .iter()
+            .all(|(lane, _)| *lane != Lane::Bass)
+    );
     assert_eq!(
         app.tracker.as_ref().expect("tracker").lanes,
         vec![Lane::Melody, Lane::Bass, Lane::Sub, Lane::Drums],

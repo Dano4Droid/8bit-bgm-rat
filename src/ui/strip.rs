@@ -89,11 +89,6 @@ impl MarkerCells {
         Self::LANES.iter().position(|candidate| *candidate == lane)
     }
 
-    /// The recorded cell for `lane`, if any.
-    pub fn note(&self, lane: Lane) -> Option<u8> {
-        Self::index(lane).and_then(|index| self.cells[index])
-    }
-
     /// Apply the step view: a pitch sets the lane's cell, a hold keeps it and a rest
     /// clears it. `None` leaves every cell untouched and draws no marker.
     pub fn update(&mut self, step: Option<&StepView>) {
