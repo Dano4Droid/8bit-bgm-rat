@@ -5,6 +5,7 @@
 **Blocked by:** None (can start immediately)
 
 **Status:** done
+
 - [x] With a valid arrangement, the status row shows the rounded `~m:ss` duration beside the existing BPM, matching the shared duration facts (for example 20.0 s → `~0:20`); a timing override changes the displayed duration to match the shared estimator.
   Evidence: `valid_arrangement_shows_rounded_duration_beside_the_existing_bpm` (2.0 s slots → `~0:02` beside `BPM 120`), `a_timing_override_changes_the_displayed_duration` (step-0 speed 120 → `~0:01`, no stale `~0:02`).
 - [x] Formatting uses nearest-whole-second rounding with exact halves rounded up, seconds zero-padded, and total minutes that may exceed 59 (no hour field); tests cover whole, fractional/half-second, and >59-minute values.
@@ -19,6 +20,7 @@
   Evidence: tests drive `draw`/`row_text` over the app; display flows through `song_duration::measure`/`format_transport` only; Help Song topic gained a `status` entry and README's status-line paragraph documents the `~m:ss` segment, rounding, refresh hooks and omission rule.
 - [x] Formatter check, full Rust test suite, and unchanged Python CLI test suite pass after the last edit.
   Evidence: `cargo fmt --check` clean; `cargo test` 1161 passed, 0 failed, 3 ignored; `python -B -m unittest discover -s docs/api/tests -t docs/api/tests` 90 passed.
+
 ## Answer
 
 Committed in two steps: `af9e5fa` (`feat(status): show the estimated play-range duration as ~m:ss on the transport line` — README.md, src/ui/app.rs, src/ui/app/tests/help.rs, src/ui/help.rs, src/ui/operations/song_duration.rs, src/ui/shell.rs, src/ui/status.rs) and `3c0152d` (`test(status): transport-duration GUI-seam and formatter tests` — src/ui/app/tests/status_duration.rs, remaining formatted status.rs lines).
