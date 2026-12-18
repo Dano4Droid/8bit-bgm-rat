@@ -56,7 +56,7 @@ explicit block as the documented alternative.
 
 ## Answer
 
-Implemented in commit `3d257405` on `main`.
+Implemented in commits `3d25740`, `7233ce1` and `7135245` on `main` (feature, ticket update).
 
 - **Core:** `OperationRequest::GenerateSong.generator` became
   `Option<SongGenerator>`; `generate_song_op` resolves `None` at execution to
