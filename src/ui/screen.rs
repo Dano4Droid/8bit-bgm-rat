@@ -58,7 +58,7 @@ impl Tab {
     }
 
     /// The label shown in the tab row.
-    pub fn label(self) -> &'static str {
+    pub const fn label(self) -> &'static str {
         match self {
             Self::Songs => "Songs",
             Self::Configs => "Configs",
@@ -70,7 +70,7 @@ impl Tab {
     }
 
     /// The screen this tab shows.
-    pub fn screen(self) -> Screen {
+    pub const fn screen(self) -> Screen {
         match self {
             Self::Songs => Screen::Songs,
             Self::Configs => Screen::Configs,
@@ -105,40 +105,23 @@ pub struct ScreenEntry {
     pub render: fn(&mut App, &mut Frame, Rect),
 }
 
-/// The registry the shell dispatches and the tests iterate. Nine entries
-/// on Windows (Chat included); eight elsewhere, where Chat is hidden.
-#[cfg(windows)]
-pub const SCREENS: [ScreenEntry; 10] = [
+/// A tab's registry entry, titled from the tab label so the tab row and the
+/// registry cannot drift.
+const fn tab_entry(tab: Tab, render: fn(&mut App, &mut Frame, Rect)) -> ScreenEntry {
     ScreenEntry {
-        screen: Screen::Songs,
-        title: "Songs",
-        render: songs::draw,
-    },
-    ScreenEntry {
-        screen: Screen::Configs,
-        title: "Configs",
-        render: configs::draw,
-    },
-    ScreenEntry {
-        screen: Screen::Song,
-        title: "Song",
-        render: song::draw,
-    },
-    ScreenEntry {
-        screen: Screen::Library,
-        title: "Library",
-        render: library::draw,
-    },
-    ScreenEntry {
-        screen: Screen::Export,
-        title: "Export",
-        render: export::draw,
-    },
-    ScreenEntry {
-        screen: Screen::Chat,
-        title: "Chat",
-        render: chat::draw,
-    },
+        screen: tab.screen(),
+        title: tab.label(),
+        render,
+    }
+}
+
+/// The shared nine entries, without the Windows-only Chat tab.
+const COMMON_SCREENS: [ScreenEntry; 9] = [
+    tab_entry(Tab::Songs, songs::draw),
+    tab_entry(Tab::Configs, configs::draw),
+    tab_entry(Tab::Song, song::draw),
+    tab_entry(Tab::Library, library::draw),
+    tab_entry(Tab::Export, export::draw),
     ScreenEntry {
         screen: Screen::Tracker,
         title: "Tracker",
@@ -161,55 +144,25 @@ pub const SCREENS: [ScreenEntry; 10] = [
     },
 ];
 
+/// The registry the shell dispatches and the tests iterate. Ten entries
+/// on Windows (Chat between Export and Tracker); nine elsewhere.
+#[cfg(windows)]
+pub const SCREENS: [ScreenEntry; 10] = [
+    COMMON_SCREENS[0],
+    COMMON_SCREENS[1],
+    COMMON_SCREENS[2],
+    COMMON_SCREENS[3],
+    COMMON_SCREENS[4],
+    tab_entry(Tab::Chat, chat::draw),
+    COMMON_SCREENS[5],
+    COMMON_SCREENS[6],
+    COMMON_SCREENS[7],
+    COMMON_SCREENS[8],
+];
+
 /// The non-Windows registry: no Chat entry, the tab is hidden entirely.
 #[cfg(not(windows))]
-pub const SCREENS: [ScreenEntry; 9] = [
-    ScreenEntry {
-        screen: Screen::Songs,
-        title: "Songs",
-        render: songs::draw,
-    },
-    ScreenEntry {
-        screen: Screen::Configs,
-        title: "Configs",
-        render: configs::draw,
-    },
-    ScreenEntry {
-        screen: Screen::Song,
-        title: "Song",
-        render: song::draw,
-    },
-    ScreenEntry {
-        screen: Screen::Library,
-        title: "Library",
-        render: library::draw,
-    },
-    ScreenEntry {
-        screen: Screen::Export,
-        title: "Export",
-        render: export::draw,
-    },
-    ScreenEntry {
-        screen: Screen::Tracker,
-        title: "Tracker",
-        render: tracker::draw,
-    },
-    ScreenEntry {
-        screen: Screen::Generator,
-        title: "Generator",
-        render: generator::draw,
-    },
-    ScreenEntry {
-        screen: Screen::Regeneration,
-        title: "Regeneration",
-        render: regeneration::draw,
-    },
-    ScreenEntry {
-        screen: Screen::Help,
-        title: "Help",
-        render: help::draw,
-    },
-];
+pub const SCREENS: [ScreenEntry; 9] = COMMON_SCREENS;
 
 impl Screen {
     /// The tab this screen belongs to; Help is an overlay over whatever tab is active.
