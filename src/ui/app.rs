@@ -6,6 +6,7 @@
 //! templates and `.bgmrat-settings`, so no test changes the process directory or opens a
 //! device.
 
+use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -120,7 +121,7 @@ pub struct App {
     /// and the quick regenerate keys until that pattern or song changes.
     pub(crate) tracker_regeneration: Option<RetainedRegeneration>,
     /// Song-snapshot undo and redo stacks.
-    pub(crate) undo: Vec<Song>,
+    pub(crate) undo: VecDeque<Song>,
     pub(crate) redo: Vec<Song>,
     /// What the transport is currently playing.
     pub(crate) playing: super::playback::PlaybackKind,
@@ -199,7 +200,7 @@ impl App {
             generator: None,
             regeneration: None,
             tracker_regeneration: None,
-            undo: Vec::new(),
+            undo: VecDeque::new(),
             redo: Vec::new(),
             playing: super::playback::PlaybackKind::Stopped,
             play_drag: None,

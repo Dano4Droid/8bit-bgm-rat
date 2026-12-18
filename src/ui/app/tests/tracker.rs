@@ -253,7 +253,7 @@ fn undo_to_a_different_pattern_switches_the_tracker_and_refreshes_its_lanes() {
     let mut restored = app.song.as_ref().unwrap().clone();
     restored.patterns.retain(|pattern| pattern.id == second_id);
     restored.arrangement.clear();
-    app.undo.push(restored);
+    app.undo.push_back(restored);
 
     app.tracker.as_mut().unwrap().anchor = Some(0);
     app.tracker.as_mut().unwrap().range_anchor = Some((1, 0));
@@ -295,7 +295,7 @@ fn undo_restoring_a_layout_refreshes_lanes_and_closes_the_params_popup() {
         .find(|pattern| pattern.id == id)
         .unwrap()
         .layout = Some(Layout::REVERB);
-    app.undo.push(restored);
+    app.undo.push_back(restored);
 
     press(&mut app, KeyCode::Char(';'));
     assert!(app.tracker.as_ref().unwrap().params.is_some());

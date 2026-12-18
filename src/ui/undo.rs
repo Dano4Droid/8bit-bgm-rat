@@ -16,9 +16,9 @@ impl App {
         let Some(song) = self.song.as_ref() else {
             return;
         };
-        self.undo.push(song.clone());
+        self.undo.push_back(song.clone());
         if self.undo.len() > UNDO_CAP {
-            self.undo.remove(0);
+            self.undo.pop_front();
         }
         self.redo.clear();
     }
@@ -31,7 +31,7 @@ impl App {
         if self.is_playing() {
             return;
         }
-        let Some(previous) = self.undo.pop() else {
+        let Some(previous) = self.undo.pop_back() else {
             self.set_status("Cannot undo");
             return;
         };
@@ -60,7 +60,7 @@ impl App {
             self.set_status("Cannot redo");
             return;
         };
-        self.undo.push(current);
+        self.undo.push_back(current);
         self.after_restore();
         self.set_status("Redone");
     }

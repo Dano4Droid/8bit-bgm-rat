@@ -225,7 +225,7 @@ fn inner_failure_leaves_the_live_app_byte_and_view_identical() {
         song.playback.play_end = 1;
         song.patterns[0].name = "Original".to_owned();
     }
-    app.undo.push(song(&app).clone());
+    app.undo.push_back(song(&app).clone());
     app.redo.push(song(&app).clone());
     app.dirty = true;
     app.export_status = Some("pending".to_owned());

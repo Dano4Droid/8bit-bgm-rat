@@ -213,7 +213,7 @@ fn undo_sessions_and_external_restores_close_revert_and_reapply() {
     let mut emptied = app.song.as_ref().unwrap().clone();
     emptied.patterns.clear();
     emptied.arrangement.clear();
-    app.undo.push(emptied);
+    app.undo.push_back(emptied);
     open_editor(&mut app);
     press_with(&mut app, KeyCode::Char('z'), KeyModifiers::CONTROL);
     assert!(

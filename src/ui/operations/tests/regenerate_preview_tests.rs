@@ -238,7 +238,7 @@ fn dry_run_previews_without_any_live_side_effects_or_summary() {
         .clone();
     let song_before = app.song.clone();
     let song_clone = song_before.clone().expect("song");
-    app.undo.push(song_clone.clone());
+    app.undo.push_back(song_clone.clone());
     app.redo.push(song_clone);
     app.dirty = false;
     app.markers.update(Some(&StepView {

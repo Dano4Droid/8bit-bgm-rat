@@ -13,6 +13,8 @@
 //! effect the transaction suppressed. Any inner failure discards the
 //! transaction untouched.
 
+use std::collections::VecDeque;
+
 use crate::audio::{Audio, StepPosition};
 use crate::model::ids::{InstrumentId, ToneId};
 use crate::model::song::Song;
@@ -195,7 +197,7 @@ fn transaction_app(live: &App, song: Song) -> App {
         generator: live.generator.clone(),
         regeneration: None,
         tracker_regeneration: None,
-        undo: Vec::new(),
+        undo: VecDeque::new(),
         redo: Vec::new(),
         playing: PlaybackKind::Stopped,
         play_drag: None,
