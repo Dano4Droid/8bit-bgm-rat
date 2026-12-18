@@ -33,7 +33,7 @@ pub(super) fn generated_app() -> (tempfile::TempDir, App, Vec<PatternId>) {
     execute(
         &mut app,
         OperationRequest::GenerateSong {
-            generator,
+            generator: Some(generator),
             flags: ConfirmFlags::none(),
         },
     )
@@ -61,7 +61,7 @@ fn generate_song_matches_the_pure_generator_and_needs_confirm_over_a_pool() {
     let error = execute(
         &mut app,
         OperationRequest::GenerateSong {
-            generator: generator.clone(),
+            generator: Some(generator.clone()),
             flags: ConfirmFlags::none(),
         },
     )
@@ -72,7 +72,7 @@ fn generate_song_matches_the_pure_generator_and_needs_confirm_over_a_pool() {
     let output = execute(
         &mut app,
         OperationRequest::GenerateSong {
-            generator,
+            generator: Some(generator),
             flags: ConfirmFlags::confirmed(),
         },
     )
@@ -321,7 +321,7 @@ fn generate_song_refuses_out_of_range_generator_fields() {
     let error = execute(
         &mut app,
         OperationRequest::GenerateSong {
-            generator,
+            generator: Some(generator),
             flags: ConfirmFlags::none(),
         },
     )

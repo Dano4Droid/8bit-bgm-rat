@@ -226,3 +226,70 @@ fn batch_without_an_open_song_answers_not_found() {
         Some("not found: open song")
     );
 }
+
+#[test]
+fn configure_then_generate_uses_the_entry_stored_block_and_rolls_back_cleanly() {
+    let mut server = started_app();
+    let mut configured = server.app.song.as_ref().expect("song").generator.clone();
+    configured.seed = 42;
+
+    let result = ok_result(&post(
+        &mut server,
+        json!({
+            "ops": [
+                { "op": "update_generator", "payload": { "seed": 42 } },
+                { "op": "generate_song", "payload": { "confirm": true } },
+            ],
+        }),
+    ));
+    assert_eq!(result["applied"], 2);
+    assert_eq!(result["results"][1]["summary"], "Generated song");
+    // The generation read the block the first entry stored.
+    let song = server.app.song.as_ref().expect("song");
+    assert_eq!(song.generator.seed, 42);
+    let expected = crate::generator::generate_song(
+        &configured,
+        &server.app.song.as_ref().expect("song").libraries.clone(),
+    )
+    .expect("pure generation");
+    assert_eq!(song.patterns, expected.patterns);
+    assert_eq!(song.arrangement, expected.arrangement);
+    assert_eq!(server.app.undo.len(), 1, "one batch snapshot");
+    assert!(server.app.dirty);
+
+    // A later failing entry rolls the whole sequence back: the
+    // pre-batch song (including its generator block), no new snapshot
+    // and no new dirty mark.
+    let second_before = server.app.song.clone();
+    let snapshots_before = server.app.undo.len();
+    let response = post(
+        &mut server,
+        json!({
+            "ops": [
+                { "op": "update_generator", "payload": { "seed": 42 } },
+                { "op": "generate_song", "payload": { "confirm": true } },
+                { "op": "rename_pattern", "payload": { "pattern_id": 9999, "name": "Lead" } },
+            ],
+        }),
+    );
+    assert_eq!(response.status, 404, "{response:?}");
+    assert_eq!(response.error_code(), "not_found");
+    assert_eq!(
+        response.json()["error"]["message"].as_str(),
+        Some("op 2 (rename_pattern) failed: not found: pattern 9999"),
+        "{response:?}"
+    );
+    // The baseline is the post-first-batch song; the failed batch
+    // must have left it exactly as it was.
+    let after = server.app.song.as_ref().expect("song").clone();
+    let baseline = second_before.as_ref().expect("song");
+    assert_eq!(after.generator, baseline.generator, "generator untouched");
+    assert_eq!(after.patterns, baseline.patterns, "pool untouched");
+    assert_eq!(
+        after.arrangement, baseline.arrangement,
+        "arrangement untouched"
+    );
+    assert_eq!(after.metadata, baseline.metadata, "metadata untouched");
+    assert_eq!(server.app.undo.len(), snapshots_before, "no new snapshot");
+    assert!(server.app.dirty, "dirty flag unchanged by the failed batch");
+}

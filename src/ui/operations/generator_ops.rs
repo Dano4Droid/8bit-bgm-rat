@@ -27,13 +27,24 @@ use super::types::{
 };
 use crate::model::melody::{melody_stats, melody_warnings};
 
-/// Generate the whole song and commit `generator` as the song defaults.
+/// Generate the whole song and commit the block as the song defaults.
+///
+/// `None` resolves at execution — not parse — to the open song's stored
+/// generator block, so an `apply_ops` `update_generator` entry can
+/// configure this generation. The stored block is validated exactly like
+/// an explicit one (resolution first, so an invalid stored block fails
+/// `validation_failed` before anything changes) and commits nothing new:
+/// the block is already stored, only the pool and arrangement are
+/// replaced. An explicit block is committed as the song defaults on
+/// success, as before.
 pub(crate) fn generate_song_op(
     app: &mut App,
-    generator: SongGenerator,
+    generator: Option<SongGenerator>,
     flags: &ConfirmFlags,
 ) -> Result<OperationOutput, OperationError> {
     let song = open_song(app)?;
+    let stored_block = generator.is_none();
+    let generator = generator.unwrap_or_else(|| song.generator.clone());
     validate_params(&GeneratorParams::from(&generator), &song.libraries)?;
     if !song.patterns.is_empty() {
         require_confirmation(
@@ -49,7 +60,9 @@ pub(crate) fn generate_song_op(
     let warnings = melody_warnings(&generated.patterns);
     let bars = generator.bars;
     app.push_undo();
-    open_song_mut(app)?.generator = generator;
+    if !stored_block {
+        open_song_mut(app)?.generator = generator;
+    }
     app.apply_generated_song(
         generated.patterns,
         generated.arrangement,

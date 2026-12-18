@@ -537,6 +537,25 @@ fn reference_documents_library_chord_entry_symbols() {
 }
 
 #[test]
+fn reference_documents_generate_song_stored_block() {
+    let text = operation_reference();
+    for needle in [
+        "The `generator` field is optional",
+        "absent or null generates from the song's current stored generator block",
+        "the same block get_song_generator reads and the overlay generates from",
+        "no read-and-resend round trip",
+        "uses the block an earlier update_generator entry just stored",
+        "validated exactly like an explicit one",
+        "the same message an explicit block would give and changes nothing",
+        "committed as the song defaults on success; the stored-block path commits nothing new",
+        "Resolution happens at execution, not parse",
+        "needs \"confirm\": true in both modes",
+    ] {
+        assert!(text.contains(needle), "reference contains {needle}");
+    }
+}
+
+#[test]
 fn reference_documents_get_song_pattern_chord() {
     let text = operation_reference();
     for needle in [

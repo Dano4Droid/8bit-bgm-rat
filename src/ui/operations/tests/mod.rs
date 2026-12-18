@@ -11,6 +11,7 @@ mod chord_mask_tests;
 mod chord_progression_create;
 mod duration_reads;
 mod file_ops;
+mod generate_stored_block_tests;
 mod generation_warnings_tests;
 mod generator_tests;
 mod generator_update_tests;

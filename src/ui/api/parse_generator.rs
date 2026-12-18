@@ -60,14 +60,19 @@ fn timing(object: &serde_json::Map<String, Value>) -> Result<Timing, ApiRejectio
     })
 }
 
-fn generator(object: &serde_json::Map<String, Value>) -> Result<SongGenerator, ApiRejection> {
+/// The optional `generate_song` block: absent or `null` means "resolve at
+/// execution to the song's stored generator block"; a present block must
+/// deserialize (the same rejection message as before it became optional).
+fn generator(
+    object: &serde_json::Map<String, Value>,
+) -> Result<Option<SongGenerator>, ApiRejection> {
     match object.get("generator") {
-        Some(value) => serde_json::from_value(value.clone()).map_err(|error| {
-            ApiRejection::validation_failed(format!("generator is invalid: {error}"))
-        }),
-        None => Err(ApiRejection::validation_failed(
-            "generator is required (the song generator block)",
-        )),
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => serde_json::from_value(value.clone())
+            .map(Some)
+            .map_err(|error| {
+                ApiRejection::validation_failed(format!("generator is invalid: {error}"))
+            }),
     }
 }
 

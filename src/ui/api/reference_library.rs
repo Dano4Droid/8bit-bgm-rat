@@ -307,20 +307,30 @@ pub const LIBRARY_OPERATIONS: &[OperationSpec] = &[
     },
     OperationSpec {
         name: "generate_song",
-        description: "Generate the whole song from the given generator block (read it \
-            with get_song_generator, change fields, send it back) and commit \
-            it as the song defaults, replacing the pattern pool and \
-            arrangement exactly like the overlay's Generate song. Over a \
-            non-empty pool the call needs \"confirm\": true. One undo \
-            snapshot and dirty; generator failures answer validation_failed \
-            with the generator's message and change nothing. The result \
-            always carries warnings (possibly empty): at most one melody \
-            warning per generated pattern, in generated order, worded \
+        description: "Generate the whole song and commit the generator block as the \
+            song defaults, replacing the pattern pool and arrangement exactly \
+            like the overlay's Generate song. The `generator` field is \
+            optional: absent or null generates from the song's current stored \
+            generator block — the same block get_song_generator reads and the \
+            overlay generates from — so after update_generator there is no \
+            read-and-resend round trip; inside apply_ops a generate_song entry \
+            without `generator` uses the block an earlier update_generator \
+            entry just stored. The stored block is validated exactly like an \
+            explicit one, so an invalid stored block rejects validation_failed \
+            with the same message an explicit block would give and changes \
+            nothing. An explicit full block keeps its verbatim behavior and is \
+            committed as the song defaults on success; the stored-block path \
+            commits nothing new. Resolution happens at execution, not parse. \
+            Over a non-empty pool the call needs \"confirm\": true in both \
+            modes. One undo snapshot and dirty; generator failures answer \
+            validation_failed with the generator's message and change nothing. \
+            The result always carries warnings (possibly empty): at most one \
+            melody warning per generated pattern, in generated order, worded \
             \"pattern <id> (<name>): melody lane empty\", \"pattern <id> \
             (<name>): single-pitch melody\", or \"pattern <id> (<name>): \
             sparse melody (<n> onsets)\" for 2-3 onsets over at least two \
             pitches. Warnings never fail generation.",
-        request_example: r#"{"generator": {"preset": 0, "seed": 123456789, "bars": 8, "share_identical": true, "speed": 216, "meter": {"num": 4, "den": 4}, "step": 16, "chord": 0, "bass": 4, "bass_quantize": 14, "bass_final_bar": 8, "drums": 4, "drums_final_bar": 4, "melo_tone": 11, "sub_tone": 11, "melo_lowest_note": 28, "melo_density": 2, "melo_use16": true, "transpose": 0, "layout": {"sub": true, "drums": true, "reverb": false}}}"#,
+        request_example: r#"{"confirm": true}"#,
         response_example: r#"{"patterns": 4, "bars": 8, "warnings": ["pattern 2 (Pattern 3): single-pitch melody"], "summary": "Generated song"}"#,
     },
     OperationSpec {

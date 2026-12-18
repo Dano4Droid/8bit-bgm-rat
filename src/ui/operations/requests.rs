@@ -259,10 +259,13 @@ pub enum OperationRequest {
         index: usize,
         notes: ChordMask,
     },
-    /// Generate a whole song from `generator` and commit it as the song
-    /// defaults. Over a non-empty pool the call needs `flags.confirm`.
+    /// Generate a whole song and commit the block as the song defaults.
+    /// `None` resolves at execution to the open song's stored generator
+    /// block (the one `get_song_generator` reads), so `update_generator`
+    /// can configure a generation without a read-and-resend round trip.
+    /// Over a non-empty pool the call needs `flags.confirm`.
     GenerateSong {
-        generator: SongGenerator,
+        generator: Option<SongGenerator>,
         flags: ConfirmFlags,
     },
     /// Generate one bar into a new pool pattern. `pool_index` and

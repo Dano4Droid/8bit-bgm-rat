@@ -91,7 +91,7 @@ fn generate_song_carries_warnings_for_degenerate_patterns_in_order() {
     let output = execute(
         &mut app,
         OperationRequest::GenerateSong {
-            generator,
+            generator: Some(generator),
             flags: ConfirmFlags::none(),
         },
     )

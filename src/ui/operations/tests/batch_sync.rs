@@ -206,7 +206,7 @@ fn batch_generation_resets_pool_selection_and_song_scrolls() {
     run(
         &mut app,
         vec![OperationRequest::GenerateSong {
-            generator,
+            generator: Some(generator),
             flags: ConfirmFlags::confirmed(),
         }],
     )

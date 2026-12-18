@@ -54,7 +54,7 @@ pub(crate) fn run_generate_song(app: &mut App) {
     match execute(
         app,
         OperationRequest::GenerateSong {
-            generator: form.to_generator(),
+            generator: Some(form.to_generator()),
             flags,
         },
     ) {

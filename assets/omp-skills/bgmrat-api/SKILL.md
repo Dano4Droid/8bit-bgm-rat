@@ -456,6 +456,21 @@ holds → regenerate → 10 onsets, pitches 30–35.
 
 ### Partial generator updates
 
+Generate from what is stored: `generate_song` accepts the generator
+block but does not require it. Omit `generator` (or pass `null`) to
+generate from the song's current stored generator block — the same
+block `get_song_generator` reads and the overlay generates from — so
+the one-call-per-step sequence is `update_generator {"chord": 24,
+"speed": 240}` then `generate_song {"confirm": true}`: no
+read-and-resend round trip. The stored block is validated exactly like
+an explicit one (an invalid stored block fails with the same message
+before anything changes), and the stored path commits nothing new.
+Inside `apply_ops`, an `update_generator` entry followed by a
+`generate_song` entry with no `generator` field generates from the
+block the first entry just stored. Sending an explicit full block
+still works verbatim and is committed as the song's generator block on
+success.
+
 Change one generator field without resending the whole block:
 `update_generator {"speed": 240}` names only the fields to change.
 Absent fields — and `null` on any field except `preset` — keep their
