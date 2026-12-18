@@ -1,4 +1,11 @@
+# 03: Song warnings surface and latest-generation lifecycle
+
+**What to build:** Non-blocking warnings in the Song GUI using the shared analysis and generation results. Warned pattern rows carry a `!` suffix on their pool label cell; the Song header shows `loop seam: {warning}` when shared analysis reports one; a read-only `w` Warnings popup shows live `Analysis` warnings plus a separate retained `Latest generation` section. Successful warning-bearing generation/regeneration results replace the latest-generation section—including API-driven execution and `apply_ops` batch replay in entry order—while warning-less generation/rebuild leaves it unchanged and dry-run previews never replace it. The section is cleared on UI/API song replacement/open/new, song close, and undo/redo. Warnings never block or auto-fix.
+
+**Blocked by:** None (can start immediately)
+
 **Status:** done
+
 - [x] Warned pool pattern rows show a `!` suffix on their label cell; un-warned rows are unchanged; markers refresh live from shared analysis after edits.
   Evidence: `pool_rows` (`src/ui/song/rows.rs`) appends `!` to the label cell when the shared `analysis_warning` rule fires (`warned_pool_row_shows_a_marker_and_a_clean_row_does_not`, `an_edit_that_clears_the_warning_removes_the_marker_live`); un-warned rows keep `NN` exactly as before.
 - [x] When shared analysis reports a loop seam, the Song page header shows the line `loop seam: {warning}` (using the shared warning text); the line is omitted otherwise.
@@ -17,6 +24,7 @@
   Evidence: 16 tests in `src/ui/app/tests/song_warnings.rs` drive `draw`/`press` and the `execute`/`execute_from_api` operation seams; Help gained the Song `w`/`warnings` entries, a Popups `Warnings` subheading and a Mouse entry; README gained the `#### Warnings` section under Song. No modal gate and no auto-fix exist anywhere on the path.
 - [x] Formatter check, full Rust test suite, and unchanged Python CLI test suite pass after the last edit.
   Evidence: `cargo fmt --check` clean; `cargo test` 1176 passed, 0 failed, 3 ignored (up from 1161: 16 warnings-seam tests, help-pin adjustments for the new entries); `python -B -m unittest discover -s docs/api/tests -t docs/api/tests` 90 passed.
+
 ## Answer
 
 Committed in three steps: `1e252d8` (`feat(warnings): Song tab warning markers, header seam line, w popup, and latest-generation lifecycle` — all source/test/doc files), `f9d4b81` (`docs(ticket 03): mark song-warnings ticket done with seam evidence` — this ticket file only), and `7de5c15` (`fix(warnings): address review findings on popup input, none state, and shared helpers`).
