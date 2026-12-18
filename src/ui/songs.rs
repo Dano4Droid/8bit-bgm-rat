@@ -101,19 +101,25 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
         chunks[0],
     );
 
-    let rows: Vec<Vec<String>> = app.songs.iter().map(SongRow::cells).collect();
     let table_area = chunks[1];
-    let selected = (!rows.is_empty()).then_some(app.song_selection);
-    ensure_visible(
-        app.song_selection,
-        &mut app.song_scroll,
-        Table::capacity(table_area),
-    );
+    let capacity = Table::capacity(table_area);
+    ensure_visible(app.song_selection, &mut app.song_scroll, capacity);
+    let rows: Vec<Vec<String>> = app
+        .songs
+        .iter()
+        .skip(app.song_scroll)
+        .take(capacity)
+        .map(SongRow::cells)
+        .collect();
+    let selected = app
+        .song_selection
+        .checked_sub(app.song_scroll)
+        .filter(|index| *index < rows.len());
     Table {
         columns: &COLUMNS,
         rows: &rows,
         selected,
-        scroll: app.song_scroll,
+        scroll: 0,
         focused: app.tab() == Tab::Songs,
     }
     .render(frame, table_area);
@@ -122,7 +128,7 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
         .push(table_area, MouseAction::Scroll(ListId::Songs));
     for row in 0..table_area.height.saturating_sub(1) {
         let y = table_area.y + 1 + row;
-        if let Some(index) = row_at(table_area, y, app.song_scroll, rows.len()) {
+        if let Some(index) = row_at(table_area, y, app.song_scroll, app.songs.len()) {
             app.mouse.push(
                 Rect::new(table_area.x, y, table_area.width, 1),
                 MouseAction::SongRow(index),

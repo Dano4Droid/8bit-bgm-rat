@@ -89,26 +89,22 @@ fn draw_body(app: &mut App, state: &mut LibraryState, frame: &mut Frame, area: R
 }
 
 fn draw_list(app: &mut App, state: &mut LibraryState, frame: &mut Frame, area: Rect) {
-    let library = app.library();
-    let len = state.page.len(library);
+    let len = state.page.len(app.library());
     if state.item >= len {
         state.item = len.saturating_sub(1);
     }
-    let labels: Vec<String> = (0..len)
-        .map(|index| state.page.item_label(library, index))
-        .collect();
     let block = Block::bordered().title(format!("{} items", len));
     let inner = block.inner(area);
     frame.render_widget(block, area);
     let capacity = usize::from(inner.height);
     ensure_visible(state.item, &mut state.list_scroll, capacity);
     let focused = state.focus == LibraryFocus::List;
-    let mut lines = Vec::new();
+    let mut lines = Vec::with_capacity(capacity);
     for index in state.list_scroll..state.list_scroll.saturating_add(capacity) {
         if index >= len {
             break;
         }
-        let label = labels.get(index).cloned().unwrap_or_default();
+        let label = state.page.item_label(app.library(), index);
         let selected = index == state.item;
         let style = if selected && focused {
             Style::default().add_modifier(Modifier::REVERSED)
