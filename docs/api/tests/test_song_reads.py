@@ -113,6 +113,7 @@ def _song_envelope(
             "chord": 3,
             "bass": 4,
             "drums": 5,
+            "speed": 216,
         },
         "patterns": patterns if patterns is not None else [_lead_pattern(), _plain_pattern()],
         "arrangement": list(arrangement),
@@ -149,7 +150,7 @@ class SongReadTests(unittest.TestCase):
             "1  Lead     2     default\n"
             "22 BassLine 1     override\n"
             "arrangement: 1:Lead, 22:BassLine\n"
-            "generator: seed=42 bars=8 chord=3 bass=4 drums=5\n",
+            "generator: seed=42 bars=8 chord=3 bass=4 drums=5 speed=216\n",
         )
         self.assertEqual(
             [(op, payload) for _ep, op, payload in transport.calls],
@@ -222,7 +223,7 @@ class SongReadTests(unittest.TestCase):
         transport = FakeTransport({"get_song": envelope})
         code, out, err = run_cli(["song"], transport)
         self.assertEqual((code, err), (0, ""))
-        self.assertIn('generator: seed=42 bars=8 chord=3 "Am" bass=4 drums=5\n', out)
+        self.assertIn('generator: seed=42 bars=8 chord=3 "Am" bass=4 drums=5 speed=216\n', out)
 
     def test_song_generator_chord_bare_when_not_found(self):
         for chords in ([{"id": 9, "name": "Cm"}], []):

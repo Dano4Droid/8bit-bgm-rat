@@ -422,7 +422,7 @@ def _song_lines(result):
     lines.append(
         f"generator: seed={generator.get('seed')} bars={generator.get('bars')} "
         f"chord={chord_text} bass={generator.get('bass')} "
-        f"drums={generator.get('drums')}"
+        f"drums={generator.get('drums')} speed={generator.get('speed')}"
     )
     return lines
 

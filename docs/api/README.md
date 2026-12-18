@@ -58,7 +58,7 @@ playback loop=on range=0..0
 id name spans layout
 1  Lead 2     default
 arrangement: 1:Lead
-generator: seed=42 bars=8 chord=3 "Am" bass=4 drums=5
+generator: seed=42 bars=8 chord=3 "Am" bass=4 drums=5 speed=216
 ```
 
 A save-less song (null filename) renders as `file - (clean)` or
