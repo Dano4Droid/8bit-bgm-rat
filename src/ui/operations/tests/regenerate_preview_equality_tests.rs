@@ -66,10 +66,7 @@ fn preview_then_commit(
             candidate.warnings.clone(),
         ),
         candidate: commit_candidate.clone(),
-        commit: (
-            commit_seed,
-            committed.origin.as_ref().expect("origin").seed,
-        ),
+        commit: (commit_seed, committed.origin.as_ref().expect("origin").seed),
         committed_stats: melody_stats(committed),
     }
 }

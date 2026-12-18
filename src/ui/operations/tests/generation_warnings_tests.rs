@@ -162,7 +162,10 @@ fn regenerate_pattern_warnings_cover_empty_single_and_sparse_lanes() {
         let OperationOutput::PatternRegenerated { candidate, .. } = output else {
             panic!("expected regenerated pattern");
         };
-        assert_eq!(warnings, [format!("pattern {id} ({name}): {tail}")]);
+        assert_eq!(
+            candidate.warnings,
+            [format!("pattern {id} ({name}): {tail}")]
+        );
         assert_eq!(app.undo.len(), 1);
         assert!(app.dirty);
     }
