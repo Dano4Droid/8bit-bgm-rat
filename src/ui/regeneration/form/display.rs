@@ -7,23 +7,6 @@ use crate::ui::song::row_label;
 use super::{RegenerationForm, Row};
 
 impl RegenerationForm {
-    /// The freeze toggle state of a freeze row.
-    pub(super) fn freeze_state(&self, row: Row) -> bool {
-        match row {
-            Row::FreezeMelody => self.freeze_melody,
-            Row::FreezeBass => self.freeze_bass,
-            Row::FreezeSub => self.freeze_sub,
-            Row::FreezeDrums => self.freeze_drums,
-            Row::FreezeReverb => self.freeze_reverb,
-            Row::FreezeTiming => self.freeze_timing,
-            Row::FreezeChannel1 => self.freeze_channel[0],
-            Row::FreezeChannel2 => self.freeze_channel[1],
-            Row::FreezeChannel3 => self.freeze_channel[2],
-            Row::FreezeChannel4 => self.freeze_channel[3],
-            _ => false,
-        }
-    }
-
     /// The display text of one field row; action rows render empty.
     pub fn value_text(&self, row: Row, library: &Library) -> String {
         match row {

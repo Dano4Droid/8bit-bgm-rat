@@ -111,21 +111,26 @@ impl Row {
         )
     }
 
+    /// The freeze table index for a freeze row, in display order.
+    pub fn freeze_index(self) -> Option<usize> {
+        match self {
+            Self::FreezeMelody => Some(0),
+            Self::FreezeBass => Some(1),
+            Self::FreezeSub => Some(2),
+            Self::FreezeDrums => Some(3),
+            Self::FreezeReverb => Some(4),
+            Self::FreezeTiming => Some(5),
+            Self::FreezeChannel1 => Some(6),
+            Self::FreezeChannel2 => Some(7),
+            Self::FreezeChannel3 => Some(8),
+            Self::FreezeChannel4 => Some(9),
+            _ => None,
+        }
+    }
+
     /// Whether the row is one of the freeze toggle rows.
     pub fn is_freeze(self) -> bool {
-        matches!(
-            self,
-            Self::FreezeMelody
-                | Self::FreezeBass
-                | Self::FreezeSub
-                | Self::FreezeDrums
-                | Self::FreezeReverb
-                | Self::FreezeTiming
-                | Self::FreezeChannel1
-                | Self::FreezeChannel2
-                | Self::FreezeChannel3
-                | Self::FreezeChannel4
-        )
+        self.freeze_index().is_some()
     }
 
     /// Whether Backspace/Delete resets this override row to `unchanged`.

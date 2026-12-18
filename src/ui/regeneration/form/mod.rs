@@ -45,14 +45,25 @@ pub(crate) struct RegenerationForm {
     pub layout: Option<Layout>,
     pub bass_row: Option<RowChoice>,
     pub drums_row: Option<RowChoice>,
-    pub freeze_melody: bool,
-    pub freeze_bass: bool,
-    pub freeze_sub: bool,
-    pub freeze_drums: bool,
-    pub freeze_reverb: bool,
-    pub freeze_timing: bool,
-    pub freeze_channel: [bool; 4],
+    /// Freeze selection indexed by `Row::freeze_index`, in row order.
+    freeze: [bool; FREEZE_ROWS],
 }
+
+/// The freeze tokens in `Row::freeze_index` order.
+const FREEZE_TOKENS: [FreezeToken; FREEZE_ROWS] = [
+    FreezeToken::Lane(Lane::Melody),
+    FreezeToken::Lane(Lane::Bass),
+    FreezeToken::Lane(Lane::Sub),
+    FreezeToken::Lane(Lane::Drums),
+    FreezeToken::Lane(Lane::Reverb),
+    FreezeToken::Timing,
+    FreezeToken::Channel(1),
+    FreezeToken::Channel(2),
+    FreezeToken::Channel(3),
+    FreezeToken::Channel(4),
+];
+
+const FREEZE_ROWS: usize = 10;
 
 impl RegenerationForm {
     /// The explicit seed parsed from the digit buffer, `None` while blank.
@@ -122,53 +133,31 @@ impl RegenerationForm {
         (overrides != RegenOverrides::default()).then_some(overrides)
     }
 
-    /// The selected freeze tokens in row order.
-    pub fn freeze_tokens(&self) -> Vec<FreezeToken> {
-        let selected = [
-            (self.freeze_melody, FreezeToken::Lane(Lane::Melody)),
-            (self.freeze_bass, FreezeToken::Lane(Lane::Bass)),
-            (self.freeze_sub, FreezeToken::Lane(Lane::Sub)),
-            (self.freeze_drums, FreezeToken::Lane(Lane::Drums)),
-            (self.freeze_reverb, FreezeToken::Lane(Lane::Reverb)),
-            (self.freeze_timing, FreezeToken::Timing),
-            (self.freeze_channel[0], FreezeToken::Channel(1)),
-            (self.freeze_channel[1], FreezeToken::Channel(2)),
-            (self.freeze_channel[2], FreezeToken::Channel(3)),
-            (self.freeze_channel[3], FreezeToken::Channel(4)),
-        ];
-        selected
-            .into_iter()
-            .filter_map(|(selected, token)| selected.then_some(token))
-            .collect()
+    /// The freeze toggle state of a freeze row.
+    pub fn freeze_state(&self, row: Row) -> bool {
+        row.freeze_index().is_some_and(|index| self.freeze[index])
     }
 
-    fn freeze_slot(&mut self, row: Row) -> Option<&mut bool> {
-        match row {
-            Row::FreezeMelody => Some(&mut self.freeze_melody),
-            Row::FreezeBass => Some(&mut self.freeze_bass),
-            Row::FreezeSub => Some(&mut self.freeze_sub),
-            Row::FreezeDrums => Some(&mut self.freeze_drums),
-            Row::FreezeReverb => Some(&mut self.freeze_reverb),
-            Row::FreezeTiming => Some(&mut self.freeze_timing),
-            Row::FreezeChannel1 => Some(&mut self.freeze_channel[0]),
-            Row::FreezeChannel2 => Some(&mut self.freeze_channel[1]),
-            Row::FreezeChannel3 => Some(&mut self.freeze_channel[2]),
-            Row::FreezeChannel4 => Some(&mut self.freeze_channel[3]),
-            _ => None,
-        }
+    /// The selected freeze tokens in row order.
+    pub fn freeze_tokens(&self) -> Vec<FreezeToken> {
+        FREEZE_TOKENS
+            .iter()
+            .enumerate()
+            .filter_map(|(index, token)| self.freeze[index].then_some(*token))
+            .collect()
     }
 
     /// Toggle one freeze row's selection.
     pub fn toggle_freeze(&mut self, row: Row) {
-        if let Some(target) = self.freeze_slot(row) {
-            *target = !*target;
+        if let Some(index) = row.freeze_index() {
+            self.freeze[index] = !self.freeze[index];
         }
     }
 
     /// Unselect one freeze row.
     pub fn clear_freeze(&mut self, row: Row) {
-        if let Some(target) = self.freeze_slot(row) {
-            *target = false;
+        if let Some(index) = row.freeze_index() {
+            self.freeze[index] = false;
         }
     }
 

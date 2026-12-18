@@ -110,14 +110,17 @@ fn ctrl_e_opens_the_tracker_pattern_and_reopen_prefills_the_stored_form() {
     assert_eq!(retained.pattern_id, id);
     assert_eq!(retained.form.seed_text, "77");
     assert_eq!(retained.form.melo_density, density);
-    assert!(retained.form.freeze_melody);
+    assert!(retained.form.freeze_state(Row::FreezeMelody));
     assert!(!retained.form.keep_seed);
 
     ctrl_e(&mut app);
     let prefilled = &app.regeneration.as_ref().unwrap().form;
     assert_eq!(prefilled.seed_text, "77", "seed prefilled");
     assert_eq!(prefilled.melo_density, density, "override prefilled");
-    assert!(prefilled.freeze_melody, "freeze prefilled");
+    assert!(
+        prefilled.freeze_state(Row::FreezeMelody),
+        "freeze prefilled"
+    );
     let rendered = frame_lines(&mut app).join("\n");
     assert!(rendered.contains("77"), "seed rendered: {rendered}");
     assert!(
