@@ -12,11 +12,13 @@ mod form;
 mod render;
 
 mod state;
+mod tracker;
 
 pub(crate) use form::{RegenerationTarget, Row};
 pub(crate) use state::{
     RegenerationOrigin, RegenerationResult, RegenerationState, RetainedRegeneration,
 };
+pub(crate) use tracker::{open as open_tracker_pattern, quick_request as tracker_quick_request};
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -38,32 +40,6 @@ pub(crate) fn open_pattern(app: &mut App, pattern_id: PatternId) {
     };
     let target = RegenerationTarget::Pattern { pattern_id, name };
     app.regeneration = Some(RegenerationState::new(target, RegenerationOrigin::Song));
-}
-
-/// Open the overlay for the Tracker's current pattern, prefilled from that
-/// pattern's retained form when there is one.
-pub(crate) fn open_tracker_pattern(app: &mut App) {
-    let Some(pattern_id) = app.tracker.as_ref().map(|tracker| tracker.pattern_id) else {
-        return;
-    };
-    let Some(name) = app
-        .song
-        .as_ref()
-        .and_then(|song| song.pattern(pattern_id))
-        .map(|pattern| pattern.name.clone())
-    else {
-        return;
-    };
-    let target = RegenerationTarget::Pattern { pattern_id, name };
-    let mut state = RegenerationState::new(target, RegenerationOrigin::Tracker);
-    if let Some(retained) = app
-        .tracker_regeneration
-        .as_ref()
-        .filter(|retained| retained.pattern_id == pattern_id)
-    {
-        state.form = retained.form.clone();
-    }
-    app.regeneration = Some(state);
 }
 
 /// Open the overlay for the selected pool pattern, if there is one.
@@ -105,18 +81,7 @@ pub(crate) fn close(app: &mut App) {
     let Some(state) = app.regeneration.take() else {
         return;
     };
-    if state.origin == RegenerationOrigin::Tracker
-        && let RegenerationTarget::Pattern { pattern_id, .. } = state.target
-        && app
-            .tracker
-            .as_ref()
-            .is_some_and(|tracker| tracker.pattern_id == pattern_id)
-    {
-        app.tracker_regeneration = Some(RetainedRegeneration {
-            pattern_id,
-            form: state.form,
-        });
-    }
+    tracker::retain_on_close(app, state);
 }
 
 /// Dispatch one key press while the overlay is open; it owns content input.

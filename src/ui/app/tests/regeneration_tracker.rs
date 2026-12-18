@@ -1,24 +1,24 @@
-//! Ticket 06: the Tracker's Regeneration overlay and its retained settings.
-//! Behavior is asserted through the render/interaction seam and the shared
-//! operation results; the retained form stays local to the app.
+//! Ticket 06: the Tracker's Regeneration overlay — opening/prefill, input
+//! ownership, commit/warning lifecycle and quick-key seed/keep-seed
+//! semantics. Retention survival and clearing live in
+//! [`super::regeneration_tracker_lifecycle`].
 
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
-use super::{app, generated, open_tracker, press, press_with, select_regen_row};
+use super::{app, generated, press, press_with, select_regen_row};
 use crate::model::ids::PatternId;
 use crate::model::note::LaneNote;
 use crate::model::step::Lane;
-use crate::ui::operations::{ConfirmFlags, OperationRequest, execute_from_api};
 use crate::ui::regeneration::Row;
 use crate::ui::screen::{Screen, Tab};
 use crate::ui::song::SongPane;
 use crate::ui::test_support::{draw, row_text};
 
-fn ctrl_e(app: &mut crate::ui::App) {
+pub(super) fn ctrl_e(app: &mut crate::ui::App) {
     press_with(app, KeyCode::Char('e'), KeyModifiers::CONTROL);
 }
 
-fn quick_regenerate(app: &mut crate::ui::App, keep_seed: bool) {
+pub(super) fn quick_regenerate(app: &mut crate::ui::App, keep_seed: bool) {
     let modifiers = if keep_seed {
         KeyModifiers::CONTROL | KeyModifiers::SHIFT
     } else {
@@ -27,7 +27,7 @@ fn quick_regenerate(app: &mut crate::ui::App, keep_seed: bool) {
     press_with(app, KeyCode::Char('R'), modifiers);
 }
 
-fn tracker_on_generated(app: &mut crate::ui::App) -> PatternId {
+pub(super) fn tracker_on_generated(app: &mut crate::ui::App) -> PatternId {
     generated(app);
     app.tab = Tab::Song;
     app.song_focus = SongPane::Pool;
@@ -38,6 +38,13 @@ fn tracker_on_generated(app: &mut crate::ui::App) -> PatternId {
     app.undo.clear();
     app.redo.clear();
     id
+}
+
+pub(super) fn type_seed(app: &mut crate::ui::App, digits: &str) {
+    select_regen_row(app, Row::Seed);
+    for digit in digits.chars() {
+        press(app, KeyCode::Char(digit));
+    }
 }
 
 fn frame_lines(app: &mut crate::ui::App) -> Vec<String> {
@@ -61,13 +68,6 @@ fn melody(app: &crate::ui::App, id: PatternId) -> Vec<LaneNote> {
     (0..16)
         .map(|step| super::lane(app, id, step, Lane::Melody).note)
         .collect()
-}
-
-fn type_seed(app: &mut crate::ui::App, digits: &str) {
-    select_regen_row(app, Row::Seed);
-    for digit in digits.chars() {
-        press(app, KeyCode::Char(digit));
-    }
 }
 
 #[test]
@@ -124,6 +124,36 @@ fn ctrl_e_opens_the_tracker_pattern_and_reopen_prefills_the_stored_form() {
         rendered.contains("freeze melody") && rendered.contains("[x]"),
         "freeze rendered: {rendered}"
     );
+
+    // The Close action row stores the same way Esc does.
+    select_regen_row(&mut app, Row::Close);
+    press(&mut app, KeyCode::Enter);
+    assert!(app.regeneration.is_none());
+    assert_eq!(
+        app.tracker_regeneration.as_ref().unwrap().form.seed_text,
+        "77",
+        "Close action stores the form too"
+    );
+}
+
+#[test]
+fn keep_seed_toggle_is_retained_and_prefilled_when_the_seed_stays_blank() {
+    let (_directory, mut app, _log) = app();
+    tracker_on_generated(&mut app);
+    ctrl_e(&mut app);
+    select_regen_row(&mut app, Row::KeepSeed);
+    press(&mut app, KeyCode::Enter);
+    assert!(app.regeneration.as_ref().unwrap().form.keep_seed);
+    press(&mut app, KeyCode::Esc);
+    assert!(app.tracker_regeneration.as_ref().unwrap().form.keep_seed);
+
+    ctrl_e(&mut app);
+    assert!(app.regeneration.as_ref().unwrap().form.keep_seed);
+    let rendered = frame_lines(&mut app).join("\n");
+    assert!(
+        rendered.contains("keep seed") && rendered.contains("on"),
+        "keep seed prefilled on: {rendered}"
+    );
 }
 
 #[test]
@@ -150,12 +180,17 @@ fn a_song_overlay_starts_fresh_and_never_overwrites_tracker_retained_settings() 
         "Song overlay close never writes the tracker's retained form"
     );
 
-    // Closing the tracker clears the retained settings; a later Song overlay
-    // still starts fresh and writes nothing.
+    // Closing the tracker clears the retained settings; a real Song-page
+    // overlay still starts fresh and writes nothing.
     press(&mut app, KeyCode::Esc);
     assert!(app.tracker.is_none());
     assert!(app.tracker_regeneration.is_none());
-    let _ = id;
+    app.pool_selection = Some(id);
+    press(&mut app, KeyCode::Char('r'));
+    assert!(app.regeneration.is_some());
+    assert!(app.regeneration.as_ref().unwrap().form.seed_text.is_empty());
+    press(&mut app, KeyCode::Esc);
+    assert!(app.tracker_regeneration.is_none());
 }
 
 #[test]
@@ -233,40 +268,18 @@ fn commit_from_the_tracker_keeps_the_overlay_and_feeds_the_warning_lifecycle() {
 }
 
 #[test]
-fn retained_form_survives_quick_regenerations_edits_and_undo_on_the_same_pattern() {
-    let (_directory, mut app, _log) = app();
-    let id = tracker_on_generated(&mut app);
-    ctrl_e(&mut app);
-    press(&mut app, KeyCode::Esc);
-    assert!(app.tracker_regeneration.is_some(), "defaults are retained");
-
-    quick_regenerate(&mut app, false);
-    quick_regenerate(&mut app, true);
-    assert_eq!(app.tracker.as_ref().unwrap().pattern_id, id);
-    let retained = app
-        .tracker_regeneration
-        .as_ref()
-        .expect("quick regeneration keeps the retained form");
-    assert_eq!(retained.pattern_id, id);
-
-    press(&mut app, KeyCode::Char('c'));
-    assert!(app.tracker_regeneration.is_some(), "edit keeps retained");
-
-    press_with(&mut app, KeyCode::Char('z'), KeyModifiers::CONTROL);
-    assert_eq!(app.tracker.as_ref().unwrap().pattern_id, id);
-    assert!(
-        app.tracker_regeneration.is_some(),
-        "undo on the same pattern keeps retained"
-    );
-}
-
-#[test]
 fn blank_retained_seed_keeps_the_quick_shortcut_keep_seed_meaning() {
     let (_directory, mut app, _log) = app();
     let id = tracker_on_generated(&mut app);
-    ctrl_e(&mut app);
-    press(&mut app, KeyCode::Esc);
     let first = seed(&app);
+    ctrl_e(&mut app);
+    // A preview is an overlay action only; it changes nothing and quick
+    // regeneration still commits afterwards.
+    select_regen_row(&mut app, Row::PreviewCandidate);
+    press(&mut app, KeyCode::Enter);
+    assert!(app.regeneration.as_ref().unwrap().result.is_some());
+    assert_eq!(seed(&app), first, "preview takes no document change");
+    press(&mut app, KeyCode::Esc);
 
     quick_regenerate(&mut app, false);
     let next = seed(&app);
@@ -311,103 +324,4 @@ fn explicit_retained_seed_is_sent_by_both_quick_shortcuts_with_overrides_and_fre
         app.tracker_regeneration.as_ref().unwrap().form.seed_text,
         "12345"
     );
-}
-
-#[test]
-fn closing_moved_off_the_original_pattern_discards_the_form_instead_of_writing_it() {
-    let (_directory, mut app, _log) = app();
-    let id = tracker_on_generated(&mut app);
-    let other = app.song.as_ref().unwrap().patterns[1].id;
-    ctrl_e(&mut app);
-    type_seed(&mut app, "99");
-    // Simulate an undo/clamp that moved the Tracker off the overlay's
-    // original pattern while the overlay stayed open.
-    app.tracker.as_mut().unwrap().pattern_id = other;
-    press(&mut app, KeyCode::Esc);
-    assert!(app.regeneration.is_none());
-    assert!(
-        app.tracker_regeneration.is_none(),
-        "values are discarded, never written to the new pattern {other}"
-    );
-    let _ = id;
-}
-
-#[test]
-fn an_undo_clamp_to_another_pattern_drops_the_retained_form() {
-    let (_directory, mut app, _log) = app();
-    generated(&mut app);
-    app.tab = Tab::Song;
-    app.song_focus = SongPane::Pool;
-    let original = app.song.as_ref().unwrap().patterns[0].id;
-    app.pool_selection = Some(original);
-    press(&mut app, KeyCode::Char('c'));
-    let copy = app.pool_selection.expect("copy is selected");
-    assert_ne!(copy, original);
-    press(&mut app, KeyCode::Enter);
-    assert_eq!(app.tracker.as_ref().unwrap().pattern_id, copy);
-    ctrl_e(&mut app);
-    type_seed(&mut app, "99");
-    press(&mut app, KeyCode::Esc);
-    assert_eq!(app.tracker_regeneration.as_ref().unwrap().pattern_id, copy);
-
-    press_with(&mut app, KeyCode::Char('z'), KeyModifiers::CONTROL);
-    assert_ne!(
-        app.tracker.as_ref().unwrap().pattern_id,
-        copy,
-        "undo removed the copy and clamped the tracker"
-    );
-    assert!(
-        app.tracker_regeneration.is_none(),
-        "settings for the removed pattern are dropped"
-    );
-}
-
-#[test]
-fn retained_settings_clear_on_tracker_close_another_pattern_and_song_replacement() {
-    let (_directory, mut app, _log) = app();
-    let id = tracker_on_generated(&mut app);
-    ctrl_e(&mut app);
-    press(&mut app, KeyCode::Esc);
-    assert!(app.tracker_regeneration.is_some());
-
-    press(&mut app, KeyCode::Esc);
-    assert!(app.tracker.is_none());
-    assert!(app.tracker_regeneration.is_none(), "tracker close clears");
-
-    // Opening another pattern clears whatever the previous one stored.
-    let other = app.song.as_ref().unwrap().patterns[1].id;
-    app.pool_selection = Some(id);
-    press(&mut app, KeyCode::Enter);
-    ctrl_e(&mut app);
-    press(&mut app, KeyCode::Esc);
-    assert!(app.tracker_regeneration.is_some());
-    press(&mut app, KeyCode::Esc);
-    app.pool_selection = Some(other);
-    press(&mut app, KeyCode::Enter);
-    assert_eq!(app.tracker.as_ref().unwrap().pattern_id, other);
-    assert!(app.tracker_regeneration.is_none(), "another pattern clears");
-
-    // UI song replacement.
-    ctrl_e(&mut app);
-    press(&mut app, KeyCode::Esc);
-    assert!(app.tracker_regeneration.is_some());
-    app.new_song();
-    assert!(app.tracker_regeneration.is_none(), "UI replacement clears");
-
-    // API document replacement.
-    let _id = open_tracker(&mut app);
-    ctrl_e(&mut app);
-    press(&mut app, KeyCode::Esc);
-    assert!(app.tracker_regeneration.is_some());
-    execute_from_api(
-        &mut app,
-        OperationRequest::NewSong {
-            flags: ConfirmFlags {
-                discard: true,
-                ..ConfirmFlags::none()
-            },
-        },
-    )
-    .expect("api new song");
-    assert!(app.tracker_regeneration.is_none(), "API replacement clears");
 }

@@ -26,7 +26,7 @@ use super::dialog::Dialog;
 use super::export::{self, Summary};
 use super::generator::GeneratorState;
 use super::mouse::{MouseAction, MouseRegistry};
-use super::regeneration::RegenerationState;
+use super::regeneration::{RegenerationState, RetainedRegeneration};
 use super::screen::{Screen, Tab};
 use super::shell::{self, ShellLayout};
 use super::songs::{self, SongRow};
@@ -108,7 +108,7 @@ pub struct App {
     /// The Tracker's retained Regeneration form for its current pattern,
     /// stored when a Tracker-originated overlay closes and reused by `Ctrl+E`
     /// and the quick regenerate keys until that pattern or song changes.
-    pub(crate) tracker_regeneration: Option<super::regeneration::RetainedRegeneration>,
+    pub(crate) tracker_regeneration: Option<RetainedRegeneration>,
     /// Song-snapshot undo and redo stacks.
     pub(crate) undo: Vec<Song>,
     pub(crate) redo: Vec<Song>,

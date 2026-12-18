@@ -43,6 +43,7 @@ mod regeneration_slot;
 mod regeneration_slot_stale;
 mod regeneration_slot_support;
 mod regeneration_tracker;
+mod regeneration_tracker_lifecycle;
 mod shell_render;
 mod song;
 mod song_bpm;

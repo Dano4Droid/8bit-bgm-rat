@@ -17,38 +17,10 @@ pub(crate) struct MelodyOverrides {
 }
 
 /// The Tracker's quick regeneration: apply the pattern's retained form
-/// (overrides, freeze, explicit seed) when one exists. A blank retained seed
-/// keeps the shortcut's own keep-seed meaning; an explicit retained seed is
-/// sent by both shortcuts with `keep_seed: false`.
+/// through the shared regeneration request mapping.
 pub(crate) fn regenerate_tracker(app: &mut App, pattern_id: PatternId, keep_seed: bool) {
-    let retained = app
-        .tracker_regeneration
-        .as_ref()
-        .filter(|retained| retained.pattern_id == pattern_id);
-    let (seed, keep_seed, overrides, freeze) = match retained {
-        Some(retained) => {
-            let (seed, _) = retained.form.seed_request();
-            let keep_seed = if seed.is_some() { false } else { keep_seed };
-            (
-                seed,
-                keep_seed,
-                retained.form.overrides(),
-                retained.form.freeze_tokens(),
-            )
-        }
-        None => (None, keep_seed, None, Vec::new()),
-    };
-    if let Err(error) = execute(
-        app,
-        OperationRequest::RegeneratePattern {
-            pattern_id,
-            keep_seed,
-            seed,
-            dry_run: false,
-            overrides,
-            freeze,
-        },
-    ) {
+    let request = super::regeneration::tracker_quick_request(app, pattern_id, keep_seed);
+    if let Err(error) = execute(app, request) {
         app.set_status(error.message());
     }
 }

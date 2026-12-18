@@ -8,7 +8,9 @@
 //! [`clear_for_restore`](App::clear_for_restore) (undo/redo restore) and
 //! [`clear_for_replacement`](App::clear_for_replacement) (document
 //! replacement), the same paths that invalidate every other song-derived
-//! view state. Live analysis warnings (the `Analysis` section, pool-row
+//! view state. Retained Tracker regeneration settings share the replacement
+//! hook so API document replacement clears them too. Live analysis warnings
+//! (the `Analysis` section, pool-row
 //! markers, the header loop-seam line) are never cached: every render
 //! computes them from the live document through the shared analysis rules.
 
