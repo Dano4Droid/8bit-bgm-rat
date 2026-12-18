@@ -484,7 +484,7 @@ fn no_op_play_range_set_and_reset_leave_the_song_clean_and_playing() {
 }
 
 #[test]
-fn manual_gui_reset_keeps_its_dirty_no_op_behavior() {
+fn manual_gui_play_range_handlers_keep_their_dirty_no_op_behavior() {
     let (_directory, mut app, id) = app_with_pattern();
     reference_twice(&mut app, id);
     app.undo.clear();
@@ -498,6 +498,35 @@ fn manual_gui_reset_keeps_its_dirty_no_op_behavior() {
     assert_eq!(app.status_message(), None);
     assert_eq!(app.export_summary, None);
     assert!(app.undo.is_empty(), "manual reset takes no snapshot");
+
+    for (label, action) in [
+        (
+            "set start",
+            (|app: &mut crate::ui::App| app.set_play_start(0)) as fn(&mut crate::ui::App),
+        ),
+        ("set end", |app: &mut crate::ui::App| app.set_play_end(1)),
+    ] {
+        app.dirty = false;
+        app.set_status("pending");
+        app.export_summary = Some(crate::ui::export::summary(app.song.as_ref()));
+        action(&mut app);
+        assert!(app.dirty, "manual handle {label} still marks dirty");
+        assert_eq!(app.status_message(), None);
+        assert_eq!(app.export_summary, None);
+        assert!(
+            app.undo.is_empty(),
+            "manual handle {label} takes no snapshot"
+        );
+    }
+
+    // An empty arrangement was and remains a silent early return.
+    let (_empty_directory, mut empty_app, _id) = app_with_pattern();
+    empty_app.set_play_start(0);
+    empty_app.set_play_end(0);
+    assert!(
+        !empty_app.dirty,
+        "empty-arrangement handle edits stay clean"
+    );
 }
 
 #[test]

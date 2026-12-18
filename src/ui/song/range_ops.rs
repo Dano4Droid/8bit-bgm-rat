@@ -28,35 +28,42 @@ impl App {
 
     /// Set the start handle, clamped against the end handle, through the
     /// operation layer.
+    ///
+    /// Like the manual reset, the GUI handle setters keep their historical
+    /// dirty-on-write behavior on a no-op; only the operation API's
+    /// `set_play_range` aligns no-ops with the other document mutations. An
+    /// empty arrangement was and remains a silent early return.
     pub(crate) fn set_play_start(&mut self, slot: usize) {
-        if self.song.is_none() {
-            return;
-        }
-        if let Err(error) = execute(
-            self,
-            OperationRequest::SetPlayRange {
-                play_start: Some(slot),
-                play_end: None,
-            },
-        ) {
-            self.set_status(error.message());
-        }
+        self.set_manual_play_range(OperationRequest::SetPlayRange {
+            play_start: Some(slot),
+            play_end: None,
+        });
     }
 
     /// Set the end handle, clamped against the start handle, through the
     /// operation layer.
     pub(crate) fn set_play_end(&mut self, slot: usize) {
+        self.set_manual_play_range(OperationRequest::SetPlayRange {
+            play_start: None,
+            play_end: Some(slot),
+        });
+    }
+
+    fn set_manual_play_range(&mut self, request: OperationRequest) {
         if self.song.is_none() {
             return;
         }
-        if let Err(error) = execute(
-            self,
-            OperationRequest::SetPlayRange {
-                play_start: None,
-                play_end: Some(slot),
-            },
-        ) {
-            self.set_status(error.message());
+        match execute(self, request) {
+            Ok(OperationOutput::PlayRangeUpdated { changed: false, .. })
+                if self
+                    .song
+                    .as_ref()
+                    .is_some_and(|song| !song.arrangement.is_empty()) =>
+            {
+                self.mark_edited();
+            }
+            Ok(_) => {}
+            Err(error) => self.set_status(error.message()),
         }
     }
 
