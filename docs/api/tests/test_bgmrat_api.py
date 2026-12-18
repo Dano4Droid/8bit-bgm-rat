@@ -538,12 +538,25 @@ class HelpAndCallHelperTests(unittest.TestCase):
             if (
                 isinstance(node, ast.Call)
                 and isinstance(node.func, ast.Name)
-                and node.func.id == "call"
+                and node.func.id in ("call", "_run_operation")
                 and node.args
                 and isinstance(node.args[0], ast.Constant)
                 and isinstance(node.args[0].value, str)
             ):
                 literals.add(node.args[0].value)
+            if (
+                isinstance(node, ast.Assign)
+                and len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Name)
+                and node.targets[0].id == "_READ_OPERATION_BY_COMMAND"
+                and isinstance(node.value, ast.Dict)
+            ):
+                literals.update(
+                    value.value
+                    for value in node.value.values
+                    if isinstance(value, ast.Constant)
+                    and isinstance(value.value, str)
+                )
         self.assertEqual(literals, set(bgmrat_api.READ_OPS))
         # The Rust drift check reads this one single-line literal.
         lines = [line for line in source.splitlines() if line.startswith("READ_OPS = (")]

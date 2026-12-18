@@ -694,6 +694,83 @@ def _compact(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
+# Operation behind each read subcommand. The op passthrough uses its
+# positional name instead, so these stay the CLI's literal read set that
+# READ_OPS pins (see the AST drift test).
+_READ_OPERATION_BY_COMMAND = {
+    "song": "get_song",
+    "patterns": "get_song",
+    "pattern": "get_song",
+    "library": "get_library",
+    "generator": "get_song_generator",
+    "songs": "list_songs",
+    "playback": "get_playback",
+    "settings": "get_settings",
+}
+
+
+def _run_operation(
+    operation,
+    payload,
+    *,
+    args,
+    env,
+    transport,
+    json_mode,
+    out,
+    render=None,
+    render_json=None,
+    malformed=None,
+    validate_before_json=False,
+):
+    """Resolve the endpoint, call one operation, and print its outcome.
+
+    With no renderer (``op``) the result prints as compact JSON, or the
+    full envelope under ``--json``. Otherwise the renderer's text prints
+    and ``--json`` prints the full envelope, unless ``render_json`` handles
+    a raw-object exception. Rendering errors convert to ``unreachable``;
+    ``validate_before_json`` renders (and validates) before ``--json``
+    prints the envelope.
+    """
+    endpoint = resolve_endpoint(
+        url=args.url, token=args.token, cacert=args.cacert, env=env
+    )
+    envelope = call(operation, payload, endpoint=endpoint, transport=transport)
+    if render is None:
+        print(_compact(envelope if json_mode else envelope["result"]), file=out)
+        return 0
+    if json_mode and not validate_before_json and render_json is None:
+        print(_compact(envelope), file=out)
+        return 0
+    result = envelope["result"]
+    try:
+        if json_mode and render_json is not None:
+            text = render_json(result)
+        else:
+            text = render(result)
+    except (AttributeError, KeyError, TypeError) as error:
+        raise CliFailure("unreachable", f"{malformed}: {error}") from error
+    if json_mode and render_json is None:
+        print(_compact(envelope), file=out)
+        return 0
+    print(text, file=out)
+    return 0
+
+
+def _pattern_by_id(document, pattern_id):
+    pattern = next(
+        (
+            item
+            for item in document["patterns"]
+            if item.get("id") == pattern_id
+        ),
+        None,
+    )
+    if pattern is None:
+        raise CliFailure("not_found", f"no pattern {pattern_id}")
+    return pattern
+
+
 def _reconfigure_stdio():
     # Windows consoles use a local code page; names/titles are UTF-8.
     # stderr backslashreplace keeps diagnostics from crashing there.
@@ -723,108 +800,97 @@ def main(argv=None, *, transport=None, env=None, stdin=None):
             return exit_.code if isinstance(exit_.code, int) else 2
         json_mode = bool(args.json)
         if args.command == "op":
+            # Payload parsing precedes endpoint resolution here so a bad
+            # payload reports bad_payload even when the endpoint is missing.
             payload = _parse_payload(args.payload, in_stream, file_path=args.payload_file)
-            endpoint = resolve_endpoint(
-                url=args.url, token=args.token, cacert=args.cacert, env=env
+            return _run_operation(
+                args.name,
+                payload,
+                args=args,
+                env=env,
+                transport=transport,
+                json_mode=json_mode,
+                out=out,
             )
-            envelope = call(args.name, payload, endpoint=endpoint, transport=transport)
-            print(_compact(envelope if json_mode else envelope["result"]), file=out)
-            return 0
         if args.command in ("song", "patterns", "pattern"):
-            endpoint = resolve_endpoint(
-                url=args.url, token=args.token, cacert=args.cacert, env=env
-            )
-            envelope = call("get_song", {}, endpoint=endpoint, transport=transport)
-            if json_mode and args.command != "pattern":
-                print(_compact(envelope), file=out)
-                return 0
-            result = envelope["result"]
-            try:
+            command = args.command
+
+            def render_song(result):
                 document = _song_document(result)
-                if args.command == "song":
-                    lines = _song_lines(result)
-                elif args.command == "patterns":
-                    lines = _pattern_table_lines(document["patterns"])
-                else:
-                    pattern = next(
-                        (
-                            item
-                            for item in document["patterns"]
-                            if item.get("id") == args.pattern_id
-                        ),
-                        None,
-                    )
-                    if pattern is None:
-                        raise CliFailure(
-                            "not_found", f"no pattern {args.pattern_id}"
-                        )
-                    start, end = _slice_bounds(
-                        args.from_step,
-                        args.to_step,
-                        len(pattern.get("steps", [])),
-                    )
-                    if json_mode:
-                        print(_compact(pattern), file=out)
-                        return 0
-                    lines = _pattern_lines(pattern, start, end)
-            except (AttributeError, KeyError, TypeError) as error:
-                raise CliFailure(
-                    "unreachable",
-                    f"get_song result is not a song document: {error}",
-                ) from error
-            print("\n".join(lines), file=out)
-            return 0
+                if command == "song":
+                    return "\n".join(_song_lines(result))
+                if command == "patterns":
+                    return "\n".join(_pattern_table_lines(document["patterns"]))
+                pattern = _pattern_by_id(document, args.pattern_id)
+                start, end = _slice_bounds(
+                    args.from_step,
+                    args.to_step,
+                    len(pattern.get("steps", [])),
+                )
+                return "\n".join(_pattern_lines(pattern, start, end))
+
+            def render_pattern_json(result):
+                # The raw pattern exception keeps slice-range validation
+                # ahead of the JSON print, matching the text path.
+                document = _song_document(result)
+                pattern = _pattern_by_id(document, args.pattern_id)
+                _slice_bounds(
+                    args.from_step,
+                    args.to_step,
+                    len(pattern.get("steps", [])),
+                )
+                return _compact(pattern)
+
+            return _run_operation(
+                _READ_OPERATION_BY_COMMAND[command],
+                {},
+                args=args,
+                env=env,
+                transport=transport,
+                json_mode=json_mode,
+                out=out,
+                render=render_song,
+                render_json=render_pattern_json if command == "pattern" else None,
+                malformed="get_song result is not a song document",
+            )
         if args.command == "library":
-            endpoint = resolve_endpoint(
-                url=args.url, token=args.token, cacert=args.cacert, env=env
-            )
-            envelope = call("get_library", {}, endpoint=endpoint, transport=transport)
-            result = envelope["result"]
-            try:
+            return _run_operation(
+                _READ_OPERATION_BY_COMMAND["library"],
+                {},
+                args=args,
+                env=env,
+                transport=transport,
+                json_mode=json_mode,
+                out=out,
                 # Rendering validates the family/id selection (an unknown id
-                # is a CLI-side not_found) before the --json early return
-                # below, so `library chords 99 --json` exits 1 instead of
-                # printing the successful envelope.
-                lines = _library_lines(result, args.family, args.id)
-            except (AttributeError, KeyError, TypeError) as error:
-                raise CliFailure(
-                    "unreachable", f"library result is malformed: {error}"
-                ) from error
-            if json_mode:
-                print(_compact(envelope), file=out)
-                return 0
-            print("\n".join(lines), file=out)
-            return 0
-        if args.command in ("generator", "songs", "playback", "settings"):
-            endpoint = resolve_endpoint(
-                url=args.url, token=args.token, cacert=args.cacert, env=env
+                # is a CLI-side not_found) before the --json envelope print,
+                # so `library chords 99 --json` exits 1 instead of printing
+                # the successful envelope.
+                render=lambda result: "\n".join(
+                    _library_lines(result, args.family, args.id)
+                ),
+                malformed="library result is malformed",
+                validate_before_json=True,
             )
+        if args.command in ("generator", "songs", "playback", "settings"):
+            command = args.command
             renderers = {
                 "generator": _generator_lines,
                 "songs": _songs_lines,
                 "playback": _playback_lines,
                 "settings": _settings_lines,
             }
-            if args.command == "generator":
-                envelope = call("get_song_generator", {}, endpoint=endpoint, transport=transport)
-            elif args.command == "songs":
-                envelope = call("list_songs", {}, endpoint=endpoint, transport=transport)
-            elif args.command == "playback":
-                envelope = call("get_playback", {}, endpoint=endpoint, transport=transport)
-            else:
-                envelope = call("get_settings", {}, endpoint=endpoint, transport=transport)
-            if json_mode:
-                print(_compact(envelope), file=out)
-                return 0
-            try:
-                lines = renderers[args.command](envelope["result"])
-            except (AttributeError, KeyError, TypeError) as error:
-                raise CliFailure(
-                    "unreachable",
-                    f"{args.command} result is malformed: {error}",
-                ) from error
-            print("\n".join(lines), file=out)
-            return 0
+            return _run_operation(
+                _READ_OPERATION_BY_COMMAND[command],
+                {},
+                args=args,
+                env=env,
+                transport=transport,
+                json_mode=json_mode,
+                out=out,
+                render=lambda result: "\n".join(renderers[command](result)),
+                malformed=f"{command} result is malformed",
+            )
         raise CliFailure("usage", f"unknown subcommand: {args.command}")
     except ApiFailure as failure:
         if json_mode:
