@@ -87,7 +87,7 @@ pub(crate) fn measure(song: &Song) -> Result<SongDurationFacts, String> {
 /// segment instead of showing a stale or fabricated figure.
 pub(crate) fn measure_transport(app: &crate::ui::app::App) -> Option<SongDurationFacts> {
     let song = app.song.as_ref()?;
-    app.derived().duration(song, app.document_revision()).ok()
+    app.cached_duration(song).ok()
 }
 
 /// The transport line's `~m:ss` segment from `estimated_seconds`: total

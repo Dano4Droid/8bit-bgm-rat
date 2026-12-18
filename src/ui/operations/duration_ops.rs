@@ -16,9 +16,6 @@ use super::types::OperationError;
 /// `validation_failed` naming the compile failure, with no estimate.
 pub(crate) fn get_song_duration(app: &App) -> Result<OperationOutput, OperationError> {
     let song = open_song(app)?;
-    let facts = app
-        .derived()
-        .duration(song, app.document_revision())
-        .map_err(validation_failed)?;
+    let facts = app.cached_duration(song).map_err(validation_failed)?;
     Ok(OperationOutput::SongDuration(facts))
 }
