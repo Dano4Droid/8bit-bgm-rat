@@ -320,4 +320,3 @@ pub(crate) fn current_lane_tone(app: &App) -> Option<ToneId> {
         .find(|(candidate, _)| *candidate == lane)
         .map(|(_, lane)| lane.tone)
 }
-
