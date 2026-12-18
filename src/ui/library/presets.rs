@@ -16,6 +16,7 @@ use super::LibraryState;
 use super::edit;
 use super::rows::Page;
 use super::view;
+use crate::model::note::bpm;
 use crate::model::preset::Preset;
 use crate::model::song::SongGenerator;
 use crate::model::step::Meter;
@@ -66,7 +67,7 @@ fn form_for(preset: &Preset) -> GeneratorForm {
 /// The value column for every field row.
 fn values(preset: &Preset) -> Vec<String> {
     vec![
-        format!("{} ({} BPM)", preset.speed, 28800 / preset.speed.max(1)),
+        format!("{} ({} BPM)", preset.speed, bpm(preset.speed)),
         preset.chord.to_string(),
         preset.bass.to_string(),
         preset.bass_quantize.to_string(),

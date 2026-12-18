@@ -25,6 +25,42 @@ pub const STEP_SPEED_MIN: u16 = 120;
 /// See [`STEP_SPEED_MIN`].
 pub const STEP_SPEED_MAX: u16 = 432;
 
+/// Whole BPM for a raw speed: `28800 / speed`, and `0` for a zero speed.
+///
+/// Zero is an explicit sentinel for an invalid raw speed; validated song and
+/// preset speeds are never zero. Every BPM surface (display and API) uses this
+/// rule so a transient zero form value cannot display a bogus tempo.
+pub fn bpm(speed: u16) -> u16 {
+    28800u16.checked_div(speed).unwrap_or(0)
+}
+
+/// Sharp-spelled note names for the twelve pitch classes, displayed uppercase.
+const NOTE_NAMES: [&str; 12] = [
+    "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
+];
+
+/// Sharp-spelled note names for the twelve pitch classes, used by the tracker's
+/// lowercase serialized note stream.
+const LOWERCASE_NOTE_NAMES: [&str; 12] = [
+    "c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b",
+];
+
+/// The uppercase sharp-spelled pitch-class name of `note`, e.g. `C#`.
+pub fn pitch_class_name(note: u8) -> &'static str {
+    NOTE_NAMES[usize::from(note % 12)]
+}
+
+/// A pitch as an uppercase note name with its octave, e.g. `C#4`.
+pub fn note_name(note: u8) -> String {
+    format!("{}{}", pitch_class_name(note), note / 12)
+}
+
+/// The lowercase sharp-spelled pitch-class name used by the tracker's note
+/// stream, e.g. `c#`.
+pub fn lowercase_pitch_class_name(note: u8) -> &'static str {
+    LOWERCASE_NOTE_NAMES[usize::from(note % 12)]
+}
+
 const HEX_DIGITS: [char; 16] = [
     '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f',
 ];

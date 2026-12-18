@@ -11,7 +11,7 @@ use super::layout::Layout;
 pub struct Preset {
     pub id: PresetId,
     pub name: String,
-    /// Source raw tempo; displayed BPM is `28800 // speed`.
+    /// Source raw tempo; displayed BPM is [`super::note::bpm`] of this speed.
     pub speed: u16,
     pub chord: ChordId,
     pub bass: BassId,

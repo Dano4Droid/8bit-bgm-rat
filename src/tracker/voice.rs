@@ -13,10 +13,6 @@ use crate::model::tone::Wave;
 use super::compile::CompileError;
 use super::compiled::CompiledChannel;
 
-const NOTE_NAMES: [&str; 12] = [
-    "c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b",
-];
-
 pub(super) struct ChannelState<'a> {
     pub(super) note_cnt: usize,
     pub(super) tone: ToneId,
@@ -183,7 +179,7 @@ pub(super) fn put_notes(
 }
 
 fn push_note_name(out: &mut String, note: u8) {
-    out.push_str(NOTE_NAMES[usize::from(note % 12)]);
+    out.push_str(lowercase_pitch_class_name(note));
     out.push(char::from(b'0' + note / 12));
 }
 

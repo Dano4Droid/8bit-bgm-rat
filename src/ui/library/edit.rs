@@ -39,15 +39,8 @@ pub(super) fn selected_index(state: &LibraryState, library: &Library) -> Option<
     (len > 0).then(|| state.item.min(len - 1))
 }
 
-/// The note names the instrument sweep and previews display.
-const NOTE_NAMES: [&str; 12] = [
-    "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
-];
-
 /// A pitch as a note name.
-pub(super) fn note_name(note: u8) -> String {
-    format!("{}{}", NOTE_NAMES[usize::from(note % 12)], note / 12)
-}
+pub(super) use crate::model::note::note_name;
 
 /// The tone id audition falls back to: id 0 when present, else the first tone.
 pub(super) fn fallback_tone(library: &Library) -> Option<u32> {

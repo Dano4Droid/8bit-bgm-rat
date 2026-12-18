@@ -8,11 +8,7 @@
 //! names: `C`, `Am`, `Dm7`.
 
 use super::chord::{ChordMask, ChordSpan};
-
-/// Note names for the twelve pitch classes, sharp-spelled.
-const NOTE_NAMES: [&str; 12] = [
-    "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
-];
+use super::note::pitch_class_name;
 
 /// Decode one mask (with its optional explicit base) to a chord symbol.
 pub fn chord_symbol(mask: ChordMask, base: Option<u8>) -> String {
@@ -39,7 +35,7 @@ pub fn chord_symbol(mask: ChordMask, base: Option<u8>) -> String {
         [0, 5, 7] => "sus4",
         _ => "",
     };
-    format!("{}{quality}", NOTE_NAMES[root])
+    format!("{}{quality}", pitch_class_name(root as u8))
 }
 
 /// Decode the lowest-loc chord span of a pattern, or `None` without spans.

@@ -7,6 +7,7 @@
 //! dialogs) stay in the calling handler.
 
 use crate::model::ids::PatternId;
+use crate::model::note::bpm;
 use crate::storage::{list_songs, load_song, song_path};
 
 use super::super::app::App;
@@ -328,7 +329,7 @@ fn song_list(app: &App) -> Result<Vec<SongRow>, OperationError> {
         let (title, bpm, bars, patterns) = match load_song(&path) {
             Ok(song) => (
                 song.metadata.title.clone(),
-                Some(28800 / song.generator.speed.max(1)),
+                Some(bpm(song.generator.speed)),
                 song.arrangement.len(),
                 song.patterns.len(),
             ),

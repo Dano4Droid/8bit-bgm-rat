@@ -18,6 +18,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 
 use crate::model::library::Library;
+use crate::model::note::bpm;
 
 use super::app::App;
 use super::format::layout_text;
@@ -83,7 +84,7 @@ impl GeneratorState {
                     .map(|chord| chord.name.as_str()),
             ),
             Row::PatternEntry => (self.form.pattern_entry + 1).to_string(),
-            Row::Tempo => format!("{} ({})", self.form.speed, 28800 / self.form.speed.max(1)),
+            Row::Tempo => format!("{} ({})", self.form.speed, bpm(self.form.speed)),
             Row::Meter => format!("{}/{}", self.form.meter.num, self.form.meter.den),
             Row::StepNote => format!("1/{}", self.form.step),
             Row::Bass => named(

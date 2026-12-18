@@ -96,11 +96,6 @@ pub(super) fn resolve_rows(
     rows
 }
 
-/// Whole BPM for a raw speed: `28800 / speed`, and `0` for a zero speed.
-pub fn bpm(speed: u16) -> u16 {
-    28800u16.checked_div(speed).unwrap_or(0)
-}
-
 fn default_tone(song: &Song) -> ToneId {
     song.libraries.tones.first().map_or(0, |tone| tone.id)
 }
