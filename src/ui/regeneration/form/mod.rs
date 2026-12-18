@@ -17,6 +17,16 @@ use crate::model::song::RowChoice;
 use crate::model::step::Lane;
 use crate::ui::operations::RegenOverrides;
 
+/// The seed digit buffer would exceed the unsigned 64-bit maximum.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct SeedOverflow;
+
+impl std::fmt::Display for SeedOverflow {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("seed overflows the unsigned 64-bit maximum")
+    }
+}
+
 /// The overlay's editable values, always starting fresh at the unchanged
 /// defaults for every Song-tab overlay.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -72,14 +82,14 @@ impl RegenerationForm {
 
     /// Append one decimal digit to the seed; `Err` on u64 overflow, leaving
     /// the previous value untouched.
-    pub fn append_seed_digit(&mut self, digit: u8) -> Result<(), ()> {
+    pub fn append_seed_digit(&mut self, digit: u8) -> Result<(), SeedOverflow> {
         let mut candidate = self.seed_text.clone();
         candidate.push(char::from(b'0' + digit));
         if candidate.parse::<u64>().is_ok() {
             self.seed_text = candidate;
             Ok(())
         } else {
-            Err(())
+            Err(SeedOverflow)
         }
     }
 

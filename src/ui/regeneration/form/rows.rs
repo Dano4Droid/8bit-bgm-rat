@@ -4,7 +4,7 @@
 use crate::model::ids::PatternId;
 
 /// Which regeneration target the overlay was opened for. Captured at open and
-/// fixed while the overlay is open; arrangement slots extend this enum.
+/// fixed while the overlay is open.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum RegenerationTarget {
     Pattern { pattern_id: PatternId, name: String },

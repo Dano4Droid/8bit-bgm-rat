@@ -350,7 +350,7 @@ pub const REGENERATION_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "freeze",
-            "freeze melody, free bass, sub, drums, reverb, timing and freeze channel 1-4 render [ ]/[x]; Enter toggles and Backspace/Delete unselects; selected tokens are sent in row order and duplicate/alias validation errors show inline and change nothing",
+            "freeze melody, freeze bass, freeze sub, freeze drums, freeze reverb, freeze timing and freeze channel 1-4 render [ ]/[x]; Enter toggles and Backspace/Delete unselects; selected tokens are sent in row order and duplicate/alias validation errors show inline and change nothing",
         ),
         TopicBlock::entry(
             "Preview candidate",

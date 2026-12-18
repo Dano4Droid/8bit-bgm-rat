@@ -191,11 +191,8 @@ fn type_digit(app: &mut App, digit: u8) {
         return;
     };
     state.clear_feedback();
-    if state.form.append_seed_digit(digit).is_err() {
-        state.error = Some(format!(
-            "seed {} overflows the unsigned 64-bit maximum",
-            format!("{}{digit}", state.form.seed_text)
-        ));
+    if let Err(error) = state.form.append_seed_digit(digit) {
+        state.error = Some(error.to_string());
     }
 }
 
