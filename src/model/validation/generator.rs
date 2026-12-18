@@ -3,9 +3,26 @@
 
 use super::super::layout::Layout;
 use super::super::library::Library;
-use super::super::song::{BARS_MAX, GeneratorParams, SongGenerator};
+use super::super::song::{BARS_MAX, BARS_MIN, GeneratorParams, SongGenerator};
 use super::super::step::Meter;
-use super::{ValidationError, check_layout, check_meter, check_speed, check_step_denominator};
+use super::{
+    ValidationError, check_layout, check_meter, check_references, check_speed,
+    check_step_denominator,
+};
+
+/// The whole-song bar count rule shared by song validation and operations.
+pub(crate) fn check_bars(context: &str, bars: u16) -> Result<(), ValidationError> {
+    if (BARS_MIN..=BARS_MAX).contains(&bars) {
+        Ok(())
+    } else {
+        Err(ValidationError::OutOfRange {
+            context: context.to_owned(),
+            field: "bars",
+            value: i64::from(bars),
+            allowed: "1..=256",
+        })
+    }
+}
 
 /// The range-checked generator fields, shared by the song block and `origin.params`.
 pub(crate) struct GeneratorRanges<'a> {
@@ -81,15 +98,21 @@ pub(crate) fn check_generator_ranges(ranges: GeneratorRanges<'_>) -> Result<(), 
     check_final_bar(context, "drums_final_bar", drums_final_bar)?;
     check_lowest_note(context, melo_lowest_note)?;
     check_density(context, melo_density)?;
-    if !(-5..=6).contains(&transpose) {
-        return Err(ValidationError::OutOfRange {
+    check_transpose(context, transpose)?;
+    check_layout(context, layout)
+}
+
+pub(crate) fn check_transpose(context: &str, transpose: i8) -> Result<(), ValidationError> {
+    if (-5..=6).contains(&transpose) {
+        Ok(())
+    } else {
+        Err(ValidationError::OutOfRange {
             context: context.to_owned(),
             field: "transpose",
             value: i64::from(transpose),
             allowed: "-5..=6",
-        });
+        })
     }
-    check_layout(context, layout)
 }
 
 pub(crate) fn check_bass_quantize(context: &str, bass_quantize: u8) -> Result<(), ValidationError> {
@@ -204,37 +227,20 @@ pub(crate) fn check_regeneration_references(
     library: &Library,
     params: &GeneratorParams,
 ) -> Result<(), ValidationError> {
-    check_sound_references(
+    check_references(
         context,
-        library,
-        params.bass,
-        params.drums,
-        params.melo_tone,
-        params.sub_tone,
-    )
-}
-
-fn check_sound_references(
-    context: &str,
-    library: &Library,
-    bass: u32,
-    drums: u32,
-    melo_tone: u32,
-    sub_tone: u32,
-) -> Result<(), ValidationError> {
-    require(context, "bass", library.bass(bass).is_some(), bass)?;
-    require(context, "drums", library.drums(drums).is_some(), drums)?;
-    require(
-        context,
-        "melo_tone",
-        library.tone(melo_tone).is_some(),
-        melo_tone,
-    )?;
-    require(
-        context,
-        "sub_tone",
-        library.tone(sub_tone).is_some(),
-        sub_tone,
+        [
+            (
+                "melo_tone",
+                params.melo_tone,
+                library.tone(params.melo_tone).is_some(),
+            ),
+            (
+                "sub_tone",
+                params.sub_tone,
+                library.tone(params.sub_tone).is_some(),
+            ),
+        ],
     )
 }
 
@@ -253,30 +259,23 @@ pub(crate) fn check_generator_references(
         sub_tone,
     } = refs;
     if let Some(preset) = preset {
-        require(
+        check_references(
             context,
-            "preset",
-            library.presets.iter().any(|p| p.id == preset),
-            preset,
+            [(
+                "preset",
+                preset,
+                library.presets.iter().any(|p| p.id == preset),
+            )],
         )?;
     }
-    require(context, "chord", library.chord(chord).is_some(), chord)?;
-    check_sound_references(context, library, bass, drums, melo_tone, sub_tone)
-}
-
-fn require(
-    context: &str,
-    kind: &'static str,
-    present: bool,
-    id: u32,
-) -> Result<(), ValidationError> {
-    if present {
-        Ok(())
-    } else {
-        Err(ValidationError::MissingReference {
-            context: context.to_owned(),
-            kind,
-            id,
-        })
-    }
+    check_references(
+        context,
+        [
+            ("chord", chord, library.chord(chord).is_some()),
+            ("bass", bass, library.bass(bass).is_some()),
+            ("drums", drums, library.drums(drums).is_some()),
+            ("melo_tone", melo_tone, library.tone(melo_tone).is_some()),
+            ("sub_tone", sub_tone, library.tone(sub_tone).is_some()),
+        ],
+    )
 }

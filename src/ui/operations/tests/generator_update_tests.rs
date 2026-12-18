@@ -297,7 +297,7 @@ fn meter_and_layout_are_whole_values_with_legal_sets() {
             }),
             ..Default::default()
         },
-        "layout",
+        "generator sets both sub and reverb",
     );
 
     let output = execute(

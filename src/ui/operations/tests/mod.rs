@@ -15,6 +15,7 @@ mod generate_stored_block_tests;
 mod generation_warnings_tests;
 mod generator_tests;
 mod generator_update_tests;
+mod generator_validation_reuse;
 mod library_generator;
 mod mutations;
 mod regenerate_commit_tests;

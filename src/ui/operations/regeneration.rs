@@ -11,6 +11,7 @@ use crate::model::library::Library;
 use crate::model::song::{GeneratorParams, Pattern, RowChoice};
 use crate::model::validation::{
     ValidationError, check_bass_quantize, check_density, check_layout, check_lowest_note,
+    check_references, check_transpose,
 };
 
 use super::super::app::App;
@@ -98,13 +99,11 @@ pub(crate) fn regenerate_candidate(
             rows.1 = drums_row;
         }
     }
-    if let Some(preset) = params.preset
-        && song.libraries.preset(preset).is_none()
-    {
-        return Err(validation_failed(format!(
-            "generator preset {preset} does not exist in the library"
-        )));
-    }
+    super::generator_validation::validate_preset_reference(
+        params_context,
+        params.preset,
+        &song.libraries,
+    )?;
 
     let source_layout = source.layout.unwrap_or(song.generator.layout);
     let freeze: FreezeSet = resolve_freeze(freeze_tokens, source_layout)
@@ -144,15 +143,8 @@ pub(crate) fn validate_override_values(overrides: &RegenOverrides) -> Result<(),
     if let Some(value) = overrides.melo_density {
         check_density("overrides", value)?;
     }
-    if let Some(value) = overrides.transpose
-        && !(-5..=6).contains(&value)
-    {
-        return Err(ValidationError::OutOfRange {
-            context: "overrides".to_owned(),
-            field: "transpose",
-            value: i64::from(value),
-            allowed: "-5..=6",
-        });
+    if let Some(value) = overrides.transpose {
+        check_transpose("overrides", value)?;
     }
     if let Some(layout) = overrides.layout {
         check_layout("overrides.layout", layout)?;
@@ -171,33 +163,35 @@ fn validate_overrides(
         return Ok(());
     };
     validate_override_values(overrides).map_err(|error| validation_failed(error.to_string()))?;
-    if let Some(id) = overrides.bass
-        && library.bass(id).is_none()
-    {
-        return Err(validation_failed(format!(
-            "overrides.bass references missing bass id {id}"
-        )));
-    }
-    if let Some(id) = overrides.drums
-        && library.drums(id).is_none()
-    {
-        return Err(validation_failed(format!(
-            "overrides.drums references missing drums id {id}"
-        )));
-    }
-    if let Some(id) = overrides.melo_tone
-        && library.tone(id).is_none()
-    {
-        return Err(validation_failed(format!(
-            "overrides.melo_tone references missing melo_tone id {id}"
-        )));
-    }
-    if let Some(id) = overrides.sub_tone
-        && library.tone(id).is_none()
-    {
-        return Err(validation_failed(format!(
-            "overrides.sub_tone references missing sub_tone id {id}"
-        )));
+    for (field, id, present) in [
+        (
+            "bass",
+            overrides.bass,
+            overrides.bass.map(|id| library.bass(id).is_some()),
+        ),
+        (
+            "drums",
+            overrides.drums,
+            overrides.drums.map(|id| library.drums(id).is_some()),
+        ),
+        (
+            "melo_tone",
+            overrides.melo_tone,
+            overrides.melo_tone.map(|id| library.tone(id).is_some()),
+        ),
+        (
+            "sub_tone",
+            overrides.sub_tone,
+            overrides.sub_tone.map(|id| library.tone(id).is_some()),
+        ),
+    ] {
+        if let Some(id) = id {
+            check_references(
+                &format!("overrides.{field}"),
+                [(field, id, present == Some(true))],
+            )
+            .map_err(|error| validation_failed(error.to_string()))?;
+        }
     }
     Ok(())
 }

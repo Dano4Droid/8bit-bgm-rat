@@ -1,6 +1,6 @@
-//! Library field edits: preset, tone and instrument field updates,
-//! plus the song generator block's partial update. Grid writes live
-//! in [`super::library_cell_ops`].
+//! Library field edits: tone and instrument field updates, plus the
+//! song generator block's partial update. Preset edits live in
+//! [`super::preset_ops`]; grid writes live in [`super::library_cell_ops`].
 //!
 //! Fresh operations snapshot only when a field actually changes, like
 //! the grid writes always did. The `*_session` applies serve the
@@ -9,7 +9,7 @@
 //! dirty on every write, exactly as those editors always did.
 
 use crate::model::instrument::{INSTRUMENT_KEY_MAX, INSTRUMENT_KEY_MIN, INSTRUMENT_VELOCITY_MAX};
-use crate::model::note::{NOTE_MAX, SONG_SPEEDS};
+use crate::model::note::NOTE_MAX;
 use crate::model::song::GeneratorParams;
 use crate::model::tone::{TONE_SUSTAIN_MAX, TONE_TIME_MAX};
 
@@ -24,147 +24,6 @@ use super::types::{
     PresetFields, ToneFields,
 };
 
-/// Set preset fields (fresh mode).
-pub(crate) fn update_preset(
-    app: &mut App,
-    id: u32,
-    fields: PresetFields,
-) -> Result<OperationOutput, OperationError> {
-    apply_preset(app, id, fields, SnapshotMode::Fresh)
-}
-
-/// Preset session apply for the Presets page editor.
-pub(crate) fn update_preset_session(
-    app: &mut App,
-    id: u32,
-    fields: PresetFields,
-) -> Result<OperationOutput, OperationError> {
-    apply_preset(app, id, fields, SnapshotMode::Session)
-}
-
-fn apply_preset(
-    app: &mut App,
-    id: u32,
-    fields: PresetFields,
-    mode: SnapshotMode,
-) -> Result<OperationOutput, OperationError> {
-    if let Some(speed) = fields.speed
-        && !SONG_SPEEDS.contains(&speed)
-    {
-        return Err(validation_failed(
-            "speed must be one of 360, 312, 276, 240, 216, 192, 168, 156",
-        ));
-    }
-    if let Some(value) = fields.bass_quantize
-        && !(12..=15).contains(&value)
-    {
-        return Err(validation_failed("bass_quantize must be in 12..=15"));
-    }
-    if let Some(value) = fields.melo_lowest_note
-        && !(28..=33).contains(&value)
-    {
-        return Err(validation_failed("melo_lowest_note must be in 28..=33"));
-    }
-    if let Some(value) = fields.melo_density
-        && ![0, 2, 4].contains(&value)
-    {
-        return Err(validation_failed("melo_density must be one of 0, 2, 4"));
-    }
-    if let Some(layout) = fields.layout
-        && let Err(error) = layout.validate()
-    {
-        return Err(validation_failed(error.to_string()));
-    }
-    let song = open_song(app)?;
-    let index = item_index(&song.libraries, LibraryKind::Presets, id)?;
-    let library = &song.libraries;
-    for (field, value, present) in [
-        (
-            "chord",
-            fields.chord,
-            fields.chord.map(|value| library.chord(value).is_some()),
-        ),
-        (
-            "bass",
-            fields.bass,
-            fields.bass.map(|value| library.bass(value).is_some()),
-        ),
-        (
-            "drums",
-            fields.drums,
-            fields.drums.map(|value| library.drums(value).is_some()),
-        ),
-        (
-            "melo_tone",
-            fields.melo_tone,
-            fields.melo_tone.map(|value| library.tone(value).is_some()),
-        ),
-        (
-            "sub_tone",
-            fields.sub_tone,
-            fields.sub_tone.map(|value| library.tone(value).is_some()),
-        ),
-    ] {
-        if present == Some(false) {
-            return Err(validation_failed(format!(
-                "preset {field} {} does not exist in the library",
-                value.unwrap_or_default()
-            )));
-        }
-    }
-    let current = library.presets[index].clone();
-    let mut next = current.clone();
-    if let Some(value) = fields.speed {
-        next.speed = value;
-    }
-    if let Some(value) = fields.chord {
-        next.chord = value;
-    }
-    if let Some(value) = fields.bass {
-        next.bass = value;
-    }
-    if let Some(value) = fields.bass_quantize {
-        next.bass_quantize = value;
-    }
-    if let Some(value) = fields.drums {
-        next.drums = value;
-    }
-    if let Some(value) = fields.melo_tone {
-        next.melo_tone = value;
-    }
-    if let Some(value) = fields.sub_tone {
-        next.sub_tone = value;
-    }
-    if let Some(value) = fields.melo_lowest_note {
-        next.melo_lowest_note = value;
-    }
-    if let Some(value) = fields.melo_density {
-        next.melo_density = value;
-    }
-    if let Some(value) = fields.melo_use16 {
-        next.melo_use16 = value;
-    }
-    if let Some(value) = fields.layout {
-        next.layout = value;
-    }
-    let changed = next != current;
-    if mode == SnapshotMode::Fresh && !changed {
-        return Ok(OperationOutput::PresetUpdated {
-            preset: current,
-            changed: false,
-        });
-    }
-    if mode == SnapshotMode::Fresh {
-        app.push_undo();
-    }
-    open_song_mut(app)?.libraries.presets[index] = next.clone();
-    app.mark_edited();
-    Ok(OperationOutput::PresetUpdated {
-        preset: next,
-        changed,
-    })
-}
-
 /// Partially update the song generator block (fresh mode). Only the
 /// fields present in `fields` change — `preset` above all is
 /// triple-state and naming other fields never clears it. The whole
@@ -178,7 +37,7 @@ pub(crate) fn update_generator(
     let song = open_song(app)?;
     let current = song.generator.clone();
     let library = &song.libraries;
-    super::generator_validation::validate_library_ids(&fields, library)?;
+    super::generator_validation::validate_requested_library_ids(&fields, library)?;
     let mut next = current.clone();
     match fields.preset {
         OverrideField::Unchanged => {}

@@ -12,8 +12,9 @@ mod step;
 
 pub(crate) use chord::{check_base, check_chord, validate_chord_rules};
 pub(crate) use generator::{
-    GeneratorRanges, GeneratorRefs, check_bass_quantize, check_density, check_generator_ranges,
-    check_generator_references, check_lowest_note, check_regeneration_references,
+    GeneratorRanges, GeneratorRefs, check_bars, check_bass_quantize, check_density,
+    check_generator_ranges, check_generator_references, check_lowest_note,
+    check_regeneration_references, check_transpose,
 };
 pub(crate) use step::check_step;
 
@@ -118,6 +119,23 @@ pub enum ValidationError {
         loc: u16,
         target: usize,
     },
+}
+
+/// Fail on the first missing library reference in an explicit ordered list.
+pub(crate) fn check_references(
+    context: &str,
+    references: impl IntoIterator<Item = (&'static str, u32, bool)>,
+) -> Result<(), ValidationError> {
+    for (kind, id, present) in references {
+        if !present {
+            return Err(ValidationError::MissingReference {
+                context: context.to_owned(),
+                kind,
+                id,
+            });
+        }
+    }
+    Ok(())
 }
 
 /// Format and version check shared by songs and templates.

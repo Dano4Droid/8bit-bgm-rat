@@ -20,7 +20,8 @@ use super::validate::validate_pattern_name;
 use super::{
     app_state_ops, arrangement_ops, batch, chord_ops, context_ops, doc_ops, duration_ops,
     export_ops, file_ops, generator_ops, library_cell_ops, library_create, library_edit_ops,
-    library_ops, save_as_ops, song_analysis, step_ops, template_ops, timing_ops, undo_ops,
+    library_ops, preset_ops, save_as_ops, song_analysis, step_ops, template_ops, timing_ops,
+    undo_ops,
 };
 
 /// Execute one operation against the live app. Callers go through the
@@ -156,9 +157,7 @@ pub(crate) fn execute_inner(
             library_ops::rename_library_item(app, kind, id, &name)
         }
         OperationRequest::ResetLibrary => library_ops::reset_library(app),
-        OperationRequest::UpdatePreset { id, fields } => {
-            library_edit_ops::update_preset(app, id, fields)
-        }
+        OperationRequest::UpdatePreset { id, fields } => preset_ops::update_preset(app, id, fields),
         OperationRequest::UpdateTone { id, fields } => {
             library_edit_ops::update_tone(app, id, fields)
         }

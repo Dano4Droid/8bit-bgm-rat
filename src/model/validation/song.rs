@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use super::super::chord::ChordSpan;
 use super::super::ids::PatternId;
-use super::super::song::{BARS_MAX, BARS_MIN, PATTERN_STEPS, SONG_FORMAT, Song};
+use super::super::song::{PATTERN_STEPS, SONG_FORMAT, Song};
 use super::super::template::{TEMPLATE_FORMAT, Template};
 use super::{
     GeneratorRanges, GeneratorRefs, ValidationError, check_base, check_generator_ranges,
@@ -31,14 +31,7 @@ pub fn validate_song(song: &Song) -> Result<(), ValidationError> {
 fn check_generator(song: &Song) -> Result<(), ValidationError> {
     let generator = &song.generator;
     let context = "generator";
-    if !(BARS_MIN..=BARS_MAX).contains(&generator.bars) {
-        return Err(ValidationError::OutOfRange {
-            context: context.into(),
-            field: "bars",
-            value: i64::from(generator.bars),
-            allowed: "1..=256",
-        });
-    }
+    check_bars(context, generator.bars)?;
     check_generator_ranges(GeneratorRanges::from_generator(context, generator))?;
     check_generator_references(
         context,

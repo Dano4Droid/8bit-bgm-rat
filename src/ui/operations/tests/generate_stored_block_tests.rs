@@ -64,7 +64,9 @@ fn absent_generator_validates_the_stored_block_before_anything_changes() {
         .expect_err("an invalid stored block refuses");
     assert_eq!(error.code(), "validation_failed");
     assert!(
-        error.to_string().contains("speed must be one of"),
+        error
+            .to_string()
+            .contains("generator.speed = 100 is not allowed (allowed: one of"),
         "same validation an explicit block gets: {error}"
     );
     assert_eq!(app.song, before, "nothing changed");

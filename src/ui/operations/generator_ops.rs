@@ -17,7 +17,7 @@ use crate::model::song::{GeneratorParams, PATTERN_STEPS, Pattern, SongGenerator}
 use crate::model::step::{Lane, Step};
 
 use super::super::app::App;
-use super::generator_validation::{validate_params, validate_timing_values};
+use super::generator_validation::{validate_params, validate_timing_values, validate_transpose};
 use super::outputs::OperationOutput;
 use super::regeneration::{RegenerationCandidate, regenerate_candidate};
 use super::support::validation_failed;
@@ -399,9 +399,7 @@ pub(crate) fn commit_transpose(
     keep_notes: bool,
     pattern_id: Option<PatternId>,
 ) -> Result<OperationOutput, OperationError> {
-    if !(-5..=6).contains(&transpose) {
-        return Err(validation_failed("transpose must be in -5..=6"));
-    }
+    validate_transpose(transpose)?;
     let song = open_song(app)?;
     let previous = song.generator.transpose;
     if transpose == previous || !keep_notes {

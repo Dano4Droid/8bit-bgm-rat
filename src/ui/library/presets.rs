@@ -11,7 +11,7 @@ use super::super::format::layout_text;
 use super::super::generator::{GeneratorForm, GeneratorTarget, Row};
 use super::super::mouse::MouseAction;
 use super::super::operations::PresetFields;
-use super::super::operations::library_edit_ops::update_preset_session;
+use super::super::operations::preset_ops::update_preset_session;
 use super::LibraryState;
 use super::edit;
 use super::rows::Page;

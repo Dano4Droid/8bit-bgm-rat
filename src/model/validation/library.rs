@@ -7,7 +7,7 @@ use super::super::note::NOTE_MAX;
 use super::super::tone::{TONE_SUSTAIN_MAX, TONE_TIME_MAX};
 use super::{
     ValidationError, check_bass_quantize, check_chord, check_density, check_layout,
-    check_lowest_note, check_speed, ensure_unique_ids,
+    check_lowest_note, check_references, check_speed, ensure_unique_ids,
 };
 
 /// Validate a library bundle on its own: template load or a song's embedded libraries.

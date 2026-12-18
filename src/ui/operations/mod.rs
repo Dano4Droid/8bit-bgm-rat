@@ -29,6 +29,7 @@ pub(crate) mod library_ops;
 mod outputs;
 mod outputs_app;
 mod outputs_file;
+pub(crate) mod preset_ops;
 pub(crate) mod regeneration;
 mod request_meta;
 mod requests;

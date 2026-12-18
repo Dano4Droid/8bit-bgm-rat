@@ -206,7 +206,10 @@ fn inherited_baseline_preset_reference_validation_stays_like_the_legacy_path() {
     let error = execute(&mut app, regen(id, false, None, false, None, Vec::new()))
         .expect_err("missing inherited origin preset rejects");
     assert_eq!(error.code(), "validation_failed");
-    assert!(error.message().contains("preset"), "{}", error.message());
+    assert_eq!(
+        error.message(),
+        "origin.params references missing preset id 999999"
+    );
     assert_eq!(app.song, before);
     assert!(app.undo.is_empty() && !app.dirty);
 
@@ -225,7 +228,10 @@ fn inherited_baseline_preset_reference_validation_stays_like_the_legacy_path() {
     let error = execute(&mut app, regen(id, false, None, true, None, Vec::new()))
         .expect_err("missing inherited generator preset rejects");
     assert_eq!(error.code(), "validation_failed");
-    assert!(error.message().contains("preset"), "{}", error.message());
+    assert_eq!(
+        error.message(),
+        "generator references missing preset id 999999"
+    );
     assert_eq!(app.song, before);
     assert!(app.undo.is_empty() && !app.dirty);
 }
