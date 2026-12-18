@@ -3,6 +3,7 @@
 
 use crate::model::ids::PatternId;
 use crate::model::layout::Layout;
+use crate::model::melody::{analysis_warning, melody_stats};
 use crate::model::song::{Pattern, Song};
 
 use super::super::format::layout_text;
@@ -55,8 +56,17 @@ pub(crate) fn pool_rows(song: &Song) -> (Vec<Vec<String>>, Vec<PatternId>) {
             0 => "-".to_owned(),
             count => count.to_string(),
         };
+        // The inline warning marker comes from the shared analysis rule, the
+        // same text the `w` popup's Analysis section lists, so a row can
+        // never carry a marker the analysis would not report.
+        let warned = analysis_warning(pattern, &melody_stats(pattern)).is_some();
+        let label = if warned {
+            format!("{:02}!", index + 1)
+        } else {
+            format!("{:02}", index + 1)
+        };
         rows.push(vec![
-            format!("{:02}", index + 1),
+            label,
             pattern.name.clone(),
             uses.to_string(),
             layout_label(pattern.layout, song.generator.layout),

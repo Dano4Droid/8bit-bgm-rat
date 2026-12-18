@@ -33,7 +33,7 @@ pub(crate) mod regeneration;
 mod request_meta;
 mod requests;
 mod save_as_ops;
-mod song_analysis;
+pub(crate) mod song_analysis;
 pub(crate) mod song_duration;
 mod step_ops;
 mod summaries;

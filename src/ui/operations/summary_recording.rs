@@ -53,6 +53,14 @@ fn execute_tracked(
 ) -> Result<OperationOutput, OperationError> {
     let snapshot = SummarySnapshot::capture(app, origin, &request);
     let result = execute_inner(app, request);
+    // The centralized latest-generation-warnings recording point: every
+    // successful warning-bearing result through either execution origin
+    // replaces the section, so GUI handlers and API-drained execution
+    // cannot diverge. Batch inner results record on the transaction and
+    // replay onto the live app through the batch's follow-up pass.
+    if let Ok(output) = &result {
+        app.record_latest_generation(output);
+    }
     record_summary(app, snapshot, &result);
     result
 }

@@ -93,6 +93,13 @@ pub struct App {
     pub(crate) song_arrangement_scroll: usize,
     /// Whether the read-only pattern provenance popup is open.
     pub(crate) song_info: bool,
+    /// Whether the read-only Warnings popup is open.
+    pub(crate) warnings_open: bool,
+    /// The latest generation result's warnings, retained across ordinary
+    /// edits until the next warning-bearing generation/regeneration or a
+    /// song replacement/undo/redo replaces or clears them. `None` means no
+    /// warning-bearing generation has run since the last clear.
+    pub(crate) latest_generation_warnings: Option<Vec<String>>,
     /// The open generator overlay, if any.
     pub(crate) generator: Option<GeneratorState>,
     /// Song-snapshot undo and redo stacks.
@@ -170,6 +177,8 @@ impl App {
             song_pool_scroll: 0,
             song_arrangement_scroll: 0,
             song_info: false,
+            warnings_open: false,
+            latest_generation_warnings: None,
             generator: None,
             undo: Vec::new(),
             redo: Vec::new(),

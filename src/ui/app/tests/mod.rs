@@ -42,6 +42,7 @@ mod song_loop;
 mod song_regen_rows;
 mod song_rename;
 mod song_replace;
+mod song_warnings;
 mod status_duration;
 mod tracker;
 mod tracker_spans;

@@ -36,6 +36,7 @@ mod status;
 mod strip;
 mod tracker;
 mod undo;
+mod warnings;
 
 pub mod widgets;
 

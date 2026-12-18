@@ -6,7 +6,7 @@ use crate::generator::GeneratorError;
 
 use super::super::app::App;
 use super::super::dialog::{ConfirmAction, Dialog};
-use super::super::operations::{ConfirmFlags, OperationRequest, execute};
+use super::super::operations::{ConfirmFlags, OperationOutput, OperationRequest, execute};
 use super::super::pattern_actions::{self, MelodyOverrides};
 use super::form::GeneratorTarget;
 use super::{close, set_error};
@@ -58,11 +58,28 @@ pub(crate) fn run_generate_song(app: &mut App) {
             flags,
         },
     ) {
-        Ok(_) => {
+        Ok(output) => {
             close(app);
-            app.set_status("Generated song");
+            // Zero warnings keeps the plain message; a warning-bearing
+            // result notes the count and the `w` popup.
+            app.set_status(generated_song_status(&output));
         }
         Err(error) => set_error(app, error.message()),
+    }
+}
+
+/// The status text after a Generate song result: `Generated song` alone when
+/// the result carried no warnings, otherwise
+/// `Generated song — {n} warning(s) (w)`.
+fn generated_song_status(output: &OperationOutput) -> String {
+    let count = match output {
+        OperationOutput::SongGenerated { warnings, .. } => warnings.len(),
+        _ => 0,
+    };
+    match count {
+        0 => "Generated song".to_owned(),
+        1 => "Generated song — 1 warning (w)".to_owned(),
+        n => format!("Generated song — {n} warnings (w)"),
     }
 }
 

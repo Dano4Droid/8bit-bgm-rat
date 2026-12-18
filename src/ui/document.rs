@@ -80,6 +80,10 @@ impl App {
         self.tracker = None;
         self.tracker_clipboard = None;
         self.generator = None;
+        // Latest-generation warnings describe the replaced document; the
+        // operation layer's replace_document runs the same hook, so API
+        // open/new cannot leave stale UI state either.
+        self.clear_for_replacement();
         self.arrangement_selection = 0;
         self.song_focus = super::song::SongPane::Pool;
         self.pool_selection = None;

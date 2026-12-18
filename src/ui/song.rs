@@ -11,6 +11,7 @@ mod ops;
 mod range_ops;
 mod regen_rows;
 mod rows;
+mod warnings;
 
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -25,6 +26,7 @@ pub(crate) use self::rows::{pool_columns, pool_rows};
 use super::app::App;
 use super::format::ensure_visible;
 use super::mouse::{MouseAction, SongPatternCommand};
+use super::operations::song_analysis;
 use super::widgets::{Column, Table};
 
 /// Which Song pane has focus.
@@ -68,23 +70,37 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
         return;
     }
 
-    let (pool_rows, arrangement, playback, pool_selection, bpm) = {
+    let (pool_rows, arrangement, playback, pool_selection, bpm, loop_seam) = {
         let song = app.song.as_ref().expect("song checked above");
         let (pool_rows, ids) = pool_rows(song);
         let selected = app
             .pool_selection
             .and_then(|id| ids.iter().position(|candidate| *candidate == id))
             .or_else(|| (!ids.is_empty()).then_some(0));
+        // Live shared analysis: the loop seam the `w` popup lists, so the
+        // header can never contradict it.
+        let loop_seam = song_analysis::live_analysis(app.song.as_ref())
+            .and_then(|analysis| analysis.loop_seam)
+            .map(|seam| seam.warning);
         (
             pool_rows,
             arrangement_rows(song),
             song.playback.clone(),
             selected,
             super::tracker::bpm(song.generator.speed),
+            loop_seam,
         )
     };
 
-    let ranges = Layout::vertical([Constraint::Length(2), Constraint::Min(3)]).split(area);
+    let seam_lines = loop_seam
+        .iter()
+        .map(|warning| Line::from(format!("loop seam: {warning}")));
+    let header_line_count = 2 + seam_lines.len();
+    let ranges = Layout::vertical([
+        Constraint::Length(header_line_count as u16),
+        Constraint::Min(3),
+    ])
+    .split(area);
     let header = vec![
         Line::from(format!(
             "pattern pool  {} patterns   arrangement  {} slots   BPM {}",
@@ -98,7 +114,10 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
             playback.play_end,
             if playback.looping { "on" } else { "off" }
         )),
-    ];
+    ]
+    .into_iter()
+    .chain(seam_lines)
+    .collect::<Vec<Line>>();
     frame.render_widget(Paragraph::new(header), ranges[0]);
 
     let panes = Layout::horizontal([Constraint::Percentage(48), Constraint::Percentage(52)])
@@ -219,6 +238,9 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     }
     if app.song_info {
         info::draw(app, frame, area);
+    }
+    if app.warnings_open {
+        warnings::draw(app, frame, area);
     }
 }
 

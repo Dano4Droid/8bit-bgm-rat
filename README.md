@@ -182,6 +182,35 @@ A hand-made pattern keeps its no-generator-settings line with no regen-row marke
 changes nothing and sets no dirty flag. `Esc`, `Enter` or `i` closes it, and no other
 key or mouse event reaches the page while it is open.
 
+#### Warnings
+
+Warnings are informational and never block editing or fix anything. With the pool
+focused, `w` (or `W`) opens a read-only `Warnings` popup; `Esc` or `w` closes it and
+editing stays unblocked while it is open. The popup has two sections:
+
+- `Analysis` — the live shared-analysis warnings of the current song, one line per
+  warned pattern in the exact wording `analyze_song` reports (`pattern <id> (<name>):
+  melody lane empty`, `single-pitch melody`, `sparse melody (<n> onsets)`, or
+  `concentrated melody (all onsets in steps 0-4)`), followed by `loop seam: <warning>`
+  when a looping play range ends and starts on the same decoded chord. These lines
+  always reflect the live document.
+- `Latest generation` — the warnings of the most recent successful warning-bearing
+  Generate song, pattern regeneration or arrangement-slot regeneration (from the GUI
+  or the API, including inside `apply_ops` batches, last warning-bearing inner result
+  winning), listed verbatim and kept until the next such result or until a song
+  replacement/open/new, song close, or undo/redo clears it; an empty warning list
+  shows `none`. Generate pattern and Rebuild accompaniment leave the section
+  unchanged, and dry-run previews never touch it.
+
+When both sections are empty the popup body shows only `No warnings`.
+
+The Song page surfaces the same analysis in place: warned pool rows show a `!` suffix
+on their label cell (for example `01!`), refreshed live after every edit, and a
+looping seam adds a `loop seam: <warning>` line under the Song header. After a
+Generate song the status line reads `Generated song — <n> warning(s) (w)` when the
+result carried warnings (singular `warning` for one) and plain `Generated song` when
+it carried none.
+
 ### Library
 
 The Library tab edits the open song's embedded library. It has seven sub-tabs, in order:

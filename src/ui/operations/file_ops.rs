@@ -81,6 +81,10 @@ fn replace_document(app: &mut App, song: Song, filename: Option<String>) {
     app.undo.clear();
     app.redo.clear();
     app.export_summary = None;
+    // Latest-generation warnings describe the replaced document; the same
+    // hook covers the UI reset path (document.rs) so API open/new cannot
+    // leave stale UI state either.
+    app.clear_for_replacement();
     app.playing = super::super::playback::PlaybackKind::Stopped;
     app.audio.stop();
 }

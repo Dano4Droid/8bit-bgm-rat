@@ -10,11 +10,16 @@ use super::super::mouse::SongPatternCommand;
 use super::super::screen::Tab;
 use super::SongPane;
 use super::info;
+use super::warnings;
 
 /// Handle a Song-page key; returns whether it was consumed.
 pub fn key(app: &mut App, key: KeyEvent) -> bool {
     if app.song.is_none() {
         return false;
+    }
+    // The read-only Warnings popup owns input while it is open.
+    if app.warnings_open {
+        return warnings::key(app, key);
     }
     if key.modifiers.contains(KeyModifiers::CONTROL) {
         match key.code {
@@ -98,6 +103,7 @@ pub fn key(app: &mut App, key: KeyEvent) -> bool {
         KeyCode::Char('i') | KeyCode::Char('I') if app.song_focus == SongPane::Pool => {
             info::open(app);
         }
+        KeyCode::Char('w') | KeyCode::Char('W') => warnings::open(app),
         KeyCode::Char('n') | KeyCode::Char('N') => app.new_empty_pattern(),
         KeyCode::Char('T') if no_ctrl_alt => app.cycle_song_bpm(-1),
         KeyCode::Char('t') if no_ctrl_alt && key.modifiers.contains(KeyModifiers::SHIFT) => {

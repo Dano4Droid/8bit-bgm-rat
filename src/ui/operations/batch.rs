@@ -63,6 +63,13 @@ pub(crate) fn apply_ops(
             &results,
         );
     }
+    // Latest-generation warnings: inner results recorded on the
+    // transaction's own recording point, so the live app replays them here
+    // in entry order — the last warning-bearing inner result wins — whether
+    // or not the batch changed the song.
+    for output in &results {
+        app.record_latest_generation(output);
+    }
     Ok(OperationOutput::OperationsApplied { results })
 }
 
@@ -181,6 +188,8 @@ fn transaction_app(live: &App, song: Song) -> App {
         song_pool_scroll: 0,
         song_arrangement_scroll: 0,
         song_info: false,
+        warnings_open: false,
+        latest_generation_warnings: None,
         // Preset creation reads the live open form; a batch creates exactly
         // the preset a standalone call would.
         generator: live.generator.clone(),

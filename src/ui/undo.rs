@@ -68,6 +68,10 @@ impl App {
     fn after_restore(&mut self) {
         self.dirty = true;
         self.export_summary = None;
+        // The restored snapshot predates the generation that produced the
+        // retained warnings; both are invalidated here, the one path undo
+        // and redo share.
+        self.clear_for_restore();
         self.step_view = None;
         if let Some(song) = self.song.as_ref() {
             self.audio.set_library(&song.libraries);

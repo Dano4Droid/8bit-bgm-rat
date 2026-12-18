@@ -116,6 +116,14 @@ const TOPICS: &[Topic] = &[
             ),
             TopicBlock::entry("F2", "rename the selected pool pattern"),
             TopicBlock::entry("i", "pattern info popup"),
+            TopicBlock::entry(
+                "w",
+                "the read-only Warnings popup: live Analysis warnings plus the retained Latest generation warnings; Esc/w closes it and editing stays unblocked",
+            ),
+            TopicBlock::entry(
+                "warnings",
+                "warned pool rows show a ! on their label; a loop seam adds a loop seam: line to the header; a Generate song with warnings shows its count on the status line; warnings never block or fix anything",
+            ),
             TopicBlock::entry("b", "toggle the bass regen row; regenerate applies it"),
             TopicBlock::entry("d", "toggle the drums regen row; regenerate applies it"),
             TopicBlock::entry("c", "copy the selected pool pattern"),

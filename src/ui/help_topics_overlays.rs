@@ -120,6 +120,22 @@ pub const POPUPS_TOPIC: Topic = Topic {
             "other input",
             "every other key and mouse event is blocked while it is open",
         ),
+        TopicBlock::subheading("Warnings"),
+        TopicBlock::entry("w", "open on the Song tab for the whole song"),
+        TopicBlock::entry(
+            "Analysis",
+            "the live shared-analysis warnings: one line per warned pattern in its exact warning wording, then the loop-seam line when one is found",
+        ),
+        TopicBlock::entry(
+            "Latest generation",
+            "the most recent warning-bearing Generate song, pattern regeneration or arrangement-slot regeneration's warnings, kept until the next such result or a song replacement/undo/redo; an empty list shows none",
+        ),
+        TopicBlock::entry("No warnings", "shown alone when both sections are empty"),
+        TopicBlock::entry(
+            "no edits",
+            "read-only: no snapshot, no dirty flag, no blocking and no auto-fix",
+        ),
+        TopicBlock::entry("Esc/w", "close the popup; editing stays unblocked"),
         TopicBlock::subheading("Tone editor"),
         TopicBlock::entry(
             "Tab",
@@ -386,6 +402,10 @@ pub const MOUSE_TOPIC: Topic = Topic {
         TopicBlock::entry(
             "dialog/info",
             "dialogs and the pattern-info popup block all mouse input, strip clicks included",
+        ),
+        TopicBlock::entry(
+            "dialog/info/warnings",
+            "dialogs, the pattern-info popup and the Warnings popup block page input; the strip and tab clicks stay live for dialogs",
         ),
         TopicBlock::entry(
             "overlay",
