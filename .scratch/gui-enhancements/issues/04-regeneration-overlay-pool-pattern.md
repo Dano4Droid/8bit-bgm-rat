@@ -32,6 +32,11 @@
 **Acceptance**
 Every acceptance box above is checked. Tests cover open/close/title/selection/input ownership, full keymap with auto-scroll and feedback clearing, seed/keep-seed mapping and overflow, all twelve override rows unchanged-first/cycle/reset/only-explicit-fields, freeze toggle/order/duplicate-validation error atomicity, preview pinned lines/side-effect freedom/retained warnings untouched, commit open/summary/candidate lines/single snapshot/dirty/stop-rules/identical-result snapshot/pool selection, validation refusal atomicity, and stale-target refusal after undo.
 
-**Review verdicts**
-- Standards: pending
-- Spec: pending
+**Review verdicts (independent reviewer sub-agents over `d40628f...HEAD` plus `2cc3f91cce`)**
+- Standards: **pass after fix** — 1 major finding fixed: `append_seed_digit` returned `Result<(), ()>` and left the key handler to rebuild the overflow message; now returns a typed `SeedOverflow` error whose `Display` owns the message (`2cc3f91cce`). Minor judgement-call findings left as-is: freeze/override row variants are enumerated in the row catalog, cycle, display and token builders; `RegenerationForm` mirrors the `RegenOverrides` fields; test helper duplication across the regeneration test files.
+- Spec: **pass** — no blocker or major functional defects; ticket-04 scope only, no measurable ticket 05/06 behavior, existing operation semantics correct. Minor findings: fixed the Help freeze label wording to the pinned `freeze melody, freeze bass, ... freeze channel 1-4` labels and removed a future-scope comment (`2cc3f91cce`); kept the pure form/state unit tests as extra coverage alongside the GUI render/interaction behavior tests.
+
+**Final checks after review fix (`2cc3f91cce`)**
+- `cargo fmt --check`: clean (`FMT_OK`).
+- `cargo test`: lib `1192 passed; 0 failed; 3 ignored`, end-to-end `2 passed`, doc-tests `0 passed`.
+- `python -B -m unittest discover -s docs/api/tests -t docs/api/tests`: `Ran 90 tests ... OK`.
