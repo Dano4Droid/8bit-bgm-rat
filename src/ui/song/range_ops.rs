@@ -16,14 +16,7 @@ impl App {
     /// when the range already covers everything; only the operation API's
     /// `reset_play_range` aligns no-ops with the other document mutations.
     pub(crate) fn reset_play_range(&mut self) {
-        if self.song.is_none() {
-            return;
-        }
-        match execute(self, OperationRequest::ResetPlayRange) {
-            Ok(OperationOutput::PlayRangeUpdated { changed: false, .. }) => self.mark_edited(),
-            Ok(_) => {}
-            Err(error) => self.set_status(error.message()),
-        }
+        self.execute_manual_play_range(OperationRequest::ResetPlayRange);
     }
 
     /// Set the start handle, clamped against the end handle, through the
@@ -34,7 +27,7 @@ impl App {
     /// `set_play_range` aligns no-ops with the other document mutations. An
     /// empty arrangement was and remains a silent early return.
     pub(crate) fn set_play_start(&mut self, slot: usize) {
-        self.set_manual_play_range(OperationRequest::SetPlayRange {
+        self.execute_manual_play_range(OperationRequest::SetPlayRange {
             play_start: Some(slot),
             play_end: None,
         });
@@ -43,25 +36,27 @@ impl App {
     /// Set the end handle, clamped against the start handle, through the
     /// operation layer.
     pub(crate) fn set_play_end(&mut self, slot: usize) {
-        self.set_manual_play_range(OperationRequest::SetPlayRange {
+        self.execute_manual_play_range(OperationRequest::SetPlayRange {
             play_start: None,
             play_end: Some(slot),
         });
     }
 
-    fn set_manual_play_range(&mut self, request: OperationRequest) {
+    /// Run a manually issued range operation, marking the song dirty even on
+    /// an unchanged answer; the operation API keeps the changed-only rule.
+    fn execute_manual_play_range(&mut self, request: OperationRequest) {
         if self.song.is_none() {
             return;
         }
+        if self
+            .song
+            .as_ref()
+            .is_some_and(|song| song.arrangement.is_empty())
+        {
+            return;
+        }
         match execute(self, request) {
-            Ok(OperationOutput::PlayRangeUpdated { changed: false, .. })
-                if self
-                    .song
-                    .as_ref()
-                    .is_some_and(|song| !song.arrangement.is_empty()) =>
-            {
-                self.mark_edited();
-            }
+            Ok(OperationOutput::PlayRangeUpdated { changed: false, .. }) => self.mark_edited(),
             Ok(_) => {}
             Err(error) => self.set_status(error.message()),
         }
