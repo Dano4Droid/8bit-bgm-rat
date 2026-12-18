@@ -6,12 +6,11 @@ use crate::model::bass::{BassPattern, PATTERN_CELLS};
 use crate::model::chord::Chord;
 use crate::model::drum::{DRUM_CELLS, DrumPattern};
 use crate::model::instrument::Instrument;
-use crate::model::preset::Preset;
 use crate::model::rhythm::{RHYTHM_STEPS, Rhythm, RhythmCell};
 use crate::model::tone::{Tone, Wave};
 
 use super::super::app::App;
-use super::super::generator::GeneratorForm;
+use super::super::generator::{GeneratorForm, PresetCarriedFields};
 use super::super::library::chords::model::builtin_entry;
 use super::library_ops::{
     item_index, next_id, refuse_chords_locked, smallest_free_key, unused_number,
@@ -44,21 +43,8 @@ pub(crate) fn add_library_item(
                 .as_ref()
                 .map(|open| open.form.clone())
                 .unwrap_or_else(|| GeneratorForm::from_generator(&song.generator));
-            let preset = Preset {
-                id,
-                name: format!("Preset {number}"),
-                speed: form.speed,
-                chord: form.chord,
-                bass: form.bass,
-                bass_quantize: form.bass_quantize,
-                drums: form.drums,
-                melo_tone: form.melo_tone,
-                sub_tone: form.sub_tone,
-                melo_lowest_note: form.melo_lowest_note,
-                melo_density: form.melo_density,
-                melo_use16: form.melo_use16,
-                layout: form.layout,
-            };
+            let preset = PresetCarriedFields::from_generator(&form.generator)
+                .into_preset(id, format!("Preset {number}"));
             let name = preset.name.clone();
             app.push_undo();
             open_song_mut(app)?.libraries.presets.push(preset);

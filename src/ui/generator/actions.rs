@@ -16,7 +16,7 @@ pub(crate) fn request_generate_song(app: &mut App) {
     if form(app).is_none() {
         return;
     }
-    if form(app).is_some_and(|form| form.bars == 0) {
+    if form(app).is_some_and(|form| form.generator.bars == 0) {
         set_error(app, GeneratorError::Bars(0).to_string());
         return;
     }
@@ -102,7 +102,7 @@ pub(crate) fn generate_new_pattern(app: &mut App) {
     match execute(
         app,
         OperationRequest::GeneratePattern {
-            seed: form.seed,
+            seed: form.generator.seed,
             pattern_chord: form.pattern_chord,
             pattern_entry: form.pattern_entry,
             params: form.params(),
@@ -140,9 +140,9 @@ pub(crate) fn regenerate(app: &mut App, keep_seed: bool) {
         return;
     };
     let overrides = form(app).map(|form| MelodyOverrides {
-        melo_density: form.melo_density,
-        melo_use16: form.melo_use16,
-        melo_lowest_note: form.melo_lowest_note,
+        melo_density: form.generator.melo_density,
+        melo_use16: form.generator.melo_use16,
+        melo_lowest_note: form.generator.melo_lowest_note,
     });
     pattern_actions::regenerate_with(app, id, keep_seed, overrides);
 }
@@ -152,7 +152,7 @@ pub(crate) fn commit_transpose(app: &mut App, previous: i8) -> bool {
     let Some(form) = form(app).cloned() else {
         return true;
     };
-    if form.transpose == previous || !form.keep_notes {
+    if form.generator.transpose == previous || !form.keep_notes {
         return true;
     }
     if app.song.is_none() {
@@ -170,14 +170,14 @@ pub(crate) fn commit_transpose(app: &mut App, previous: i8) -> bool {
     if !song_target && pattern_id.is_none() {
         set_error(app, "select a pool pattern to transpose");
         if let Some(state) = app.generator.as_mut() {
-            state.form.transpose = previous;
+            state.form.generator.transpose = previous;
         }
         return false;
     }
     match execute(
         app,
         OperationRequest::CommitTranspose {
-            transpose: form.transpose,
+            transpose: form.generator.transpose,
             keep_notes: form.keep_notes,
             pattern_id,
         },
@@ -189,7 +189,7 @@ pub(crate) fn commit_transpose(app: &mut App, previous: i8) -> bool {
         Err(error) => {
             set_error(app, error.message());
             if let Some(state) = app.generator.as_mut() {
-                state.form.transpose = previous;
+                state.form.generator.transpose = previous;
             }
             false
         }

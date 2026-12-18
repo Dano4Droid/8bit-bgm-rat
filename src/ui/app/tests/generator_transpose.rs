@@ -38,7 +38,7 @@ fn the_transpose_row_shifts_the_whole_arrangement_in_place() {
     for pattern in &song.patterns {
         assert_eq!(pattern.origin.as_ref().unwrap().params.transpose, 1);
     }
-    assert_eq!(form(&mut app).transpose, 1);
+    assert_eq!(form(&mut app).generator.transpose, 1);
 }
 
 #[test]
@@ -103,7 +103,7 @@ fn a_song_transpose_with_no_patterns_still_stores_the_value() {
 
     let state = app.generator.as_ref().unwrap();
     assert!(state.error.is_none(), "{:?}", state.error);
-    assert_eq!(state.form.transpose, 1);
+    assert_eq!(state.form.generator.transpose, 1);
     assert_eq!(app.song.as_ref().unwrap().generator.transpose, 1);
 }
 
@@ -122,7 +122,7 @@ fn a_transpose_refused_while_leaving_its_row_keeps_its_message() {
     press(&mut app, KeyCode::Down);
 
     let state = app.generator.as_ref().unwrap();
-    assert_eq!(state.form.transpose, 0);
+    assert_eq!(state.form.generator.transpose, 0);
     assert!(
         state
             .error
@@ -152,8 +152,8 @@ fn the_overlay_ctrl_r_regenerates_the_selected_pattern() {
         .seed;
 
     open_pattern_target(&mut app);
-    form(&mut app).melo_density = 4;
-    form(&mut app).melo_lowest_note = 30;
+    form(&mut app).generator.melo_density = 4;
+    form(&mut app).generator.melo_lowest_note = 30;
     press_with(&mut app, KeyCode::Char('r'), KeyModifiers::CONTROL);
     let origin = app
         .song

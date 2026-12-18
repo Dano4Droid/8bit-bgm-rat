@@ -91,8 +91,14 @@ fn title(app: &App) -> String {
     let patterns = song.map_or(0, |song| song.patterns.len());
     let slots = song.map_or(0, |song| song.arrangement.len());
     let distinct = crate::ui::operations::support::distinct_arrangement_ids(app).len();
-    let seed = app.generator.as_ref().map_or(0, |state| state.form.seed);
-    let bars = app.generator.as_ref().map_or(0, |state| state.form.bars);
+    let seed = app
+        .generator
+        .as_ref()
+        .map_or(0, |state| state.form.generator.seed);
+    let bars = app
+        .generator
+        .as_ref()
+        .map_or(0, |state| state.form.generator.bars);
     format!(
         "Generator — {target}   {patterns} patterns   {} shared slots   {bars} bars   seed {seed}",
         slots.saturating_sub(distinct)

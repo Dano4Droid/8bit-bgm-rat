@@ -38,9 +38,9 @@ fn song_form_renders_only_whole_song_rows_and_generate_song() {
     open_song_target(&mut app);
     {
         let form = form(&mut app);
-        form.bass = 17;
-        form.drums = 19;
-        form.speed = 276;
+        form.generator.bass = 17;
+        form.generator.drums = 19;
+        form.generator.speed = 276;
         form.pattern_chord = 9;
         form.pattern_entry = 2;
     }
@@ -98,10 +98,10 @@ fn pattern_form_renders_only_pattern_rows_and_pattern_actions() {
     open_pattern_target(&mut app);
     {
         let form = form(&mut app);
-        form.transpose = 3;
-        form.speed = 276;
-        form.drums = 19;
-        form.melo_lowest_note = 33;
+        form.generator.transpose = 3;
+        form.generator.speed = 276;
+        form.generator.drums = 19;
+        form.generator.melo_lowest_note = 33;
     }
     let lines = overlay_lines(&mut app);
     for label in [
@@ -157,7 +157,7 @@ fn pattern_form_renders_only_pattern_rows_and_pattern_actions() {
     press(&mut app, KeyCode::Backspace);
     press(&mut app, KeyCode::Char('4'));
     press(&mut app, KeyCode::Char('2'));
-    assert_eq!(form(&mut app).seed, 42);
+    assert_eq!(form(&mut app).generator.seed, 42);
     press(&mut app, KeyCode::Backspace);
     assert_eq!(form(&mut app).seed, 0, "Backspace zeroes a typed row");
 }
@@ -207,7 +207,7 @@ fn preset_on_the_pattern_form_writes_the_hidden_song_fields_too() {
     let (_directory, mut app, _log) = app();
     app.new_song();
     open_pattern_target(&mut app);
-    let before = form(&mut app).preset;
+    let before = form(&mut app).generator.preset;
     press(&mut app, KeyCode::Right);
     let (preset_id, speed, chord) = {
         let preset_id = form(&mut app).preset.expect("a preset is applied");
@@ -226,7 +226,7 @@ fn preset_on_the_pattern_form_writes_the_hidden_song_fields_too() {
     let form = form(&mut app);
     assert_eq!(form.chord, chord, "the hidden chord progression is written");
     assert_eq!(form.pattern_chord, chord);
-    assert_eq!(form.speed, speed);
+    assert_eq!(form.generator.speed, speed);
     let lines = overlay_lines(&mut app);
     assert!(
         rendered_row(&lines, "tempo")
@@ -285,12 +285,12 @@ fn library_rows_show_the_index_and_its_resolved_name() {
             libraries.tones[2].id,
         );
         let form = form(&mut app);
-        form.preset = Some(ids.0);
-        form.chord = ids.1;
-        form.bass = ids.2;
-        form.drums = ids.3;
-        form.melo_tone = ids.4;
-        form.sub_tone = ids.5;
+        form.generator.preset = Some(ids.0);
+        form.generator.chord = ids.1;
+        form.generator.bass = ids.2;
+        form.generator.drums = ids.3;
+        form.generator.melo_tone = ids.4;
+        form.generator.sub_tone = ids.5;
         ids
     };
     let lines = overlay_lines(&mut app);
@@ -336,9 +336,9 @@ fn pattern_chord_shows_its_name_and_names_follow_cycling() {
 
     // Cycling a row with Right moves its index, and the name follows it.
     select_row(&mut app, Row::Bass);
-    let before = form(&mut app).bass;
+    let before = form(&mut app).generator.bass;
     press(&mut app, KeyCode::Right);
-    let after = form(&mut app).bass;
+    let after = form(&mut app).generator.bass;
     assert_ne!(before, after);
     let lines = overlay_lines(&mut app);
     assert_eq!(
@@ -348,7 +348,7 @@ fn pattern_chord_shows_its_name_and_names_follow_cycling() {
 
     select_row(&mut app, Row::MeloTone);
     press(&mut app, KeyCode::Right);
-    let tone = form(&mut app).melo_tone;
+    let tone = form(&mut app).generator.melo_tone;
     let lines = overlay_lines(&mut app);
     assert_eq!(
         shown_value(&lines, "melody tone"),
@@ -372,12 +372,12 @@ fn library_rows_show_a_dash_for_an_unresolvable_id() {
     open_song_target(&mut app);
     {
         let form = form(&mut app);
-        form.preset = Some(999_999);
-        form.chord = 999_999;
-        form.bass = 999_999;
-        form.drums = 999_999;
-        form.melo_tone = 999_999;
-        form.sub_tone = 999_999;
+        form.generator.preset = Some(999_999);
+        form.generator.chord = 999_999;
+        form.generator.bass = 999_999;
+        form.generator.drums = 999_999;
+        form.generator.melo_tone = 999_999;
+        form.generator.sub_tone = 999_999;
     }
     let lines = overlay_lines(&mut app);
     for label in [
@@ -391,7 +391,7 @@ fn library_rows_show_a_dash_for_an_unresolvable_id() {
         assert_eq!(shown_value(&lines, label), "999999 -", "{label}");
     }
 
-    form(&mut app).preset = None;
+    form(&mut app).generator.preset = None;
     let lines = overlay_lines(&mut app);
     assert_eq!(shown_value(&lines, "preset"), "(manual)");
 }

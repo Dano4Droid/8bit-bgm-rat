@@ -15,7 +15,7 @@ impl GeneratorForm {
         match row {
             Row::Preset => {
                 let ids: Vec<PresetId> = library.presets.iter().map(|preset| preset.id).collect();
-                let next = match self.preset {
+                let next = match self.generator.preset {
                     Some(current) => cycle_value(current, &ids, delta),
                     None if delta > 0 => ids.first().copied().unwrap_or(0),
                     None => ids.last().copied().unwrap_or(0),
@@ -25,13 +25,13 @@ impl GeneratorForm {
                 }
             }
             Row::ShareIdentical => {
-                self.share_identical = toggle(self.share_identical);
+                self.generator.share_identical = toggle(self.generator.share_identical);
                 self.edited();
             }
             Row::Transpose => {
                 let count = i32::from(TRANSPOSE_MAX) - i32::from(TRANSPOSE_MIN) + 1;
-                self.transpose = cycle_index(
-                    i32::from(self.transpose),
+                self.generator.transpose = cycle_index(
+                    i32::from(self.generator.transpose),
                     i32::from(TRANSPOSE_MIN),
                     count,
                     delta,
@@ -41,7 +41,7 @@ impl GeneratorForm {
             Row::KeepNotes => self.keep_notes = toggle(self.keep_notes),
             Row::Chord => {
                 let ids: Vec<ChordId> = library.chords.iter().map(|chord| chord.id).collect();
-                self.chord = cycle_value(self.chord, &ids, delta);
+                self.generator.chord = cycle_value(self.generator.chord, &ids, delta);
                 self.edited();
             }
             Row::PatternChord => {
@@ -61,33 +61,35 @@ impl GeneratorForm {
                 self.edited();
             }
             Row::Tempo => {
-                self.speed = cycle_value(self.speed, &SONG_SPEEDS, delta);
+                self.generator.speed = cycle_value(self.generator.speed, &SONG_SPEEDS, delta);
                 self.edited();
             }
             Row::Meter => {
-                self.meter = cycle_value(self.meter, &Meter::ALL, delta);
+                self.generator.meter = cycle_value(self.generator.meter, &Meter::ALL, delta);
                 self.edited();
             }
             Row::StepNote => {
-                self.step = cycle_value(self.step, &STEP_DENOMINATORS, delta);
+                self.generator.step = cycle_value(self.generator.step, &STEP_DENOMINATORS, delta);
                 self.edited();
             }
             Row::Bass => {
                 let ids: Vec<BassId> = library.bass.iter().map(|pattern| pattern.id).collect();
-                self.bass = cycle_value(self.bass, &ids, delta);
+                self.generator.bass = cycle_value(self.generator.bass, &ids, delta);
                 self.edited();
             }
             Row::BassQuantize => {
-                self.bass_quantize = cycle_value(self.bass_quantize, &BASS_QUANTIZE, delta);
+                self.generator.bass_quantize =
+                    cycle_value(self.generator.bass_quantize, &BASS_QUANTIZE, delta);
                 self.edited();
             }
             Row::Drums => {
                 let ids: Vec<DrumId> = library.drums.iter().map(|pattern| pattern.id).collect();
-                self.drums = cycle_value(self.drums, &ids, delta);
+                self.generator.drums = cycle_value(self.generator.drums, &ids, delta);
                 self.edited();
             }
             Row::MeloTone => {
-                self.melo_tone = self.cycle_tone(self.melo_tone, delta, library);
+                self.generator.melo_tone =
+                    self.cycle_tone(self.generator.melo_tone, delta, library);
                 self.edited();
             }
             Row::SubTone => {
@@ -95,19 +97,21 @@ impl GeneratorForm {
                 self.edited();
             }
             Row::LowestNote => {
-                self.melo_lowest_note = cycle_value(self.melo_lowest_note, &LOWEST_NOTES, delta);
+                self.generator.melo_lowest_note =
+                    cycle_value(self.generator.melo_lowest_note, &LOWEST_NOTES, delta);
                 self.edited();
             }
             Row::Density => {
-                self.melo_density = cycle_value(self.melo_density, &DENSITIES, delta);
+                self.generator.melo_density =
+                    cycle_value(self.generator.melo_density, &DENSITIES, delta);
                 self.edited();
             }
             Row::Use16 => {
-                self.melo_use16 = toggle(self.melo_use16);
+                self.generator.melo_use16 = toggle(self.generator.melo_use16);
                 self.edited();
             }
             Row::Layout => {
-                self.layout = cycle_value(self.layout, &Layout::ALL, delta);
+                self.generator.layout = cycle_value(self.generator.layout, &Layout::ALL, delta);
                 self.edited();
             }
             Row::Seed

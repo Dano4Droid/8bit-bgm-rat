@@ -32,6 +32,7 @@ mod derived_rows_runtime;
 mod derived_rows_support;
 mod effective_tempo;
 mod generator;
+mod generator_preset_mapping;
 mod generator_target_navigation;
 mod generator_target_rows;
 mod generator_transpose;

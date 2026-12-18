@@ -67,41 +67,41 @@ fn overlay_rows_cycle_toggle_and_type_by_their_kind() {
 
     // Enumerated: the tempo row cycles the source's raw speed list.
     select_row(&mut app, Row::Tempo);
-    let before = form(&mut app).speed;
+    let before = form(&mut app).generator.speed;
     press(&mut app, KeyCode::Right);
-    let after = form(&mut app).speed;
+    let after = form(&mut app).generator.speed;
     assert_ne!(before, after);
     assert!(SONG_SPEEDS.contains(&after));
     assert_eq!(
-        form(&mut app).preset,
+        form(&mut app).generator.preset,
         None,
         "a manual edit drops the preset"
     );
 
     // Boolean: both arrows and Enter toggle it.
     select_row(&mut app, Row::ShareIdentical);
-    assert!(form(&mut app).share_identical);
+    assert!(form(&mut app).generator.share_identical);
     press(&mut app, KeyCode::Left);
-    assert!(!form(&mut app).share_identical);
+    assert!(!form(&mut app).generator.share_identical);
     press(&mut app, KeyCode::Enter);
-    assert!(form(&mut app).share_identical);
+    assert!(form(&mut app).generator.share_identical);
 
     // Typed: digits accumulate with the numstock clamp.
     select_row(&mut app, Row::Seed);
     press(&mut app, KeyCode::Backspace);
     press(&mut app, KeyCode::Char('4'));
     press(&mut app, KeyCode::Char('2'));
-    assert_eq!(form(&mut app).seed, 42);
+    assert_eq!(form(&mut app).generator.seed, 42);
     for _ in 0..25 {
         press(&mut app, KeyCode::Char('9'));
     }
-    assert_eq!(form(&mut app).seed, u64::MAX);
+    assert_eq!(form(&mut app).generator.seed, u64::MAX);
 
     select_row(&mut app, Row::Bars);
     press(&mut app, KeyCode::Backspace);
     press(&mut app, KeyCode::Char('9'));
     press(&mut app, KeyCode::Char('9'));
-    assert_eq!(form(&mut app).bars, 99);
+    assert_eq!(form(&mut app).generator.bars, 99);
     press(&mut app, KeyCode::Char('9'));
     assert_eq!(form(&mut app).bars, 256, "digits clamp to the row maximum");
     press(&mut app, KeyCode::Backspace);
@@ -109,19 +109,19 @@ fn overlay_rows_cycle_toggle_and_type_by_their_kind() {
 
     // Only seed and bars accept digits: typing on an enumerated row does nothing.
     select_row(&mut app, Row::Tempo);
-    let speed = form(&mut app).speed;
-    let bars = form(&mut app).bars;
+    let speed = form(&mut app).generator.speed;
+    let bars = form(&mut app).generator.bars;
     press(&mut app, KeyCode::Char('7'));
-    assert_eq!(form(&mut app).speed, speed);
-    assert_eq!(form(&mut app).bars, bars);
+    assert_eq!(form(&mut app).generator.speed, speed);
+    assert_eq!(form(&mut app).generator.bars, bars);
 
     // A boolean that a preset carries also counts as a manual edit.
     select_row(&mut app, Row::Preset);
     press(&mut app, KeyCode::Right);
-    assert!(form(&mut app).preset.is_some());
+    assert!(form(&mut app).generator.preset.is_some());
     select_row(&mut app, Row::Use16);
     press(&mut app, KeyCode::Left);
-    assert_eq!(form(&mut app).preset, None);
+    assert_eq!(form(&mut app).generator.preset, None);
 
     // With keep notes off, transpose only stages a generation parameter.
     select_row(&mut app, Row::KeepNotes);
@@ -131,12 +131,12 @@ fn overlay_rows_cycle_toggle_and_type_by_their_kind() {
     for _ in 0..5 {
         press(&mut app, KeyCode::Left);
     }
-    assert_eq!(form(&mut app).transpose, -5);
+    assert_eq!(form(&mut app).generator.transpose, -5);
     select_row(&mut app, Row::Layout);
-    let layout = form(&mut app).layout;
+    let layout = form(&mut app).generator.layout;
     press(&mut app, KeyCode::Right);
-    assert_ne!(form(&mut app).layout, layout);
-    assert!(Layout::ALL.contains(&form(&mut app).layout));
+    assert_ne!(form(&mut app).generator.layout, layout);
+    assert!(Layout::ALL.contains(&form(&mut app).generator.layout));
 }
 
 #[test]
@@ -146,11 +146,11 @@ fn zeroed_bars_blocks_only_generate_song_with_the_named_error() {
     open_song_target(&mut app);
     select_row(&mut app, Row::Bars);
     press(&mut app, KeyCode::Backspace);
-    assert_eq!(form(&mut app).bars, 0);
+    assert_eq!(form(&mut app).generator.bars, 0);
 
     // Generate pattern always makes one bar, so a zeroed bars never blocks it.
     open_pattern_target(&mut app);
-    form(&mut app).bars = 0;
+    form(&mut app).generator.bars = 0;
     activate(&mut app, Row::GeneratePattern);
     let song = app.song.as_ref().unwrap();
     assert_eq!(song.patterns.len(), 1, "Generate pattern ignored bars");
@@ -187,9 +187,9 @@ fn generate_pattern_writes_only_the_new_definition_and_its_origin() {
         let form = form(&mut app);
         form.pattern_chord = 1;
         form.pattern_entry = 0;
-        form.bars = 0;
-        form.speed = 192;
-        form.layout = Layout::DRUMS;
+        form.generator.bars = 0;
+        form.generator.speed = 192;
+        form.generator.layout = Layout::DRUMS;
     }
     let defaults = app.song.as_ref().unwrap().generator.clone();
     activate(&mut app, Row::GeneratePattern);
@@ -276,11 +276,11 @@ fn generate_song_writes_the_whole_form_and_the_whole_play_range() {
     open_song_target(&mut app);
     {
         let form = form(&mut app);
-        form.bars = 3;
-        form.speed = 276;
-        form.chord = 5;
-        form.bass = 2;
-        form.layout = Layout::REVERB;
+        form.generator.bars = 3;
+        form.generator.speed = 276;
+        form.generator.chord = 5;
+        form.generator.bass = 2;
+        form.generator.layout = Layout::REVERB;
     }
     activate(&mut app, Row::GenerateSong);
     assert!(app.generator.is_none(), "the overlay closes on success");
@@ -307,9 +307,9 @@ fn final_bar_rows_type_clamp_zero_and_render_never() {
     open_song_target(&mut app);
 
     // A new song starts at the defaults, and the rows render after their neighbours.
-    assert_eq!(form(&mut app).bass_final_bar, 8);
-    assert_eq!(form(&mut app).drums_final_bar, 4);
-    assert!(form(&mut app).preset.is_some());
+    assert_eq!(form(&mut app).generator.bass_final_bar, 8);
+    assert_eq!(form(&mut app).generator.drums_final_bar, 4);
+    assert!(form(&mut app).generator.preset.is_some());
     let buffer = draw(&mut app, 100, 60);
     let lines: Vec<String> = (0..60).map(|y| row_text(&buffer, y)).collect();
     assert!(
@@ -329,18 +329,18 @@ fn final_bar_rows_type_clamp_zero_and_render_never() {
     select_row(&mut app, Row::BassFinalBar);
     press(&mut app, KeyCode::Backspace);
     assert_eq!(
-        form(&mut app).preset,
+        form(&mut app).generator.preset,
         None,
         "editing drops the preset shortcut"
     );
     press(&mut app, KeyCode::Char('1'));
     press(&mut app, KeyCode::Char('2'));
-    assert_eq!(form(&mut app).bass_final_bar, 12);
+    assert_eq!(form(&mut app).generator.bass_final_bar, 12);
     for _ in 0..3 {
         press(&mut app, KeyCode::Char('9'));
     }
     assert_eq!(
-        form(&mut app).bass_final_bar,
+        form(&mut app).generator.bass_final_bar,
         256,
         "digits clamp to the maximum"
     );
@@ -349,7 +349,7 @@ fn final_bar_rows_type_clamp_zero_and_render_never() {
     select_row(&mut app, Row::DrumsFinalBar);
     press(&mut app, KeyCode::Backspace);
     press(&mut app, KeyCode::Char('6'));
-    assert_eq!(form(&mut app).drums_final_bar, 6);
+    assert_eq!(form(&mut app).generator.drums_final_bar, 6);
     select_row(&mut app, Row::BassFinalBar);
     press(&mut app, KeyCode::Backspace);
     press(&mut app, KeyCode::Char('1'));
@@ -357,8 +357,8 @@ fn final_bar_rows_type_clamp_zero_and_render_never() {
     press(&mut app, KeyCode::Left);
     press(&mut app, KeyCode::Right);
     press(&mut app, KeyCode::Enter);
-    assert_eq!(form(&mut app).bass_final_bar, 12);
-    assert_eq!(form(&mut app).drums_final_bar, 6);
+    assert_eq!(form(&mut app).generator.bass_final_bar, 12);
+    assert_eq!(form(&mut app).generator.drums_final_bar, 6);
     assert!(
         app.generator.is_some(),
         "Enter on a final-bar row runs nothing"
@@ -367,14 +367,14 @@ fn final_bar_rows_type_clamp_zero_and_render_never() {
     // Applying a preset leaves both start bars unchanged.
     select_row(&mut app, Row::Preset);
     press(&mut app, KeyCode::Right);
-    assert!(form(&mut app).preset.is_some());
-    assert_eq!(form(&mut app).bass_final_bar, 12);
-    assert_eq!(form(&mut app).drums_final_bar, 6);
+    assert!(form(&mut app).generator.preset.is_some());
+    assert_eq!(form(&mut app).generator.bass_final_bar, 12);
+    assert_eq!(form(&mut app).generator.drums_final_bar, 6);
 
     // Zero renders as `never`.
     select_row(&mut app, Row::BassFinalBar);
     press(&mut app, KeyCode::Backspace);
-    assert_eq!(form(&mut app).bass_final_bar, 0);
+    assert_eq!(form(&mut app).generator.bass_final_bar, 0);
     let buffer = draw(&mut app, 100, 60);
     let lines: Vec<String> = (0..60).map(|y| row_text(&buffer, y)).collect();
     assert!(

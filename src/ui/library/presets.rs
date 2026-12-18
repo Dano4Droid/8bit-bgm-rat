@@ -10,7 +10,6 @@ use super::super::app::App;
 use super::super::format::layout_text;
 use super::super::generator::{GeneratorForm, GeneratorTarget, Row};
 use super::super::mouse::MouseAction;
-use super::super::operations::PresetFields;
 use super::super::operations::preset_ops::update_preset_session;
 use super::LibraryState;
 use super::edit;
@@ -18,8 +17,6 @@ use super::rows::Page;
 use super::view;
 use crate::model::note::bpm;
 use crate::model::preset::Preset;
-use crate::model::song::SongGenerator;
-use crate::model::step::Meter;
 
 const FIELD_ROWS: [Row; 11] = [
     Row::Tempo,
@@ -39,29 +36,15 @@ fn selected<'a>(app: &'a App, state: &LibraryState) -> Option<&'a Preset> {
     app.library().presets.get(state.item)
 }
 
-fn form_for(preset: &Preset) -> GeneratorForm {
-    GeneratorForm::from_generator(&SongGenerator {
-        preset: Some(preset.id),
-        seed: 0,
-        bars: 8,
-        share_identical: true,
-        speed: preset.speed,
-        meter: Meter::COMMON,
-        step: 16,
-        chord: preset.chord,
-        bass: preset.bass,
-        bass_quantize: preset.bass_quantize,
-        bass_final_bar: 8,
-        drums: preset.drums,
-        drums_final_bar: 4,
-        melo_tone: preset.melo_tone,
-        sub_tone: preset.sub_tone,
-        melo_lowest_note: preset.melo_lowest_note,
-        melo_density: preset.melo_density,
-        melo_use16: preset.melo_use16,
-        transpose: 0,
-        layout: preset.layout,
-    })
+/// The preset's carried fields over the open song's generator block, or the
+/// built-in default generator when no song is open.
+fn form_for(app: &App, preset: &Preset) -> GeneratorForm {
+    let mut generator = app.song.as_ref().map_or_else(
+        || default_generator(&app.builtin, 0),
+        |song| song.generator.clone(),
+    );
+    PresetCarriedFields::from_preset(preset).apply_to_generator(&mut generator);
+    GeneratorForm::from_generator(&generator)
 }
 
 /// The value column for every field row.
@@ -157,23 +140,11 @@ fn adjust(app: &mut App, state: &mut LibraryState, delta: i32) {
     };
     let row = FIELD_ROWS[state.row - 1];
     let library = app.library().clone();
-    let mut form = form_for(&preset);
+    let mut form = form_for(app, &preset);
     form.cycle(row, delta, &library);
     edit::snapshot(app);
     edit::begin_edit(app, state);
-    let fields = PresetFields {
-        speed: Some(form.speed),
-        chord: Some(form.chord),
-        bass: Some(form.bass),
-        bass_quantize: Some(form.bass_quantize),
-        drums: Some(form.drums),
-        melo_tone: Some(form.melo_tone),
-        sub_tone: Some(form.sub_tone),
-        melo_lowest_note: Some(form.melo_lowest_note),
-        melo_density: Some(form.melo_density),
-        melo_use16: Some(form.melo_use16),
-        layout: Some(form.layout),
-    };
+    let fields = PresetCarriedFields::from_generator(&form.generator).to_preset_fields();
     let _ = update_preset_session(app, preset.id, fields);
     edit::touched(app, state);
 }
@@ -192,4 +163,32 @@ pub(super) fn apply(app: &mut App, state: &mut LibraryState) {
     open.error = None;
     state.error = None;
     app.set_status(format!("Applied {}", preset.name));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::test_support::RecordingAudio;
+
+    #[test]
+    fn form_for_falls_back_to_the_builtin_default_generator_with_no_song() {
+        let directory = tempfile::tempdir().expect("temp dir");
+        let (audio, _log) = RecordingAudio::new();
+        let mut app = App::new(Box::new(audio), directory.path());
+        app.song = None;
+        let preset = app.builtin.presets[0].clone();
+        let form = form_for(&app, &preset);
+        assert_eq!(
+            PresetCarriedFields::from_generator(&form.generator),
+            PresetCarriedFields::from_preset(&preset)
+        );
+        assert_eq!(form.generator.seed, 0);
+        assert_eq!(form.generator.bars, 8);
+        assert!(form.generator.share_identical);
+        assert_eq!(form.generator.meter, crate::model::step::Meter::COMMON);
+        assert_eq!(form.generator.step, 16);
+        assert_eq!(form.generator.bass_final_bar, 8);
+        assert_eq!(form.generator.drums_final_bar, 4);
+        assert_eq!(form.generator.transpose, 0);
+    }
 }

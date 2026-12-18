@@ -9,6 +9,7 @@
 
 mod actions;
 mod form;
+mod preset;
 mod render;
 
 pub(crate) use actions::run_generate_song;
@@ -62,19 +63,19 @@ impl GeneratorState {
 
     fn value(&self, row: Row, library: &Library) -> String {
         match row {
-            Row::Preset => self.form.preset.map_or_else(
+            Row::Preset => self.form.generator.preset.map_or_else(
                 || "(manual)".to_owned(),
                 |id| named(id, library.preset(id).map(|preset| preset.name.as_str())),
             ),
-            Row::Seed => self.form.seed.to_string(),
-            Row::Bars => self.form.bars.to_string(),
-            Row::ShareIdentical => yes(self.form.share_identical),
-            Row::Transpose => format!("{:+}", self.form.transpose),
+            Row::Seed => self.form.generator.seed.to_string(),
+            Row::Bars => self.form.generator.bars.to_string(),
+            Row::ShareIdentical => yes(self.form.generator.share_identical),
+            Row::Transpose => format!("{:+}", self.form.generator.transpose),
             Row::KeepNotes => yes(self.form.keep_notes),
             Row::Chord => named(
-                self.form.chord,
+                self.form.generator.chord,
                 library
-                    .chord(self.form.chord)
+                    .chord(self.form.generator.chord)
                     .map(|chord| chord.name.as_str()),
             ),
             Row::PatternChord => named(
@@ -84,38 +85,47 @@ impl GeneratorState {
                     .map(|chord| chord.name.as_str()),
             ),
             Row::PatternEntry => (self.form.pattern_entry + 1).to_string(),
-            Row::Tempo => format!("{} ({})", self.form.speed, bpm(self.form.speed)),
-            Row::Meter => format!("{}/{}", self.form.meter.num, self.form.meter.den),
-            Row::StepNote => format!("1/{}", self.form.step),
-            Row::Bass => named(
-                self.form.bass,
-                library.bass(self.form.bass).map(|bass| bass.name.as_str()),
+            Row::Tempo => format!(
+                "{} ({})",
+                self.form.generator.speed,
+                bpm(self.form.generator.speed)
             ),
-            Row::BassQuantize => self.form.bass_quantize.to_string(),
-            Row::BassFinalBar => final_bar_text(self.form.bass_final_bar),
-            Row::Drums => named(
-                self.form.drums,
+            Row::Meter => format!(
+                "{}/{}",
+                self.form.generator.meter.num, self.form.generator.meter.den
+            ),
+            Row::StepNote => format!("1/{}", self.form.generator.step),
+            Row::Bass => named(
+                self.form.generator.bass,
                 library
-                    .drums(self.form.drums)
+                    .bass(self.form.generator.bass)
+                    .map(|bass| bass.name.as_str()),
+            ),
+            Row::BassQuantize => self.form.generator.bass_quantize.to_string(),
+            Row::BassFinalBar => final_bar_text(self.form.generator.bass_final_bar),
+            Row::Drums => named(
+                self.form.generator.drums,
+                library
+                    .drums(self.form.generator.drums)
                     .map(|drums| drums.name.as_str()),
             ),
-            Row::DrumsFinalBar => final_bar_text(self.form.drums_final_bar),
+            Row::DrumsFinalBar => final_bar_text(self.form.generator.drums_final_bar),
             Row::MeloTone => named(
-                self.form.melo_tone,
+                self.form.generator.melo_tone,
                 library
-                    .tone(self.form.melo_tone)
+                    .tone(self.form.generator.melo_tone)
                     .map(|tone| tone.name.as_str()),
             ),
             Row::SubTone => named(
-                self.form.sub_tone,
+                self.form.generator.sub_tone,
                 library
-                    .tone(self.form.sub_tone)
+                    .tone(self.form.generator.sub_tone)
                     .map(|tone| tone.name.as_str()),
             ),
-            Row::LowestNote => self.form.melo_lowest_note.to_string(),
-            Row::Density => self.form.melo_density.to_string(),
-            Row::Use16 => yes(self.form.melo_use16),
-            Row::Layout => layout_text(self.form.layout),
+            Row::LowestNote => self.form.generator.melo_lowest_note.to_string(),
+            Row::Density => self.form.generator.melo_density.to_string(),
+            Row::Use16 => yes(self.form.generator.melo_use16),
+            Row::Layout => layout_text(self.form.generator.layout),
             Row::GenerateSong | Row::GeneratePattern | Row::Rebuild => String::new(),
         }
     }
@@ -260,8 +270,8 @@ fn confirm(app: &mut App) {
         Row::ShareIdentical | Row::KeepNotes | Row::Use16 => cycle(app, 1),
         Row::Seed => {
             if let Some(state) = app.generator.as_mut() {
-                state.form.seed = rand::random::<u64>();
-                state.form.preset = None;
+                state.form.generator.seed = rand::random::<u64>();
+                state.form.generator.preset = None;
                 state.error = None;
             }
         }

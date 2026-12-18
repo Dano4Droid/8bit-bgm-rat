@@ -22,13 +22,12 @@
 use std::fs;
 
 use crate::model::library::Library;
-use crate::model::song::{
-    FORMAT_VERSION, Playback, SONG_FORMAT, Song, SongGenerator, SongMetadata,
-};
+use crate::model::song::{FORMAT_VERSION, Playback, SONG_FORMAT, Song, SongMetadata};
 use crate::storage::{LoadError, load_song, song_path};
 
 use super::super::app::App;
 use super::super::chat;
+use super::super::generator::default_generator;
 use super::outputs::OperationOutput;
 use super::outputs_file::FileOutput;
 use super::save_as_ops::write_open_song;
@@ -272,31 +271,7 @@ pub(crate) fn delete_song(
 /// A fresh song from the built-ins with preset 0's generator block, exactly
 /// as `App::new_song` has always built it.
 fn fresh_song(builtin: &Library) -> Song {
-    let preset = builtin.presets.first();
-    let generator = SongGenerator {
-        preset: Some(0),
-        seed: rand::random::<u64>(),
-        bars: 8,
-        share_identical: true,
-        speed: preset.map_or(216, |preset| preset.speed),
-        meter: crate::model::step::Meter::COMMON,
-        step: 16,
-        chord: preset.map_or(0, |preset| preset.chord),
-        bass: preset.map_or(0, |preset| preset.bass),
-        bass_quantize: preset.map_or(14, |preset| preset.bass_quantize),
-        bass_final_bar: 8,
-        drums: preset.map_or(0, |preset| preset.drums),
-        drums_final_bar: 4,
-        melo_tone: preset.map_or(0, |preset| preset.melo_tone),
-        sub_tone: preset.map_or(0, |preset| preset.sub_tone),
-        melo_lowest_note: preset.map_or(28, |preset| preset.melo_lowest_note),
-        melo_density: preset.map_or(2, |preset| preset.melo_density),
-        melo_use16: preset.is_none_or(|preset| preset.melo_use16),
-        transpose: 0,
-        layout: preset.map_or(crate::model::layout::Layout::SUB_DRUMS, |preset| {
-            preset.layout
-        }),
-    };
+    let generator = default_generator(builtin, rand::random::<u64>());
     Song {
         format: SONG_FORMAT.to_owned(),
         version: FORMAT_VERSION,

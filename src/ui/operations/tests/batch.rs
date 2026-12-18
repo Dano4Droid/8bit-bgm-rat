@@ -364,7 +364,7 @@ fn inner_transpose_guard_reads_the_live_transport() {
 fn preset_creation_inside_a_batch_reads_the_live_generator_form() {
     let BatchApp { mut app, .. } = batch_app();
     let mut form = crate::ui::generator::GeneratorForm::from_generator(&song(&app).generator);
-    form.speed = 240;
+    form.generator.speed = 240;
     app.generator = Some(crate::ui::generator::GeneratorState {
         target: crate::ui::generator::GeneratorTarget::Song,
         form,

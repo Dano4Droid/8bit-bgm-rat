@@ -175,7 +175,7 @@ fn chords_list_shows_stable_ids_that_survive_reorder_and_match_the_generator() {
     // The Generator's chord field shows that same stable id.
     let (id, name) = after[0].clone();
     open_song_target(&mut app);
-    form(&mut app).chord = id;
+    form(&mut app).generator.chord = id;
     let state = app.generator.as_ref().expect("overlay open");
     let chord_at = state
         .rows()
