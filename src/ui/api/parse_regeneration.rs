@@ -7,10 +7,8 @@ use serde_json::Value;
 use crate::generator::{FreezeToken, parse_freeze_value};
 use crate::model::layout::Layout;
 use crate::model::song::RowChoice;
-use crate::model::validation::{
-    ValidationError, check_bass_quantize, check_density, check_layout, check_lowest_note,
-};
 use crate::ui::operations::RegenOverrides;
+use crate::ui::operations::regeneration::validate_override_values;
 
 use super::dispatch::ApiRejection;
 
@@ -28,10 +26,6 @@ const OVERRIDE_FIELDS: [&str; 12] = [
     "bass_row",
     "drums_row",
 ];
-
-fn invalid(error: ValidationError) -> ApiRejection {
-    ApiRejection::validation_failed(error.to_string())
-}
 
 fn non_null<'a>(key: &str, value: &'a Value) -> Result<&'a Value, ApiRejection> {
     if value.is_null() {
@@ -80,14 +74,8 @@ fn transpose_field(value: &Value) -> Result<i8, ApiRejection> {
             ));
         }
     };
-    let transpose = i8::try_from(number)
-        .map_err(|_| ApiRejection::validation_failed("overrides.transpose = out of range"))?;
-    if !(-5..=6).contains(&transpose) {
-        return Err(ApiRejection::validation_failed(format!(
-            "overrides.transpose = {transpose} is not allowed (allowed: -5..=6)"
-        )));
-    }
-    Ok(transpose)
+    i8::try_from(number)
+        .map_err(|_| ApiRejection::validation_failed("overrides.transpose = out of range"))
 }
 
 fn row_field(key: &str, value: &Value) -> Result<RowChoice, ApiRejection> {
@@ -123,13 +111,11 @@ fn layout_field(value: &Value) -> Result<Layout, ApiRejection> {
             ))),
         }
     };
-    let layout = Layout {
+    Ok(Layout {
         sub: flag("sub")?,
         drums: flag("drums")?,
         reverb: flag("reverb")?,
-    };
-    check_layout("overrides.layout", layout).map_err(invalid)?;
-    Ok(layout)
+    })
 }
 
 /// Parse `overrides`: absent/null is no overrides; an object is a partial
@@ -160,23 +146,11 @@ pub(super) fn regen_overrides(
         match key.as_str() {
             "bass" => overrides.bass = Some(u32_field(key, value)?),
             "drums" => overrides.drums = Some(u32_field(key, value)?),
-            "bass_quantize" => {
-                let value = u8_field(key, value)?;
-                check_bass_quantize("overrides", value).map_err(invalid)?;
-                overrides.bass_quantize = Some(value);
-            }
+            "bass_quantize" => overrides.bass_quantize = Some(u8_field(key, value)?),
             "melo_tone" => overrides.melo_tone = Some(u32_field(key, value)?),
             "sub_tone" => overrides.sub_tone = Some(u32_field(key, value)?),
-            "melo_lowest_note" => {
-                let value = u8_field(key, value)?;
-                check_lowest_note("overrides", value).map_err(invalid)?;
-                overrides.melo_lowest_note = Some(value);
-            }
-            "melo_density" => {
-                let value = u8_field(key, value)?;
-                check_density("overrides", value).map_err(invalid)?;
-                overrides.melo_density = Some(value);
-            }
+            "melo_lowest_note" => overrides.melo_lowest_note = Some(u8_field(key, value)?),
+            "melo_density" => overrides.melo_density = Some(u8_field(key, value)?),
             "melo_use16" => overrides.melo_use16 = Some(bool_field(key, value)?),
             "transpose" => overrides.transpose = Some(transpose_field(value)?),
             "layout" => overrides.layout = Some(layout_field(value)?),
@@ -185,6 +159,8 @@ pub(super) fn regen_overrides(
             _ => unreachable!("allowed override key handled"),
         }
     }
+    validate_override_values(&overrides)
+        .map_err(|error| ApiRejection::validation_failed(error.to_string()))?;
     Ok(Some(overrides))
 }
 
