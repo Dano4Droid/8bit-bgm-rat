@@ -57,15 +57,18 @@ pub struct SongAnalysis {
 /// or chat-history entry; no open song answers `not_found`.
 pub(crate) fn analyze_song(app: &App) -> Result<OperationOutput, OperationError> {
     let song = open_song(app)?;
-    Ok(OperationOutput::SongAnalyzed(analyze(song)))
+    let duration = app.cached_duration(song).ok();
+    Ok(OperationOutput::SongAnalyzed(analyze(song, duration)))
 }
 
 /// The live analysis of the open song, `None` without one: what the Song
 /// page's markers, header line and `w` popup read. Computed per call from the
 /// live document through the same rules the `analyze_song` read reports, so
 /// GUI and API never contradict each other and no warning cache can go stale.
-pub(crate) fn live_analysis(song: Option<&Song>) -> Option<SongAnalysis> {
-    song.map(analyze)
+pub(crate) fn live_analysis(app: &App) -> Option<SongAnalysis> {
+    let song = app.song.as_ref()?;
+    let duration = app.cached_duration(song).ok();
+    Some(analyze(song, duration))
 }
 
 /// The `loop seam: {warning}` line both the Song header and the `w` popup
@@ -76,7 +79,7 @@ pub(crate) fn seam_line(seam: &LoopSeam) -> String {
 
 /// The open song's analysis under the same visibility as the structured
 /// result: the GUI reads it for its warning surfaces.
-pub(crate) fn analyze(song: &Song) -> SongAnalysis {
+pub(crate) fn analyze(song: &Song, duration: Option<SongDurationFacts>) -> SongAnalysis {
     let patterns = song
         .patterns
         .iter()
@@ -108,7 +111,7 @@ pub(crate) fn analyze(song: &Song) -> SongAnalysis {
         })
         .collect();
     SongAnalysis {
-        duration: song_duration::measure(song).ok(),
+        duration,
         patterns,
         arrangement,
         loop_seam: loop_seam(song),

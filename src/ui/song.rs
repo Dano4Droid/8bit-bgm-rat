@@ -81,8 +81,7 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
             .or_else(|| (!ids.is_empty()).then_some(0));
         // Live shared analysis: the loop seam the `w` popup lists, so the
         // header can never contradict it.
-        let loop_seam =
-            song_analysis::live_analysis(app.song.as_ref()).and_then(|analysis| analysis.loop_seam);
+        let loop_seam = song_analysis::live_analysis(app).and_then(|analysis| analysis.loop_seam);
         (
             pool_rows,
             arrangement_rows(song),

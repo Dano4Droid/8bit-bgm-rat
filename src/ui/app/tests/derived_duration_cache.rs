@@ -5,7 +5,7 @@
 use super::derived_duration_support::{duration_app, duration_facts};
 use crate::ui::operations::song_duration::measure;
 use crate::ui::operations::{OperationRequest, execute};
-use crate::ui::test_support::{full_song_compiles, reset_full_song_compiles};
+use crate::ui::test_support::{draw, full_song_compiles, reset_full_song_compiles};
 
 #[test]
 fn repeated_frames_status_and_reads_add_at_most_one_compile() {
@@ -13,7 +13,7 @@ fn repeated_frames_status_and_reads_add_at_most_one_compile() {
     reset_full_song_compiles();
 
     for _ in 0..3 {
-        let _ = app.status_text();
+        let _ = draw(&mut app, 120, 30);
     }
     assert_eq!(
         full_song_compiles(),
@@ -29,6 +29,7 @@ fn repeated_frames_status_and_reads_add_at_most_one_compile() {
 
     let fresh = measure(app.song().expect("song")).expect("fresh");
     assert_eq!(first, fresh, "cached results match fresh calculation");
+    let _ = draw(&mut app, 120, 30);
     let _ = app.status_text();
     assert_eq!(
         full_song_compiles(),

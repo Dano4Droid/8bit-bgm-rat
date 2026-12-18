@@ -77,7 +77,7 @@ pub(super) fn draw(app: &App, frame: &mut Frame, area: Rect) {
 
 /// The popup body: both sections, or only `No warnings` when both are empty.
 fn popup_lines(app: &App) -> Vec<String> {
-    let analysis = song_analysis::live_analysis(app.song.as_ref());
+    let analysis = song_analysis::live_analysis(app);
     let pattern_warnings: Vec<String> = analysis
         .as_ref()
         .map(|analysis| {
