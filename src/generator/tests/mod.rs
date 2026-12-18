@@ -79,9 +79,13 @@ fn lane_pitches(steps: &[Step], lane: Lane) -> Vec<Option<u8>> {
 }
 
 mod final_rows;
+mod freeze;
+mod freeze_generation;
 mod guards;
 mod one_bar;
 mod regen_rows;
+mod regeneration;
+mod regeneration_validation;
 mod song;
 
 fn song_chord(library: &Library) -> &Chord {

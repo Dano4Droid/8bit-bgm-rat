@@ -26,7 +26,6 @@ mod library_cell_ops;
 mod library_create;
 pub(crate) mod library_edit_ops;
 pub(crate) mod library_ops;
-mod melody_warnings;
 mod outputs;
 mod outputs_app;
 mod outputs_file;

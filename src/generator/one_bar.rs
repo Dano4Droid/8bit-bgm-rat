@@ -6,8 +6,13 @@ use crate::model::chord::{Chord, ChordSpan};
 use crate::model::layout::Layout;
 use crate::model::library::Library;
 use crate::model::song::{GeneratorParams, PATTERN_STEPS, Pattern, PatternOrigin, RowChoice};
+use crate::model::step::{Lane, Step};
+use crate::model::validation::{
+    GeneratorRanges, ValidationError, check_generator_ranges, check_regeneration_references,
+};
 
 use super::engine::Engine;
+use super::freeze::FreezeSet;
 use super::spans::{SpanSpec, entry_span_specs, pattern_span_specs};
 use super::steps::{LaneRows, TimingOverrides, build_steps, lane_tones, melody_values};
 use super::{GeneratorError, Timing};
@@ -74,6 +79,25 @@ pub fn generate_pattern(
     )
 }
 
+/// Inputs for one-bar regeneration with explicit overrides and freeze.
+///
+/// `params` is the merged generator settings (including `layout` when a layout
+/// override is supplied), `rows` and `layout` are the explicit override choices,
+/// `song_chord` resolves empty stored spans from progression entry 0, and
+/// `freeze` selects stored lanes/timing to copy verbatim after generation.
+#[derive(Debug, Clone, Copy)]
+pub struct RegenerationInput<'a> {
+    pub pattern: &'a Pattern,
+    pub params: &'a GeneratorParams,
+    pub rows: Option<(RowChoice, RowChoice)>,
+    pub layout: Option<Layout>,
+    pub library: &'a Library,
+    pub song_chord: &'a Chord,
+    pub seed: u64,
+    pub defaults: Timing,
+    pub freeze: FreezeSet,
+}
+
 /// Fresh deterministic one-bar generation from a pattern's stored spans and settings.
 ///
 /// The caller supplies the effective params (origin params plus any overlay overrides),
@@ -89,27 +113,109 @@ pub fn regenerate_pattern(
     seed: u64,
     defaults: Timing,
 ) -> Result<Pattern, GeneratorError> {
-    let (specs, stored) = resolve_spans(pattern, song_chord)?;
-    let layout = pattern.layout.unwrap_or(params.layout);
-    layout.validate()?;
-    let form = Timing::from(params);
+    regenerate_bar(&RegenerationInput {
+        pattern,
+        params,
+        rows: None,
+        layout: None,
+        library,
+        song_chord,
+        seed,
+        defaults,
+        freeze: FreezeSet::default(),
+    })
+}
+
+/// Regenerate one bar with explicit row/layout overrides and a freeze set.
+///
+/// Rows follow override > stored origin rows > `basic`/`basic`. An explicit
+/// `layout` beats an existing pattern layout and becomes the result layout
+/// field; without it the source pattern's layout field is preserved and the
+/// effective layout follows the existing rule. Frozen lanes copy complete
+/// stored `LaneStep` cells (including hand edits and controls), frozen timing
+/// copies stored `speed`/`meter`/`step`, and a frozen melody feeds regenerated
+/// sub/reverb as melody input.
+pub fn regenerate_bar(input: &RegenerationInput<'_>) -> Result<Pattern, GeneratorError> {
+    if input.pattern.steps.len() != PATTERN_STEPS {
+        return Err(GeneratorError::InvalidParams(
+            ValidationError::WrongStepCount {
+                context: format!("pattern {}", input.pattern.id),
+                field: "steps",
+                expected: PATTERN_STEPS,
+                found: input.pattern.steps.len(),
+            },
+        ));
+    }
+    let effective_layout = input
+        .layout
+        .unwrap_or_else(|| input.pattern.layout.unwrap_or(input.params.layout));
+    let result_layout = input.layout.or(input.pattern.layout);
+    let rows = input.rows.unwrap_or_else(|| stored_rows(input.pattern));
+    validate_regeneration_params(input.params, input.library)?;
+    let mut effective = input.params.clone();
+    effective.layout = effective_layout;
+    validate_regeneration_params(&effective, input.library)?;
+    let (specs, stored) = resolve_spans(input.pattern, input.song_chord)?;
+    let form = Timing::from(&effective);
+    let entries = provenance_entries(input.pattern);
+    let melody = if input.freeze.melody {
+        let melody = melody_values(&input.pattern.steps);
+        if !melody.iter().any(|note| note.is_some_and(|note| note >= 0)) {
+            return Err(GeneratorError::NoMelody);
+        }
+        Some(melody)
+    } else {
+        None
+    };
     let mut fresh = run_bar(
         &specs,
-        params,
-        library,
-        layout,
-        seed,
-        TimingOverrides::between(form, defaults),
-        &pattern.name,
-        None,
-        stored_rows(pattern),
-        provenance_entries(pattern),
+        &effective,
+        input.library,
+        effective_layout,
+        input.seed,
+        TimingOverrides::between(form, input.defaults),
+        &input.pattern.name,
+        melody.as_deref(),
+        rows,
+        entries,
     )?;
-    fresh.id = pattern.id;
-    fresh.name = pattern.name.clone();
-    fresh.layout = pattern.layout;
+    fresh.id = input.pattern.id;
+    fresh.name = input.pattern.name.clone();
+    fresh.layout = result_layout;
     fresh.chord_spans = stored;
+    apply_freeze(&mut fresh.steps, input.pattern, &input.freeze);
     Ok(fresh)
+}
+
+/// Effective merged params validated before any generation: existing range,
+/// timing and layout checks plus the four library references one-bar
+/// regeneration consumes.
+fn validate_regeneration_params(
+    params: &GeneratorParams,
+    library: &Library,
+) -> Result<(), GeneratorError> {
+    let context = "origin.params";
+    check_generator_ranges(GeneratorRanges::from_params(context, params))
+        .and_then(|()| check_regeneration_references(context, library, params))
+        .map_err(GeneratorError::InvalidParams)
+}
+
+/// Copy frozen lanes and timing from the source pattern over generated steps.
+fn apply_freeze(result: &mut [Step], source: &Pattern, freeze: &FreezeSet) {
+    for lane in Lane::ALL {
+        if freeze.has_lane(lane) {
+            for (target, stored) in result.iter_mut().zip(source.steps.iter()) {
+                *target.lane_mut(lane) = *stored.lane(lane);
+            }
+        }
+    }
+    if freeze.timing {
+        for (target, stored) in result.iter_mut().zip(source.steps.iter()) {
+            target.speed = stored.speed;
+            target.meter = stored.meter;
+            target.step = stored.step;
+        }
+    }
 }
 
 /// Keep every melody step, re-roll bass, drums, sub and reverb from the kept melody.

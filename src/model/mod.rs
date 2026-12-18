@@ -14,6 +14,7 @@ pub mod ids;
 pub mod instrument;
 pub mod layout;
 pub mod library;
+pub(crate) mod melody;
 pub mod note;
 pub mod preset;
 pub mod rhythm;

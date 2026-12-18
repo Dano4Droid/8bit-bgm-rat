@@ -235,7 +235,7 @@ fn patterns_report_the_lowest_span_symbol_counts_and_pitches() {
 
 #[test]
 fn warning_categories_keep_the_shipped_precedence_and_add_concentrated() {
-    use crate::ui::operations::melody_warnings::melody_warning;
+    use crate::model::melody::melody_warning;
     use LaneNote::Pitch as P;
 
     let empty = blank_pattern(1, "Empty");

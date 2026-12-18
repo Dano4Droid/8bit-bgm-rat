@@ -9,11 +9,11 @@ use crate::model::ids::PatternId;
 use crate::model::song::{Pattern, RowChoice, Song};
 
 use super::super::app::App;
-use super::melody_warnings::{analysis_warning, melody_stats};
 use super::outputs::OperationOutput;
 use super::song_duration::{self, SongDurationFacts};
 use super::support::open_song;
 use super::types::OperationError;
+use crate::model::melody::{analysis_warning, melody_stats};
 
 /// One pool pattern's diagnostics, in pool order.
 #[derive(Debug, Clone, PartialEq)]

@@ -18,13 +18,13 @@ use crate::model::step::{Lane, Step};
 
 use super::super::app::App;
 use super::generator_validation::{validate_params, validate_timing_values};
-use super::melody_warnings::{melody_stats, melody_warnings};
 use super::outputs::OperationOutput;
 use super::support::validation_failed;
 use super::support::{distinct_arrangement_ids, open_song, open_song_mut, pattern};
 use super::types::{
     ConfirmFlags, ConfirmationKind, OperationError, RegenOverrides, require_confirmation,
 };
+use crate::model::melody::{melody_stats, melody_warnings};
 
 /// Generate the whole song and commit `generator` as the song defaults.
 pub(crate) fn generate_song_op(

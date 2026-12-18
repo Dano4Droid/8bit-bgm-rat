@@ -196,6 +196,40 @@ impl GeneratorRefs {
     }
 }
 
+/// The library references one-bar regeneration validates before generation:
+/// bass, drums, melody tone and sub tone. Preset and chord are not consulted
+/// by one-bar regeneration.
+pub(crate) fn check_regeneration_references(
+    context: &str,
+    library: &Library,
+    params: &GeneratorParams,
+) -> Result<(), ValidationError> {
+    require(
+        context,
+        "bass",
+        library.bass(params.bass).is_some(),
+        params.bass,
+    )?;
+    require(
+        context,
+        "drums",
+        library.drums(params.drums).is_some(),
+        params.drums,
+    )?;
+    require(
+        context,
+        "melo_tone",
+        library.tone(params.melo_tone).is_some(),
+        params.melo_tone,
+    )?;
+    require(
+        context,
+        "sub_tone",
+        library.tone(params.sub_tone).is_some(),
+        params.sub_tone,
+    )
+}
+
 /// Reference checks shared by the generator block and an `origin.params` snapshot.
 pub(crate) fn check_generator_references(
     context: &str,

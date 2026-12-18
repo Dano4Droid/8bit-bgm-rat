@@ -39,19 +39,7 @@ pub struct Resolved {
 
 /// The four display lanes: melody and bass, active optionals, then inactive ones.
 pub fn display_lanes(layout: Layout) -> Vec<Lane> {
-    let mut lanes = vec![Lane::Melody, Lane::Bass];
-    for lane in [Lane::Sub, Lane::Drums, Lane::Reverb] {
-        if layout.is_active(lane) {
-            lanes.push(lane);
-        }
-    }
-    for lane in [Lane::Sub, Lane::Drums, Lane::Reverb] {
-        if !layout.is_active(lane) && lanes.len() < 4 {
-            lanes.push(lane);
-        }
-    }
-    lanes.truncate(4);
-    lanes
+    layout.display_lanes().to_vec()
 }
 
 /// The pattern's effective layout.

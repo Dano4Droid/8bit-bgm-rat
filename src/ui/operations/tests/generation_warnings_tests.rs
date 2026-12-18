@@ -26,7 +26,7 @@ fn crafted_pattern(id: PatternId, name: &str, melody: &[LaneNote]) -> crate::mod
 
 #[test]
 fn melody_warnings_classify_each_degenerate_lane_verbatim() {
-    use crate::ui::operations::melody_warnings::melody_warnings;
+    use crate::model::melody::melody_warnings;
     use LaneNote::Pitch as P;
     let empty = crafted_pattern(7, "Lead", &[LaneNote::Hold, LaneNote::Rest]);
     assert_eq!(
@@ -65,7 +65,7 @@ fn melody_warnings_classify_each_degenerate_lane_verbatim() {
 
 #[test]
 fn melody_warnings_follow_pattern_order_and_skip_clean_patterns() {
-    use crate::ui::operations::melody_warnings::melody_warnings;
+    use crate::model::melody::melody_warnings;
     use LaneNote::Pitch as P;
     let patterns = vec![
         crafted_pattern(5, "Sparse", &[P(30), P(34)]),

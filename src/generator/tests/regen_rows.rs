@@ -7,7 +7,7 @@ use crate::model::song::Pattern;
 /// Library whose `final` rows are unmistakable: every final bass cell is a rest and
 /// every final drum cell is a hold, while both `basic` rows stay exactly as built in.
 /// Which row was read is therefore observable in the generated lanes alone.
-fn final_row_library(layout: Layout) -> (Library, GeneratorParams) {
+pub(super) fn final_row_library(layout: Layout) -> (Library, GeneratorParams) {
     let mut library = library();
     let params = params(&library, layout);
     for bass in library
@@ -27,7 +27,7 @@ fn final_row_library(layout: Layout) -> (Library, GeneratorParams) {
     (library, params)
 }
 
-fn assert_bass_read(steps: &[Step], row: RowChoice) {
+pub(super) fn assert_bass_read(steps: &[Step], row: RowChoice) {
     match row {
         RowChoice::Basic => assert!(
             steps
@@ -42,7 +42,7 @@ fn assert_bass_read(steps: &[Step], row: RowChoice) {
     }
 }
 
-fn assert_drums_read(steps: &[Step], row: RowChoice) {
+pub(super) fn assert_drums_read(steps: &[Step], row: RowChoice) {
     match row {
         RowChoice::Basic => assert!(
             steps
@@ -57,7 +57,7 @@ fn assert_drums_read(steps: &[Step], row: RowChoice) {
     }
 }
 
-fn one_bar_pattern(
+pub(super) fn one_bar_pattern(
     library: &Library,
     params: &GeneratorParams,
     layout: Layout,
@@ -72,7 +72,7 @@ fn one_bar_pattern(
     .expect("one-bar generation succeeds")
 }
 
-fn with_rows(pattern: &Pattern, bass_row: RowChoice, drums_row: RowChoice) -> Pattern {
+pub(super) fn with_rows(pattern: &Pattern, bass_row: RowChoice, drums_row: RowChoice) -> Pattern {
     let mut stored = pattern.clone();
     let origin = stored.origin.as_mut().unwrap();
     origin.bass_row = bass_row;

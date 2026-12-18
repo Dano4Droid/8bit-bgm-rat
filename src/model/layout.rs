@@ -113,6 +113,27 @@ impl Layout {
         }
     }
 
+    /// The four tracker display lanes: melody and bass, active optionals in the
+    /// fixed order `sub`, `drums`, `reverb`, then inactive optionals filling the
+    /// remaining columns up to four.
+    pub fn display_lanes(self) -> [Lane; 4] {
+        let mut lanes = Vec::with_capacity(5);
+        lanes.push(Lane::Melody);
+        lanes.push(Lane::Bass);
+        for lane in [Lane::Sub, Lane::Drums, Lane::Reverb] {
+            if self.is_active(lane) {
+                lanes.push(lane);
+            }
+        }
+        for lane in [Lane::Sub, Lane::Drums, Lane::Reverb] {
+            if !self.is_active(lane) && lanes.len() < 4 {
+                lanes.push(lane);
+            }
+        }
+        lanes.truncate(4);
+        [lanes[0], lanes[1], lanes[2], lanes[3]]
+    }
+
     /// The six legal combinations for a source `instrumentation` index, if it is one.
     pub fn from_instrumentation(index: u8) -> Option<Self> {
         match index {
@@ -210,6 +231,34 @@ mod tests {
         assert_eq!(Layout::DRUMS_REVERB.channel(Lane::Reverb), Some(3));
         assert_eq!(Layout::NONE.channel(Lane::Reverb), None);
         assert_eq!(Layout::NONE.channel(Lane::Melody), Some(0));
+    }
+
+    #[test]
+    fn display_lanes_resolve_fixed_order_to_four_columns() {
+        assert_eq!(
+            Layout::NONE.display_lanes(),
+            [Lane::Melody, Lane::Bass, Lane::Sub, Lane::Drums]
+        );
+        assert_eq!(
+            Layout::REVERB.display_lanes(),
+            [Lane::Melody, Lane::Bass, Lane::Reverb, Lane::Sub]
+        );
+        assert_eq!(
+            Layout::DRUMS.display_lanes(),
+            [Lane::Melody, Lane::Bass, Lane::Drums, Lane::Sub]
+        );
+        assert_eq!(
+            Layout::SUB.display_lanes(),
+            [Lane::Melody, Lane::Bass, Lane::Sub, Lane::Drums]
+        );
+        assert_eq!(
+            Layout::SUB_DRUMS.display_lanes(),
+            [Lane::Melody, Lane::Bass, Lane::Sub, Lane::Drums]
+        );
+        assert_eq!(
+            Layout::DRUMS_REVERB.display_lanes(),
+            [Lane::Melody, Lane::Bass, Lane::Drums, Lane::Reverb]
+        );
     }
 
     #[test]

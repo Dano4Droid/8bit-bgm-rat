@@ -8,6 +8,7 @@
 mod accompaniment;
 mod chords;
 mod engine;
+mod freeze;
 mod melody;
 mod one_bar;
 mod rhythm;
@@ -27,7 +28,13 @@ use crate::model::song::{BARS_MAX, BARS_MIN, GeneratorParams, Pattern, SongGener
 use crate::model::step::Meter;
 
 pub use accompaniment::preview_bass_note;
-pub use one_bar::{generate_pattern, rebuild_accompaniment, regenerate_pattern};
+pub use freeze::{
+    FreezeError, FreezeSet, FreezeToken, freeze_from_value, parse_freeze_token, parse_freeze_value,
+    resolve_freeze,
+};
+pub use one_bar::{
+    RegenerationInput, generate_pattern, rebuild_accompaniment, regenerate_bar, regenerate_pattern,
+};
 pub use song::{GeneratedSong, generate_song};
 
 /// The spec's seed rule for a regeneration: `Ctrl+R` adds one to the pattern's origin
@@ -122,4 +129,6 @@ pub enum GeneratorError {
     NoDrumKey(u8),
     #[error("layout is not one the generator can produce: {0}")]
     InvalidLayout(#[from] LayoutError),
+    #[error("{0}")]
+    InvalidParams(#[from] crate::model::validation::ValidationError),
 }
