@@ -19,6 +19,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::Span;
 use ratatui::widgets::{Block, Clear, Paragraph};
 
+use crate::model::chord_symbol::chord_symbol;
 use crate::model::ids::{PatternId, ToneId};
 use crate::model::song::PATTERN_STEPS;
 use crate::model::step::Lane;
@@ -278,11 +279,7 @@ pub fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
 }
 
 fn chord_label(span: &crate::model::chord::ChordSpan) -> String {
-    const NAMES: [&str; 12] = [
-        "c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b",
-    ];
-    let root = span.notes.root(span.base);
-    NAMES[usize::from(root % 12)].to_owned()
+    chord_symbol(span.notes, span.base)
 }
 
 /// The horizontal range the words occupy, used by the popup renderers.

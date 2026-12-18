@@ -182,8 +182,8 @@ fn opening_lists_spans_without_masks_and_an_empty_pattern_shows_no_spans() {
     assert_eq!(state.focus, SpanFocus::Span(0));
     assert_eq!(state.highlight, 0);
     let text = rendered(&mut app);
-    assert!(text.contains("step 0 c"), "{text}");
-    assert!(text.contains("step 8 d"), "{text}");
+    assert!(text.contains("step 0 C"), "{text}");
+    assert!(text.contains("step 8 D"), "{text}");
     for raw in [A, B, C, BASE] {
         assert!(!text.contains(raw), "raw mask {raw} in popup:\n{text}");
     }
@@ -307,7 +307,7 @@ fn cycling_chord_to_a_shorter_progression_clamps_the_entry_to_its_last() {
     assert_eq!(editor(&app).entry, 10, "stored 0-based, displayed 11");
     let text = rendered(&mut app);
     assert!(text.contains("chord 0 Alpha"), "{text}");
-    assert!(text.contains("entry 11 11.0 a#"), "{text}");
+    assert!(text.contains("entry 11 11.0 A#"), "{text}");
     to_field(&mut app, SpanFocus::Chord);
     press(&mut app, KeyCode::Right);
     let state = editor(&app);
@@ -315,7 +315,7 @@ fn cycling_chord_to_a_shorter_progression_clamps_the_entry_to_its_last() {
     assert_eq!(state.entry, 3, "clamped to the last entry, displayed 4");
     let text = rendered(&mut app);
     assert!(text.contains("chord 1 Beta"), "{text}");
-    assert!(text.contains("entry 4 4.0 d#"), "{text}");
+    assert!(text.contains("entry 4 4.0 D#"), "{text}");
     to_field(&mut app, SpanFocus::Step);
     press(&mut app, KeyCode::Left);
     assert_eq!(editor(&app).step, 15);
@@ -337,7 +337,7 @@ fn a_repeat_entry_writes_its_targets_mask_and_base_and_a_plain_entry_its_own() {
     repeat(&mut app, KeyCode::Right, 2);
     assert_eq!(editor(&app).entry, 2, "the repeat entry");
     let text = rendered(&mut app);
-    assert!(text.contains("entry 3 2.8 d"), "{text}");
+    assert!(text.contains("entry 3 2.8 D"), "{text}");
     to_field(&mut app, SpanFocus::Step);
     press(&mut app, KeyCode::Char('w'));
     let written = spans(&app, id);
@@ -349,7 +349,7 @@ fn a_repeat_entry_writes_its_targets_mask_and_base_and_a_plain_entry_its_own() {
     press(&mut app, KeyCode::Left);
     assert_eq!(editor(&app).entry, 1);
     let text = rendered(&mut app);
-    assert!(text.contains("entry 2 2.0 d"), "{text}");
+    assert!(text.contains("entry 2 2.0 D"), "{text}");
     to_field(&mut app, SpanFocus::Step);
     repeat(&mut app, KeyCode::Right, 8);
     press(&mut app, KeyCode::Char('w'));
@@ -516,4 +516,40 @@ fn insert_and_enter_are_noops_in_the_span_popup_but_w_still_writes() {
 
     press(&mut app, KeyCode::Char('w'));
     assert_eq!(locs(&app, id), vec![0, 8], "w still writes the span");
+}
+
+#[test]
+fn the_span_editor_shows_the_shared_symbol_on_entries_and_spans() {
+    let (_directory, mut app, _log) = app();
+    let id = open_tracker(&mut app);
+    // Alpha's entries: a based Dm7-style mixed entry (root 2 = D with base 2),
+    // D at 16, a repeat of the first, and E at 32.
+    let dm7_mixed = "102001000309";
+    let alpha = vec![
+        entry(0, dm7_mixed, Some(2)),
+        entry(16, B, None),
+        ChordEntry::repeat(24, 0),
+        entry(32, C, None),
+    ];
+    {
+        let song = app.song.as_mut().unwrap();
+        song.libraries.chords = vec![prog(0, "Alpha", alpha)];
+        song.generator.chord = 0;
+    }
+    open_editor(&mut app);
+    let text = rendered(&mut app);
+    assert!(text.contains("entry 1 1.0 Dm7"), "{text}");
+    to_field(&mut app, SpanFocus::Entry);
+    press(&mut app, KeyCode::Right);
+    assert!(rendered(&mut app).contains("entry 2 2.0 D"));
+    press(&mut app, KeyCode::Right);
+    assert!(rendered(&mut app).contains("entry 3 2.8 Dm7"));
+    press(&mut app, KeyCode::Right);
+    assert!(rendered(&mut app).contains("entry 4 3.0 E"));
+
+    // The span rows use the same decoder.
+    set_spans(&mut app, id, &[(0, dm7_mixed, Some(2))]);
+    open_editor(&mut app);
+    let text = rendered(&mut app);
+    assert!(text.contains("step 0 Dm7"), "{text}");
 }

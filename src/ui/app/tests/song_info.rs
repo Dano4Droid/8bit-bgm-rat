@@ -239,8 +239,8 @@ fn the_popup_shows_the_hand_made_message_and_the_chord_spans() {
         text.contains("hand-made pattern - no generator settings"),
         "{text}"
     );
-    assert!(text.contains("chord step 0  c  base -"), "{text}");
-    assert!(text.contains("chord step 8  d  base 2"), "{text}");
+    assert!(text.contains("chord step 0  C  base -"), "{text}");
+    assert!(text.contains("chord step 8  D  base 2"), "{text}");
     assert!(!text.contains("regen row"), "no row marker: {text}");
     assert!(!text.contains("entry unknown"), "no entry line: {text}");
     assert!(!text.contains("entries "), "no entry line: {text}");
@@ -674,4 +674,29 @@ fn the_pool_at_100_by_30_shows_spans_a_value_and_the_truncated_progression() {
     assert!(!header.contains("progression"), "{header:?}");
     let data = pool(&rows[header_at + 1]);
     assert!(data.trim_end().ends_with('3'), "span value in {data:?}");
+}
+#[test]
+fn the_popup_span_lines_show_the_shared_symbols() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    app.new_empty_pattern();
+    // Step 0: C major. Step 8: Dm7 with the root two octaves past the base
+    // tone (a mixed interval layout that must sort back to 0,3,7,10).
+    app.song.as_mut().unwrap().patterns[0].chord_spans = vec![
+        crate::model::chord::ChordSpan::new(
+            0,
+            crate::model::chord::ChordMask::parse("209019030909").unwrap(),
+        ),
+        crate::model::chord::ChordSpan {
+            loc: 8,
+            notes: crate::model::chord::ChordMask::parse("102001000309").unwrap(),
+            base: Some(2),
+        },
+    ];
+    app.tab = Tab::Song;
+    press(&mut app, KeyCode::Char('i'));
+    let text = page_text(&draw(&mut app, 100, 30));
+    assert!(text.contains("chord step 0  C  base -"), "{text}");
+    assert!(text.contains("chord step 8  Dm7  base 2"), "{text}");
+    press(&mut app, KeyCode::Esc);
 }

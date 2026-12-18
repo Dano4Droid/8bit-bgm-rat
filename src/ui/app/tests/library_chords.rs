@@ -4,12 +4,16 @@
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
 use super::{app, form, open_song_target, press, press_with};
-use crate::model::chord::Chord;
+use crate::model::chord::{Chord, ChordEntry};
 use crate::model::song::Song;
 use crate::ui::generator::Row;
 use crate::ui::library::{self, LibraryFocus, Page};
 use crate::ui::screen::Tab;
 use crate::ui::test_support::{draw, row_text};
+
+fn mask(text: &str) -> crate::model::chord::ChordMask {
+    crate::model::chord::ChordMask::parse(text).unwrap()
+}
 
 fn on_chords(app: &mut crate::ui::App, item: usize) {
     app.set_tab(Tab::Library);
@@ -554,4 +558,91 @@ fn entry_add_and_delete_work_as_today_when_the_pattern_pool_is_empty() {
     assert_eq!(chords(&app)[0].entries.len(), 2);
     press(&mut app, KeyCode::Delete);
     assert_eq!(chords(&app)[0].entries.len(), 1);
+}
+#[test]
+fn entry_rows_and_the_mask_header_render_the_shared_chord_symbols() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    // One progression of representative qualities: C major, F major, A minor,
+    // Dm7 and Fmaj7, each on its own whole-bar entry.
+    let qualities: [(&str, &str); 5] = [
+        ("209019030909", "C"),
+        ("309092090109", "F"),
+        ("109039090209", "Am"),
+        ("102001000309", "Dm7"),
+        ("309012090109", "Fmaj7"),
+    ];
+    {
+        let chord = &mut app.song.as_mut().unwrap().libraries.chords[0];
+        chord.bars = 5;
+        chord.entries = qualities
+            .iter()
+            .enumerate()
+            .map(|(index, (mask_text, _))| {
+                crate::model::chord::ChordEntry::notes((index * 16) as u16, mask(mask_text), None)
+            })
+            .collect();
+    }
+    on_chords(&mut app, 0);
+    editor_focus(&mut app, 2, 0, 0);
+    let screen = screen_text(&mut app);
+    for (mask_text, symbol) in qualities {
+        assert!(
+            screen.contains(&format!("{mask_text} {symbol}")),
+            "entry row shows the mask with symbol {symbol}: {screen}"
+        );
+    }
+    // The symbol follows the mask directly: no Roman-numeral prefix on any entry
+    // row (the built-in progression names on the left still keep theirs).
+    assert!(screen.contains("209019030909 C"), "{screen}");
+    assert!(!screen.contains("209019030909 209019030909 "), "{screen}");
+    let symbol_rows: Vec<String> = qualities
+        .iter()
+        .map(|(mask_text, symbol)| format!("{mask_text} {symbol} "))
+        .collect();
+    for row in screen.lines().filter(|row| row.contains("  notes  ")) {
+        assert!(
+            symbol_rows.iter().any(|sym| row.contains(sym.as_str())),
+            "entry row shows mask + symbol only, no Roman numeral: {row}"
+        );
+    }
+
+    // The mask strip header for the selected entry carries the same symbol.
+    editor_focus(&mut app, 2, 3, 2);
+    let screen = screen_text(&mut app);
+    assert!(
+        screen.contains("mask 102001000309  Dm7"),
+        "the mask header shows the shared symbol: {screen}"
+    );
+}
+
+#[test]
+fn repeat_missing_and_invalid_entries_keep_their_display() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    {
+        let chord = &mut app.song.as_mut().unwrap().libraries.chords[0];
+        chord.bars = 2;
+        chord.entries = vec![
+            crate::model::chord::ChordEntry::notes(
+                0,
+                crate::model::chord::ChordMask::parse("209019030909").unwrap(),
+                None,
+            ),
+            ChordEntry::repeat(16, 0),
+        ];
+    }
+    on_chords(&mut app, 0);
+    editor_focus(&mut app, 2, 0, 0);
+    let screen = screen_text(&mut app);
+    assert!(screen.contains("1.0   notes  209019030909 C"), "{screen}");
+    assert!(screen.contains("2.0  repeat  repeat -> 1.0"), "{screen}");
+
+    // A None-mask entry row reads `invalid`, unchanged by the symbol switch.
+    let chord = &mut app.song.as_mut().unwrap().libraries.chords[0];
+    chord.entries[0].notes = None;
+    on_chords(&mut app, 0);
+    editor_focus(&mut app, 2, 0, 0);
+    let screen = screen_text(&mut app);
+    assert!(screen.contains("1.0   notes  invalid"), "{screen}");
 }

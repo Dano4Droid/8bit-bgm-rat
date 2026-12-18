@@ -14,6 +14,7 @@ use ratatui::text::Line;
 use ratatui::widgets::{Block, Clear, Paragraph};
 
 use crate::model::chord::ChordSpan;
+use crate::model::chord_symbol::chord_symbol;
 use crate::model::song::{Pattern, PatternOrigin, Song};
 
 use super::super::app::App;
@@ -204,11 +205,7 @@ fn stored_entry_line(song: &Song, origin: &PatternOrigin) -> String {
     format!("entries {}", numbers.join(", "))
 }
 
-/// The lowercase root note of a span, matching the tracker's chord label.
+/// The chord symbol of a span, matching the tracker's chord label.
 fn span_label(span: &ChordSpan) -> String {
-    const NAMES: [&str; 12] = [
-        "c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b",
-    ];
-    let root = span.notes.root(span.base);
-    NAMES[usize::from(root % 12)].to_owned()
+    chord_symbol(span.notes, span.base)
 }

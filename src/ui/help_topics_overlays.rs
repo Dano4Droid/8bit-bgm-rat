@@ -101,7 +101,7 @@ pub const POPUPS_TOPIC: Topic = Topic {
         TopicBlock::entry("i / Info", "open for the selected pool pattern"),
         TopicBlock::entry(
             "no edits",
-            "read-only: origin, seed, progression, stored entry, preset, timing and every chord span; changes nothing, no dirty flag",
+            "read-only: origin, seed, entry, preset, timing, spans; changes nothing",
         ),
         TopicBlock::entry(
             "entry",
@@ -182,7 +182,7 @@ pub const POPUPS_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "w",
-            "write a span at the chosen step from the chosen progression entry, replacing any span there",
+            "write a span at the chosen step from the chosen progression entry, replacing any span; spans and entries show the shared chord symbol",
         ),
         TopicBlock::entry(
             "w",

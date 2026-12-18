@@ -1,17 +1,11 @@
 //! Pure chord-progression validation: `bars` edits and entry rules.
 
 use crate::model::chord::{Chord, ChordEntry, ChordMask};
+use crate::model::chord_symbol::chord_symbol;
 use crate::model::song::{BARS_MAX, BARS_MIN};
 use crate::model::validation::validate_chord_rules;
 
 use super::super::super::app::App;
-
-const ROMAN: [&str; 12] = [
-    "I", "bII", "II", "bIII", "III", "IV", "bV", "V", "bVI", "VI", "bVII", "VII",
-];
-const NOTE_NAMES: [&str; 12] = [
-    "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
-];
 
 pub(crate) fn end_step(bars: u16) -> u16 {
     bars.saturating_mul(16)
@@ -122,34 +116,7 @@ pub(crate) fn builtin_entry(app: &App) -> ChordEntry {
 }
 
 pub(super) fn chord_label(mask: ChordMask, base: Option<u8>) -> String {
-    let root = mask.root(base);
-    let mut intervals = Vec::new();
-    for (index, role) in mask.roles().iter().enumerate() {
-        if role.is_chord_tone() {
-            let interval = (index as u8 + 12 - root) % 12;
-            intervals.push(interval);
-        }
-    }
-    let quality = match intervals.as_slice() {
-        [0, 4, 7] => "",
-        [0, 3, 7] => "m",
-        [0, 3, 6] => "dim",
-        [0, 4, 8] => "aug",
-        [0, 4, 7, 10] => "7",
-        [0, 4, 7, 11] => "maj7",
-        [0, 3, 7, 10] => "m7",
-        [0, 3, 6, 10] => "m7b5",
-        [0, 3, 6, 9] => "dim7",
-        [0, 2, 7] => "sus2",
-        [0, 5, 7] => "sus4",
-        _ => "",
-    };
-    format!(
-        "{} {}{}",
-        ROMAN[usize::from(root)],
-        NOTE_NAMES[usize::from(root)],
-        quality
-    )
+    chord_symbol(mask, base)
 }
 
 pub(super) fn entry_summary(chord: &Chord, index: usize) -> String {

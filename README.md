@@ -151,7 +151,8 @@ loop or play range do not.
 With the pool focused, `i` (or the `Info` button) opens a read-only popup describing the
 selected pattern: its generator origin and seed, progression and stored entry, preset,
 speed, meter and step, bass and quantize, drums, tones, melody settings, transpose, layout,
-share-identical setting and every chord span. It always shows what the pattern actually
+share-identical setting and every chord span (each span line as
+`chord step <n>  <symbol>  base <b>`, the shared sorted chord symbol). It always shows what the pattern actually
 plays at step 0 as `effective tempo <bpm> bpm  <meter> 1/<step>` — for hand-made patterns
 too — resolving the song defaults through any step-0 override, while a generated pattern's
 origin `speed`, `meter` and `step` lines stay as the frozen generation provenance. For a
@@ -230,6 +231,9 @@ Rows: `name`, `bars`, `entries`. `bars` is entered digit by digit: `Enter` start
 digits accumulate, `Enter` commits and `Backspace` zeroes the draft; `Esc` cancels. A shrink
 that would cut an entry or a repeat/source span is refused with a message.
 
+Each entry row shows its mask with the shared sorted chord symbol (`209019030909 C`,
+`Dm7`-style, matching the API and CLI) instead of the old Roman-numeral prefix; `repeat`
+rows still read `repeat -> <bar.step>` and an entry without a mask still reads `invalid`.
 The `entries` row is a small grid: the entry's start step, its kind, and twelve note-role
 cells. `Up` / `Down` select an entry; `Left` / `Right` move across the columns (on the kind
 column of a repeat entry they choose the repeat target). `a` adds an entry and
@@ -640,10 +644,10 @@ and layout — and on a lane column it has three — tone, volume and gate.
 
 `Ctrl+K` in the tracker opens the chord-span editor for the pattern the tracker is showing;
 opening it is refused, with a status message, while playback runs. The popup lists the
-pattern's spans as `step <n>` plus the resolved root (a pattern with no spans shows one
+pattern's spans as `step <n>` plus the shared chord symbol (a pattern with no spans shows one
 `no spans` row), then three source fields — `chord` (the library progression, by id and
 name), `entry` (the entry within it, shown 1-based with its `bar.step` location and
-resolved root; a `repeat` entry resolves to its target's mask and base) and `step` —
+chord symbol; a `repeat` entry resolves to its target's mask and base) and `step` —
 over a footer hint (`w write  Del delete  Esc close · spans affect Regenerate/Rebuild
 only`). The source defaults to the pattern's origin progression, or the song's generator
 progression for a hand-made pattern, and the step starts at the tracker cursor (pad row:
@@ -667,7 +671,7 @@ progression for a hand-made pattern, and the step starts at the tracker cursor (
   `Ctrl+R` stores one step-0 span from the first entry of the song's generator progression,
   while `Ctrl+B` uses that fallback without storing it.
 - Spans are visible without opening the popup: the tracker header lists the extra span
-  locations after the first chord root (e.g. `chord d +[8,12]`, capped at the first three
+  locations after the first chord symbol (e.g. `chord Dm +[8,12]`, capped at the first three
   extras, with an ellipsis when there are more), and the Song page's pool table has a
   `spans` column (`-` for empty spans, `1` for a single span, otherwise the count).
 
