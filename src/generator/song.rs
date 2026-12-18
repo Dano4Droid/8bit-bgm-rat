@@ -1,5 +1,9 @@
 //! `generate_music` at song scale: run the whole timeline, copy repeat bars, split.
 
+use std::collections::HashMap;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+
 use crate::model::chord::ChordSpan;
 use crate::model::ids::PatternId;
 use crate::model::layout::Layout;
@@ -78,7 +82,7 @@ pub fn generate_song(
 /// The row choices are part of the comparison: identical steps produced by different
 /// rows stay separate patterns, so later regeneration cannot silently change a bar
 /// that merely looks the same.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct BarData {
     steps: Vec<Step>,
     spans: Vec<ChordSpan>,
@@ -147,16 +151,37 @@ pub(crate) fn split(
     let mut patterns: Vec<Pattern> = Vec::new();
     let mut arrangement: Vec<PatternId> = Vec::with_capacity(bars);
     let mut bar_ids: Vec<Option<PatternId>> = vec![None; bars];
+    // Fingerprints narrow the identical-bar search; the equality check below
+    // still decides a match, and candidates are checked in ascending bar order
+    // so the first matching twin wins as before.
+    let mut fingerprints: HashMap<u64, Vec<usize>> = HashMap::with_capacity(bars);
     for bar in 0..bars {
+        let fingerprint = params.share_identical.then(|| {
+            let mut hasher = DefaultHasher::new();
+            data[bar].hash(&mut hasher);
+            hasher.finish()
+        });
+        let previous = fingerprint.and_then(|fingerprint| {
+            if bar_source[bar].is_some() {
+                return None;
+            }
+            fingerprints
+                .get(&fingerprint)
+                .into_iter()
+                .flatten()
+                .copied()
+                .find(|&previous| data[previous] == data[bar])
+        });
+        if let Some(fingerprint) = fingerprint {
+            fingerprints.entry(fingerprint).or_default().push(bar);
+        }
         if let Some(source) = bar_source[bar] {
             let id = bar_ids[source].expect("a repeat bar's source precedes it");
             arrangement.push(id);
             bar_ids[bar] = Some(id);
             continue;
         }
-        if params.share_identical
-            && let Some(previous) = data[..bar].iter().position(|other| *other == data[bar])
-        {
+        if let Some(previous) = previous {
             let id = bar_ids[previous].expect("a shared bar's twin precedes it");
             arrangement.push(id);
             bar_ids[bar] = Some(id);

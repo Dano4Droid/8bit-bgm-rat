@@ -41,7 +41,7 @@ impl Lane {
 }
 
 /// A lane object on one step.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct LaneStep {
     /// Always serialized, `null` for a hold.
     #[serde(default)]
@@ -120,7 +120,7 @@ impl Default for Meter {
 ///
 /// Tempo overrides (`speed`, `meter`, `step`) persist forward until changed; `None`
 /// means inherit. All five lane objects are stored so data survives a layout change.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Step {
     /// Raw-tempo override, `120..=432`; `null` inherits.
     #[serde(default)]

@@ -79,7 +79,7 @@ impl<'de> Deserialize<'de> for DrumKey {
 }
 
 /// The note cell of a lane object.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum LaneNote {
     /// `null`: continue the previous note.
     #[default]

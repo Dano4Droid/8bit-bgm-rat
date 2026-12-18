@@ -32,7 +32,7 @@ fn default_drums_final_bar() -> u16 {
 }
 
 /// Which of a library pattern's two rows produced a pattern's bass or drums lane.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum RowChoice {
     /// The `basic` row.

@@ -212,7 +212,7 @@ pub struct Chord {
 }
 
 /// The one-bar chord context stored on a pattern.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ChordSpan {
     /// Step inside the bar, `0..=15`.
     pub loc: u8,
