@@ -1,0 +1,14 @@
+# 05: Canonical generator form with shared preset mapping
+
+**What to build:** The generator overlay form embeds one canonical song-generator block for all generator fields and keeps only the overlay-specific pattern chord, pattern-entry index, and keep-notes flag. Form-to-generator conversion copies the block, pattern parameters derive from the block with the pattern chord substituted, and timing derives from the block. One shared mapping for the preset-carried fields serves both the generator overlay's preset application and the Library Presets editor; the Library Presets editor builds its cycling form's non-preset block from the open song's generator (or the built-in default generator when no song is open), applies the preset fields through the mapping, and reads back only preset-carried fields. Existing overlay and preset behavior stays exact.
+
+**Blocked by:** None (can start immediately)
+
+**Status:** resolved
+
+- [x] The form embeds the canonical `SongGenerator` plus only `pattern_chord`, `pattern_entry`, and `keep_notes`; generator output copies the block, pattern parameters derive from it with the pattern chord substituted, and timing derives from it. No hand-copied generator field lists remain in form conversions.
+- [x] One shared preset-carried field mapping (speed, chord, bass, bass quantize, drums, melody/sub tones, lowest note, density, use16 flag, layout) serves both surfaces. The Library Presets editor no longer hand-writes a synthetic full generator with invented defaults; the generator overlay applies the mapping onto its existing form.
+- [x] Applying a preset on the overlay updates the preset id, song chord, and pattern chord, resets the pattern-entry index to zero, applies the preset-carried fields, and preserves every non-preset field (seed, bars, shared-identical, meter, step, final bass/drum bars, transpose, and keep-notes).
+- [x] Preserved semantics: opening the form sets keep-notes true; toggling keep-notes does not clear the preset shortcut while every other manual generator/pattern field edit does; cycling the pattern chord clamps the pattern-entry index to the new entry count without resetting it; cycling the song chord leaves the pattern-entry index unchanged; cycling the pattern-entry index wraps across current chord entries; typed numeric rows clamp to maxima; row navigation, cycling, and generation behavior stay as pinned today.
+- [x] Tests exercise open/edit/type/cycle/preset apply/generate through the existing GUI/form seam and Library Presets surface, covering preset clearing, entry clamp/unchanged/reset/wrap, keep-notes default, and parity of preset field application between overlay and Library Presets. Existing generator/preset behavior tests remain green.
+- [x] Formatter check, full Rust test suite, and unchanged Python CLI test suite pass after the last edit.
