@@ -16,7 +16,7 @@ use thiserror::Error;
 use crate::model::ids::{PatternId, ToneId};
 use crate::model::layout::Layout;
 use crate::model::note::LaneNote;
-use crate::model::song::{PATTERN_STEPS, Song};
+use crate::model::song::{PATTERN_STEPS, Pattern, Song};
 use crate::model::step::{Lane, Step};
 
 use super::compiled::{CHANNELS, CompiledSong};
@@ -48,6 +48,25 @@ pub fn compile(song: &Song) -> Result<CompiledSong, CompileError> {
     }
 
     let slots = build_slots(song)?;
+    compile_slots(song, &slots)
+}
+
+/// Compile one pattern as a single-slot song from the song defaults.
+///
+/// This is the tracker's one-bar playback projection of [`compile`]: the
+/// pattern's effective layout and steps are compiled against the song's
+/// generator defaults and libraries without cloning the whole song.
+pub fn compile_pattern(song: &Song, pattern: &Pattern) -> Result<CompiledSong, CompileError> {
+    if song.libraries.tones.is_empty() {
+        return Err(CompileError::NoTone);
+    }
+
+    let layout = pattern.layout.unwrap_or(song.generator.layout);
+    let slot = build_slot(pattern, layout);
+    compile_slots(song, std::slice::from_ref(&slot))
+}
+
+fn compile_slots(song: &Song, slots: &[SlotRows]) -> Result<CompiledSong, CompileError> {
     let has_event: Vec<[bool; CHANNELS]> = slots
         .iter()
         .flat_map(|slot| slot.rows.iter())
@@ -66,7 +85,7 @@ pub fn compile(song: &Song) -> Result<CompiledSong, CompileError> {
     let mut previous_layout: Option<Layout> = None;
     let mut row_index = 0usize;
 
-    for slot in &slots {
+    for slot in slots {
         // Per-pattern timing reset: every slot starts from the song defaults,
         // with the fractional carry and each channel's tick phase reset
         // together so emitted token lengths stay aligned with the tick total.
@@ -170,18 +189,22 @@ fn build_slots(song: &Song) -> Result<Vec<SlotRows>, CompileError> {
             .pattern(*pattern_id)
             .ok_or(CompileError::MissingPattern(*pattern_id))?;
         let layout = pattern.layout.unwrap_or(song.generator.layout);
-        let mut rows = Vec::with_capacity(PATTERN_STEPS);
-        for index in 0..PATTERN_STEPS {
-            let step = pattern
-                .steps
-                .get(index)
-                .copied()
-                .unwrap_or_else(Step::empty);
-            rows.push(build_row(&step, layout));
-        }
-        slots.push(SlotRows { layout, rows });
+        slots.push(build_slot(pattern, layout));
     }
     Ok(slots)
+}
+
+fn build_slot(pattern: &Pattern, layout: Layout) -> SlotRows {
+    let mut rows = Vec::with_capacity(PATTERN_STEPS);
+    for index in 0..PATTERN_STEPS {
+        let step = pattern
+            .steps
+            .get(index)
+            .copied()
+            .unwrap_or_else(Step::empty);
+        rows.push(build_row(&step, layout));
+    }
+    SlotRows { layout, rows }
 }
 
 fn build_row(step: &Step, layout: Layout) -> Row {

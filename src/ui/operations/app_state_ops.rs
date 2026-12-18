@@ -10,7 +10,7 @@
 
 use crate::model::settings::{SETTINGS_VERSION, Settings};
 use crate::model::song::PATTERN_STEPS;
-use crate::tracker::compile::compile;
+use crate::tracker::compile::{compile, compile_pattern};
 
 use super::super::app::App;
 use super::super::playback::PlaybackKind;
@@ -57,12 +57,8 @@ pub(crate) fn start_tracker_playback(app: &mut App) -> Result<OperationOutput, O
     let Some(pattern) = song.pattern(pattern_id) else {
         return Err(validation_failed("the pattern is missing"));
     };
-    let mut one_bar = song.clone();
-    one_bar.patterns = vec![pattern.clone()];
-    one_bar.arrangement = vec![pattern.id];
-    one_bar.playback.play_start = 0;
-    one_bar.playback.play_end = 0;
-    let compiled = compile(&one_bar).map_err(|error| validation_failed(error.to_string()))?;
+    let compiled =
+        compile_pattern(song, pattern).map_err(|error| validation_failed(error.to_string()))?;
     let start_tick = compiled
         .step_tick_offsets
         .get(slice_row)
