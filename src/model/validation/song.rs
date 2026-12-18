@@ -1,7 +1,10 @@
 //! Song and template validation: header, generator fields, patterns, arrangement and
 //! transport ranges.
 
+use std::collections::HashSet;
+
 use super::super::chord::ChordSpan;
+use super::super::ids::PatternId;
 use super::super::song::{BARS_MAX, BARS_MIN, PATTERN_STEPS, SONG_FORMAT, Song};
 use super::super::template::{TEMPLATE_FORMAT, Template};
 use super::{
@@ -20,8 +23,8 @@ pub fn validate_song(song: &Song) -> Result<(), ValidationError> {
     check_header(&song.format, SONG_FORMAT, song.version)?;
     validate_library(&song.libraries)?;
     check_generator(song)?;
-    check_patterns(song)?;
-    check_arrangement(song)?;
+    let ids = check_patterns(song)?;
+    check_arrangement(song, &ids)?;
     check_playback(song)
 }
 
@@ -44,8 +47,8 @@ fn check_generator(song: &Song) -> Result<(), ValidationError> {
     )
 }
 
-fn check_patterns(song: &Song) -> Result<(), ValidationError> {
-    let mut ids = std::collections::HashSet::new();
+fn check_patterns(song: &Song) -> Result<HashSet<PatternId>, ValidationError> {
+    let mut ids = HashSet::new();
     for pattern in &song.patterns {
         if !ids.insert(pattern.id) {
             return Err(ValidationError::DuplicatePatternId { id: pattern.id });
@@ -81,7 +84,7 @@ fn check_patterns(song: &Song) -> Result<(), ValidationError> {
             check_step(&song.libraries, &format!("{context} step {index}"), step)?;
         }
     }
-    Ok(())
+    Ok(ids)
 }
 
 fn check_chord_spans(context: &str, spans: &[ChordSpan]) -> Result<(), ValidationError> {
@@ -118,9 +121,9 @@ fn check_chord_spans(context: &str, spans: &[ChordSpan]) -> Result<(), Validatio
     Ok(())
 }
 
-fn check_arrangement(song: &Song) -> Result<(), ValidationError> {
+fn check_arrangement(song: &Song, ids: &HashSet<PatternId>) -> Result<(), ValidationError> {
     for id in &song.arrangement {
-        if song.pattern(*id).is_none() {
+        if !ids.contains(id) {
             return Err(ValidationError::MissingPatternReference {
                 context: "arrangement".into(),
                 id: *id,
