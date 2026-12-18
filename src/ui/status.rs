@@ -105,6 +105,47 @@ mod tests {
     }
 
     #[test]
+    fn whole_seconds_format_without_fraction() {
+        assert_eq!(song_duration::format_transport(&facts(20.0)), "~0:20");
+        assert_eq!(song_duration::format_transport(&facts(0.0)), "~0:00");
+    }
+
+    #[test]
+    fn fractional_seconds_round_to_the_nearest_whole_second_with_halves_up() {
+        assert_eq!(
+            song_duration::format_transport(&facts(19.5)),
+            "~0:20",
+            "exact half rounds up"
+        );
+        assert_eq!(
+            song_duration::format_transport(&facts(19.49)),
+            "~0:19",
+            "below the half rounds down"
+        );
+        assert_eq!(
+            song_duration::format_transport(&facts(1.25)),
+            "~0:01",
+            "quarter rounds down"
+        );
+        assert_eq!(
+            song_duration::format_transport(&facts(1.75)),
+            "~0:02",
+            "three quarters rounds up"
+        );
+    }
+
+    #[test]
+    fn seconds_carry_and_minutes_exceed_fifty_nine_without_an_hour_field() {
+        assert_eq!(song_duration::format_transport(&facts(65.0)), "~1:05");
+        assert_eq!(
+            song_duration::format_transport(&facts(3600.0)),
+            "~60:00",
+            "total minutes, no hour field"
+        );
+        assert_eq!(song_duration::format_transport(&facts(3661.25)), "~61:01");
+    }
+
+    #[test]
     fn transient_messages_expire_after_two_seconds() {
         let mut status = StatusLine::default();
         let start = Instant::now();
