@@ -16,24 +16,18 @@ fn library() -> Library {
 }
 
 #[derive(Default)]
-#[allow(clippy::type_complexity)]
 struct RecordingSink {
     sets: Vec<(usize, CompiledChannel)>,
     plays: Vec<(usize, f32, bool)>,
     played_sounds: Vec<usize>,
     stops: Vec<usize>,
     preview_plays: Vec<usize>,
-    mml_preview_plays: Vec<String>,
     preview_stops: usize,
     position: Option<f32>,
-    mml_positions: [Option<f32>; CHANNELS],
-    mml_plays: Vec<(usize, String, f32, bool)>,
     next_sound: usize,
     fail_set: bool,
     fail_play: bool,
     fail_preview_play: bool,
-    fail_mml_channel: Option<usize>,
-    fail_mml_preview: bool,
 }
 
 impl Sink for RecordingSink {
@@ -70,23 +64,16 @@ impl Sink for RecordingSink {
 
     fn play_mml(
         &mut self,
-        channel: usize,
-        code: &str,
-        start_secs: f32,
-        looped: bool,
+        _channel: usize,
+        _code: &str,
+        _start_secs: f32,
+        _looped: bool,
     ) -> Result<(), String> {
-        if self.fail_mml_channel == Some(channel) {
-            return Err("mml play failed".into());
-        }
-        self.mml_plays
-            .push((channel, code.to_owned(), start_secs, looped));
-        self.mml_positions[channel] = Some(start_secs);
         Ok(())
     }
 
     fn stop(&mut self, channel: usize) {
         self.stops.push(channel);
-        self.mml_positions[channel] = None;
     }
 
     fn play_preview(&mut self, sound: usize) -> Result<(), String> {
@@ -97,11 +84,7 @@ impl Sink for RecordingSink {
         Ok(())
     }
 
-    fn play_mml_preview(&mut self, code: &str) -> Result<(), String> {
-        if self.fail_mml_preview {
-            return Err("mml preview failed".into());
-        }
-        self.mml_preview_plays.push(code.to_owned());
+    fn play_mml_preview(&mut self, _code: &str) -> Result<(), String> {
         Ok(())
     }
 
@@ -113,8 +96,8 @@ impl Sink for RecordingSink {
         self.position
     }
 
-    fn mml_position(&self, channel: usize) -> Option<f32> {
-        self.mml_positions[channel]
+    fn mml_position(&self, _channel: usize) -> Option<f32> {
+        None
     }
 }
 

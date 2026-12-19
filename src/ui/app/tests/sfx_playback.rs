@@ -370,10 +370,16 @@ fn strip_markers_map_voices_to_slots_for_sounding_pitches_and_clear_on_stop() {
         "voice 0/1 map to slots 0/1; out-of-range/empty voices omitted"
     );
 
+    assert!(app.animating());
     *handle.borrow_mut() = None;
     let _ = draw(&mut app, 100, 30);
     assert!(app.markers.encodings().is_empty(), "markers clear on stop");
     assert!(app.step_view.is_none());
+    assert!(app.status_text().contains("stopped"));
+    assert!(
+        !app.animating(),
+        "the final redraw clears playback activity"
+    );
 
     // Stale/text playback suppresses strip markers entirely.
     let (_dir, mut app, _log, _handle) = app_with_mml();

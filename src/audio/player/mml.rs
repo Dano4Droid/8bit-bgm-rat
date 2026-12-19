@@ -49,17 +49,24 @@ impl<S: Sink> Player<S> {
         if voices.is_empty() {
             return;
         }
-        for (channel, code) in voices.iter().enumerate() {
-            if let Err(message) = self.sink.play_mml(channel, code, start_secs, looped) {
-                self.fail(message);
-                return;
-            }
+        if !self.start_mml_voices(&voices, start_secs, looped) {
+            return;
         }
         self.mml = Some(MmlPlayback {
             mode,
             voices,
             looped,
         });
+    }
+
+    fn start_mml_voices(&mut self, voices: &[String], start_secs: f32, looped: bool) -> bool {
+        for (channel, code) in voices.iter().enumerate() {
+            if let Err(message) = self.sink.play_mml(channel, code, start_secs, looped) {
+                self.fail(message);
+                return false;
+            }
+        }
+        true
     }
 
     pub(crate) fn mml_active(&self) -> bool {
@@ -98,12 +105,8 @@ impl<S: Sink> Player<S> {
                 let Some(elapsed) = self.channel_elapsed(mml) else {
                     return;
                 };
-                for (channel, code) in voices.iter().enumerate() {
-                    if let Err(message) = self.sink.play_mml(channel, code, elapsed as f32, looped)
-                    {
-                        self.fail(message);
-                        return;
-                    }
+                if !self.start_mml_voices(&voices, elapsed as f32, looped) {
+                    return;
                 }
                 if let Some(mml) = self.mml.as_mut() {
                     mml.looped = looped;

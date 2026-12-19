@@ -302,8 +302,10 @@ impl App {
 
     /// Whether the event loop should keep redrawing.
     pub fn animating(&self) -> bool {
+        let sfx_active = self.sfx.is_some() && self.audio.mml_active();
         self.audio.position().is_some()
-            || (self.sfx.is_some() && self.audio.mml_active())
+            || sfx_active
+            || (self.sfx.is_some() && self.sfx_ui.playback_was_active)
             || self.status.visible(Instant::now()).is_some()
             || self.chat.run.is_running()
     }
@@ -368,6 +370,9 @@ impl App {
         }
         if let Some(dialog) = &self.dialog {
             dialog.draw(frame, shell.content);
+        }
+        if self.sfx.is_some() {
+            self.sfx_ui.playback_was_active = self.audio.mml_active();
         }
     }
 }

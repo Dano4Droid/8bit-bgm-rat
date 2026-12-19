@@ -114,21 +114,26 @@ impl App {
         };
         let synced = sfx.grid_synced();
         let looped = !self.sfx_ui.loop_enabled;
+        let active = self.audio.mml_active();
+        let prepared = if active && !synced {
+            match sfx.prepare_raw_playback() {
+                Ok(prepared) => Some(prepared),
+                Err(error) => {
+                    self.set_status(error.message());
+                    return;
+                }
+            }
+        } else {
+            None
+        };
         self.sfx_ui.loop_enabled = looped;
-        if !self.audio.mml_active() {
+        if !active {
             self.status.clear();
             return;
         }
         if synced {
             self.audio.set_looped(looped);
-        } else {
-            let prepared = match sfx.prepare_raw_playback() {
-                Ok(prepared) => prepared,
-                Err(error) => {
-                    self.set_status(error.message());
-                    return;
-                }
-            };
+        } else if let Some(prepared) = prepared {
             self.audio.stop_preview();
             self.audio.stop();
             self.audio

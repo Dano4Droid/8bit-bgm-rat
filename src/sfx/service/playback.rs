@@ -52,12 +52,7 @@ impl SfxService {
                 message: "grid is not synced".to_owned(),
             });
         }
-        self.document.validate()?;
-        if !self.has_note() {
-            return Err(SfxError::Playback {
-                message: "nothing to play".to_owned(),
-            });
-        }
+        self.require_playable()?;
         let height = self.grid.timed_rows();
         let mut voices = Vec::with_capacity(self.grid.voices.len());
         for (index, voice) in self.grid.voices.iter().enumerate() {
@@ -96,12 +91,7 @@ impl SfxService {
     /// Prepare raw text-mode playback: validate every voice, refuse when no
     /// voice has a Note, and keep every non-empty voice unpadded.
     pub fn prepare_raw_playback(&self) -> Result<RawPlayback, SfxError> {
-        self.document.validate()?;
-        if !self.has_note() {
-            return Err(SfxError::Playback {
-                message: "nothing to play".to_owned(),
-            });
-        }
+        self.require_playable()?;
         let mut voices = Vec::new();
         let mut max_total = 0.0_f64;
         let mut all_finite = true;
@@ -168,6 +158,17 @@ impl SfxService {
         }
     }
 
+    fn require_playable(&self) -> Result<(), SfxError> {
+        self.document.validate()?;
+        if self.has_note() {
+            Ok(())
+        } else {
+            Err(SfxError::Playback {
+                message: "nothing to play".to_owned(),
+            })
+        }
+    }
+
     /// Sounding written pitch at a synced grid row for one voice: the current
     /// held Note plus any `K` transpose from commands at or before that row.
     pub fn sounding_pitch_at_row(&self, voice: usize, row: usize) -> Option<i32> {
@@ -198,7 +199,7 @@ impl SfxService {
                 }
             }
         }
-        Some(pitch + transpose)
+        Some(pitch.saturating_add(transpose))
     }
 }
 

@@ -83,8 +83,11 @@ pub(crate) struct SfxUiState {
     pub picker: Option<SfxPicker>,
     /// Open command-cell overlay editor, if any.
     pub command_editor: Option<CommandEditor>,
-    /// Runtime-only loop placeholder for later playback tickets.
+    /// Runtime-only loop toggle, never persisted.
     pub loop_enabled: bool,
+    /// Whether the previous frame drew an active SFX playback, so the loop
+    /// performs one final redraw after a one-shot ends.
+    pub playback_was_active: bool,
     /// SFX-local note entry octave (`O-1..O9`).
     pub entry_octave: i8,
     /// Grid cursor row (0 = first row; `timed_rows` is the editable pad row).
@@ -105,6 +108,7 @@ impl SfxUiState {
             picker: None,
             command_editor: None,
             loop_enabled: false,
+            playback_was_active: false,
             entry_octave: 4,
             grid_row: 0,
             grid_column: 0,

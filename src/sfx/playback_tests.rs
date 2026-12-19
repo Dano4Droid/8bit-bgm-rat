@@ -147,4 +147,14 @@ fn sounding_pitch_applies_the_latest_k_transpose_before_the_row() {
     let row1 = service.sounding_pitch_at_row(0, 1).expect("row 1 note");
     assert_eq!(row1, 62 + 2);
     assert_eq!(service.sounding_pitch_at_row(1, 0), None, "no such voice");
+
+    let (_dir, mut service) = make_synced(&["c4"]);
+    service
+        .set_grid_command(0, 0, "K2147483647")
+        .expect("max K accepted");
+    assert_eq!(
+        service.sounding_pitch_at_row(0, 0),
+        Some(i32::MAX),
+        "huge transposition saturates instead of overflowing"
+    );
 }

@@ -42,15 +42,11 @@ struct SilentMml {
     started: f64,
     total_secs: Option<f64>,
     looped: bool,
-    voices: usize,
 }
 
 impl SilentMml {
     /// Elapsed seconds while active, `None` once a finite one-shot has ended.
     fn elapsed(&self, now: f64) -> Option<f64> {
-        if self.voices == 0 {
-            return None;
-        }
         let dt = (now - self.started).max(0.0);
         match self.total_secs {
             Some(total) if total > 0.0 => {
@@ -113,7 +109,6 @@ impl SilentAudio {
             started: self.clock.seconds(),
             total_secs: total,
             looped,
-            voices,
         });
     }
 
