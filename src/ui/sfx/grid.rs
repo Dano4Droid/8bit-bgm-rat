@@ -276,7 +276,8 @@ impl App {
 
     /// Adjust the SFX-local note entry octave (`O-1..O9`).
     pub(crate) fn shift_sfx_entry_octave(&mut self, delta: i8) {
-        let next = (self.sfx_ui.entry_octave + delta).clamp(-1, 9);
+        let next = (self.sfx_ui.entry_octave + delta)
+            .clamp(crate::sfx::MIN_OCTAVE, crate::sfx::MAX_OCTAVE);
         self.sfx_ui.entry_octave = next;
         self.set_status(format!("oct {next}"));
     }

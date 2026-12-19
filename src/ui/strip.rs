@@ -27,6 +27,10 @@ pub const ARROW_CELLS: u16 = 2;
 pub const STRIP_WIDTH: u16 = KEY_BAND_WIDTH + 2 * ARROW_CELLS;
 /// Highest input octave index.
 pub const INPUT_OCTAVE_MAX: u8 = 4;
+/// Written Pyxel pitch of the strip's lowest displayed key (C0).
+pub const STRIP_WRITTEN_LOWEST_PITCH: u8 = 12;
+/// Written Pyxel pitch of the strip's highest displayed key (B4).
+pub const STRIP_WRITTEN_HIGHEST_PITCH: u8 = 71;
 /// The ported accompaniment constant the bass bar is derived from.
 pub const BASE_HIGHEST_NOTE: u8 = 26;
 /// Semitones a range bar spans from its low note.
@@ -164,8 +168,6 @@ pub struct StripLayout {
     pub input_octave: u8,
     /// SFX mode's entry octave when active, else `None`.
     pub sfx_octave: Option<i8>,
-    /// Whether the input-band highlight is shown (SFX hides it outside 0..=4).
-    pub show_input_band: bool,
     pub band: RangeInclusive<u8>,
     pub keys: Vec<KeyRect>,
     pub melody_bar: Option<RangeInclusive<u8>>,
@@ -191,7 +193,8 @@ impl StripLayout {
         match self.sfx_octave {
             Some(octave) => {
                 let target = i16::from(octave) + i16::from(delta);
-                (-1..=9).contains(&target)
+                (i16::from(crate::sfx::MIN_OCTAVE)..=i16::from(crate::sfx::MAX_OCTAVE))
+                    .contains(&target)
             }
             None => {
                 let target = i16::from(self.input_octave) + i16::from(delta);
@@ -247,14 +250,12 @@ pub fn layout(input: StripInput<'_>, previous: &mut MarkerCells) -> StripLayout 
     let sfx_octave = input.sfx_octave;
     let input_octave = sfx_octave.map_or_else(
         || input.input_octave.min(INPUT_OCTAVE_MAX),
-        |octave| octave.clamp(0, 4) as u8,
+        |octave| octave.clamp(0, INPUT_OCTAVE_MAX as i8) as u8,
     );
-    let show_input_band = sfx_octave.is_none_or(|octave| (0..=4).contains(&octave));
     StripLayout {
         area: input.area,
         input_octave,
         sfx_octave,
-        show_input_band,
         band: input_octave * 12..=input_octave * 12 + 11,
         keys,
         melody_bar,

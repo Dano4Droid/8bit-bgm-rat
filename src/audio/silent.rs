@@ -203,10 +203,11 @@ impl Audio for SilentAudio {
                 mml.looped = looped;
             }
             MmlMode::Raw => {
-                if mml.elapsed(now).is_some() {
-                    mml.start_secs = 0.0;
-                    mml.started = now;
+                if mml.elapsed(now).is_none() {
+                    return;
                 }
+                mml.start_secs = 0.0;
+                mml.started = now;
                 mml.looped = looped;
             }
         }

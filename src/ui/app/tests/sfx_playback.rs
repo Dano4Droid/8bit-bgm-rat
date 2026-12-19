@@ -199,7 +199,10 @@ fn stale_text_play_refuses_invalid_or_noteless_and_raw_f6_restarts_from_zero() {
     log.borrow_mut().clear();
     press(&mut app, KeyCode::F(6));
     assert!(app.sfx_ui.loop_enabled);
-    assert_eq!(log.borrow().first(), Some(&Call::Stop));
+    assert_eq!(
+        log.borrow().iter().take(2).collect::<Vec<_>>(),
+        [&Call::StopPreview, &Call::Stop]
+    );
     assert!(matches!(
         log.borrow().last(),
         Some(Call::MmlRaw {

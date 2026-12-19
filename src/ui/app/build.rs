@@ -34,11 +34,7 @@ impl App {
         let sfx_octave = self.sfx.is_some().then_some(self.sfx_ui.entry_octave);
         let input = StripInput {
             area: shell.area,
-            input_octave: if sfx_octave.is_some() {
-                self.sfx_ui.entry_octave.clamp(0, 4) as u8
-            } else {
-                self.input_octave
-            },
+            input_octave: self.input_octave,
             song_name,
             melody_low,
             preset_low,

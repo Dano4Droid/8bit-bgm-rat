@@ -30,11 +30,20 @@ impl App {
         );
     }
 
+    /// Shift whichever octave context the active document owns.
+    pub(crate) fn shift_active_octave(&mut self, delta: i8) {
+        if self.sfx.is_some() {
+            self.shift_sfx_entry_octave(delta);
+        } else {
+            self.shift_octave(delta);
+        }
+    }
+
     /// Audition `note` through the audio seam, honouring the tone precedence.
     /// Runs on the reserved audition channel, so playback never refuses it.
     pub(crate) fn audition(&mut self, note: u8) {
         if self.sfx.is_some() {
-            self.sfx_audition_note(note.saturating_add(12));
+            self.sfx_audition_note(note.saturating_add(super::strip::STRIP_WRITTEN_LOWEST_PITCH));
             return;
         }
         let library = self.library();

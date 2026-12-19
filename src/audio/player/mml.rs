@@ -11,26 +11,27 @@ pub(super) struct MmlPlayback {
 }
 
 impl<S: Sink> Player<S> {
-    /// Play prepared grid-synced MML voices from `start_secs`, padded to `total_secs`.
+    /// Play prepared grid-synced MML voices from `start_secs`. Pyxel derives the
+    /// finite length from the padded MML itself; `_total_secs` stays in the seam
+    /// signature for backends (silent, recording) that need the contract total.
     pub(crate) fn play_mml_synced(
         &mut self,
         voices: &[String],
         start_secs: f64,
-        total_secs: f64,
+        _total_secs: f64,
         looped: bool,
     ) {
-        let _ = total_secs;
         self.play_mml(MmlMode::Synced, voices, start_secs as f32, looped);
     }
 
-    /// Play raw MML voice texts from the beginning with an optional finite total.
+    /// Play raw MML voice texts from the beginning. The optional finite total is
+    /// not needed by Pyxel's own MML duration; `_total_secs` serves the seam contract.
     pub(crate) fn play_mml_raw(
         &mut self,
         voices: &[String],
-        total_secs: Option<f64>,
+        _total_secs: Option<f64>,
         looped: bool,
     ) {
-        let _ = total_secs;
         self.play_mml(MmlMode::Raw, voices, 0.0, looped);
     }
 

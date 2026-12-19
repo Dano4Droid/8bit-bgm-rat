@@ -19,6 +19,11 @@ pub use mml::SharedTempo;
 pub use service::{RawPlayback, SfxService, SyncedPlayback};
 pub use timing::SfxTimingPlan;
 
+/// Pyxel MML octave bounds for SFX note entry.
+pub const MIN_OCTAVE: i8 = -1;
+/// Highest Pyxel MML octave for SFX note entry.
+pub const MAX_OCTAVE: i8 = 9;
+
 /// Pyxel MML audition note for one written pitch and tone, on the reserved channel
 /// contract. Uses the pinned defaults `V100` and `Q80`; `None` outside 0..=132.
 pub(crate) fn note_audition_mml(pitch: u8, tone: u32) -> Option<String> {

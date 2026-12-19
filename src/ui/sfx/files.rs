@@ -63,13 +63,7 @@ impl App {
             self.set_status("no SFX to rename");
             return;
         };
-        let active = self.sfx.as_ref().is_some_and(|sfx| {
-            sfx.filename()
-                .is_some_and(|bound| bound.eq_ignore_ascii_case(&name))
-        });
-        if active {
-            self.stop_sfx_playback_for_edit();
-        }
+        self.stop_if_active_name(&name);
         let action = TextAction::RenameSfx(name.clone());
         self.dialog = Some(Dialog::text("Rename SFX", &name, action));
     }
@@ -102,13 +96,7 @@ impl App {
             self.set_status("no SFX to delete");
             return;
         };
-        let active = self.sfx.as_ref().is_some_and(|sfx| {
-            sfx.filename()
-                .is_some_and(|bound| bound.eq_ignore_ascii_case(&name))
-        });
-        if active {
-            self.stop_sfx_playback_for_edit();
-        }
+        self.stop_if_active_name(&name);
         self.dialog = Some(Dialog::confirm(
             format!("Delete SFX {name}?"),
             &["Delete", "Cancel"],
@@ -119,10 +107,7 @@ impl App {
     /// Apply a committed SFX rename prompt, refreshing the picker and
     /// reporting the success or refusal.
     pub(crate) fn rename_sfx_file(&mut self, old: &str, new: &str) -> bool {
-        let active_old = self.sfx.as_ref().is_some_and(|sfx| {
-            sfx.filename()
-                .is_some_and(|bound| bound.eq_ignore_ascii_case(old))
-        });
+        let active_old = self.sfx_name_is_active(old);
         if active_old {
             self.stop_sfx_playback_for_edit();
         }
@@ -136,9 +121,6 @@ impl App {
         };
         match result {
             Ok(()) => {
-                if active_old {
-                    self.stop_sfx_playback_for_edit();
-                }
                 if self.refresh_sfx_picker(Some(new)) {
                     self.set_status(format!("Renamed SFX {old} to {new}"));
                 }
@@ -154,11 +136,7 @@ impl App {
     /// Apply a confirmed SFX delete, refreshing the picker and reporting the
     /// outcome.
     pub(crate) fn delete_sfx_file(&mut self, name: &str) -> bool {
-        let active = self.sfx.as_ref().is_some_and(|sfx| {
-            sfx.filename()
-                .is_some_and(|bound| bound.eq_ignore_ascii_case(name))
-        });
-        if active {
+        if self.sfx_name_is_active(name) {
             self.stop_sfx_playback_for_edit();
         }
         let result = match self.sfx.as_mut() {
@@ -170,9 +148,6 @@ impl App {
         };
         match result {
             Ok(()) => {
-                if active {
-                    self.stop_sfx_playback_for_edit();
-                }
                 if self.refresh_sfx_picker(None) {
                     self.set_status(format!("Deleted SFX {name}"));
                 }
@@ -182,6 +157,20 @@ impl App {
                 self.set_status(error.message());
                 false
             }
+        }
+    }
+
+    /// Whether the active document is bound to `name` (case-insensitive).
+    fn sfx_name_is_active(&self, name: &str) -> bool {
+        self.sfx.as_ref().is_some_and(|sfx| {
+            sfx.filename()
+                .is_some_and(|bound| bound.eq_ignore_ascii_case(name))
+        })
+    }
+
+    fn stop_if_active_name(&mut self, name: &str) {
+        if self.sfx_name_is_active(name) {
+            self.stop_sfx_playback_for_edit();
         }
     }
 
@@ -197,7 +186,6 @@ impl App {
         };
         match sfx.open_into(name) {
             Ok(()) => {
-                self.stop_sfx_playback_for_edit();
                 self.sfx_ui.reset_document();
                 let length = self
                     .sfx

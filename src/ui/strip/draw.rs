@@ -41,7 +41,10 @@ pub fn draw(
             }
         }
     }
-    if layout.show_input_band {
+    let show_input_band = layout
+        .sfx_octave
+        .is_none_or(|octave| (0..=super::INPUT_OCTAVE_MAX as i8).contains(&octave));
+    if show_input_band {
         for note in layout.band.clone() {
             if let Some(rect) = key_rect(note, layout.area.x + ARROW_CELLS) {
                 for y in strip_rows.into_iter().flatten() {

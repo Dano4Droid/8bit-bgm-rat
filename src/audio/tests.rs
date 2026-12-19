@@ -148,6 +148,11 @@ fn silent_raw_mml_totals_drive_one_shot_end_and_looped_or_unbounded_life() {
     assert!(audio.mml_active());
     clock.advance(2.0);
     assert!(!audio.mml_active(), "finite one-shot ends at its total");
+    audio.set_looped(true);
+    assert!(
+        !audio.mml_active(),
+        "a finished raw one-shot is never resurrected"
+    );
 
     // Looped finite and unbounded raw playback stay active until stopped.
     audio.play_mml_raw(&voices, Some(2.0), true);
