@@ -101,7 +101,7 @@ fn sfx_help_covers_workflow_keys_precedence_messages_and_mode_lock() {
         "in music mode SFX is greyed and clicking it shows Open or create an SFX in Files",
         "in the SFX Text focus pane ? types, while in Neutral and Grid focus ? opens help",
         "Ctrl+S save the active document",
-        "SFX mode one active document: SFX is entered from Files with New SFX (dirty-song guard first); every entry and New SFX or Open starts in Neutral focus, while active only SFX and Files stay enabled",
+        "SFX mode one active document: SFX is entered from Files with New SFX or by opening a saved SFX row (dirty guard first); every entry and New SFX or Open starts in Neutral focus, while active only SFX and Files stay enabled",
     ] {
         assert!(
             global.contains(binding),

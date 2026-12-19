@@ -249,7 +249,7 @@ pub fn key(app: &mut App, key: ratatui::crossterm::event::KeyEvent) -> bool {
         KeyCode::PageDown => move_selection(&mut app.file_selection, app.files.len(), 10),
         KeyCode::Home => app.file_selection = 0,
         KeyCode::End => app.file_selection = app.files.len().saturating_sub(1),
-        KeyCode::Enter => app.open_selected_song(),
+        KeyCode::Enter => app.open_selected_row(),
         KeyCode::F(2) => app.prompt_rename_song(),
         KeyCode::Delete => app.prompt_delete_song(),
         KeyCode::F(5) => refresh(app),

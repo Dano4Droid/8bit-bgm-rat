@@ -278,17 +278,28 @@ fn a_failing_song_source_empties_only_songs_and_shows_an_error_status() {
 }
 
 #[test]
-fn song_only_row_actions_ignore_selected_sfx_rows() {
+fn song_only_rename_and_delete_ignore_selected_sfx_rows() {
     let (directory, mut app, _log) = app();
     seed_song(directory.path(), "Alpha");
     seed_sfx(directory.path(), "Zap");
     app.set_tab(Tab::Files);
     app.file_selection = 1;
     assert_eq!(app.files[app.file_selection].kind, FileKind::Sfx);
-    press(&mut app, KeyCode::Enter);
     press(&mut app, KeyCode::F(2));
     press(&mut app, KeyCode::Delete);
     assert!(app.dialog.is_none(), "song actions are no-ops on SFX rows");
     assert_eq!(app.filename(), None);
     assert!(song_path(directory.path(), "Alpha").exists());
+    assert_eq!(app.tab(), Tab::Files);
+
+    // Enter opens the selected SFX row and enters SFX mode.
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(app.tab(), Tab::Sfx);
+    assert_eq!(
+        app.sfx
+            .as_ref()
+            .and_then(|sfx| sfx.filename().map(str::to_owned)),
+        Some("Zap".to_owned())
+    );
+    assert!(app.song.is_none());
 }

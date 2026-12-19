@@ -2,7 +2,9 @@
 
 use super::super::app::App;
 use super::super::dialog::{ConfirmAction, Dialog, TextAction};
+use super::super::screen::Tab;
 use super::SfxPicker;
+use crate::sfx::SfxService;
 
 impl App {
     /// Open the saved-SFX picker overlay (browsing never guards).
@@ -174,32 +176,35 @@ impl App {
         }
     }
 
-    /// Load the saved SFX `name` into the active service. Failure leaves the
-    /// current document, binding, dirty flag and picker untouched.
+    /// Open the saved SFX `name` into SFX mode. With a song active the song
+    /// is guarded/handled by the caller; the SFX is loaded and validated
+    /// before the song or active SFX is dropped or replaced. Failure leaves
+    /// the current document, binding, dirty flag, view state and picker
+    /// untouched and shows the error status.
     pub(crate) fn open_sfx_name(&mut self, name: &str) -> bool {
-        if self.sfx.is_none() {
-            return false;
-        }
-        self.stop_sfx_playback_for_edit();
-        let Some(sfx) = self.sfx.as_mut() else {
-            return false;
-        };
-        match sfx.open_into(name) {
-            Ok(()) => {
-                self.sfx_ui.reset_document();
-                let length = self
-                    .sfx
-                    .as_ref()
-                    .and_then(|sfx| sfx.voice(0))
-                    .map_or(0, |text| text.chars().count());
-                self.sfx_ui.cursor = length;
-                self.set_status(format!("Loaded {name}"));
-                true
-            }
+        let loaded = match SfxService::open(&self.dir, name) {
+            Ok(service) => service,
             Err(error) => {
                 self.set_status(error.message());
-                false
+                return false;
             }
+        };
+        if self.sfx.is_none() {
+            self.enter_sfx_with_service(loaded, Some(format!("Loaded {name}")));
+            return true;
         }
+        self.stop_sfx_playback_for_edit();
+        self.sfx = Some(loaded);
+        self.sfx_ui.reset_document();
+        let length = self
+            .sfx
+            .as_ref()
+            .and_then(|sfx| sfx.voice(0))
+            .map_or(0, |text| text.chars().count());
+        self.sfx_ui.cursor = length;
+        self.set_tab(Tab::Sfx);
+        super::super::files::refresh(self);
+        self.set_status(format!("Loaded {name}"));
+        true
     }
 }

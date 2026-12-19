@@ -75,8 +75,11 @@ fn layered_dispatch_runs_sfx_document_shortcuts_on_files_without_sfx_editor_keys
         )),
         "F5 refreshed Files instead of toggling SFX play/loop"
     );
-    // Enter on Files never installs a song alongside the SFX.
+    // Enter on Files guards the dirty SFX before opening the selected song;
+    // Cancel keeps the SFX active and never installs a song alongside it.
     press(&mut app, KeyCode::Enter);
+    assert!(matches!(app.dialog, Some(Dialog::Dirty { .. })));
+    press(&mut app, KeyCode::Esc);
     assert_eq!(app.tab(), Tab::Files);
     assert!(app.sfx.is_some());
     assert!(app.song.is_none());

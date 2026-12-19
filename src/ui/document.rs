@@ -12,29 +12,28 @@ use super::operations::{ConfirmFlags, OperationRequest, execute};
 use super::screen::Tab;
 
 impl App {
-    /// Load the song named `name` from the working directory.
+    /// Load and install the song named `name`, dropping an active SFX only
+    /// after the song loads and validates.
     ///
-    /// Internal callers (the dirty dialog's Discard/Save choices) have
-    /// already confirmed, so the operation runs with the discard flag; the
-    /// Song-tab switch and session resets stay here as UI effects.
+    /// Internal callers (the dirty dialog's Discard/Save choices or a clean
+    /// Files open) have already confirmed; the Song-tab switch, session
+    /// resets and list refresh stay here as UI effects.
     pub(crate) fn open_song_name(&mut self, name: &str) {
-        match execute(
-            self,
-            OperationRequest::OpenSong {
-                name: name.to_owned(),
-                flags: ConfirmFlags {
-                    discard: true,
-                    ..ConfirmFlags::none()
-                },
-            },
-        ) {
-            Ok(_) => {
-                self.reset_after_song_replaced();
-                self.set_tab(Tab::Song);
-                self.set_status("Loaded");
+        let song = match super::operations::load_song_document(self, name) {
+            Ok(song) => song,
+            Err(error) => {
+                self.set_status(error.message());
+                return;
             }
-            Err(error) => self.set_status(error.message()),
+        };
+        if self.sfx.is_some() {
+            self.drop_sfx_for_music();
         }
+        super::operations::install_song_document(self, song, Some(name.to_owned()));
+        self.reset_after_song_replaced();
+        self.set_tab(Tab::Song);
+        super::files::refresh(self);
+        self.set_status("Loaded");
     }
 
     /// The selected Files row when it is a song; SFX rows are ignored by
@@ -45,22 +44,45 @@ impl App {
             .filter(|row| row.kind == super::files::FileKind::Song)
     }
 
-    /// Open the selected Files row, prompting first when the song is dirty.
-    pub(crate) fn open_selected_song(&mut self) {
-        // Opening a song while an SFX is active is a cross-mode document
-        // transition owned by a later ticket; leave the active SFX untouched
-        // until then.
-        if self.sfx.is_some() {
-            return;
-        }
-        let Some(row) = self.selected_song_row() else {
+    /// Open the selected Files row of either kind, running its dirty guard.
+    pub(crate) fn open_selected_row(&mut self) {
+        let Some(row) = self.files.get(self.file_selection) else {
             return;
         };
         let name = row.name.clone();
-        if self.dirty {
-            self.dialog = Some(Dialog::dirty(Intent::Open(name)));
+        match row.kind {
+            super::files::FileKind::Song => self.request_open_song(&name),
+            super::files::FileKind::Sfx => self.request_open_sfx(&name),
+        }
+    }
+
+    /// Open a song row: guard the active document (song in music mode, SFX
+    /// while SFX is active), then load and install the song.
+    fn request_open_song(&mut self, name: &str) {
+        let dirty = if self.sfx.is_some() {
+            self.sfx_dirty()
         } else {
-            self.open_song_name(&name);
+            self.dirty
+        };
+        if dirty {
+            self.dialog = Some(Dialog::dirty(Intent::Open(name.to_owned())));
+        } else {
+            self.open_song_name(name);
+        }
+    }
+
+    /// Open a saved SFX row: guard the active document (song in music mode,
+    /// SFX while SFX is active), then load it into SFX mode.
+    fn request_open_sfx(&mut self, name: &str) {
+        let dirty = if self.sfx.is_some() {
+            self.sfx_dirty()
+        } else {
+            self.dirty
+        };
+        if dirty {
+            self.dialog = Some(Dialog::dirty(Intent::OpenSfx(name.to_owned())));
+        } else {
+            self.open_sfx_name(name);
         }
     }
 
@@ -78,7 +100,10 @@ impl App {
                 },
             },
         ) {
-            Ok(_) => self.reset_after_song_replaced(),
+            Ok(_) => {
+                self.reset_after_song_replaced();
+                super::files::refresh(self);
+            }
             Err(error) => self.set_status(error.message()),
         }
     }
@@ -154,6 +179,25 @@ impl App {
         self.save_to(&name, None);
     }
 
+    /// Save the active document (song in music mode; active SFX while SFX
+    /// is active), used by the Files Save button and document shortcuts.
+    pub(crate) fn save_active_document(&mut self) {
+        if self.sfx.is_some() {
+            self.save_sfx_action(None);
+        } else {
+            self.save_song_action();
+        }
+    }
+
+    /// Save As the active document with the active document kind's prompt.
+    pub(crate) fn prompt_save_as_active_document(&mut self) {
+        if self.sfx.is_some() {
+            self.prompt_sfx_save_as(None);
+        } else {
+            self.prompt_save_as(None);
+        }
+    }
+
     pub(crate) fn prompt_save_as(&mut self, after: Option<Intent>) {
         let initial = self.filename.clone().unwrap_or_default();
         // Free text as before: the operation validates the committed name,
@@ -169,6 +213,7 @@ impl App {
     /// report it, then run the intent the dirty dialog was protecting.
     pub(crate) fn finish_save(&mut self, after: Option<Intent>) {
         self.set_status("Saved");
+        super::files::refresh(self);
         if let Some(intent) = after {
             self.proceed(intent);
         }

@@ -102,6 +102,28 @@ pub(crate) fn new_song(
     Ok(OperationOutput::File(FileOutput::SongCreated))
 }
 
+/// Read, parse and validate the song file `name` without touching app state.
+///
+/// Callers that replace the active document load first so a failed or
+/// unreadable file never drops the current document.
+pub(crate) fn load_song_document(app: &App, name: &str) -> Result<Song, OperationError> {
+    validate_file_name(name)?;
+    let path = song_path(&app.dir, name);
+    load_song(&path).map_err(|error| match &error {
+        LoadError::Io { source, .. } if source.kind() == std::io::ErrorKind::NotFound => {
+            song_not_found(name)
+        }
+        _ => io_error(error.to_string()),
+    })
+}
+
+/// Install an already loaded and validated song as the active document,
+/// binding `filename` and rebinding the chat sidecar.
+pub(crate) fn install_song_document(app: &mut App, song: Song, filename: Option<String>) {
+    replace_document(app, song, filename);
+    chat::rebind(app);
+}
+
 /// Open the song file `name` from the workspace.
 pub(crate) fn open_song(
     app: &mut App,
@@ -114,15 +136,8 @@ pub(crate) fn open_song(
         flags,
         format!("opening song \"{name}\" discards unsaved changes"),
     )?;
-    let path = song_path(&app.dir, name);
-    let song = load_song(&path).map_err(|error| match &error {
-        LoadError::Io { source, .. } if source.kind() == std::io::ErrorKind::NotFound => {
-            song_not_found(name)
-        }
-        _ => io_error(error.to_string()),
-    })?;
-    replace_document(app, song, Some(name.to_owned()));
-    chat::rebind(app);
+    let song = load_song_document(app, name)?;
+    install_song_document(app, song, Some(name.to_owned()));
     Ok(OperationOutput::File(FileOutput::SongOpened {
         name: name.to_owned(),
     }))

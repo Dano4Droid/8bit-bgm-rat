@@ -155,9 +155,9 @@ impl App {
         match command {
             FileCommand::New => self.request_new_song(),
             FileCommand::NewSfx => self.request_new_sfx_from_files(),
-            FileCommand::Open => self.open_selected_song(),
-            FileCommand::Save => self.save_song_action(),
-            FileCommand::SaveAs => self.prompt_save_as(None),
+            FileCommand::Open => self.open_selected_row(),
+            FileCommand::Save => self.save_active_document(),
+            FileCommand::SaveAs => self.prompt_save_as_active_document(),
             FileCommand::Rename => self.prompt_rename_song(),
             FileCommand::Delete => self.prompt_delete_song(),
             FileCommand::Refresh => files::refresh(self),

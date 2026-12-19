@@ -54,7 +54,7 @@ const TOPICS: &[Topic] = &[
             ),
             TopicBlock::entry(
                 "SFX mode",
-                "one active document: SFX is entered from Files with New SFX (dirty-song guard first); every entry and New SFX or Open starts in Neutral focus, while active only SFX and Files stay enabled, music tabs are greyed and show Close SFX to return to music, and Ctrl+W closes SFX; see the SFX topic",
+                "one active document: SFX is entered from Files with New SFX or by opening a saved SFX row (dirty guard first); every entry and New SFX or Open starts in Neutral focus, while active only SFX and Files stay enabled, music tabs are greyed and show Close SFX to return to music, and Ctrl+W closes SFX; see the SFX topic",
             ),
         ],
     },
@@ -68,11 +68,17 @@ const TOPICS: &[Topic] = &[
             TopicBlock::entry("Up/Down", "move the selection"),
             TopicBlock::entry("PageUp/PageDown", "move the selection by ten"),
             TopicBlock::entry("Home/End", "first or last selection"),
-            TopicBlock::entry("Enter", "open the selected song"),
-            TopicBlock::entry("n", "new song (dirty guard; opens on the Song tab)"),
+            TopicBlock::entry(
+                "Enter",
+                "open the selected song or saved SFX (dirty guard on the active document; activates its tab; SFX starts in Neutral focus)",
+            ),
+            TopicBlock::entry(
+                "n",
+                "new song (dirty guard on the active document; opens on the Song tab)",
+            ),
             TopicBlock::entry(
                 "N",
-                "new untitled SFX (dirty-song guard; opens on the SFX tab)",
+                "new untitled SFX (dirty guard on the active document; opens on the SFX tab in Neutral focus)",
             ),
             TopicBlock::entry("F2", "rename the selected song file"),
             TopicBlock::entry("Del", "delete the selected song file"),

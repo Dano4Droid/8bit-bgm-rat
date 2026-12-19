@@ -22,6 +22,7 @@ mod duration_ops;
 mod execute;
 mod export_ops;
 mod file_ops;
+pub(crate) use file_ops::{install_song_document, load_song_document};
 mod library_cell_ops;
 mod library_create;
 pub(crate) mod library_edit_ops;

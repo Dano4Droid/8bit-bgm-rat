@@ -4,16 +4,16 @@
 
 **Blocked by:** 03: SFX neutral entry focus ring (bracket, help, and paste ownership); 04: Files table lists songs and SFX in one combined table
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Opening a song row in music mode behaves as today; opening a song row while an SFX is active runs the dirty-SFX guard and, on Save/Discard, loads the song first, then drops the SFX, installs the song, activates the Song tab, re-enables music tabs, and greys SFX again.
-- [ ] Opening/cancelling the dirty-SFX guard on a song row from Files keeps the user on Files with the SFX untouched.
-- [ ] Opening an SFX row while a song is active runs the dirty-song guard (Save/Discard/Cancel), loads the SFX before dropping the song, and on success enters SFX mode with the SFX tab active in Neutral focus; Cancel stays on Files with the song untouched.
-- [ ] Opening a different SFX row while an SFX is active runs the dirty-SFX guard, loads and swaps the chosen SFX on success, and lands on the SFX tab in Neutral focus; Cancel stays on Files with the current SFX untouched.
-- [ ] A failed load (corrupt/invalid SFX, invalid or unreadable song) while a document is active shows an error status, keeps the originating tab, and leaves the active document, dirty state, scoped state, and file binding untouched (aside from an explicit Save/Save As in the preceding guard).
-- [ ] `n`/New Song and `Ctrl+N` in music mode run the guard on the active document, open a fresh song, and activate the Song tab; from SFX mode they run the dirty-SFX guard, drop the SFX, and land on the Song tab.
-- [ ] `N`/New SFX and `Ctrl+N` while SFX is active run the dirty guard and open a new untitled SFX on the SFX tab in Neutral focus; Cancel stays on the originating tab untouched.
-- [ ] Cancelling guards opened from the SFX tab or another music tab leaves the user on that originating tab with the dialog state intact and the document untouched.
-- [ ] Open with no selection (or empty table) is a no-op; Save and Save As on Files act on the active document (song or active SFX) with existing prompts and behavior.
-- [ ] The Files list refreshes after open/new/save mutations; the status line keeps describing the active SFX document while Files is focused in SFX mode.
-- [ ] App-seam tests cover every transition above plus guard Cancel, failed loads, `Ctrl+N`/`n`/`N`, and the `focus neutral` header after SFX entry; relevant help/hint text updated; formatter clean and affected tests green.
+- [x] Opening a song row in music mode behaves as today; opening a song row while an SFX is active runs the dirty-SFX guard and, on Save/Discard, loads the song first, then drops the SFX, installs the song, activates the Song tab, re-enables music tabs, and greys SFX again.
+- [x] Opening/cancelling the dirty-SFX guard on a song row from Files keeps the user on Files with the SFX untouched.
+- [x] Opening an SFX row while a song is active runs the dirty-song guard (Save/Discard/Cancel), loads the SFX before dropping the song, and on success enters SFX mode with the SFX tab active in Neutral focus; Cancel stays on Files with the song untouched.
+- [x] Opening a different SFX row while an SFX is active runs the dirty-SFX guard, loads and swaps the chosen SFX on success, and lands on the SFX tab in Neutral focus; Cancel stays on Files with the current SFX untouched.
+- [x] A failed load (corrupt/invalid SFX, invalid or unreadable song) while a document is active shows an error status, keeps the originating tab, and leaves the active document, dirty state, scoped state, and file binding untouched (aside from an explicit Save/Save As in the preceding guard).
+- [x] `n`/New Song and `Ctrl+N` in music mode run the guard on the active document, open a fresh song, and activate the Song tab; from SFX mode they run the dirty-SFX guard, drop the SFX, and land on the Song tab.
+- [x] `N`/New SFX and `Ctrl+N` while SFX is active run the dirty guard and open a new untitled SFX on the SFX tab in Neutral focus; Cancel stays on the originating tab untouched.
+- [x] Cancelling guards opened from the SFX tab or another music tab leaves the user on that originating tab with the dialog state intact and the document untouched.
+- [x] Open with no selection (or empty table) is a no-op; Save and Save As on Files act on the active document (song or active SFX) with existing prompts and behavior.
+- [x] The Files list refreshes after open/new/save mutations; the status line keeps describing the active SFX document while Files is focused in SFX mode.
+- [x] App-seam tests cover every transition above plus guard Cancel, failed loads, `Ctrl+N`/`n`/`N`, and the `focus neutral` header after SFX entry; relevant help/hint text updated; formatter clean and affected tests green.

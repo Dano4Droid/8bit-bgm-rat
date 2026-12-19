@@ -35,14 +35,41 @@ impl App {
         if self.sfx.is_some() {
             return;
         }
+        let service = SfxService::new(self.dir.clone());
+        self.enter_sfx_with_service(service, None);
+    }
+
+    /// Drop the song and all song-scoped runtime state, then enter SFX mode
+    /// with an already loaded (or freshly created) service.
+    pub(crate) fn enter_sfx_with_service(&mut self, service: SfxService, status: Option<String>) {
         self.drop_song_for_sfx();
         self.chat_runner.stop();
         self.chat = ChatState::new();
-        self.sfx = Some(SfxService::new(self.dir.clone()));
+        self.sfx = Some(service);
         self.sfx_ui = SfxUiState::fresh();
+        self.sfx_ui.cursor = self
+            .sfx
+            .as_ref()
+            .and_then(|sfx| sfx.voice(0))
+            .map_or(0, |text| text.chars().count());
         self.help_open = false;
         self.tab = Tab::Sfx;
         self.status.clear();
+        super::super::files::refresh(self);
+        if let Some(message) = status {
+            self.set_status(message);
+        }
+    }
+
+    /// Drop the active SFX document and its view state when an opened song
+    /// replaces it. The caller has already loaded and validated the song.
+    pub(crate) fn drop_sfx_for_music(&mut self) {
+        if let Some(mut service) = self.sfx.take() {
+            service.close();
+        }
+        self.sfx_ui = SfxUiState::fresh();
+        self.stop_audio_and_clear_view();
+        self.chat_runner.stop();
     }
 
     /// Stop any audio and clear song-owned view state shared by both mode
@@ -143,6 +170,7 @@ impl App {
             self.sfx_ui.reset_document();
             self.tab = Tab::Sfx;
             self.status.clear();
+            super::super::files::refresh(self);
         }
     }
 
@@ -194,6 +222,7 @@ impl App {
     /// The UI follow-up after a successful SFX save.
     pub(crate) fn finish_sfx_save(&mut self, after: Option<Intent>) {
         self.set_status("Saved");
+        super::super::files::refresh(self);
         if let Some(intent) = after {
             self.proceed(intent);
         }

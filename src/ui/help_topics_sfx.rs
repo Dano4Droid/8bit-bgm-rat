@@ -13,11 +13,11 @@ pub const SFX_TOPIC: Topic = Topic {
     blocks: &[
         TopicBlock::entry(
             "workflow",
-            "the SFX tab is a self-contained SFX editor: paste Pyxel MML into the text pane, Convert to grid (Ctrl+G), edit grid cells and command cells, Play (F5), Save (Ctrl+S) and Export (Ctrl+E); every entry, New SFX and Open starts in Neutral focus, so Tab into the text pane before typing; the app holds either one song or one SFX, never both",
+            "the SFX tab is a self-contained SFX editor: paste Pyxel MML into the text pane, Convert to grid (Ctrl+G), edit grid cells and command cells, Play (F5), Save (Ctrl+S) and Export (Ctrl+E); every entry, New SFX and Open (including opening a saved SFX row in Files) starts in Neutral focus, so Tab into the text pane before typing; the app holds either one song or one SFX, never both",
         ),
         TopicBlock::entry(
             "one document",
-            "entering SFX from Files with New SFX runs Save / Discard / Cancel on a dirty song (Cancel stays on Files); closing SFX runs the same guard on a dirty SFX and returns to a fresh unsaved song on the Song tab",
+            "entering SFX from Files with New SFX or by opening a saved SFX row runs Save / Discard / Cancel on a dirty song while loading the SFX before dropping the song (Cancel or a failed load stays on Files); closing SFX runs the same guard on a dirty SFX and returns to a fresh unsaved song on the Song tab",
         ),
         TopicBlock::entry(
             "mode lock",
