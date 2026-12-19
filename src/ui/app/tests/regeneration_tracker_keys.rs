@@ -22,7 +22,11 @@ fn blank_retained_seed_uses_the_retained_keep_seed_toggle() {
     // regeneration still commits afterwards.
     select_regen_row(&mut app, Row::PreviewCandidate);
     press(&mut app, KeyCode::Enter);
-    assert!(app.regeneration.as_ref().unwrap().result.is_some());
+    let rendered = frame_lines(&mut app).join("\n");
+    assert!(
+        rendered.contains("Preview — seed"),
+        "preview rendered: {rendered}"
+    );
     assert_eq!(seed(&app), first, "preview takes no document change");
     press(&mut app, KeyCode::Esc);
 
@@ -109,6 +113,17 @@ fn explicit_retained_seed_is_sent_verbatim_with_overrides_and_freeze() {
     let melody_before = melody(&app, id);
     ctrl_e(&mut app);
     type_seed(&mut app, "12345");
+    let before_density = app
+        .song
+        .as_ref()
+        .unwrap()
+        .pattern(id)
+        .unwrap()
+        .origin
+        .as_ref()
+        .unwrap()
+        .params
+        .melo_density;
     select_regen_row(&mut app, Row::Density);
     press(&mut app, KeyCode::Right);
     select_regen_row(&mut app, Row::FreezeMelody);

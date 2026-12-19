@@ -1,7 +1,7 @@
 //! Ticket 06: the Tracker's Regeneration overlay — opening/prefill, input
-//! ownership, commit/warning lifecycle and quick-key seed/keep-seed
-//! semantics. Retention survival and clearing live in
-//! [`super::regeneration_tracker_lifecycle`].
+//! ownership and commit/warning lifecycle. Retention survival and clearing
+//! live in [`super::regeneration_tracker_lifecycle`]; the quick-key contract
+//! lives in [`super::regeneration_tracker_keys`].
 
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
