@@ -3,8 +3,8 @@
 
 use super::help::{
     CHAT_SUBHEADINGS, DIALOGS_SUBHEADINGS, GENERATOR_SUBHEADINGS, LIBRARY_SUBHEADINGS,
-    POPUPS_SUBHEADINGS, TOPICS, assert_no_page_ends_on_heading, flatten, normalized, trimmed,
-    walk_pages,
+    POPUPS_SUBHEADINGS, SFX_SUBHEADINGS, TOPICS, assert_no_page_ends_on_heading, flatten,
+    normalized, trimmed, walk_pages,
 };
 use super::{app, open_help};
 
@@ -58,6 +58,7 @@ fn the_complete_keymap_covers_every_topic_subheading_and_representative_binding(
         }
     };
     inside("Library", &LIBRARY_SUBHEADINGS);
+    inside("SFX", &SFX_SUBHEADINGS);
     inside("Chat", &CHAT_SUBHEADINGS);
     inside("Popups", &POPUPS_SUBHEADINGS);
     inside("Generator", &GENERATOR_SUBHEADINGS);
@@ -67,7 +68,7 @@ fn the_complete_keymap_covers_every_topic_subheading_and_representative_binding(
     // pattern-info entry points, rejoined across wrapped lines.
     let normalized = normalized(&flat);
     for binding in [
-        "Ctrl+S save the song",
+        "Ctrl+S save the active document",
         "plain Ctrl+S toggles the seed at the pattern's existing seed instead and never saves",
         "F2 rename the selected song file",
         "a apply the selected template's library to the open song",

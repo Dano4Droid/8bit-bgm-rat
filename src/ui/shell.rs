@@ -98,12 +98,13 @@ pub fn tab_rects(area: Rect) -> Vec<(Tab, Rect)> {
     rects
 }
 
-/// Draw the status line.
+/// Draw the status line, keeping a transient tail message visible at narrow
+/// widths by eliding the leading status text instead of clipping the message.
 pub fn draw_status(frame: &mut Frame, app: &App, area: Rect) {
     if area.height == 0 {
         return;
     }
-    let line = app.status_text();
+    let line = super::status::fit_line(&app.status_text(), usize::from(area.width));
     frame.render_widget(ratatui::widgets::Paragraph::new(line), area);
 }
 
@@ -126,11 +127,16 @@ pub fn draw_tabs(frame: &mut Frame, app: &App, area: Rect) {
     frame.render_widget(ratatui::widgets::Paragraph::new(Line::from(spans)), area);
 }
 
-/// Draw the hint row.
+/// Draw the hint row. The SFX hints adapt to the terminal width so common
+/// 80-column terminals show every advertised key whole.
 pub fn draw_hints(frame: &mut Frame, app: &App, area: Rect) {
     use ratatui::style::{Modifier, Style};
     let text = if app.sfx.is_some() {
-        "Tab focus F5 play F6 loop Ctrl+S Ctrl+G convert Enter command Alt+\u{2190}/\u{2192} octave Ctrl+W close ? help"
+        if area.width >= 100 {
+            "Tab focus F5 play F6 loop Ctrl+S save Ctrl+G convert Enter cell Alt+\u{2190}/\u{2192} octave Ctrl+W close ? help"
+        } else {
+            "Tab F5 play F6 loop Ctrl+G convert Enter cell Alt+\u{2190}/\u{2192} octave Ctrl+W close ? help"
+        }
     } else {
         "[/] tabs  Alt+\u{2190}/\u{2192} octave  ? help  Ctrl+S save  Ctrl+N new  Ctrl+Q quit"
     };

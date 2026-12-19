@@ -11,6 +11,7 @@ use crate::sfx::{GridCell, display_pitch};
 
 use super::super::app::App;
 use super::SfxFocus;
+use super::layout::truncate;
 
 const NOTE_WIDTH: usize = 5;
 const CMD_WIDTH: usize = 12;
@@ -35,6 +36,7 @@ pub(crate) fn draw_grid(app: &mut App, frame: &mut Frame, area: Rect) {
     let timed_rows = sfx.grid_timed_rows();
     let block = Block::bordered().title(title);
     let inner = block.inner(area);
+    let command_width = command_width(usize::from(inner.width), voice_count);
     let row_capacity = usize::from(inner.height.saturating_sub(1)).max(1);
     let cursor_row = app.sfx_ui.grid_row.min(display_rows.saturating_sub(1));
     app.sfx_ui.grid_row = cursor_row;
@@ -55,9 +57,10 @@ pub(crate) fn draw_grid(app: &mut App, frame: &mut Frame, area: Rect) {
     let mut heading = format!("{:>3} ", "row");
     for voice in 0..voice_count {
         heading.push_str(&format!(
-            "| {:<NOTE_WIDTH$} {:<CMD_WIDTH$}",
+            "| {:<NOTE_WIDTH$} {:<width$}",
             format!("v{}N", voice + 1),
             format!("v{}C", voice + 1),
+            width = command_width,
         ));
     }
     lines.push(Line::from(Span::styled(
@@ -100,7 +103,11 @@ pub(crate) fn draw_grid(app: &mut App, frame: &mut Frame, area: Rect) {
             let command_selected =
                 grid_focus && cursor_row == row && cursor_column == voice_index * 2 + 1;
             spans.push(Span::styled(
-                format!("{:<CMD_WIDTH$}", truncate(command_text, CMD_WIDTH)),
+                format!(
+                    "{:<width$}",
+                    truncate(command_text, command_width),
+                    width = command_width
+                ),
                 cell_style(command_selected, !command_text.is_empty()),
             ));
         }
@@ -111,6 +118,17 @@ pub(crate) fn draw_grid(app: &mut App, frame: &mut Frame, area: Rect) {
         lines.push(line);
     }
     frame.render_widget(Paragraph::new(lines).block(block), area);
+}
+
+/// Command column width: 12 cells when there is room, shrinking so four
+/// voices still fit an 80-column terminal without horizontal clipping.
+fn command_width(inner_width: usize, voice_count: usize) -> usize {
+    let fixed = 4 + voice_count * (2 + NOTE_WIDTH + 1);
+    let available = inner_width.saturating_sub(fixed);
+    available
+        .checked_div(voice_count.max(1))
+        .unwrap_or(CMD_WIDTH)
+        .clamp(4, CMD_WIDTH)
 }
 
 fn cell_style(selected: bool, present: bool) -> Style {
@@ -124,8 +142,4 @@ fn cell_style(selected: bool, present: bool) -> Style {
     } else {
         base
     }
-}
-
-fn truncate(text: &str, width: usize) -> String {
-    text.chars().take(width).collect()
 }

@@ -11,6 +11,7 @@ use ratatui::widgets::{Block, Clear, Paragraph};
 
 use super::super::app::App;
 use super::CommandEditor;
+use super::layout::fit_popup;
 
 /// Open the overlay for the command cell under the grid cursor.
 pub(crate) fn open(app: &mut App) {
@@ -144,12 +145,10 @@ pub(crate) fn draw_overlay(app: &mut App, frame: &mut Frame, area: Rect) {
     };
     let width = area.width.saturating_sub(6).clamp(24, 80);
     let height = area.height.saturating_sub(2).clamp(7, 18);
-    let x = area.x + area.width.saturating_sub(width) / 2;
-    let y = area.y + area.height.saturating_sub(height) / 2;
-    let popup = Rect::new(x, y, width, height);
-    let inner_width = usize::from(width.saturating_sub(2)).max(1);
+    let popup = fit_popup(area, width, height, 0);
+    let inner_width = usize::from(popup.width.saturating_sub(2)).max(1);
     let error_rows = usize::from(editor_state.error.is_some());
-    let content_rows = usize::from(height.saturating_sub(2))
+    let content_rows = usize::from(popup.height.saturating_sub(2))
         .saturating_sub(error_rows + 1)
         .max(1);
 

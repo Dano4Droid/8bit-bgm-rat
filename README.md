@@ -24,12 +24,13 @@ pyxel is unavailable, the app starts with a silent backend: the status line says
 
 ## Tabs
 
-The tab row has six pages on Windows, in this order: **Songs**, **Configs**, **Song**,
-**Library**, **Export**, **Chat**. On other platforms the Chat tab is hidden and the row
-has the first five. The active tab is highlighted. Switch with `[` (previous) and `]` (next),
-wrapping around, or by clicking a tab label. The Tracker is a content-area overlay opened
-from the Song page; the Generator is opened there too, or by applying a Library preset.
-Help is a content-area overlay opened from anywhere.
+The tab row has seven pages on Windows, in this order: **Songs**, **Configs**, **Song**,
+**Library**, **Export**, **SFX**, **Chat**. On other platforms the Chat tab is hidden and
+the row has the first six. The active tab is highlighted. Switch with `[` (previous) and
+`]` (next), wrapping around, or by clicking a tab label. The SFX tab is a self-contained
+single-document mode; see SFX below. The Tracker is a content-area overlay opened from
+the Song page; the Generator is opened there too, or by applying a Library preset. Help is
+a content-area overlay opened from anywhere.
 
 Every screen keeps the status line, tab row and piano strip visible. The status line shows
 the app name, the open file (or `untitled`), a `*` when the song is dirty, BPM, the current
@@ -44,7 +45,13 @@ the arrangement is empty, the play range is invalid, or the song does not compil
 The BPM is the effective tempo at the slot and step shown beside it: while playing it
 matches the playhead in the song, the tracker or a library preview; when stopped it is
 arrangement slot 0 step 0, falling back to the song default when the arrangement is empty
-or that slot's pattern is missing, and `-` when no song is open. Below 30 terminal
+or that slot's pattern is missing, and `-` when no song is open. While an SFX document is
+active the status line instead shows the SFX name (or `untitled`), its dirty `*`, `SFX
+<voice>/<count>`, `valid` or `invalid`, `playing` or `stopped`, `BPM` (the effective tempo at the
+cursor or playback row while grid-synced, otherwise the shared tempo, `mixed` or `-`),
+`row <row>/<total>` only while grid-synced or `stale` otherwise, the audio state, and the
+transient message after ` | `. When the line is wider than the terminal, the leading status
+text is elided with `…` so the transient message stays visible. Below 30 terminal
 rows the hint row is dropped; below 29 the drum abbreviations go; below 28 the
 range-bar row goes. The two piano key rows never drop.
 
@@ -360,6 +367,307 @@ The export is refused with a message when no song is open, when the arrangement 
 pattern pool is empty, or when the song does not compile. The write is atomic, so a failed
 export leaves any previous `music.json` untouched.
 
+### SFX
+
+The SFX tab edits one self-contained sound effect in its own workspace folder. It opens
+editor-first: a header line (two lines on terminals narrower than 100 columns), a
+multiline MML pane for the selected voice, a continuous scrollable tracker grid with one
+note/command column group per voice, and a shared status line, piano strip and hint row.
+The header shows `SFX`, `<name>.bgmrat-sfx` or `untitled`, a `*` when dirty, `voice
+<selected>/<count>`, `valid` or `invalid`, `focus text` or `focus grid`, the shared
+`tempo` (`<bpm>`, `mixed` or `-`), the grid `res` (`1/L` or `-`), the entry `oct`, and
+`loop on|off`. An invalid selected voice adds a red `Error: voice <n>: <message>` line.
+
+The app holds **one active document at a time: either a song or one SFX**. Entering the
+SFX tab from music runs the usual Save / Discard / Cancel dirty prompt when the song is
+dirty (Cancel leaves you in music), then drops the song and every song-scoped state
+(library caches, tracker/generator state, music undo, chat binding and pending music
+transport) and opens a new untitled SFX with one empty voice. While SFX is active, every
+other tab, music shortcut, Configs/Chat function, song transport and song API operation
+is blocked with the status message `Close SFX to return to music`; clicking another tab,
+pressing grid-focus `[`/`]` or an unbound music key shows the same message. Closing the
+SFX (`Ctrl+W`, after its dirty guard) drops it and restores startup-style music state: a
+fresh unsaved song on the Song tab with the existing Songs-tab load/new workflow. Quitting
+(`Ctrl+Q`) guards a dirty SFX and then exits; it does not switch back to music.
+
+#### Saved files and validation
+
+A saved SFX lives in `<workspace>/sfx/<name>.bgmrat-sfx` as plain UTF-8 JSON (never
+gzipped), one file per asset:
+
+```json
+{
+  "format": "8bit-bgm-rat-sfx",
+  "version": 1,
+  "voices": ["t120 c4 d4", "r4 e4"]
+}
+```
+
+- `format` must be `8bit-bgm-rat-sfx`, `version` must be `1`, and `voices` must be an
+  array of 1–4 strings, one Pyxel MML string per voice (one Pyxel `Sound`/channel). Unknown
+  extra top-level fields are ignored for forward compatibility; missing or wrongly typed
+  fields, wrong format/version, a voice count outside 1–4, non-string voices and invalid
+  MML reject the load. A failed load leaves the active document, binding, dirty flag,
+  history and picker untouched and reports the error.
+- The SFX list scans only the `sfx/` folder for `.bgmrat-sfx` files, sorted
+  case-insensitively; a missing `sfx/` folder is an empty list. Reading or listing is
+  independent of song, template and settings files.
+- Saving validates every voice first, then writes atomically through a temporary file and
+  rename; a failed save leaves the previous file byte-identical. Names follow the shared
+  workspace rules with SFX wording: not empty, no leading or trailing whitespace, not `.`
+  or `..`, no `/` or `\`, no trailing dot, at most 248 characters, no control characters
+  or `: * ? " < > |`, and no reserved device names (`CON`, `NUL`, `COM1`, ...).
+- Opening a saved SFX shows its authoritative MML texts with an empty **stale** grid at
+  resolution `-` until you run Convert to grid; opening never auto-converts or rejects
+  valid text. New starts with one empty voice and an in-sync empty grid at
+  resolution `1/16`. New, Open and Close reset loop off and the SFX entry octave to `O4`.
+
+Every voice string is validated by Pyxel's public `Sound::set_mml` parser, so only Pyxel
+MML is accepted and errors are Pyxel's exact `MML:<pos>: <message>` text (surfaced as
+`voice <n>: MML:<pos>: <message>`). Lowercase spellings Pyxel accepts are valid too
+(`t120`, `r4`, `@env1`, lowercase note/command letters). Third-party MML grammar features
+(headers, instrument tables, track separators and non-Pyxel commands) are rejected by
+Pyxel and therefore by the app. Pyxel's pinned defaults are `T120`, `Q80`, `@0`, `V100`,
+`K0`, `Y0`, `O4`, `L4`; ranges are `T>=1`, `Q0..100`, `@>=0`, `V0..127`, `K` semitones,
+`Y` cents, `O-1..9` and length divisors dividing 192. An invalid draft stays editable in
+memory, but Convert to grid, Play, Save, Save As and Export refuse with the error until
+it is fixed.
+
+#### Keys and editing
+
+| Key | Action |
+| --- | --- |
+| `Ctrl+S` | Save the active SFX (an untitled SFX opens the `Save SFX as` prompt) |
+| `Ctrl+Shift+S` | Save As, prefilled with the bound name; an existing other name asks `Overwrite existing SFX <name>?` with `Overwrite` / `Cancel` |
+| `Ctrl+N` | New untitled SFX, dirty-guarded; resets focus, loop and entry octave |
+| `Ctrl+O` | Open the `Open SFX` picker overlay |
+| `Ctrl+E` | Export the MML assets (see Export below) |
+| `Ctrl+G` | Convert all voices to the grid |
+| `Ctrl+B` | Edit the shared start tempo (also click the SFX header) |
+| `Ctrl+T` | Trim the selected voice's end to the grid cursor row plus one |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / redo across every SFX edit |
+| `F2` | Rename the active saved SFX (untitled shows `save first`); in the picker, rename the selected file |
+| `F5` | Play / Stop the active SFX |
+| `F6` | Toggle loop (runtime only) |
+| `F7` / `F8` | Add an empty voice (max 4) / remove the selected voice (min 1) |
+| `Ctrl+1..4` | Select an existing voice from either focus |
+| `Ctrl+W` | Close the SFX (dirty-guarded) and return to fresh music state |
+| `Ctrl+Q` | Quit after the SFX dirty guard |
+| `Tab` | Toggle focus between the MML text pane and the grid |
+| `Alt+Left` / `Alt+Right` | Lower / raise the SFX entry octave `O-1..O9` (also the strip `<<`/`>>` arrows) |
+| `?` | Open help from grid focus only; in the text pane and command overlay `?` types |
+| `[` / `]` | Type in text focus and the command overlay; from grid focus show `Close SFX to return to music` and never switch tabs |
+
+Focus starts in the multiline MML text pane. Printable keys insert at the cursor —
+including `?`, `[` and `]` — `Enter` inserts a newline, `Backspace`/`Delete` erase,
+`Left`/`Right`/`Home`/`End`/`Up`/`Down` move, and `Tab` toggles focus rather than typing.
+Bracketed paste inserts multiline MML with CR/CRLF normalized to LF as one undo step.
+Manual text edits immediately mark the grid stale, reset the header resolution to `-`,
+lock grid editing and show `Convert to grid first (Ctrl+G)` on refused grid actions.
+
+- **Convert to grid (`Ctrl+G`)** validates every voice and converts all voices together;
+  success shows `Converted to grid`, and any refusal shows per-voice reasons and leaves
+  the whole grid stale. Conversion is exact and never quantizes. Positive repeat counts
+  expand to their total play count; indefinite repeats (count `0` or omitted) refuse with
+  `infinite repeat cannot be converted to grid`. `L` defaults and dotted/duration lengths
+  resolve to exact ticks and never appear in a command cell. Same-pitch ties merge into
+  one held note; different-pitch legato/slurs become equivalent no-gap gate commands with
+  the gate state restored. Written pitches resolve to absolute values `0..=132`; flats
+  normalize enharmonically to sharp spelling and the boundary pitch 132 is displayed and
+  serialized as `B#9` via `O9 B#`. `K` transposition remains a state command affecting
+  sounding pitch only. The row resolution is `1/L` where `L = 192 / gcd(192, every event
+  boundary and voice end across all voices)` (ticks per row); an empty SFX defaults to
+  `1/16`, and an all-state document keeps `1/16` too.
+- **Cell semantics.** A voice with Note/Rest events is a timed voice with rows `0..L_v-1`
+  (at least one row); an eventless state-only voice has no timed rows. `Note` starts a
+  new note (absolute written pitch), `RST` starts silence, and `---` holds continuing
+  state. Holds before any event are leading silence; holds after a note or rest extend it
+  until the next event or the voice's end. Rows beyond a shorter voice's length are
+  blank; the document height is the longest timed voice `L_v`. Writing a later row
+  extends that voice to at least that row plus one. The `^` pad row marks the document
+  timed height and is the next row writing can extend into. Each voice's virtual
+  voice-end tail cell sits in its own command column at its voice length row: row 0 for
+  an eventless voice, and row `L_v` for a timed voice (the `^` row only for the longest
+  timed voice). That cell holds state commands after the final event (or all commands of
+  an eventless voice, in entry order); editing it edits the tail, and a shorter voice
+  shows blank cells beyond its own tail row. Writing a later row extends a timed voice
+  and moves a non-empty tail into the command cell at its old end row. Writing a first
+  Note/Rest at row `r` on an eventless voice creates leading holds `0..r-1` and moves
+  existing tail commands into row 0's command cell. Writing Hold on an eventless voice is
+  a no-op.
+- **Grid navigation and notes.** With the grid focused, `Up`/`Down` move a row,
+  `PageUp`/`PageDown` move ten, `Home`/`End` jump to row 0 or the pad row, and
+  `Left`/`Right` move between note and command cells of every voice (moving into a voice
+  selects it). Note keys `c f v g b n j m k , l .` write the one-octave palette in the SFX
+  entry octave and audition it; `r`, `R` and `-` write a rest; `Space` or `Backspace`
+  writes a hold. Writing a note or rest in a later row extends the voice. Grid edits
+  regenerate the affected voice's canonical MML immediately in the text pane, so the grid
+  and exported MML stay identical. Ctrl+1..4 selects a voice in either focus; the selected
+  voice's text is shown in the pane. F7 appends an empty voice (refused at 4 with `SFX
+  supports at most 4 voices`) and selects it; F8 removes the selected voice when more
+  than one remains (refused at 1 with `SFX must keep at least 1 voice`) and selects the
+  nearest remaining. Both are undoable without a prompt.
+- **Entry octave and audition.** The SFX entry octave is SFX-local over Pyxel's full
+  `O-1..O9`, starts/resets at `O4` on entering SFX, New, Open and Close, is shown as `oct
+  <n>` in the header, and is adjusted by `Alt+Left`/`Alt+Right` or the strip's `<<`/`>>`
+  arrows while SFX is active. Note entry and strip clicks audition through Pyxel's tone
+  bank with the selected voice's effective `@` index and defaults `V100`/`Q80`, never the
+  song library: when grid-synced, the last `@` at or before the cursor row (including that
+  row's command before its note); when stale/text, the last `@` before the first Note
+  event; `0` when note-less or invalid. The five-octave piano strip stays live: clicks
+  audition their displayed pitch, its input band lights when the SFX entry octave lies in
+  its displayed `C0..B4` range, and playback markers map sounding SFX voices (written
+  pitch plus any `K` transpose) inside the displayed range. Stale/text playback shows no
+  strip markers.
+- **Command cells.** Each voice/row has a free-text Pyxel state-command cell. Enter on a
+  command cell opens the command overlay when the grid is synced; a stale grid shows
+  `Convert to grid first (Ctrl+G)`, and typing on a command cell shows `Press Enter to
+  edit command`. Accepted state commands are `@`, `V`, `Q`, `O`, `<`, `>`, `K`, `Y` and the
+  `@ENV`/`@VIB`/`@GLI` select and `{...}` definition forms; notes, rests, repeats and `L`
+  timing defaults are rejected (`notes are not allowed in a command cell`, `rests are not
+  allowed in a command cell`, `repeats are not allowed in a command cell`, `L timing
+  defaults are not allowed in a command cell`). Snippets are validated before commit; an
+  invalid commit keeps the overlay open with the error and restores the previous value.
+  `Enter` commits, `Esc` cancels; typing/`Backspace`/`Delete`/`Left`/`Right`/`Home`/`End`
+  edit, long snippets wrap and scroll in the overlay, and paste inserts with line breaks
+  turned into spaces. Ctrl/Alt shortcuts are ignored while the overlay is open. Commands
+  execute at the row start before that row's note/rest: in silence they split rests as
+  needed; on a hold row while a note sounds they re-articulate that pitch starting at
+  that row with the new state (converted source MML never creates such retriggers because
+  source commands occur between events).
+- **Tempo.** The shared **start tempo** is derived per content (non-empty) voice from the
+  last `T` before its first Note/Rest event, or the last `T` anywhere in an eventless
+  state-only voice, default `120`; empty voices are ignored. The header shows the shared
+  tempo when content voices agree, `mixed` when they disagree, or `-` when invalid (empty
+  voices never cause `mixed`). The status BPM shows the effective tempo at the cursor or
+  playback row when grid-synced (including later single-voice `T` rows), otherwise the
+  shared start tempo, `mixed` or `-`. `Ctrl+B` or a header click opens the `SFX tempo`
+  prompt: the value must be a whole integer of at least 1 BPM (bad input says `tempo must
+  be an integer of at least 1 BPM`), all texts are validated first, and on success every
+  content voice's leading `T` is rewritten (a single `T<bpm>` at the start; when all
+  voices are empty, `T<bpm>` is written into voice 1) as one undoable edit shown as `BPM
+  <n>`. With one voice, a `T` committed on row 0 normalizes into the shared start tempo
+  instead of duplicating the leading `T`, while later single-voice `T` commands stay in
+  their row command cells and drive the timing plan. With two to four voices, all voices
+  share the start tempo emitted at the start of every voice's MML, per-channel or
+  mid-stream `T` cells are rejected (`tempo T is not allowed in this command cell`), and
+  multi-voice MML with differing start tempos (`start tempo T<n> differs from voice <k>
+  T<m>`) or post-event tempo changes (`post-event tempo cannot be converted with multiple
+  voices`) is refused by Convert to grid while remaining valid, playable and exportable in
+  text mode.
+- **Trim.** `Ctrl+T` shortens the selected timed voice's length to the grid cursor row
+  plus one, discarding cells and row commands beyond the cut while keeping the end tail;
+  it never lengthens. Success shows `Trimmed`; an eventless voice or a cursor row at or
+  beyond the voice end is a no-op showing `Nothing to trim`; a stale grid shows `Convert to
+  grid first (Ctrl+G)`.
+- **Command overlay and picker input.** The command overlay captures every key until
+  `Enter` commits or `Esc` cancels (Ctrl/Alt shortcuts are ignored). The `Open SFX` picker
+  lists saved files with the selection highlighted and a footer:
+  `Enter open  F2 rename  Del delete  R refresh  Esc cancel`. `Up`/`Down` move the
+  selection (clamped at the ends), `PageUp`/`PageDown` move ten, `Home`/`End` jump to the first/last
+  file, `Enter` loads the selected file, `Esc` closes the picker, `F2` renames the
+  selected saved file, `Delete` deletes it after `Delete SFX <name>?` with `Delete` /
+  `Cancel`, and `R` rescans. Browsing, renaming and deleting never guard the active
+  document; only choosing a file to load while the active SFX is dirty runs the Save /
+  Discard / Cancel prompt (Cancel returns to the open picker). A failed load keeps the
+  picker open and leaves the current document untouched. An empty list shows `(no saved
+  SFX)`; long names are ellipsized to the popup width.
+
+#### Playback
+
+`F5` (or `Enter` on a grid note cell) plays or stops the active SFX. The mode depends on
+whether the grid is in sync:
+
+- **Grid-synced playback** (grid in sync after Convert, or a new empty document with
+  edits): validates all texts and refuses `nothing to play` when no voice contains a Note.
+  Timed voices are packed from transport channel 0, eventless state-only voices are
+  skipped for audio, and every shorter timed voice is padded with exact trailing rests to
+  the document timed height so all channels have the same finite loop length and never
+  loop early. Playback starts at the cursor row's offset (row 0 plays the whole SFX) and
+  reports elapsed seconds mapped through the timing plan to the grid row; the playhead row
+  is highlighted in the grid and shown as `row <r>/<total>` in the status line (BPM shows
+  the effective tempo at that row, including later single-voice tempo changes). Pyxel's
+  native loop restarts at row 0 after the cursor-started pass.
+- **Stale/text playback** (opened before Convert, after manual text edits, or valid MML
+  that cannot be represented as a grid): validates all texts and sends every non-empty
+  voice string unpadded from the start, with no cursor-row offset, no row highlight, no
+  strip markers and no row totals in the status (`playing`/`stopped` plus `stale`). It
+  supports indefinite repeats (Pyxel loops them internally), divergent tempos and
+  unrepresentable MML. The audio total is the longest finite per-voice duration when every
+  included voice is finite, or unbounded when any voice has an indefinite repeat; looped
+  finite and unbounded playback stay active until stopped, while finite unlooped playback
+  ends at its total. Pure silent fallback stays active until stopped for infinite or
+  looped finite text and stops at total for finite unlooped text.
+
+`F6` toggles looping at runtime only (never saved; reset off on New/Open/Close). In
+grid-synced playback it takes effect at the next pass boundary. In stale/text playback
+while playing, `F6` stops and restarts the raw voices from the start with the new loop
+flag (indefinite-repeat voices ignore the loop flag and stay active until stopped). Any
+edit, undo/redo, New, Open/load, Convert to grid invocation, active rename/delete, Close
+or quit stops playback; a new play start also silences any sounding audition. Invalid MML
+refuses Play with Pyxel's exact error.
+
+#### Export
+
+`Ctrl+E` exports the active SFX's Pyxel MML voices as individual `.mml` assets:
+
+1. Validate every voice with Pyxel's parser (invalid MML shows the exact error).
+2. If no voice contains a Note command (empty, rest-only or state-only), refuse with
+   `nothing to export` before any name prompt or file write.
+3. If the SFX is untitled, prompt `Save SFX as` first (Save/Save As is required); Cancel
+   writes nothing.
+4. Create `export/sfx/<name>/` and atomically write each non-empty voice string to
+   `voice-<index>.mml` using 0-based voice indices (`voice-0.mml` for voice 1, ...), plain
+   UTF-8 with no extra newline added. Empty voices are skipped.
+5. After all writes succeed, remove stale `voice-<n>.mml` files in that SFX's export
+   folder that are not part of the current output; other files are untouched. The status
+   line reports `Exported <paths>` or the error (`exporting ...`, `removing stale ...`,
+   `cannot create ...`).
+
+The existing `export/music.json` song export is unchanged and stays music-only; SFX
+export never touches it.
+
+#### Undo, dirty state and file lifecycle
+
+One unified SFX snapshot history backs `Ctrl+Z`/`Ctrl+Y` from either focus: text edits,
+grid cell edits, command-cell and tail commits, tempo edits, voice add/remove and trims
+are all undoable. Consecutive plain typing/deletion runs coalesce into one step; paste,
+newline, structural edits, focus/voice switches and grid/menu actions close the typing
+group. Grid mutations and their regenerated MML are one atomic snapshot. Undo/redo stop
+playback; undo restores clean state only when a filename is bound and the restored content
+equals the saved marker (so untitled documents and an active file deleted from disk stay
+dirty even if undone to their content). Save keeps history and moves the saved marker;
+Save As rebinds the name and marks the new snapshot saved; New/Open reset history.
+Deleting the active saved file removes the file, clears the name binding and saved marker,
+keeps the content as an untitled dirty editor, and refreshes the picker. Renaming the
+active saved file moves the file, rebinds the name and refreshes the picker
+(`Renamed SFX <old> to <new>`); `F2` on an untitled SFX shows `save first`.
+
+New and opening a selected file guard a dirty active SFX with Save / Discard / Cancel;
+Cancel returns safely (New keeps the document, Open returns to the picker). Closing
+(`Ctrl+W`) guards a dirty SFX and then returns to fresh music state; quitting (`Ctrl+Q`)
+guards it and exits. Loading a file reports `Loaded <name>`; deleting reports `Deleted SFX
+<name>`; a rename onto an existing name refuses inline with `an SFX named <name> already
+exists`.
+
+#### Disabled music and API behavior
+
+While an SFX document is active there is no song in memory: all music pages (Songs,
+Configs, Song, Library, Export, Chat), music transport and shortcuts, template operations
+and song file operations are disabled or blocked with `Close SFX to return to music` (tab
+clicks and blocked keys), and no song is installed behind the editor. The localhost HTTP
+API keeps serving its static reference data, but every song/app operation is rejected
+uniformly with HTTP 404 and the JSON envelope:
+
+```json
+{"ok": false, "error": {"code": "not_found", "message": "not found: no song active (SFX mode)"}}
+```
+
+The rejected operation mutates nothing (no song installed, SFX state and settings
+untouched, no file written). The SFX HTTP API itself is not part of this feature; SFX
+operations live in the UI-independent SFX service seam so a later API can wrap them.
+After SFX closes and fresh music state is restored, the API works again.
+
 ### Chat
 
 On Windows (the Chat tab is hidden on other platforms), the Chat tab lets you ask the
@@ -587,6 +895,12 @@ curl --cacert "$BGMRAT_API_CACERT" \
 
 With curl, always pass `--cacert` (with `-k` only as a loopback fallback; the token is
 the real control), and judge success by the JSON envelope, not curl's exit code.
+
+While an SFX document is active there is no song in memory, so every song and app
+operation (reads included) is rejected uniformly with HTTP 404 and the envelope
+`{"ok": false, "error": {"code": "not_found", "message": "not found: no song active
+(SFX mode)"}}`, mutating nothing and never installing a song. Static reference data is
+still served; SFX has no HTTP API endpoints.
 
 The operation families cover the UI's app-state actions: song files (list,
 new/open/save/save-as/rename/delete), document edits (metadata, pattern pool,
@@ -907,8 +1221,9 @@ operations and persists no overrides, recipes or new fields. The song format sta
 ### Help (overlay)
 
 `?` opens a content-area keymap overlay listing the complete keymap in topic order:
-Global, Songs, Configs, Song, Library, Export, Chat, Tracker, Popups, Generator,
-Regeneration, Dialogs and Mouse. The keymap flows across pages inside the overlay: unmodified `Up` /
+Global, Songs, Configs, Song, Library, Export, SFX, Chat, Tracker, Popups, Generator,
+Regeneration, Dialogs and Mouse. The keymap flows across pages inside the overlay:
+unmodified `Up` /
 `Down` move between pages, clamped at the first and last page, and scrolling the wheel
 over the help content pages backward / forward one page per scroll, clamped the same way.
 The border title shows `Help — keymap (n/m) · ↑/↓ pages` only when there is more than one
@@ -941,19 +1256,19 @@ These bindings apply everywhere; per-page keys are in the sections above.
 
 | Key | Action |
 | --- | --- |
-| `[` / `]` | previous / next tab |
-| `Alt+Left` / `Alt+Right` | lower / raise the input octave |
-| `?` | open help; `Esc` or `?` closes it |
-| `Ctrl+S` | save the song (asks for a name when it has none) |
-| `Ctrl+Shift+S` | Save As |
-| `Ctrl+N` | new song from the built-ins |
-| `Ctrl+Q` | quit |
-| `Ctrl+Z` / `Ctrl+Y` | undo / redo |
+| `[` / `]` | previous / next tab (while SFX is active, other tabs show `Close SFX to return to music`; in the SFX text pane they type) |
+| `Alt+Left` / `Alt+Right` | lower / raise the input octave (in SFX mode, the SFX entry octave `O-1..O9`) |
+| `?` | open help; `Esc` or `?` closes it (in the SFX text pane `?` types; from SFX grid focus it opens help) |
+| `Ctrl+S` | save the active song or SFX (asks for a name when it has none) |
+| `Ctrl+Shift+S` | Save As of the active document |
+| `Ctrl+N` | new song from the built-ins, or a new SFX in SFX mode |
+| `Ctrl+Q` | quit (guards the active song or SFX) |
+| `Ctrl+Z` / `Ctrl+Y` | undo / redo the active document |
 | `Ctrl+Shift+X` | clear chat history (Chat tab only; ignored while a run is active) |
 | `Ctrl+R` | toggle Chat session disabled/stateless mode (Chat tab only; ignored while a run is active or the song is unsaved) |
 
-`Ctrl+Q`, `Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+N` and `Ctrl+Z` / `Ctrl+Y` stay global even while
-the tracker or generator overlay is open, except plain `Ctrl+S` while the Regeneration
+`Ctrl+Q`, `Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+N` and `Ctrl+Z` / `Ctrl+Y` stay global while
+music is active, even while the tracker or generator overlay is open, except plain `Ctrl+S` while the Regeneration
 overlay is open toggles that overlay's seed freeze instead of saving (`Ctrl+Shift+S` and
 uppercase-Control-`S` encodings still save/Save As). `Ctrl+Shift+X` and `Ctrl+R` in the table above
 are the exceptions: they work on the Chat tab only (and `Ctrl+R` keeps its
@@ -967,6 +1282,14 @@ help content pages the same way. A dialog captures every key, then the
 pattern-info popup, then the help overlay, then the regeneration overlay, then the tracker
 or generator, and only then the active page.
 
+While an SFX document is active, the SFX key handler owns every key after dialogs and
+help: `Ctrl+Q` quits, the SFX shortcuts act on the SFX (never on music), and other tabs,
+music shortcuts and unbound grid keys show `Close SFX to return to music`. The Open
+picker overlay and command overlay capture their own keys (see SFX), while the strip
+stays live. The SFX hint row adapts to the terminal width: at 100+ columns it shows
+`Tab focus`, `Ctrl+S save` and `? help`; on narrower terminals it shows the compact
+80-column form, so the advertised keys stay whole.
+
 The mouse registry is rebuilt every frame; the topmost target under the pointer wins. Click
 tab labels, buttons (`[Label]`), list rows, pool and arrangement rows, library sub-tabs,
 form rows, grid cells and action buttons. Clicking a Bass, Drums or Rhythms grid cell cycles
@@ -976,7 +1299,9 @@ scrolling the list beneath; over the Chat transcript it scrolls the transcript, 
 the Chat input row, Session id box or transcript area focuses that surface. Dialogs
 and the pattern-info popup block all mouse input, strip clicks included; the tracker,
 generator, regeneration and help overlays block content and tab clicks while the piano
-strip stays live.
+strip stays live. In SFX mode, clicking another tab shows `Close SFX to return to music`,
+clicking the SFX header opens the shared-tempo prompt, and strip clicks audition the
+displayed written pitch through the selected SFX voice's effective `@` (see SFX).
 
 ### Piano strip
 
@@ -1010,13 +1335,20 @@ All files live in the app's working directory.
 - **`<name>.bgmrat-config`** — an optional standalone library template: the same
   document container, holding only a library. Templates are created with `New`, written
   with `Save from song`, and read with `Apply to song`; they are never opened as documents.
-- **`export/music.json`** — the export output: plain JSON for the compiled four-channel
+- **`sfx/<name>.bgmrat-sfx`** — a saved SFX document: plain UTF-8 JSON with `format`
+  `8bit-bgm-rat-sfx`, `version` `1` and a `voices` array of 1–4 Pyxel MML strings; see
+  SFX.
+- **`export/music.json`** — the music export output: plain JSON for the compiled four-channel
   song. The `export/` directory is created if needed.
+- **`export/sfx/<name>/voice-<index>.mml`** — SFX MML asset exports, one plain UTF-8 MML
+  string per non-empty voice with 0-based voice indices; stale `voice-<n>.mml` files in
+  that folder are removed after a successful export.
 - **`.bgmrat-settings`** — plain JSON application settings,
   `{"version":1,"piano_octave":<0..4>}`. It stores the piano input octave; a missing,
   unreadable or invalid file quietly falls back to the default octave.
 
 Song and template saves validate first, then replace the target atomically through a
-temporary file and rename, so a failed save leaves the previous file byte-identical. The
-Songs list is a non-recursive scan of the working directory for the `.bgmrat` extension,
-and the Configs list does the same for `.bgmrat-config`.
+temporary file and rename, so a failed save leaves the previous file byte-identical. SFX
+saves follow the same validate-then-atomic-write rule into `sfx/`. The Songs list is a
+non-recursive scan of the working directory for the `.bgmrat` extension, and the Configs
+list does the same for `.bgmrat-config`.

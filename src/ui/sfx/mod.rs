@@ -9,6 +9,7 @@ mod grid;
 mod grid_render;
 mod history;
 mod key;
+mod layout;
 mod picker;
 mod playback;
 mod render;

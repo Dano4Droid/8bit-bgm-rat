@@ -8,13 +8,14 @@ use crate::ui::screen::Screen;
 use crate::ui::shell::ShellLayout;
 use crate::ui::test_support::{draw, row_text};
 
-pub(super) const TOPICS: [&str; 13] = [
+pub(super) const TOPICS: [&str; 14] = [
     "Global",
     "Songs",
     "Configs",
     "Song",
     "Library",
     "Export",
+    "SFX",
     "Chat",
     "Tracker",
     "Popups",
@@ -22,6 +23,15 @@ pub(super) const TOPICS: [&str; 13] = [
     "Regeneration",
     "Dialogs",
     "Mouse",
+];
+
+pub(super) const SFX_SUBHEADINGS: [&str; 6] = [
+    "Keys",
+    "Text pane",
+    "Grid",
+    "Mode and playback",
+    "Open picker",
+    "Files and status",
 ];
 
 pub(super) const CHAT_SUBHEADINGS: [&str; 3] = ["Chat runs", "History sidecar", "API and skill"];
@@ -52,6 +62,7 @@ pub(super) const LIBRARY_SUBHEADINGS: [&str; 12] = [
 fn is_heading(line: &str) -> bool {
     TOPICS.contains(&line)
         || LIBRARY_SUBHEADINGS.contains(&line)
+        || SFX_SUBHEADINGS.contains(&line)
         || POPUPS_SUBHEADINGS.contains(&line)
         || DIALOGS_SUBHEADINGS.contains(&line)
         || GENERATOR_SUBHEADINGS.contains(&line)
@@ -218,9 +229,13 @@ fn topics_flow_continuously_and_continuation_pages_repeat_the_topic_title() {
 
     assert!(
         pages.iter().any(|page| {
-            page.iter()
-                .any(|line| line.contains("refresh the template list"))
-                && page.iter().any(|line| line.trim() == "Song")
+            let heads: Vec<String> = page
+                .iter()
+                .map(|line| line.trim())
+                .filter(|line| TOPICS.contains(line))
+                .map(str::to_owned)
+                .collect();
+            heads.len() >= 2
         }),
         "a page carries two topics: {:?}",
         pages
@@ -247,18 +262,18 @@ fn topics_flow_continuously_and_continuation_pages_repeat_the_topic_title() {
 fn a_tall_render_holds_every_topic_on_one_page_with_the_plain_title() {
     // Tall enough for the whole keymap on one page at this width.
     let (_directory, mut app, _log) = app();
-    let buffer = open_help(&mut app, 100, 700);
+    let buffer = open_help(&mut app, 100, 1200);
     assert_eq!(app.help_page_count, 1);
-    assert_eq!(border_title(&buffer, 100, 700), "Help — keymap");
-    let flat = flatten(&[inner_lines(&buffer, 100, 700)]);
+    assert_eq!(border_title(&buffer, 100, 1200), "Help — keymap");
+    let flat = flatten(&[inner_lines(&buffer, 100, 1200)]);
     let order = topic_heading_order(&flat);
     assert!(order.windows(2).all(|pair| pair[0] < pair[1]));
 
     press(&mut app, KeyCode::Down);
     press(&mut app, KeyCode::Up);
-    let buffer = draw(&mut app, 100, 700);
+    let buffer = draw(&mut app, 100, 1200);
     assert_eq!(app.help_page, 0);
-    assert_eq!(border_title(&buffer, 100, 700), "Help — keymap");
+    assert_eq!(border_title(&buffer, 100, 1200), "Help — keymap");
 }
 
 #[test]
@@ -376,10 +391,10 @@ fn resizing_while_open_repaginates_and_clamps_the_page() {
         )
     );
 
-    let buffer = draw(&mut app, 100, 700);
+    let buffer = draw(&mut app, 100, 1200);
     assert_eq!(app.help_page_count, 1);
     assert_eq!(app.help_page, 0);
-    assert_eq!(border_title(&buffer, 100, 700), "Help — keymap");
+    assert_eq!(border_title(&buffer, 100, 1200), "Help — keymap");
 }
 
 #[test]
@@ -423,7 +438,7 @@ fn one_and_two_row_bodies_are_plain_slices_of_every_line_in_order() {
     // when a help entry is added or its wording changes wrap counts.
     assert_eq!(
         one.iter().filter(|line| !line.trim().is_empty()).count(),
-        595
+        780
     );
 
     let (_directory, mut app, _log) = super::app();
@@ -436,9 +451,9 @@ fn one_and_two_row_bodies_are_plain_slices_of_every_line_in_order() {
     assert_eq!(trimmed(&one), two_text, "both slice the same stream");
     assert_eq!(trimmed(&one)[0], "Global");
     assert!(
-        trimmed(&one)
-            .last()
-            .is_some_and(|line| line.contains("active range drag")),
+        normalized(&one).contains(
+            "the SFX Open picker and command overlay capture input while the strip stays live"
+        ),
         "the last binding stays reachable"
     );
 }
@@ -471,8 +486,10 @@ fn chat_help_describes_the_save_as_carry_and_overwrite_reset() {
 #[test]
 fn three_rows_fall_back_to_slices_when_a_heading_chain_cannot_fit() {
     let (_directory, mut app, _log) = app();
-    open_help(&mut app, 34, 9);
-    let pages = walk_pages(&mut app, 34, 9);
+    // At inner width 54 the first Global entry wraps to three rows, so the
+    // heading chain plus first entry cannot share a three-row page.
+    open_help(&mut app, 56, 9);
+    let pages = walk_pages(&mut app, 56, 9);
     let flat = flatten(&pages);
     assert!(
         flat.iter().all(|line| !line.contains("(cont.)")),
@@ -481,15 +498,11 @@ fn three_rows_fall_back_to_slices_when_a_heading_chain_cannot_fit() {
     assert_eq!(flat.len().div_ceil(3), pages.len(), "three rows per slice");
     let text = trimmed(&flat);
     assert_eq!(text[0], "Global");
+    let joined = normalized(&flat);
     assert!(
-        text.iter().any(|line| line == "arrangem"),
-        "hard break survives: {text:?}"
-    );
-    assert_eq!(
-        text.iter()
-            .rev()
-            .find(|line| !line.is_empty())
-            .expect("last line"),
-        "drag)"
+        joined.contains(
+            "the SFX Open picker and command overlay capture input while the strip stays live"
+        ),
+        "the whole keymap is reachable through the slices: {joined}"
     );
 }

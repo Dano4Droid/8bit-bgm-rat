@@ -19,8 +19,14 @@ const TOPICS: &[Topic] = &[
     Topic {
         title: "Global",
         blocks: &[
-            TopicBlock::entry("[ / ]", "previous / next tab"),
-            TopicBlock::entry("?", "toggle this help"),
+            TopicBlock::entry(
+                "[ / ]",
+                "previous / next tab; while SFX is active other tabs show Close SFX to return to music",
+            ),
+            TopicBlock::entry(
+                "?",
+                "toggle this help; in the SFX text pane ? types, and from SFX grid focus ? opens help",
+            ),
             TopicBlock::entry(
                 "Up/Down / wheel",
                 "page backward / forward while help is open",
@@ -28,14 +34,21 @@ const TOPICS: &[Topic] = &[
             TopicBlock::entry("Esc", "close an overlay or dialog"),
             TopicBlock::entry(
                 "Ctrl+S",
-                "save the song; while the Regeneration overlay is open, plain Ctrl+S toggles the seed at the pattern's existing seed instead and never saves",
+                "save the active document; while the Regeneration overlay is open, plain Ctrl+S toggles the seed at the pattern's existing seed instead and never saves",
             ),
-            TopicBlock::entry("Ctrl+Shift+S", "save as"),
-            TopicBlock::entry("Ctrl+N", "new song"),
-            TopicBlock::entry("Ctrl+Q", "quit"),
-            TopicBlock::entry("Ctrl+Z", "undo"),
-            TopicBlock::entry("Ctrl+Y", "redo"),
-            TopicBlock::entry("Alt+Left/Right", "input octave"),
+            TopicBlock::entry("Ctrl+Shift+S", "save as the active document"),
+            TopicBlock::entry("Ctrl+N", "new song, or a new SFX in SFX mode"),
+            TopicBlock::entry("Ctrl+Q", "quit, guarding the active song or SFX"),
+            TopicBlock::entry("Ctrl+Z", "undo the active document"),
+            TopicBlock::entry("Ctrl+Y", "redo the active document"),
+            TopicBlock::entry(
+                "Alt+Left/Right",
+                "input octave; in SFX mode it shifts the SFX entry octave",
+            ),
+            TopicBlock::entry(
+                "SFX mode",
+                "one active document: the SFX tab swaps the song for one SFX, other tabs and music shortcuts show Close SFX to return to music, and Ctrl+W closes SFX; see SFX",
+            ),
         ],
     },
     Topic {
@@ -156,6 +169,7 @@ const TOPICS: &[Topic] = &[
     },
     super::help_topics::LIBRARY_TOPIC,
     super::help_topics::EXPORT_TOPIC,
+    super::help_topics_sfx::SFX_TOPIC,
     super::help_topics::CHAT_TOPIC,
     super::help_topics_overlays::TRACKER_TOPIC,
     super::help_topics_overlays::POPUPS_TOPIC,

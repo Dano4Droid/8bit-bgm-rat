@@ -25,6 +25,7 @@ mod help_topics;
 mod help_topics_dialogs_mouse;
 mod help_topics_overlays;
 mod help_topics_regeneration;
+mod help_topics_sfx;
 mod input;
 pub(crate) mod library;
 mod mouse;

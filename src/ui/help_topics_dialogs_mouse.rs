@@ -11,6 +11,10 @@ pub const DIALOGS_TOPIC: Topic = Topic {
             "dialogs capture all input; mouse clicks do nothing while one is open",
         ),
         TopicBlock::subheading("Dirty prompt"),
+        TopicBlock::entry(
+            "applies",
+            "quitting, new or open song, entering the SFX tab from a dirty song, and closing, new-ing or loading an SFX while it is dirty; Backspace/Delete/Left/Right/Home/End edit, Enter commits and Esc cancels; paste inserts through the field filter",
+        ),
         TopicBlock::entry("focus", "Save / Discard / Cancel starts on Cancel"),
         TopicBlock::entry("Left/Right", "move the selection"),
         TopicBlock::entry(
@@ -24,7 +28,10 @@ pub const DIALOGS_TOPIC: Topic = Topic {
             "with no filename yet, opens the Save As prompt first",
         ),
         TopicBlock::subheading("Confirmations"),
-        TopicBlock::entry("options", "Delete / Cancel, or Generate / Cancel"),
+        TopicBlock::entry(
+            "options",
+            "Delete / Cancel, Generate / Cancel, or Overwrite / Cancel (song or SFX Save As onto an existing other name; Delete SFX <name>? removes a saved SFX file)",
+        ),
         TopicBlock::entry("focus", "starts on the last option (Cancel)"),
         TopicBlock::entry("Left/Right", "move the selection"),
         TopicBlock::entry(
@@ -43,7 +50,7 @@ pub const DIALOGS_TOPIC: Topic = Topic {
         TopicBlock::entry("Esc", "cancel the prompt"),
         TopicBlock::entry(
             "error",
-            "a failed action keeps the dialog open with an inline error (empty name, name taken, or a failed save/rename)",
+            "a failed action keeps the dialog open with an inline error (empty name, name taken, or a failed save/rename); SFX prompts are Save SFX as, Rename SFX and SFX tempo (an integer at least 1)",
         ),
     ],
 };
@@ -52,7 +59,10 @@ pub const DIALOGS_TOPIC: Topic = Topic {
 pub const MOUSE_TOPIC: Topic = Topic {
     title: "Mouse",
     blocks: &[
-        TopicBlock::entry("click", "a tab label switches to that tab"),
+        TopicBlock::entry(
+            "click",
+            "a tab label switches to that tab; while SFX is active other tabs show Close SFX to return to music; clicking the SFX header opens the shared-tempo prompt",
+        ),
         TopicBlock::entry(
             "click",
             "a list row selects it; a button runs it; a form row focuses it",
@@ -87,7 +97,7 @@ pub const MOUSE_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "strip key",
-            "click a sharp or white key to audition it; strip clicks never write a note",
+            "click a sharp or white key to audition it; strip clicks never write a note (in SFX mode they audition the displayed written pitch through the selected voice's effective @)",
         ),
         TopicBlock::entry(
             "<< / >>",
@@ -99,7 +109,7 @@ pub const MOUSE_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "overlay",
-            "tracker, generator, regeneration and help block content and tab clicks; the strip stays live (audition, octave arrows, an active range drag)",
+            "tracker, generator, regeneration and help block content and tab clicks; the strip stays live (audition, octave arrows, an active range drag); the SFX Open picker and command overlay capture input while the strip stays live",
         ),
     ],
 };

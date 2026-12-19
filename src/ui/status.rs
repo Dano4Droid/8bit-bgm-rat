@@ -12,6 +12,9 @@ use crate::ui::operations::song_duration;
 /// How long a transient message stays visible.
 pub const MESSAGE_TTL: Duration = Duration::from_secs(2);
 
+/// Separator between the fixed status fields and the transient tail message.
+const MESSAGE_SEPARATOR: &str = "  | ";
+
 /// The status line's transient tail.
 #[derive(Debug, Clone, Default)]
 pub struct StatusLine {
@@ -44,6 +47,34 @@ impl StatusLine {
     }
 }
 
+/// Fit the full status line into `width` columns, keeping the transient
+/// message after the ` | ` separator visible when one is present.
+pub fn fit_line(line: &str, width: usize) -> String {
+    if width == 0 {
+        return String::new();
+    }
+    let chars: Vec<char> = line.chars().collect();
+    if chars.len() <= width {
+        return line.to_owned();
+    }
+    let Some(split) = line.rfind(MESSAGE_SEPARATOR) else {
+        return chars.into_iter().take(width).collect();
+    };
+    let prefix: Vec<char> = line[..split].chars().collect();
+    let message: Vec<char> = line[split + MESSAGE_SEPARATOR.len()..].chars().collect();
+    if message.len() + 4 <= width {
+        let take = width - 4 - message.len();
+        let kept: String = prefix.iter().take(take).collect();
+        let message: String = message.into_iter().collect();
+        return format!("{kept}… | {message}");
+    }
+    if message.len() + 2 <= width {
+        let message: String = message.into_iter().collect();
+        return format!("… {message}");
+    }
+    message.into_iter().take(width).collect()
+}
+
 /// The full status line text for `app`.
 pub fn line(app: &App) -> String {
     if let Some(sfx) = app.sfx.as_ref() {
@@ -74,7 +105,7 @@ pub fn line(app: &App) -> String {
     let audio_state = app.audio_state();
     parts.push_str(&audio_text(&audio_state));
     if let Some(message) = app.status_message() {
-        parts.push_str("  | ");
+        parts.push_str(MESSAGE_SEPARATOR);
         parts.push_str(message);
     }
     parts
@@ -106,7 +137,7 @@ fn sfx_line(app: &App, sfx: &crate::sfx::SfxService) -> String {
         "stopped"
     };
     parts.push_str(&format!(
-        "  SFX  voice {}/{count}  {state}  {playing}",
+        "  SFX {}/{count} {state}  {playing}",
         selected + 1
     ));
     let bpm = sfx.status_tempo_label(selected, row);
@@ -119,7 +150,7 @@ fn sfx_line(app: &App, sfx: &crate::sfx::SfxService) -> String {
     parts.push_str("  ");
     parts.push_str(&audio_text(&app.audio_state()));
     if let Some(message) = app.status_message() {
-        parts.push_str("  | ");
+        parts.push_str(MESSAGE_SEPARATOR);
         parts.push_str(message);
     }
     parts
@@ -199,5 +230,33 @@ mod tests {
         status.set_at("Copied", Instant::now());
         status.clear();
         assert_eq!(status.visible(Instant::now()), None);
+    }
+
+    #[test]
+    fn fit_line_keeps_a_tail_message_visible_by_eliding_the_prefix() {
+        let line = "8bit BGM rat  untitled*  SFX 1/1 valid  stopped  BPM 120  row 0/0  audio ready  | Close SFX to return to music";
+        assert_eq!(fit_line(line, 200), line);
+        let fitted = fit_line(line, 80);
+        assert_eq!(fitted.chars().count(), 80, "{fitted}");
+        assert!(
+            fitted.ends_with(" | Close SFX to return to music"),
+            "{fitted}"
+        );
+        assert!(fitted.starts_with("8bit BGM rat"), "{fitted}");
+        assert!(fitted.contains('…'), "{fitted}");
+
+        let exact = fit_line("short  | Saved", 14);
+        assert_eq!(exact, "short  | Saved");
+        assert_eq!(fit_line("short  | Saved", 12), "sho… | Saved");
+        assert_eq!(fit_line("short  | Saved", 9), "… | Saved");
+    }
+
+    #[test]
+    fn fit_line_shows_a_long_message_from_its_start() {
+        let message = "voice 1: MML:12: Expected note but found 'z'";
+        let line = format!("8bit BGM rat  untitled  | {message}");
+        let fitted = fit_line(&line, 24);
+        assert_eq!(fitted.chars().count(), 24);
+        assert!(message.starts_with(&fitted), "{fitted}");
     }
 }

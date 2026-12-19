@@ -1,0 +1,128 @@
+//! The SFX help topic and global SFX notes: full key/message coverage.
+
+use super::help::{
+    SFX_SUBHEADINGS, assert_no_page_ends_on_heading, flatten, normalized, trimmed, walk_pages,
+};
+use super::{app, open_help};
+
+fn section<'a>(text: &'a [String], start: &str, end: &str) -> &'a [String] {
+    let from = text
+        .iter()
+        .position(|line| line == start)
+        .unwrap_or_else(|| panic!("{start} heading is rendered"));
+    let to = text[from..]
+        .iter()
+        .position(|line| line == end)
+        .map_or(text.len(), |offset| from + offset);
+    &text[from..to]
+}
+
+#[test]
+fn sfx_help_covers_workflow_keys_precedence_messages_and_mode_lock() {
+    let (_directory, mut app, _log) = app();
+    open_help(&mut app, 80, 24);
+    let pages = walk_pages(&mut app, 80, 24);
+    assert_no_page_ends_on_heading(&pages);
+    let flat = flatten(&pages);
+    let text = trimmed(&flat);
+    let sfx = normalized(section(&text, "SFX", "Chat"));
+    let global = normalized(section(&text, "Global", "Songs"));
+
+    let mut at = 0;
+    for subheading in SFX_SUBHEADINGS {
+        let found = text
+            .iter()
+            .position(|line| line == subheading)
+            .unwrap_or_else(|| panic!("SFX subheading {subheading} is rendered"));
+        assert!(at < found, "SFX subheading {subheading} keeps order");
+        at = found;
+    }
+
+    for binding in [
+        "Ctrl+S save the active SFX",
+        "Ctrl+Shift+S Save As prompt prefilled with the bound name",
+        "Ctrl+N new untitled SFX",
+        "Ctrl+O open the Open SFX picker overlay",
+        "Ctrl+Z/Y undo / redo from either focus",
+        "Ctrl+E export: validate every voice",
+        "Ctrl+G convert all voices to the grid",
+        "Ctrl+B edit the shared start tempo",
+        "Ctrl+T trim the selected voice's end to the grid cursor row plus one",
+        "F2 rename the active saved SFX",
+        "F5 Play / Stop the active SFX",
+        "F6 toggle loop at runtime",
+        "F7 / F8 add an empty voice",
+        "Ctrl+1..4 select an existing voice from either focus",
+        "Ctrl+W closes the active SFX after the dirty guard",
+        "Ctrl+Q quits after the SFX dirty guard without returning to music",
+        "Tab toggle focus between the MML text pane and the grid",
+        "Alt+Left/Right lower / raise the SFX entry octave O-1..O9",
+        "? help opens this help from grid focus only; in the text pane and command overlay ? types normally; while help is open ? or Esc closes it, Up/Down or the wheel pages it, and every other key is ignored",
+        "[ / ] in the text pane and command overlay they type; from grid focus they show Close SFX to return to music and never switch tabs",
+        "Enter note on a note cell Enter starts or stops playback",
+        "Enter command on a command cell Enter opens the command overlay when synced",
+        "Up/Down select (clamped at the ends), PageUp/PageDown move ten, Home/End first/last, Enter load the selected SFX",
+        "Esc cancel, F2 rename, Delete delete after Delete SFX <name>? with Delete / Cancel, R refresh the list",
+        "while SFX is active every other tab, music shortcut, Configs, Chat and song API operation is blocked",
+        "Close SFX to return to music",
+        "not found: no song active (SFX mode)",
+        "Save SFX as",
+        "SFX tempo",
+        "Overwrite existing SFX <name>?",
+        "nothing to play",
+        "nothing to export",
+        "Convert to grid first (Ctrl+G)",
+        "Press Enter to edit command",
+        "save first",
+        "infinite repeat cannot be converted to grid",
+        "post-event tempo cannot be converted with multiple voices",
+        "tempo T is not allowed in this command cell",
+        "SFX supports at most 4 voices",
+        "SFX must keep at least 1 voice",
+        "export/sfx/<name>/voice-<index>.mml",
+        "format 8bit-bgm-rat-sfx, version 1",
+        "grid-synced playback",
+        "stale/text playback",
+        "F6 toggles loop at runtime only",
+        "the ^ row marks the document timed height and is the next row to extend into; each voice's virtual voice-end tail cell sits in its own command column at its length row",
+        "row <r>/<total> when synced or stale otherwise",
+    ] {
+        assert!(
+            sfx.contains(binding),
+            "SFX help contains {binding:?}: {sfx}"
+        );
+    }
+    for binding in [
+        "while SFX is active other tabs show Close SFX to return to music",
+        "in the SFX text pane ? types, and from SFX grid focus ? opens help",
+        "Ctrl+S save the active document",
+        "SFX mode one active document",
+    ] {
+        assert!(
+            global.contains(binding),
+            "Global help contains {binding:?}: {global}"
+        );
+    }
+}
+
+#[test]
+fn sfx_help_wraps_whole_at_narrow_widths() {
+    let (_directory, mut app, _log) = app();
+    open_help(&mut app, 50, 30);
+    let flat = flatten(&walk_pages(&mut app, 50, 30));
+    let text = trimmed(&flat);
+    let sfx = normalized(section(&text, "SFX", "Chat"));
+    for binding in [
+        "Ctrl+G convert all voices to the grid",
+        "F5 Play / Stop the active SFX",
+        "? help opens this help from grid focus only",
+        "Close SFX to return to music",
+        "not found: no song active (SFX mode)",
+    ] {
+        assert!(
+            sfx.contains(binding),
+            "narrow SFX help keeps {binding:?} whole"
+        );
+    }
+    assert!(flat.iter().any(|line| line.trim() == "SFX"));
+}

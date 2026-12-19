@@ -5,10 +5,11 @@ use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Clear, Paragraph, Wrap};
+use ratatui::widgets::{Block, Clear, Paragraph};
 
 use super::super::app::App;
 use super::super::mouse::MouseAction;
+use super::layout::{fit_popup, truncate};
 use super::{SfxFocus, command, editor, grid_render};
 
 /// Draw the SFX page (and its picker overlay) into `area`.
@@ -40,16 +41,27 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
         .grid_resolution_label()
         .unwrap_or_else(|| "-".to_owned());
     let tempo = sfx.tempo_label();
-    let header = format!(
-        "SFX  {name}{dirty}  voice {}/{count}  {state}  focus {focus}  tempo {tempo}  res {resolution}  oct {}  loop {}",
-        selected + 1,
+    let identity = format!(
+        "SFX  {name}{dirty}  voice {}/{count}  {state}",
+        selected + 1
+    );
+    let state_line = format!(
+        "focus {focus}  tempo {tempo}  res {resolution}  oct {}  loop {}",
         app.sfx_ui.entry_octave,
         if app.sfx_ui.loop_enabled { "on" } else { "off" }
     );
-    let mut header_lines = vec![Line::from(Span::styled(
-        header,
-        Style::default().add_modifier(Modifier::BOLD),
-    ))];
+    let bold = Style::default().add_modifier(Modifier::BOLD);
+    let mut header_lines = if usize::from(area.width) >= 100 {
+        vec![Line::from(Span::styled(
+            format!("{identity}  {state_line}"),
+            bold,
+        ))]
+    } else {
+        vec![
+            Line::from(Span::styled(identity, bold)),
+            Line::from(Span::styled(state_line, bold)),
+        ]
+    };
     let error_line = match selected_error {
         Some(message) => Some(format!("Error: voice {}: {message}", selected + 1)),
         None => overall
@@ -66,7 +78,7 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     let chunks =
         Layout::vertical([Constraint::Length(header_height), Constraint::Min(0)]).split(area);
     app.mouse.push(
-        Rect::new(area.x, area.y, area.width, 1.min(area.height)),
+        Rect::new(area.x, area.y, area.width, header_height.min(area.height)),
         MouseAction::SfxTempo,
     );
     frame.render_widget(Paragraph::new(header_lines), chunks[0]);
@@ -86,34 +98,29 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     );
     let block = Block::bordered().title(title);
     let inner = block.inner(pane);
-    let (cursor_line, cursor_column) = line_and_column(&voice_text, app.sfx_ui.cursor);
-    let lines: Vec<String> = voice_text.split('\n').map(str::to_owned).collect();
     let capacity = usize::from(inner.height.max(1));
-    if cursor_line < app.sfx_ui.scroll {
-        app.sfx_ui.scroll = cursor_line;
-    } else if cursor_line >= app.sfx_ui.scroll + capacity {
-        app.sfx_ui.scroll = cursor_line + 1 - capacity;
+    let width = usize::from(inner.width).max(1);
+    let (rows, cursor_row, cursor_column) = wrapped_rows(&voice_text, width, app.sfx_ui.cursor);
+    if cursor_row < app.sfx_ui.scroll {
+        app.sfx_ui.scroll = cursor_row;
+    } else if cursor_row >= app.sfx_ui.scroll + capacity {
+        app.sfx_ui.scroll = cursor_row + 1 - capacity;
     }
     let show_cursor = app.sfx_ui.focus == SfxFocus::Text;
-    let visible: Vec<Line> = lines
+    let visible: Vec<Line> = rows
         .iter()
         .enumerate()
         .skip(app.sfx_ui.scroll)
         .take(capacity)
-        .map(|(index, line)| {
-            if show_cursor && index == cursor_line {
-                cursor_line_view(line, cursor_column)
+        .map(|(index, row)| {
+            if show_cursor && index == cursor_row {
+                cursor_line_view(row, cursor_column)
             } else {
-                Line::from(line.clone())
+                Line::from(row.clone())
             }
         })
         .collect();
-    frame.render_widget(
-        Paragraph::new(visible)
-            .wrap(Wrap { trim: false })
-            .block(block),
-        pane,
-    );
+    frame.render_widget(Paragraph::new(visible).block(block), pane);
 
     grid_render::draw_grid(app, frame, grid_pane);
 
@@ -123,6 +130,39 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     if app.sfx_ui.command_editor.is_some() {
         command::draw_overlay(app, frame, area);
     }
+}
+
+/// Wrap every logical line into fixed-width visual rows and locate the cursor
+/// row and column in that display stream, adding a trailing cursor row when
+/// the cursor sits on an exact wrap boundary.
+fn wrapped_rows(text: &str, width: usize, cursor: usize) -> (Vec<String>, usize, usize) {
+    let width = width.max(1);
+    let (cursor_line, cursor_column) = line_and_column(text, cursor);
+    let mut rows = Vec::new();
+    let mut cursor_row = 0;
+    let mut cursor_col = 0;
+    for (line_index, line) in text.split('\n').enumerate() {
+        let chars: Vec<char> = line.chars().collect();
+        let mut chunks: Vec<String> = if chars.is_empty() {
+            vec![String::new()]
+        } else {
+            chars
+                .chunks(width)
+                .map(|chunk| chunk.iter().collect())
+                .collect()
+        };
+        if line_index == cursor_line {
+            let boundary =
+                cursor_column > 0 && cursor_column == chars.len() && cursor_column % width == 0;
+            cursor_row = rows.len() + cursor_column / width;
+            cursor_col = cursor_column % width;
+            if boundary {
+                chunks.push(String::new());
+            }
+        }
+        rows.extend(chunks);
+    }
+    (rows, cursor_row, cursor_col)
 }
 
 fn line_and_column(text: &str, cursor: usize) -> (usize, usize) {
@@ -173,16 +213,16 @@ fn draw_picker(app: &mut App, frame: &mut Frame, area: Rect) {
         return;
     };
     let width = area.width.saturating_sub(4).clamp(24, 60);
-    let wanted = (picker.entries.len() as u16).saturating_add(4);
-    let height = wanted.min(area.height).max(5);
-    let x = area.x + area.width.saturating_sub(width) / 2;
-    let y = area.y + area.height.saturating_sub(height) / 2;
-    let popup = Rect::new(x, y, width, height);
+    let wanted = (picker.entries.len() as u16)
+        .saturating_add(4)
+        .min(area.height);
+    let popup = fit_popup(area, width, wanted, 5);
     frame.render_widget(Clear, popup);
     let mut lines = Vec::new();
     if picker.entries.is_empty() {
         lines.push(Line::from("(no saved SFX)"));
     } else {
+        let name_width = usize::from(popup.width.saturating_sub(4));
         for (index, entry) in picker.entries.iter().enumerate() {
             let selected = index == picker.selection;
             let marker = if selected { "> " } else { "  " };
@@ -192,12 +232,12 @@ fn draw_picker(app: &mut App, frame: &mut Frame, area: Rect) {
                 Style::default()
             };
             lines.push(Line::from(Span::styled(
-                format!("{marker}{}", entry.name),
+                format!("{marker}{}", truncate(&entry.name, name_width)),
                 style,
             )));
         }
     }
-    let visible_rows = usize::from(height.saturating_sub(3));
+    let visible_rows = usize::from(popup.height.saturating_sub(3));
     if picker.selection >= visible_rows && visible_rows > 0 {
         let start = picker.selection + 1 - visible_rows;
         lines = lines.into_iter().skip(start).take(visible_rows).collect();
