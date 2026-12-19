@@ -50,13 +50,13 @@ fn narrow_80_columns_keep_header_hints_and_mode_lock_message_visible() {
 
     let hints = row_text(&buffer, 29);
     for needle in [
+        "Tab grid",
         "F5 play",
         "F6 loop",
         "Ctrl+G convert",
-        "Enter cell",
         "octave",
         "Ctrl+W close",
-        "? help",
+        "? types",
     ] {
         assert!(
             hints.contains(needle),
@@ -64,7 +64,7 @@ fn narrow_80_columns_keep_header_hints_and_mode_lock_message_visible() {
         );
     }
     assert_eq!(hints.chars().count(), 80, "80-col hint row fits exactly");
-    assert!(hints.trim_end().ends_with("? help"), "{hints}");
+    assert!(hints.trim_end().ends_with("? types"), "{hints}");
 
     // Mode-lock message sits at the transient tail and stays visible at 80.
     press(&mut app, KeyCode::Tab);
@@ -102,9 +102,9 @@ fn narrow_80_columns_keep_header_hints_and_mode_lock_message_visible() {
         );
     }
     let hints = row_text(&buffer, 29);
-    assert!(hints.contains("Tab focus"), "{hints}");
+    assert!(hints.contains("Tab grid"), "{hints}");
     assert!(hints.contains("Ctrl+S save"), "{hints}");
-    assert!(hints.trim_end().ends_with("? help"), "{hints}");
+    assert!(hints.trim_end().ends_with("? types"), "{hints}");
 
     // 120x40: wide header, full hint row and the strip all fit cleanly.
     let (_directory, mut app, _log) = super::app();
@@ -131,10 +131,10 @@ fn narrow_80_columns_keep_header_hints_and_mode_lock_message_visible() {
     }
     let hints = row_text(&buffer, 39);
     assert!(
-        hints.contains("Tab focus") && hints.contains("Ctrl+S save"),
+        hints.contains("Tab grid") && hints.contains("Ctrl+S save"),
         "{hints}"
     );
-    assert!(hints.trim_end().ends_with("? help"), "{hints}");
+    assert!(hints.trim_end().ends_with("? types"), "{hints}");
 }
 
 #[test]

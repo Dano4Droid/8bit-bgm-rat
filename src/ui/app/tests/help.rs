@@ -438,7 +438,7 @@ fn one_and_two_row_bodies_are_plain_slices_of_every_line_in_order() {
     // when a help entry is added or its wording changes wrap counts.
     assert_eq!(
         one.iter().filter(|line| !line.trim().is_empty()).count(),
-        792
+        807
     );
 
     let (_directory, mut app, _log) = super::app();
@@ -486,10 +486,10 @@ fn chat_help_describes_the_save_as_carry_and_overwrite_reset() {
 #[test]
 fn three_rows_fall_back_to_slices_when_a_heading_chain_cannot_fit() {
     let (_directory, mut app, _log) = app();
-    // At inner width 54 the first Global entry wraps to three rows, so the
+    // At inner width 80 the first Global entry wraps to three rows, so the
     // heading chain plus first entry cannot share a three-row page.
-    open_help(&mut app, 56, 9);
-    let pages = walk_pages(&mut app, 56, 9);
+    open_help(&mut app, 82, 9);
+    let pages = walk_pages(&mut app, 82, 9);
     let flat = flatten(&pages);
     assert!(
         flat.iter().all(|line| !line.contains("(cont.)")),

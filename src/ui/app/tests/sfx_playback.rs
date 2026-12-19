@@ -528,7 +528,7 @@ fn sfx_status_hints_and_stale_tempo_are_described_honestly() {
         "Ctrl+G convert",
         "octave",
         "close",
-        "help",
+        "? types",
     ] {
         assert!(hints.contains(expected), "hints show {expected:?}: {hints}");
     }

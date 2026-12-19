@@ -55,14 +55,18 @@ fn sfx_help_covers_workflow_keys_precedence_messages_and_mode_lock() {
         "Ctrl+1..4 select an existing voice from either focus",
         "Ctrl+W closes the active SFX after the dirty guard",
         "Ctrl+Q quits after the SFX dirty guard without returning to music",
-        "Tab toggle focus between the MML text pane and the grid",
+        "Tab cycle focus Neutral -> Text -> Grid -> Neutral and close the open typing undo group; Shift+Tab reverses the ring; entering SFX, New SFX and opening a saved SFX start in Neutral, switching between SFX and Files preserves the focus state, and the text-pane cursor appears only in Text focus",
+        "neutral focus no key reaches the text pane or grid: printable characters, Enter, Backspace, Delete, arrows, PageUp/PageDown and Home/End are ignored; ? opens help, [ / ] cycle SFX and Files, bracketed paste is ignored, and the non-text SFX commands (F2, F5, F6, F7/F8, Ctrl+G, Ctrl+B, Ctrl+T, Ctrl+1..4, Alt+Left/Right) and document shortcuts still work; the header shows focus neutral",
         "Alt+Left/Right lower / raise the SFX entry octave O-1..O9",
-        "? help opens this help from grid focus only; in the text pane and command overlay ? types normally; while help is open ? or Esc closes it, Up/Down or the wheel pages it, and every other key is ignored",
-        "[ / ] in the text pane and command overlay they type; from grid focus they cycle the enabled tabs between SFX and Files, skipping greyed music tabs",
+        "? help opens this help in Neutral and Grid focus, and in the text pane and command overlay ? types normally; while help is open ? or Esc closes it, Up/Down or the wheel pages it, and every other key is ignored",
+        "[ / ] in the text pane and command overlay they type; in Neutral and Grid focus they cycle the enabled tabs between SFX and Files, skipping greyed music tabs",
         "Enter note on a note cell Enter starts or stops playback",
         "Enter command on a command cell Enter opens the command overlay when synced",
         "Up/Down select (clamped at the ends), PageUp/PageDown move ten, Home/End first/last, Enter load the selected SFX",
         "Esc cancel, F2 rename, Delete delete after Delete SFX <name>? with Delete / Cancel, R refresh the list",
+        "cycle focus Neutral -> Text -> Grid -> Neutral",
+        "focus neutral/text/grid",
+        "bracketed paste inserts multiline text with CR/CRLF normalized to LF as one undo step only on the SFX tab in Text focus or inside the command overlay, and is ignored on Files and in Neutral or Grid focus",
         "while SFX is active only SFX and Files stay enabled: every other tab, music shortcut, Configs, Chat and song API operation is blocked or greyed",
         "Close SFX to return to music",
         "not found: no song active (SFX mode)",
@@ -95,9 +99,9 @@ fn sfx_help_covers_workflow_keys_precedence_messages_and_mode_lock() {
     for binding in [
         "while SFX is active only SFX and Files are enabled and other tabs show Close SFX to return to music without switching",
         "in music mode SFX is greyed and clicking it shows Open or create an SFX in Files",
-        "in the SFX text pane ? types, and from SFX grid focus ? opens help",
+        "in the SFX Text focus pane ? types, while in Neutral and Grid focus ? opens help",
         "Ctrl+S save the active document",
-        "SFX mode one active document",
+        "SFX mode one active document: SFX is entered from Files with New SFX (dirty-song guard first); every entry and New SFX or Open starts in Neutral focus, while active only SFX and Files stay enabled",
     ] {
         assert!(
             global.contains(binding),
@@ -116,7 +120,7 @@ fn sfx_help_wraps_whole_at_narrow_widths() {
     for binding in [
         "Ctrl+G convert all voices to the grid",
         "F5 Play / Stop the active SFX",
-        "? help opens this help from grid focus only",
+        "? help opens this help in Neutral and Grid focus",
         "Close SFX to return to music",
         "not found: no song active (SFX mode)",
     ] {

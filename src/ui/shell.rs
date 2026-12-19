@@ -9,6 +9,7 @@ use ratatui::layout::Rect;
 
 use super::App;
 use super::screen::Tab;
+use super::sfx::SfxFocus;
 
 /// Rows of chrome above the content: status plus tabs.
 pub const HEADER_ROWS: u16 = 2;
@@ -140,10 +141,28 @@ pub fn draw_hints(frame: &mut Frame, app: &App, area: Rect) {
             "n song N SFX Enter open F2 rename Del delete F5 refresh [] tabs ? help"
         }
     } else if app.sfx.is_some() {
-        if area.width >= 100 {
-            "Tab focus F5 play F6 loop Ctrl+S save Ctrl+G convert Enter cell Alt+\u{2190}/\u{2192} octave Ctrl+W close ? help"
-        } else {
-            "Tab F5 play F6 loop Ctrl+G convert Enter cell Alt+\u{2190}/\u{2192} octave Ctrl+W close ? help"
+        match app.sfx_ui.focus {
+            SfxFocus::Neutral => {
+                if area.width >= 100 {
+                    "Tab focus neutral  [] tabs  ? help  F5 play  F6 loop  Ctrl+S save  Ctrl+G convert  Ctrl+W close"
+                } else {
+                    "Tab focus neutral [] tabs ? help F5 play F6 loop Ctrl+G convert Ctrl+W close"
+                }
+            }
+            SfxFocus::Text => {
+                if area.width >= 100 {
+                    "Tab grid  F5 play  F6 loop  Ctrl+S save  Ctrl+G convert  Alt+\u{2190}/\u{2192} octave  Ctrl+W close  ? types"
+                } else {
+                    "Tab grid F5 play F6 loop Ctrl+G convert Alt+\u{2190}/\u{2192} octave Ctrl+W close ? types"
+                }
+            }
+            SfxFocus::Grid => {
+                if area.width >= 100 {
+                    "Tab neutral  F5 play  F6 loop  Ctrl+S save  Ctrl+G convert  Enter cell  ? help  [] tabs"
+                } else {
+                    "Tab neutral F5 play F6 loop Ctrl+G convert Enter cell ? help [] tabs"
+                }
+            }
         }
     } else {
         "[/] tabs  Alt+\u{2190}/\u{2192} octave  ? help  Ctrl+S save  Ctrl+N new  Ctrl+Q quit"

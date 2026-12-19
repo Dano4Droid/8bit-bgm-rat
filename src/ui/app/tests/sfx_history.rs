@@ -133,6 +133,8 @@ fn undo_redo_works_from_any_focus_with_typing_groups_and_structural_steps() {
     assert_eq!(app.sfx.as_ref().unwrap().voice(0), Some("c4"));
     assert_eq!(app.status_message(), Some("Redone"));
     press(&mut app, KeyCode::Tab);
+    assert_eq!(app.sfx_ui.focus, SfxFocus::Neutral);
+    press(&mut app, KeyCode::Tab);
     assert_eq!(app.sfx_ui.focus, SfxFocus::Text);
 
     // Plain typing coalesces; newline and paste are separate steps.
@@ -167,6 +169,8 @@ fn undo_redo_works_from_any_focus_with_typing_groups_and_structural_steps() {
     type_chars(&mut app, "c");
     press(&mut app, KeyCode::Tab);
     press(&mut app, KeyCode::Tab);
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.sfx_ui.focus, SfxFocus::Text);
     type_chars(&mut app, "d");
     ctrl_z(&mut app);
     assert_eq!(app.sfx.as_ref().unwrap().voice(0), Some("c"));
@@ -218,6 +222,8 @@ fn undo_redo_works_from_any_focus_with_typing_groups_and_structural_steps() {
     assert_eq!(app.sfx.as_ref().unwrap().voice_count(), 1);
     assert_eq!(app.sfx.as_ref().unwrap().voice(0), Some(""));
     assert!(!app.sfx_dirty());
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.sfx_ui.focus, SfxFocus::Text);
     type_chars(&mut app, "d4");
     ctrl_z(&mut app);
     assert_eq!(app.sfx.as_ref().unwrap().voice(0), Some(""));

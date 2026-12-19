@@ -82,10 +82,7 @@ impl App {
         }
 
         if key.code == KeyCode::Char('?') {
-            self.help_open = true;
-            self.help_page = 0;
-            self.help_page_count = 1;
-            self.last_strip_note = None;
+            self.open_help_overlay();
             return self.control();
         }
         match self.active_overlay() {
@@ -253,10 +250,7 @@ impl App {
             return;
         }
         if key.code == KeyCode::Char('?') {
-            self.help_open = true;
-            self.help_page = 0;
-            self.help_page_count = 1;
-            self.last_strip_note = None;
+            self.open_help_overlay();
             return;
         }
         match key.code {
@@ -270,6 +264,14 @@ impl App {
                 files::key(self, key);
             }
         }
+    }
+
+    /// Open the help overlay on its first page.
+    pub(crate) fn open_help_overlay(&mut self) {
+        self.help_open = true;
+        self.help_page = 0;
+        self.help_page_count = 1;
+        self.last_strip_note = None;
     }
 
     fn control(&self) -> Control {

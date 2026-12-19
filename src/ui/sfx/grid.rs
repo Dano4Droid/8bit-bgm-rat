@@ -1,6 +1,6 @@
 //! SFX tracker grid input, cursor movement and grid actions.
 
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::super::app::App;
 use crate::sfx::GridCell;
@@ -84,17 +84,14 @@ impl App {
 pub(crate) fn grid_key(app: &mut App, key: KeyEvent) {
     match key.code {
         KeyCode::Char('?') => {
-            app.help_open = true;
-            app.help_page = 0;
-            app.help_page_count = 1;
-            app.last_strip_note = None;
+            app.open_help_overlay();
             return;
         }
-        KeyCode::Char('[') => {
+        KeyCode::Char('[') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
             app.cycle_tab(false);
             return;
         }
-        KeyCode::Char(']') => {
+        KeyCode::Char(']') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
             app.cycle_tab(true);
             return;
         }

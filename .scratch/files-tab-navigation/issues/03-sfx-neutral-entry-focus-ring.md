@@ -4,13 +4,13 @@
 
 **Blocked by:** 02: Enabled-tab gating, SFX entry only from Files, layered key dispatch
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Focus ring cycles Neutral → Text → Grid → Neutral with Tab and reverses with Shift+Tab; header indicator shows neutral/Text/Grid (`focus neutral` for Neutral); the text-pane cursor appears only in Text focus.
-- [ ] Every SFX mode entry, New SFX, and SFX document open/switch starts Neutral; switching SFX ↔ Files tabs preserves the SFX focus state.
-- [ ] In Neutral, text/grid inputs are ignored and the document is unmodified; `[` / `]` cycle SFX ↔ Files, `?` opens help, bracketed paste is ignored, and non-text SFX commands + document shortcuts still work.
-- [ ] In Text focus, `?`, `[`, `]` and other printable characters are typed into the selected voice (repeat syntax authorable); Tab moves to Grid.
-- [ ] In Grid focus, grid keys work, `?` opens help, `[` / `]` cycle SFX ↔ Files, and Tab moves to Neutral; the command-cell overlay retains its own key and paste capture.
-- [ ] Bracketed paste into the SFX document applies only on the SFX tab in Text focus or inside the command-cell overlay; it is ignored on Files (even when the SFX focus state is Text) and in Neutral/Grid; paste on music pages, dialogs, Chat input, and Library editors is unchanged.
-- [ ] Help topic and hint text for the SFX tab reflect the three-state focus ring and bracket behavior; existing tests that pinned Text-default entry, grid-bracket close message, and `?` precedence are updated/replaced.
-- [ ] Formatter is clean and affected tests are green.
+- [x] Focus ring cycles Neutral → Text → Grid → Neutral with Tab and reverses with Shift+Tab; header indicator shows neutral/Text/Grid (`focus neutral` for Neutral); the text-pane cursor appears only in Text focus.
+- [x] Every SFX mode entry, New SFX, and SFX document open/switch starts Neutral; switching SFX ↔ Files tabs preserves the SFX focus state.
+- [x] In Neutral, text/grid inputs are ignored and the document is unmodified; `[` / `]` cycle SFX ↔ Files, `?` opens help, bracketed paste is ignored, and non-text SFX commands + document shortcuts still work.
+- [x] In Text focus, `?`, `[`, `]` and other printable characters are typed into the selected voice (repeat syntax authorable); Tab moves to Grid.
+- [x] In Grid focus, grid keys work, `?` opens help, `[` / `]` cycle SFX ↔ Files, and Tab moves to Neutral; the command-cell overlay retains its own key and paste capture.
+- [x] Bracketed paste into the SFX document applies only on the SFX tab in Text focus or inside the command-cell overlay; it is ignored on Files (even when the SFX focus state is Text) and in Neutral/Grid; paste on music pages, dialogs, Chat input, and Library editors is unchanged.
+- [x] Help topic and hint text for the SFX tab reflect the three-state focus ring and bracket behavior; existing tests that pinned Text-default entry, grid-bracket close message, and `?` precedence are updated/replaced.
+- [x] Formatter is clean and affected tests are green.

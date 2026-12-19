@@ -160,6 +160,7 @@ fn renaming_the_active_saved_file_rebinds_and_untitled_rename_is_disabled() {
     assert!(frame(&mut app).contains("Active.bgmrat-sfx"));
 
     // Existing target refuses inline, leaves binding/dirty/content unchanged.
+    press(&mut app, KeyCode::Tab); // Neutral -> Text after Open
     type_chars(&mut app, " d4");
     assert!(app.sfx_dirty());
     ctrl_o(&mut app);

@@ -13,7 +13,7 @@ pub const SFX_TOPIC: Topic = Topic {
     blocks: &[
         TopicBlock::entry(
             "workflow",
-            "the SFX tab is a self-contained SFX editor: paste Pyxel MML into the text pane, Convert to grid (Ctrl+G), edit grid cells and command cells, Play (F5), Save (Ctrl+S) and Export (Ctrl+E); the app holds either one song or one SFX, never both",
+            "the SFX tab is a self-contained SFX editor: paste Pyxel MML into the text pane, Convert to grid (Ctrl+G), edit grid cells and command cells, Play (F5), Save (Ctrl+S) and Export (Ctrl+E); every entry, New SFX and Open starts in Neutral focus, so Tab into the text pane before typing; the app holds either one song or one SFX, never both",
         ),
         TopicBlock::entry(
             "one document",
@@ -86,7 +86,11 @@ pub const SFX_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "Tab",
-            "toggle focus between the MML text pane and the grid and close the open typing undo group",
+            "cycle focus Neutral -> Text -> Grid -> Neutral and close the open typing undo group; Shift+Tab reverses the ring; entering SFX, New SFX and opening a saved SFX start in Neutral, switching between SFX and Files preserves the focus state, and the text-pane cursor appears only in Text focus",
+        ),
+        TopicBlock::entry(
+            "neutral focus",
+            "no key reaches the text pane or grid: printable characters, Enter, Backspace, Delete, arrows, PageUp/PageDown and Home/End are ignored; ? opens help, [ / ] cycle SFX and Files, bracketed paste is ignored, and the non-text SFX commands (F2, F5, F6, F7/F8, Ctrl+G, Ctrl+B, Ctrl+T, Ctrl+1..4, Alt+Left/Right) and document shortcuts still work; the header shows focus neutral",
         ),
         TopicBlock::entry(
             "Alt+Left/Right",
@@ -94,20 +98,20 @@ pub const SFX_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "? help",
-            "opens this help from grid focus only; in the text pane and command overlay ? types normally; while help is open ? or Esc closes it, Up/Down or the wheel pages it, and every other key is ignored",
+            "opens this help in Neutral and Grid focus, and in the text pane and command overlay ? types normally; while help is open ? or Esc closes it, Up/Down or the wheel pages it, and every other key is ignored",
         ),
         TopicBlock::entry(
             "[ / ]",
-            "in the text pane and command overlay they type; from grid focus they cycle the enabled tabs between SFX and Files, skipping greyed music tabs",
+            "in the text pane and command overlay they type; in Neutral and Grid focus they cycle the enabled tabs between SFX and Files, skipping greyed music tabs",
         ),
         TopicBlock::subheading("Text pane"),
         TopicBlock::entry(
             "type",
-            "printable keys insert at the cursor, including ?, [ and ]; Enter inserts a newline; Tab toggles focus",
+            "in Text focus printable keys insert at the cursor, including ?, [ and ]; Enter inserts a newline; Tab moves to Grid",
         ),
         TopicBlock::entry(
             "editing",
-            "Backspace/Delete erase, Left/Right/Home/End move, Up/Down move between lines; bracketed paste inserts multiline text with CR/CRLF normalized to LF as one undo step",
+            "Backspace/Delete erase, Left/Right/Home/End move, Up/Down move between lines; bracketed paste inserts multiline text with CR/CRLF normalized to LF as one undo step only on the SFX tab in Text focus or inside the command overlay, and is ignored on Files and in Neutral or Grid focus",
         ),
         TopicBlock::entry(
             "validation",
@@ -120,7 +124,7 @@ pub const SFX_TOPIC: Topic = Topic {
         TopicBlock::subheading("Grid"),
         TopicBlock::entry(
             "navigation",
-            "Up/Down move a row, PageUp/PageDown move ten, Home/End jump to row 0 / the pad row, Left/Right move between note and command cells (moving into a voice selects it)",
+            "Up/Down move a row, PageUp/PageDown move ten, Home/End jump to row 0 / the pad row, Left/Right move between note and command cells (moving into a voice selects it); Tab moves from Grid to Neutral, ? opens help, [ / ] cycle SFX and Files, and paste is ignored",
         ),
         TopicBlock::entry(
             "note keys",
@@ -203,7 +207,7 @@ pub const SFX_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "header",
-            "shows SFX, <name>.bgmrat-sfx or untitled, * when dirty, voice x/y, valid/invalid, focus text/grid, tempo (BPM, mixed or -), res (1/L or -), oct <n> and loop on/off; an invalid selected voice shows Error: voice <n>: <message>",
+            "shows SFX, <name>.bgmrat-sfx or untitled, * when dirty, voice x/y, valid/invalid, focus neutral/text/grid, tempo (BPM, mixed or -), res (1/L or -), oct <n> and loop on/off; an invalid selected voice shows Error: voice <n>: <message>",
         ),
         TopicBlock::entry(
             "status",

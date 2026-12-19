@@ -21,7 +21,7 @@ const TOPICS: &[Topic] = &[
         blocks: &[
             TopicBlock::entry(
                 "[ / ]",
-                "previous / next enabled tab; greyed tabs are skipped and never switch",
+                "previous / next enabled tab; greyed tabs are skipped and never switch; on the SFX tab they cycle SFX and Files in Neutral and Grid focus, while Text focus types them",
             ),
             TopicBlock::entry(
                 "greyed tabs",
@@ -29,7 +29,7 @@ const TOPICS: &[Topic] = &[
             ),
             TopicBlock::entry(
                 "?",
-                "toggle this help; in the SFX text pane ? types, and from SFX grid focus ? opens help",
+                "toggle this help; in the SFX Text focus pane ? types, while in Neutral and Grid focus ? opens help",
             ),
             TopicBlock::entry(
                 "Up/Down / wheel",
@@ -54,7 +54,7 @@ const TOPICS: &[Topic] = &[
             ),
             TopicBlock::entry(
                 "SFX mode",
-                "one active document: SFX is entered from Files with New SFX (dirty-song guard first); while active only SFX and Files stay enabled, music tabs are greyed and show Close SFX to return to music, and Ctrl+W closes SFX; see the SFX topic",
+                "one active document: SFX is entered from Files with New SFX (dirty-song guard first); every entry and New SFX or Open starts in Neutral focus, while active only SFX and Files stay enabled, music tabs are greyed and show Close SFX to return to music, and Ctrl+W closes SFX; see the SFX topic",
             ),
         ],
     },

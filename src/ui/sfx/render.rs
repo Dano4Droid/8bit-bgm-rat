@@ -34,6 +34,7 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     let selected_error = sfx.validate_voice_at(selected).err();
     let state = if overall.is_ok() { "valid" } else { "invalid" };
     let focus = match app.sfx_ui.focus {
+        SfxFocus::Neutral => "neutral",
         SfxFocus::Text => "text",
         SfxFocus::Grid => "grid",
     };
@@ -92,6 +93,7 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
         "Voice {} — MML ({})",
         selected + 1,
         match app.sfx_ui.focus {
+            SfxFocus::Neutral => "neutral focus",
             SfxFocus::Text => "editing",
             SfxFocus::Grid => "grid focus",
         }

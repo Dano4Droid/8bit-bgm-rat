@@ -172,6 +172,7 @@ fn eventless_hold_is_noop_and_command_typing_waits_for_enter() {
     press_with(&mut app, KeyCode::Char('n'), KeyModifiers::CONTROL);
     press(&mut app, KeyCode::Left);
     press(&mut app, KeyCode::Enter);
+    press(&mut app, KeyCode::Tab); // Neutral -> Text
     paste(&mut app, "c4");
     ctrl(&mut app, 'g');
     press(&mut app, KeyCode::Tab);
@@ -248,6 +249,12 @@ fn manual_text_edit_stales_and_locks_grid_until_convert_and_refusal_stays_stale(
     assert_eq!(app.sfx.as_ref().unwrap().voice(0), Some("T120 R4 D4"));
 
     press(&mut app, KeyCode::Tab);
+    assert_eq!(
+        app.sfx_ui.focus,
+        crate::ui::sfx::SfxFocus::Neutral,
+        "Grid -> Neutral"
+    );
+    press(&mut app, KeyCode::Tab);
     assert_eq!(app.sfx_ui.focus, crate::ui::sfx::SfxFocus::Text);
     press(&mut app, KeyCode::End);
     paste(&mut app, " e4");
@@ -263,7 +270,8 @@ fn manual_text_edit_stales_and_locks_grid_until_convert_and_refusal_stays_stale(
     assert!(app.sfx.as_ref().unwrap().grid_synced());
 
     // Invalid MML refuses Convert with per-voice Pyxel reason and stays stale.
-    press(&mut app, KeyCode::Tab);
+    press(&mut app, KeyCode::Tab); // Grid -> Neutral
+    press(&mut app, KeyCode::Tab); // Neutral -> Text
     press(&mut app, KeyCode::End);
     paste(&mut app, " zzz");
     ctrl(&mut app, 'g');

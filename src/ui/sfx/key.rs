@@ -88,21 +88,52 @@ pub(crate) fn key(app: &mut App, key: KeyEvent) {
             remove_voice(app);
             return;
         }
+        KeyCode::Tab if key.modifiers.contains(KeyModifiers::SHIFT) => {
+            move_focus(app, false);
+            return;
+        }
         KeyCode::Tab => {
-            app.close_sfx_typing_group();
-            app.sfx_ui.focus = match app.sfx_ui.focus {
-                SfxFocus::Text => SfxFocus::Grid,
-                SfxFocus::Grid => SfxFocus::Text,
-            };
-            app.status.clear();
+            move_focus(app, true);
+            return;
+        }
+        KeyCode::BackTab => {
+            move_focus(app, false);
             return;
         }
         _ => {}
     }
 
     match app.sfx_ui.focus {
+        SfxFocus::Neutral => neutral_key(app, key),
         SfxFocus::Text => editor::key(app, key),
         SfxFocus::Grid => super::grid::grid_key(app, key),
+    }
+}
+
+/// Advance or reverse the Neutral → Text → Grid focus ring, closing any open
+/// typing group.
+fn move_focus(app: &mut App, forward: bool) {
+    app.close_sfx_typing_group();
+    app.sfx_ui.focus = if forward {
+        app.sfx_ui.focus.next()
+    } else {
+        app.sfx_ui.focus.previous()
+    };
+    app.status.clear();
+}
+
+/// Neutral focus ignores text and grid input; shell keys (`?`, `[` / `]`)
+/// and the non-text SFX commands handled above stay active.
+fn neutral_key(app: &mut App, key: KeyEvent) {
+    match key.code {
+        KeyCode::Char('?') => app.open_help_overlay(),
+        KeyCode::Char('[') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
+            app.cycle_tab(false);
+        }
+        KeyCode::Char(']') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
+            app.cycle_tab(true);
+        }
+        _ => {}
     }
 }
 

@@ -178,14 +178,14 @@ fn sfx_active_greys_music_tabs_but_files_stays_reachable() {
 
 #[test]
 fn files_new_sfx_enters_via_key_and_button_with_guards() {
-    // Clean song: N opens a new untitled SFX on the SFX tab in Text focus.
+    // Clean song: N opens a new untitled SFX on the SFX tab in Neutral focus.
     let (_directory, mut app, _log) = super::app();
     app.set_tab(Tab::Files);
     press(&mut app, KeyCode::Char('N'));
     assert!(app.sfx.is_some());
     assert_eq!(app.tab(), Tab::Sfx);
     assert!(app.song.is_none());
-    assert_eq!(app.sfx_ui.focus, SfxFocus::Text);
+    assert_eq!(app.sfx_ui.focus, SfxFocus::Neutral);
 
     // New SFX button does the same from music mode.
     let (directory, mut app, _log) = super::app();

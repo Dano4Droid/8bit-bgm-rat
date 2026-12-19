@@ -67,6 +67,7 @@ mod regeneration_tracker_lifecycle;
 mod sfx_command;
 mod sfx_editor;
 mod sfx_export;
+mod sfx_focus;
 mod sfx_grid;
 mod sfx_grid_edit;
 mod sfx_history;
@@ -146,12 +147,26 @@ pub fn press_with(app: &mut App, code: KeyCode, modifiers: KeyModifiers) {
     app.handle_key(KeyEvent::new(code, modifiers));
 }
 
-/// Enter SFX mode through the user-facing Files New SFX path.
-pub fn enter_sfx(app: &mut App) {
+/// Enter SFX mode through the user-facing Files New SFX path and assert the
+/// Neutral entry focus.
+pub fn enter_sfx_neutral(app: &mut App) {
     app.set_tab(crate::ui::screen::Tab::Files);
     press(app, KeyCode::Char('N'));
     assert!(app.sfx.is_some(), "SFX mode is active");
     assert_eq!(app.tab(), crate::ui::screen::Tab::Sfx);
+    assert_eq!(
+        app.sfx_ui.focus,
+        crate::ui::sfx::SfxFocus::Neutral,
+        "SFX entries start in Neutral focus"
+    );
+}
+
+/// Enter SFX mode and Tab into the MML text pane, the starting point for
+/// tests that type MML immediately.
+pub fn enter_sfx(app: &mut App) {
+    enter_sfx_neutral(app);
+    press(app, KeyCode::Tab);
+    assert_eq!(app.sfx_ui.focus, crate::ui::sfx::SfxFocus::Text);
 }
 
 /// Click the center of a tab label in the current rendered tab row.

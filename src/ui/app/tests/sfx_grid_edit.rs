@@ -137,7 +137,8 @@ fn save_still_requires_valid_mml_after_grid_edits() {
     assert_eq!(value["voices"], serde_json::json!(["T120 C16"]));
 
     // Manual invalid text marks stale and Save refuses with Pyxel's error.
-    press(&mut app, KeyCode::Tab);
+    press(&mut app, KeyCode::Tab); // Grid -> Neutral
+    press(&mut app, KeyCode::Tab); // Neutral -> Text
     press(&mut app, KeyCode::End);
     paste(&mut app, " zzz");
     press_with(&mut app, KeyCode::Char('s'), KeyModifiers::CONTROL);

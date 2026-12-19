@@ -5,8 +5,29 @@ use crate::storage::FileEntry;
 /// Which SFX surface owns the keyboard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SfxFocus {
+    Neutral,
     Text,
     Grid,
+}
+
+impl SfxFocus {
+    /// Advance along the Neutral → Text → Grid → Neutral ring.
+    pub(crate) fn next(self) -> Self {
+        match self {
+            Self::Neutral => Self::Text,
+            Self::Text => Self::Grid,
+            Self::Grid => Self::Neutral,
+        }
+    }
+
+    /// Reverse along the ring: Neutral → Grid → Text → Neutral.
+    pub(crate) fn previous(self) -> Self {
+        match self {
+            Self::Neutral => Self::Grid,
+            Self::Text => Self::Neutral,
+            Self::Grid => Self::Text,
+        }
+    }
 }
 
 /// The Open picker overlay's state.
@@ -101,7 +122,7 @@ pub(crate) struct SfxUiState {
 impl SfxUiState {
     pub(crate) fn fresh() -> Self {
         Self {
-            focus: SfxFocus::Text,
+            focus: SfxFocus::Neutral,
             selected_voice: 0,
             cursor: 0,
             scroll: 0,
@@ -116,7 +137,8 @@ impl SfxUiState {
         }
     }
 
-    /// Reset per-document view state: focus, voice, cursor, loop and octave.
+    /// Reset per-document view state: focus (Neutral), voice, cursor, loop
+    /// and octave.
     pub(crate) fn reset_document(&mut self) {
         *self = Self::fresh();
     }

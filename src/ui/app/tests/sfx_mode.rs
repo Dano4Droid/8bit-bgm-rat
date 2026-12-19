@@ -225,6 +225,7 @@ fn sfx_dirty_guards_cover_new_open_close_and_quit() {
     assert!(!app.sfx_dirty());
 
     // Open guard: Cancel returns to the still-dirty picker/editor.
+    press(&mut app, KeyCode::Tab); // Neutral -> Text after New
     type_chars(&mut app, "c4");
     press_with(&mut app, KeyCode::Char('o'), KeyModifiers::CONTROL);
     assert!(app.sfx_ui.picker.is_some());
@@ -247,6 +248,7 @@ fn sfx_dirty_guards_cover_new_open_close_and_quit() {
     assert!(!app.sfx_dirty());
 
     // Close guard: Save writes and returns to music; Cancel and Discard work.
+    press(&mut app, KeyCode::Tab); // Neutral -> Text after Open
     type_chars(&mut app, " e4");
     press_with(&mut app, KeyCode::Char('w'), KeyModifiers::CONTROL);
     assert!(matches!(app.dialog, Some(Dialog::Dirty { .. })));
@@ -290,6 +292,7 @@ fn invalid_bound_sfx_refuses_save_through_the_close_guard() {
     press_with(&mut app, KeyCode::Char('o'), KeyModifiers::CONTROL);
     press(&mut app, KeyCode::Enter);
     assert_eq!(app.sfx.as_ref().unwrap().filename(), Some("Good"));
+    press(&mut app, KeyCode::Tab); // Neutral -> Text after Open
     type_chars(&mut app, " zzz");
     assert!(app.sfx_dirty());
     let before = std::fs::read(directory.path().join("sfx").join("Good.bgmrat-sfx")).unwrap();

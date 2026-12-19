@@ -363,6 +363,11 @@ fn focus_tab_help_precedence_and_text_bracket_typing() {
     assert_eq!(app.sfx.as_ref().unwrap().voice(0), Some("?[]"));
 
     press(&mut app, KeyCode::Tab);
+    assert_eq!(app.sfx_ui.focus, SfxFocus::Neutral);
+    press(&mut app, KeyCode::Char('?'));
+    assert!(app.help_open, "? opens help in Neutral focus");
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Tab);
     assert_eq!(app.sfx_ui.focus, SfxFocus::Text);
     press(&mut app, KeyCode::Char('?'));
     assert!(!app.help_open, "? types again in text focus");
@@ -382,7 +387,7 @@ fn new_and_open_reset_loop_and_entry_octave_placeholders() {
     press_with(&mut app, KeyCode::Char('n'), KeyModifiers::CONTROL);
     assert!(!app.sfx_ui.loop_enabled);
     assert_eq!(app.sfx_ui.entry_octave, 4);
-    assert_eq!(app.sfx_ui.focus, SfxFocus::Text);
+    assert_eq!(app.sfx_ui.focus, SfxFocus::Neutral);
     assert_eq!(app.sfx_ui.selected_voice, 0);
 
     app.sfx_ui.loop_enabled = true;
@@ -392,4 +397,5 @@ fn new_and_open_reset_loop_and_entry_octave_placeholders() {
     assert_eq!(app.sfx.as_ref().unwrap().filename(), Some("Saved"));
     assert!(!app.sfx_ui.loop_enabled);
     assert_eq!(app.sfx_ui.entry_octave, 4);
+    assert_eq!(app.sfx_ui.focus, SfxFocus::Neutral);
 }

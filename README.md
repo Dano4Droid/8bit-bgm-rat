@@ -374,21 +374,24 @@ editor-first: a header line (two lines on terminals narrower than 100 columns), 
 multiline MML pane for the selected voice, a continuous scrollable tracker grid with one
 note/command column group per voice, and a shared status line, piano strip and hint row.
 The header shows `SFX`, `<name>.bgmrat-sfx` or `untitled`, a `*` when dirty, `voice
-<selected>/<count>`, `valid` or `invalid`, `focus text` or `focus grid`, the shared
-`tempo` (`<bpm>`, `mixed` or `-`), the grid `res` (`1/L` or `-`), the entry `oct`, and
-`loop on|off`. An invalid selected voice adds a red `Error: voice <n>: <message>` line.
+<selected>/<count>`, `valid` or `invalid`, `focus neutral`, `focus text` or `focus grid`,
+the shared `tempo` (`<bpm>`, `mixed` or `-`), the grid `res` (`1/L` or `-`), the entry
+`oct`, and `loop on|off`. An invalid selected voice adds a red `Error: voice <n>:
+<message>` line.
 
-The app holds **one active document at a time: either a song or one SFX**. Entering the
-SFX tab from music runs the usual Save / Discard / Cancel dirty prompt when the song is
-dirty (Cancel leaves you in music), then drops the song and every song-scoped state
-(library caches, tracker/generator state, music undo, chat binding and pending music
-transport) and opens a new untitled SFX with one empty voice. While SFX is active, every
-other tab, music shortcut, Configs/Chat function, song transport and song API operation
-is blocked with the status message `Close SFX to return to music`; clicking another tab,
-pressing grid-focus `[`/`]` or an unbound music key shows the same message. Closing the
-SFX (`Ctrl+W`, after its dirty guard) drops it and restores startup-style music state: a
-fresh unsaved song on the Song tab with the existing Files-tab load/new workflow. Quitting
-(`Ctrl+Q`) guards a dirty SFX and then exits; it does not switch back to music.
+The app holds **one active document at a time: either a song or one SFX**. Entering SFX
+from Files with `N` / New SFX while a song is active runs the usual Save / Discard /
+Cancel dirty prompt when the song is dirty (Cancel stays on Files), then drops the song
+and every song-scoped state (library caches, tracker/generator state, music undo, chat
+binding and pending music transport) and opens a new untitled SFX with one empty voice in
+Neutral focus. While SFX is active, every music tab, music shortcut, Configs/Chat
+function, song transport and song API operation is blocked with the status message
+`Close SFX to return to music`; clicking a greyed tab or an unbound music key shows the
+same message, while Files stays reachable and `[` / `]` cycle between SFX and Files in
+Neutral and Grid focus. Closing the SFX (`Ctrl+W`, after its dirty guard) drops it and
+restores startup-style music state: a fresh unsaved song on the Song tab with the
+existing Files-tab load/new workflow. Quitting (`Ctrl+Q`) guards a dirty SFX and then
+exits; it does not switch back to music.
 
 #### Saved files and validation
 
@@ -439,7 +442,7 @@ it is fixed.
 | --- | --- |
 | `Ctrl+S` | Save the active SFX (an untitled SFX opens the `Save SFX as` prompt) |
 | `Ctrl+Shift+S` | Save As, prefilled with the bound name; an existing other name asks `Overwrite existing SFX <name>?` with `Overwrite` / `Cancel` |
-| `Ctrl+N` | New untitled SFX, dirty-guarded; resets focus, loop and entry octave |
+| `Ctrl+N` | New untitled SFX, dirty-guarded; resets focus to Neutral, loop and entry octave |
 | `Ctrl+O` | Open the `Open SFX` picker overlay |
 | `Ctrl+E` | Export the MML assets (see Export below) |
 | `Ctrl+G` | Convert all voices to the grid |
@@ -453,17 +456,25 @@ it is fixed.
 | `Ctrl+1..4` | Select an existing voice from either focus |
 | `Ctrl+W` | Close the SFX (dirty-guarded) and return to fresh music state |
 | `Ctrl+Q` | Quit after the SFX dirty guard |
-| `Tab` | Toggle focus between the MML text pane and the grid |
+| `Tab` | Cycle focus Neutral → Text → Grid → Neutral; `Shift+Tab` reverses the ring |
 | `Alt+Left` / `Alt+Right` | Lower / raise the SFX entry octave `O-1..O9` (also the strip `<<`/`>>` arrows) |
-| `?` | Open help from grid focus only; in the text pane and command overlay `?` types |
-| `[` / `]` | Type in text focus and the command overlay; from grid focus show `Close SFX to return to music` and never switch tabs |
+| `?` | Open help in Neutral and Grid focus; in Text focus and the command overlay `?` types |
+| `[` / `]` | Type in Text focus and the command overlay; in Neutral and Grid focus they cycle the enabled tabs between SFX and Files |
 
-Focus starts in the multiline MML text pane. Printable keys insert at the cursor —
-including `?`, `[` and `]` — `Enter` inserts a newline, `Backspace`/`Delete` erase,
-`Left`/`Right`/`Home`/`End`/`Up`/`Down` move, and `Tab` toggles focus rather than typing.
-Bracketed paste inserts multiline MML with CR/CRLF normalized to LF as one undo step.
-Manual text edits immediately mark the grid stale, reset the header resolution to `-`,
-lock grid editing and show `Convert to grid first (Ctrl+G)` on refused grid actions.
+Every entry, New SFX and Open starts in Neutral focus; switching between SFX and Files
+preserves the current SFX focus state, and the text-pane cursor appears only in Text
+focus. In Neutral focus no key reaches the text pane or grid: printable characters,
+`Enter`, `Backspace`, `Delete`, arrows, `PageUp`/`PageDown` and `Home`/`End` are ignored,
+paste is ignored, `?` opens help, `[` / `]` cycle SFX and Files, and the non-text SFX
+commands plus document shortcuts still work. In Text focus, printable keys insert at the
+cursor — including `?`, `[` and `]` — `Enter` inserts a newline, `Backspace`/`Delete`
+erase, `Left`/`Right`/`Home`/`End`/`Up`/`Down` move, and `Tab` moves to Grid. In Grid
+focus the tracker keys work, `?` opens help, `[` / `]` cycle SFX and Files, `Tab` moves to
+Neutral, and bracketed paste is ignored. Bracketed paste inserts multiline MML with
+CR/CRLF normalized to LF as one undo step only on the SFX tab in Text focus or inside the
+command-cell overlay. Manual text edits immediately mark the grid stale, reset the header
+resolution to `-`, lock grid editing and show `Convert to grid first (Ctrl+G)` on refused
+grid actions.
 
 - **Convert to grid (`Ctrl+G`)** validates every voice and converts all voices together;
   success shows `Converted to grid`, and any refusal shows per-voice reasons and leaves
@@ -1256,9 +1267,9 @@ These bindings apply everywhere; per-page keys are in the sections above.
 
 | Key | Action |
 | --- | --- |
-| `[` / `]` | previous / next tab (while SFX is active, other tabs show `Close SFX to return to music`; in the SFX text pane they type) |
+| `[` / `]` | previous / next enabled tab (while SFX is active, music tabs are greyed and only SFX and Files cycle; in the SFX Text focus pane they type) |
 | `Alt+Left` / `Alt+Right` | lower / raise the input octave (in SFX mode, the SFX entry octave `O-1..O9`) |
-| `?` | open help; `Esc` or `?` closes it (in the SFX text pane `?` types; from SFX grid focus it opens help) |
+| `?` | open help; `Esc` or `?` closes it (in SFX Text focus `?` types; in Neutral and Grid focus it opens help) |
 | `Ctrl+S` | save the active song or SFX (asks for a name when it has none) |
 | `Ctrl+Shift+S` | Save As of the active document |
 | `Ctrl+N` | new song from the built-ins, or a new SFX in SFX mode |
@@ -1282,13 +1293,14 @@ help content pages the same way. A dialog captures every key, then the
 pattern-info popup, then the help overlay, then the regeneration overlay, then the tracker
 or generator, and only then the active page.
 
-While an SFX document is active, the SFX key handler owns every key after dialogs and
-help: `Ctrl+Q` quits, the SFX shortcuts act on the SFX (never on music), and other tabs,
-music shortcuts and unbound grid keys show `Close SFX to return to music`. The Open
-picker overlay and command overlay capture their own keys (see SFX), while the strip
-stays live. The SFX hint row adapts to the terminal width: at 100+ columns it shows
-`Tab focus`, `Ctrl+S save` and `? help`; on narrower terminals it shows the compact
-80-column form, so the advertised keys stay whole.
+While an SFX document is active, key dispatch is layered: document shortcuts act on the
+SFX from either SFX or Files, the active SFX tab then applies its focus ring (Neutral,
+Text, Grid), and Files keeps its own page keys. `Ctrl+Q` quits, and music tabs, music
+shortcuts and unbound keys show `Close SFX to return to music`. The Open picker overlay
+and command overlay capture their own keys (see SFX), while the strip stays live. The SFX
+hint row adapts to the terminal width and focus state: at 100+ columns it names the
+current focus state and `Ctrl+S save`; on narrower terminals it shows a compact form that
+stays whole.
 
 The mouse registry is rebuilt every frame; the topmost target under the pointer wins. Click
 tab labels, buttons (`[Label]`), list rows, pool and arrangement rows, library sub-tabs,
@@ -1299,9 +1311,9 @@ scrolling the list beneath; over the Chat transcript it scrolls the transcript, 
 the Chat input row, Session id box or transcript area focuses that surface. Dialogs
 and the pattern-info popup block all mouse input, strip clicks included; the tracker,
 generator, regeneration and help overlays block content and tab clicks while the piano
-strip stays live. In SFX mode, clicking another tab shows `Close SFX to return to music`,
-clicking the SFX header opens the shared-tempo prompt, and strip clicks audition the
-displayed written pitch through the selected SFX voice's effective `@` (see SFX).
+strip stays live. In SFX mode, clicking a greyed music tab shows `Close SFX to return to
+music`, clicking the SFX header opens the shared-tempo prompt, and strip clicks audition
+the displayed written pitch through the selected SFX voice's effective `@` (see SFX).
 
 ### Piano strip
 

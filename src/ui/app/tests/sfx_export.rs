@@ -179,6 +179,7 @@ fn ctrl_e_exports_bound_voices_cleans_stale_files_and_leaves_music_export_untouc
     );
 
     // Invalid bound draft refuses with Pyxel's error and leaves files intact.
+    press(&mut app, KeyCode::Tab); // Neutral -> Text after Open
     paste(&mut app, " zzz");
     ctrl_e(&mut app);
     let status = app.status_message().expect("validation error");
