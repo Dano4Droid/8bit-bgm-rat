@@ -268,6 +268,14 @@ fn pasting_into_non_text_surfaces_leaves_behavior_unchanged() {
     assert!(!app.help_open);
     assert_eq!(app.tab(), Tab::Song);
 
+    app.warnings_open = true;
+    paste(&mut app, "still ignored");
+    assert_eq!(
+        app.song, before,
+        "Warnings popup leaves Song paste unchanged"
+    );
+    app.warnings_open = false;
+
     app.dialog = Some(Dialog::dirty(Intent::Quit));
     paste(&mut app, "anything");
     assert!(matches!(
@@ -278,4 +286,12 @@ fn pasting_into_non_text_surfaces_leaves_behavior_unchanged() {
         })
     ));
     assert!(!app.should_quit());
+}
+
+#[test]
+fn stale_warnings_open_flag_does_not_block_paste_on_other_tabs() {
+    let (_directory, mut app, _handle) = super::chat::enabled_app();
+    app.warnings_open = true;
+    paste(&mut app, "still pastes");
+    assert_eq!(app.chat.input.value(), "still pastes");
 }

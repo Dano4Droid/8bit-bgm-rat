@@ -21,7 +21,7 @@ impl App {
             paste_dialog(self, text);
             return;
         }
-        if self.song_info || self.help_open || self.warnings_open {
+        if self.song_info || self.help_open {
             return;
         }
         if matches!(self.active_overlay(), ActiveOverlay::Page(Tab::Chat)) {
