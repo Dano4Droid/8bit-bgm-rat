@@ -45,7 +45,11 @@ impl App {
         if self.sfx.is_some() {
             return;
         }
-        let Some(row) = self.files.get(self.file_selection) else {
+        let Some(row) = self
+            .files
+            .get(self.file_selection)
+            .filter(|row| row.kind == super::files::FileKind::Song)
+        else {
             return;
         };
         let name = row.name.clone();
@@ -213,7 +217,11 @@ impl App {
     }
 
     pub(crate) fn prompt_rename_song(&mut self) {
-        let Some(row) = self.files.get(self.file_selection) else {
+        let Some(row) = self
+            .files
+            .get(self.file_selection)
+            .filter(|row| row.kind == super::files::FileKind::Song)
+        else {
             return;
         };
         let name = row.name.clone();
@@ -225,7 +233,11 @@ impl App {
     }
 
     pub(crate) fn prompt_delete_song(&mut self) {
-        let Some(row) = self.files.get(self.file_selection) else {
+        let Some(row) = self
+            .files
+            .get(self.file_selection)
+            .filter(|row| row.kind == super::files::FileKind::Song)
+        else {
             return;
         };
         self.dialog = Some(Dialog::confirm(

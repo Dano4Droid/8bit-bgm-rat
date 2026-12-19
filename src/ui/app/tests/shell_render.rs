@@ -183,17 +183,20 @@ fn help_is_a_registry_overlay_that_toggles_and_stays_above_the_strip() {
 fn files_and_configs_tables_render_their_headers() {
     let (directory, mut app, _log) = app();
     super::seed_song(directory.path(), "Alpha");
-    crate::ui::files::refresh(&mut app);
+    super::seed_sfx(directory.path(), "Noise");
     app.set_tab(Tab::Files);
     let buffer = draw(&mut app, 120, 30);
     let header = row_text(&buffer, 3);
     assert!(header.contains("name"), "{header}");
+    assert!(header.contains("kind"), "{header}");
     assert!(header.contains("BPM"), "{header}");
     assert!(header.contains("bars"), "{header}");
     assert!(header.contains("patterns"), "{header}");
     assert!(header.contains("modified"), "{header}");
     let body: String = (4u16..24).map(|y| row_text(&buffer, y)).collect();
     assert!(body.contains("Alpha"), "{body}");
+    assert!(body.contains("Noise"), "{body}");
+    assert!(body.contains("sfx"), "{body}");
 }
 
 #[test]

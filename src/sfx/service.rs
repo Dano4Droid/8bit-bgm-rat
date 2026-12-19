@@ -6,7 +6,7 @@
 //! same seam; nothing here knows about music models, the tracker, the
 //! generator or the UI.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::storage::FileEntry;
 
@@ -234,7 +234,13 @@ impl SfxService {
 
     /// List saved SFX files in `<workspace>/sfx/`.
     pub fn list(&self) -> Result<Vec<FileEntry>, SfxError> {
-        storage::list_sfx(&self.workspace).map_err(|error| SfxError::Io {
+        Self::list_workspace(&self.workspace)
+    }
+
+    /// List saved SFX files in `workspace`'s `sfx/` folder without an active
+    /// document.
+    pub fn list_workspace(workspace: &Path) -> Result<Vec<FileEntry>, SfxError> {
+        storage::list_sfx(workspace).map_err(|error| SfxError::Io {
             message: format!("cannot list SFX: {error}"),
         })
     }

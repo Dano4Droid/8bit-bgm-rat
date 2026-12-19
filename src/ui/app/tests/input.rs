@@ -277,7 +277,9 @@ fn the_mouse_registry_selects_rows_and_the_wheel_scrolls_the_list() {
     for name in ["A", "B", "C", "D", "E", "F"] {
         super::seed_song(directory.path(), name);
     }
-    crate::ui::files::refresh(&mut app);
+    for name in ["G", "H"] {
+        super::seed_sfx(directory.path(), name);
+    }
     app.set_tab(Tab::Files);
     let buffer = draw(&mut app, 120, 30);
     assert!(buffer.area.height == 30);
@@ -288,8 +290,19 @@ fn the_mouse_registry_selects_rows_and_the_wheel_scrolls_the_list() {
 
     wheel(&mut app, 10, 5, true);
     assert_eq!(app.file_selection, 4, "wheel selects further down the list");
+    wheel(&mut app, 10, 5, true);
+    assert_eq!(
+        app.file_selection, 7,
+        "one selection and wheel continue across songs into SFX"
+    );
+    assert_eq!(
+        app.files[app.file_selection].kind,
+        crate::ui::files::FileKind::Sfx
+    );
     wheel(&mut app, 10, 5, false);
-    assert_eq!(app.file_selection, 1, "wheel up moves back");
+    assert_eq!(app.file_selection, 4, "wheel up moves back");
+    wheel(&mut app, 10, 5, false);
+    assert_eq!(app.file_selection, 1);
 }
 
 #[test]

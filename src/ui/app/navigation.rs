@@ -44,6 +44,9 @@ impl App {
         self.tab = tab;
         self.last_strip_note = None;
         super::super::library::stop_preview(self);
+        if tab == Tab::Files {
+            super::super::files::refresh(self);
+        }
         if tab == Tab::Chat {
             // Chat activation focuses the input and lazily starts the API.
             super::super::chat::activate(self);

@@ -61,6 +61,10 @@ const TOPICS: &[Topic] = &[
     Topic {
         title: "Files",
         blocks: &[
+            TopicBlock::entry(
+                "table",
+                "songs first, then saved SFX, each group sorted case-insensitively by name; columns name | kind | BPM | bars | patterns | modified; kind is song or sfx and SFX rows show - for BPM, bars and patterns",
+            ),
             TopicBlock::entry("Up/Down", "move the selection"),
             TopicBlock::entry("PageUp/PageDown", "move the selection by ten"),
             TopicBlock::entry("Home/End", "first or last selection"),
@@ -72,7 +76,7 @@ const TOPICS: &[Topic] = &[
             ),
             TopicBlock::entry("F2", "rename the selected song file"),
             TopicBlock::entry("Del", "delete the selected song file"),
-            TopicBlock::entry("F5", "refresh the song list"),
+            TopicBlock::entry("F5", "refresh the song and SFX lists"),
         ],
     },
     Topic {

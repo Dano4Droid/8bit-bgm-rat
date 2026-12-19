@@ -4,11 +4,11 @@
 
 **Blocked by:** 02: Enabled-tab gating, SFX entry only from Files, layered key dispatch
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Files table shows all songs first then all SFX, each group sorted case-insensitively by name, with a `kind` column (`song` / `sfx`) and columns `name | kind | BPM | bars | patterns | modified`; SFX rows show `-` for BPM, bars, and patterns; song rows keep existing metadata (display title when present else name).
-- [ ] SFX rows appear in music mode with no active SFX document; an empty workspace or missing SFX folder yields zero SFX rows; creation controls remain available.
-- [ ] One selection and scroll window spans both groups; arrows, PageUp/PageDown, Home/End, mouse row click, and wheel move it across the combined list and the combined list scrolls/renders correctly beyond a page.
-- [ ] Opening/switching to the Files tab refreshes both groups; a failing source empties only its group and shows an error status while the other group still renders.
-- [ ] Existing Files/Songs page tests are updated to the combined table contract (rows, headers, selection, mouse) and new App-seam tests cover composition, sorting, kind/placeholder rendering, empty workspace, and per-source failure.
-- [ ] Relevant help text describes the Files table's kind column and SFX rows; formatter is clean and affected tests are green.
+- [x] Files table shows all songs first then all SFX, each group sorted case-insensitively by name, with a `kind` column (`song` / `sfx`) and columns `name | kind | BPM | bars | patterns | modified`; SFX rows show `-` for BPM, bars, and patterns; song rows keep existing metadata (display title when present else name).
+- [x] SFX rows appear in music mode with no active SFX document; an empty workspace or missing SFX folder yields zero SFX rows; creation controls remain available.
+- [x] One selection and scroll window spans both groups; arrows, PageUp/PageDown, Home/End, mouse row click, and wheel move it across the combined list and the combined list scrolls/renders correctly beyond a page.
+- [x] Opening/switching to the Files tab refreshes both groups; a failing source empties only its group and shows an error status while the other group still renders.
+- [x] Existing Files/Songs page tests are updated to the combined table contract (rows, headers, selection, mouse) and new App-seam tests cover composition, sorting, kind/placeholder rendering, empty workspace, and per-source failure.
+- [x] Relevant help text describes the Files table's kind column and SFX rows; formatter is clean and affected tests are green.

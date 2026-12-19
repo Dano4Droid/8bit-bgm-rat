@@ -46,7 +46,7 @@ use super::{
 use crate::model::ids::PatternId;
 use crate::model::song::Song;
 use crate::ui::App;
-use crate::ui::files::FileRow;
+use crate::ui::files::{FileKind, FileRow};
 use crate::ui::test_support::RecordingAudio;
 
 fn app_with_pattern() -> (tempfile::TempDir, App, PatternId) {
@@ -387,6 +387,7 @@ fn list_songs_reads_the_directory_without_touching_app_state() {
     assert!(app.save_to("Beta", None));
     assert!(app.save_to("alpha", None));
     app.files = vec![FileRow {
+        kind: FileKind::Song,
         name: "sentinel".to_owned(),
         title: String::new(),
         bpm: None,

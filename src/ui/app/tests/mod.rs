@@ -31,6 +31,7 @@ mod derived_rows_lifecycle_invalidation;
 mod derived_rows_runtime;
 mod derived_rows_support;
 mod effective_tempo;
+mod files_table;
 mod generator;
 mod generator_preset_mapping;
 mod generator_target_navigation;
@@ -266,6 +267,15 @@ pub fn seed_song(directory: &Path, name: &str) {
     let mut app = App::new(Box::new(audio), directory);
     app.new_song();
     assert!(app.save_to(name, None));
+}
+
+/// Save a valid SFX under `name` in the workspace's `sfx/` folder.
+pub fn seed_sfx(directory: &Path, name: &str) {
+    let mut service = crate::sfx::SfxService::new(directory);
+    service
+        .set_voice_text(0, "c4".to_owned())
+        .expect("valid SFX voice");
+    service.save_as(name, true).expect("save SFX");
 }
 
 /// Replace a prefilled text field's value, then commit.

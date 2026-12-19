@@ -57,15 +57,18 @@ range-bar row goes. The two piano key rows never drop.
 
 ### Files
 
-The Files tab lists the `<name>.bgmrat` files in the working directory with their name (or
-the song title when it has one), BPM, bar count, pattern count and modified time. It is the
-place to open, create, save, rename and delete song files.
+The Files tab lists the `<name>.bgmrat` songs and saved `<name>.bgmrat-sfx` SFX files in
+one table, songs first and then SFX, each group sorted case-insensitively by name. Columns
+are name (song title or file name for songs, file name for SFX), kind (`song` or `sfx`),
+BPM, bar count, pattern count and modified time; SFX rows show `-` for BPM, bars and
+patterns without parsing the files. It is the place to open, create, save, rename and
+delete song files; SFX rows list saved SFX with no active SFX document.
 
 - `Up` / `Down`, `PageUp` / `PageDown`, `Home` / `End` move the selection.
 - `Enter` opens the selected song. If the open song is dirty, a Save / Discard / Cancel
   prompt appears first.
 - `F2` renames the selected file, `Delete` deletes it after a confirmation, and `F5`
-  rescans the folder.
+  rescans the song and SFX lists.
 - The button row runs `New`, `Open`, `Save`, `Save As`, `Rename`, `Delete` and `Refresh`.
   `New` creates a song from the built-in library, prompting first when the current song is
   dirty. `Save` writes the open song (asking for a name when it has none) and `Save As`

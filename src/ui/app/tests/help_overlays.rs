@@ -71,6 +71,8 @@ fn the_complete_keymap_covers_every_topic_subheading_and_representative_binding(
         "Ctrl+S save the active document",
         "plain Ctrl+S toggles the seed at the pattern's existing seed instead and never saves",
         "F2 rename the selected song file",
+        "table songs first, then saved SFX, each group sorted case-insensitively by name",
+        "columns name | kind | BPM | bars | patterns | modified",
         "a apply the selected template's library to the open song",
         "F2 rename the selected pool pattern",
         "i pattern info popup",

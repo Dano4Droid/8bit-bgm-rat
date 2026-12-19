@@ -335,6 +335,7 @@ fn song_list(app: &App) -> Result<Vec<FileRow>, OperationError> {
             Err(_) => (String::new(), None, 0, 0),
         };
         rows.push(FileRow {
+            kind: FileKind::Song,
             name: entry.name,
             title,
             bpm,
