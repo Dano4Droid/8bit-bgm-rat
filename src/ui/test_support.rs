@@ -256,6 +256,11 @@ pub fn full_song_compiles() -> usize {
     crate::tracker::compile::full_song_compiles()
 }
 
+/// Send one bracketed-paste payload into the app.
+pub fn paste(app: &mut App, text: &str) {
+    app.handle_paste(text);
+}
+
 /// Render one frame and return its buffer.
 pub fn draw(app: &mut App, width: u16, height: u16) -> Buffer {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).expect("test terminal");

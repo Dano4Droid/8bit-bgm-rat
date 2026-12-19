@@ -6,6 +6,7 @@
 
 mod grid;
 mod params;
+mod paste;
 mod range;
 mod render;
 mod resolve;
@@ -28,6 +29,7 @@ use super::app::App;
 use super::format::layout_text;
 use super::playback::PlaybackKind;
 
+pub(crate) use paste::paste;
 pub(crate) use range::Clipboard;
 pub(crate) use resolve::{bpm, effective_timing};
 #[cfg(test)]

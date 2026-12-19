@@ -28,6 +28,7 @@ mod input;
 pub(crate) mod library;
 mod mouse;
 pub mod operations;
+mod paste;
 mod pattern_actions;
 mod playback;
 mod regeneration;

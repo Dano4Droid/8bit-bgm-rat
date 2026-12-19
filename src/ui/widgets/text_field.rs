@@ -95,6 +95,25 @@ impl TextField {
         }
     }
 
+    /// Insert pasted text at the cursor with the same charset filtering and
+    /// length cap as key typing; rejected characters are dropped.
+    pub fn insert_str(&mut self, text: &str) -> TextFieldOutcome {
+        let mut edited = false;
+        for c in text.chars() {
+            if c.is_control() || !self.accepts(c) || self.value.len() >= self.max_chars {
+                continue;
+            }
+            self.value.insert(self.cursor, c);
+            self.cursor += 1;
+            edited = true;
+        }
+        if edited {
+            TextFieldOutcome::Edited
+        } else {
+            TextFieldOutcome::Ignored
+        }
+    }
+
     /// Apply one key.
     pub fn handle_key(&mut self, key: KeyEvent) -> TextFieldOutcome {
         if key.modifiers.contains(KeyModifiers::CONTROL)
@@ -250,5 +269,34 @@ mod tests {
             field.handle_key(key(KeyCode::Char('a')));
         }
         assert_eq!(field.value().chars().count(), NAME_MAX_CHARS);
+    }
+
+    #[test]
+    fn insert_str_inserts_at_the_cursor_and_filters_by_charset_and_cap() {
+        let mut field = TextField::name("old");
+        field.cursor = 1;
+        assert_eq!(field.insert_str("!N\new"), TextFieldOutcome::Edited);
+        assert_eq!(field.value(), "oNewld");
+        assert_eq!(field.cursor(), 4);
+
+        let mut field = TextField::name("");
+        assert_eq!(field.insert_str("!.#"), TextFieldOutcome::Ignored);
+        assert_eq!(field.value(), "");
+
+        let mut field = TextField::name("");
+        field.insert_str(&"a".repeat(80));
+        assert_eq!(field.value().chars().count(), NAME_MAX_CHARS);
+        assert_eq!(field.insert_str("b"), TextFieldOutcome::Ignored);
+    }
+
+    #[test]
+    fn insert_str_drops_controls_and_respects_the_pattern_charset() {
+        let mut field = TextField::new("ab");
+        field.insert_str("\n\r\t!");
+        assert_eq!(field.value(), "ab!");
+
+        let mut field = TextField::pattern_name("ab");
+        field.insert_str(" \n*é~");
+        assert_eq!(field.value(), "ab *~");
     }
 }

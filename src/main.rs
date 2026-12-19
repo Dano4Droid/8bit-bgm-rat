@@ -14,7 +14,10 @@ use ratatui::crossterm::execute;
 use ratatui::crossterm::terminal::{
     EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
 };
-use ratatui::crossterm::{cursor::Show, event::EnableMouseCapture};
+use ratatui::crossterm::{
+    cursor::Show,
+    event::{DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture},
+};
 
 use bgmrat::{audio, ui};
 
@@ -49,9 +52,10 @@ fn restore_terminal() -> io::Result<()> {
     let raw_mode = disable_raw_mode();
     execute!(
         stdout(),
+        DisableBracketedPaste,
         LeaveAlternateScreen,
         Show,
-        ratatui::crossterm::event::DisableMouseCapture
+        DisableMouseCapture
     )
     .and(raw_mode)
 }
@@ -72,7 +76,12 @@ fn install_panic_hook(restored: Arc<AtomicBool>) {
 
 fn setup_terminal() -> io::Result<Term> {
     enable_raw_mode()?;
-    execute!(stdout(), EnterAlternateScreen, EnableMouseCapture)?;
+    execute!(
+        stdout(),
+        EnterAlternateScreen,
+        EnableMouseCapture,
+        EnableBracketedPaste
+    )?;
     Terminal::new(CrosstermBackend::new(stdout()))
 }
 

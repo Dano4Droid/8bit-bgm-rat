@@ -105,6 +105,28 @@ pub(super) fn name_row_key(app: &mut App, state: &mut LibraryState, key: KeyEven
         let outcome = field.handle_key(key);
         (outcome, field.value())
     };
+    apply_name_outcome(app, state, outcome, value)
+}
+
+/// Insert pasted text into the focused name row with the field's charset and cap.
+pub(super) fn name_row_paste(app: &mut App, state: &mut LibraryState, text: &str) {
+    sync_name_field(app, state);
+    let Some(field) = state.name_field.as_mut() else {
+        return;
+    };
+    let (outcome, value) = {
+        let outcome = field.insert_str(text);
+        (outcome, field.value())
+    };
+    apply_name_outcome(app, state, outcome, value);
+}
+
+fn apply_name_outcome(
+    app: &mut App,
+    state: &mut LibraryState,
+    outcome: TextFieldOutcome,
+    value: String,
+) -> bool {
     match outcome {
         TextFieldOutcome::Edited => {
             // Cursor moves arrive as `Edited` too; only a changed value is an edit,

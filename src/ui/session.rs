@@ -37,6 +37,7 @@ pub fn run<B: Backend<Error = io::Error>>(
                 }
             }
             Event::Mouse(mouse) => app.handle_mouse(mouse),
+            Event::Paste(text) => app.handle_paste(&text),
             _ => {}
         }
         app.drain_api_requests();
