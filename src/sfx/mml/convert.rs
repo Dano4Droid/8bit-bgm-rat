@@ -324,6 +324,12 @@ fn repeat_body(
     if body.is_empty() {
         return Ok(());
     }
+    if !contains_event(body) {
+        // Zero-duration state repeats are idempotent at one tick: their final
+        // state (and side-effect definitions) are reached by one pass, so a
+        // huge count stays exactly representable without expanding it.
+        return expand_commands(body, out);
+    }
     if play_count as usize > MAX_EXPANDED_COMMANDS {
         return Err("repeat expands beyond the representable grid".to_owned());
     }
@@ -331,6 +337,16 @@ fn repeat_body(
         expand_commands(body, out)?;
     }
     Ok(())
+}
+
+fn contains_event(commands: &[MmlCommand]) -> bool {
+    commands.iter().any(|command| match command {
+        MmlCommand::Note { .. } | MmlCommand::Rest { .. } | MmlCommand::SustainedNote { .. } => {
+            true
+        }
+        MmlCommand::Sequence { commands, .. } => contains_event(commands),
+        _ => false,
+    })
 }
 
 fn check_cap(out: &[MmlCommand]) -> Result<(), String> {

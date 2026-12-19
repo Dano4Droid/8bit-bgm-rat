@@ -38,9 +38,8 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     let resolution = sfx
         .grid_resolution_label()
         .unwrap_or_else(|| "-".to_owned());
-    let tempo = sfx.shared_tempo();
     let header = format!(
-        "SFX  {name}{dirty}  voice {}/{count}  {state}  focus {focus}  res {resolution}  tempo {tempo}  oct {}  loop {}",
+        "SFX  {name}{dirty}  voice {}/{count}  {state}  focus {focus}  res {resolution}  oct {}  loop {}",
         selected + 1,
         app.sfx_ui.entry_octave,
         if app.sfx_ui.loop_enabled { "on" } else { "off" }

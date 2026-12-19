@@ -203,3 +203,18 @@ fn regeneration_uses_exact_duration_tokens_dots_and_ampersand_extensions() {
     assert!(text.contains("D8."), "{text}");
     assert_eq!(note_durations(text), [(60, 12), (62, 36)]);
 }
+
+#[test]
+fn extending_a_timed_voice_materializes_its_tail_at_the_old_end_boundary() {
+    let (_directory, mut service) = converted(&["c4 @2"]);
+    assert_eq!(service.grid_tail(0), Some("@2"));
+    assert!(service.set_grid_cell(0, 1, GridCell::Note(62)).unwrap());
+    assert_eq!(service.grid_tail(0), Some(""));
+    assert_eq!(service.grid_command(0, 1), Some("@2"));
+    assert_eq!(service.grid_cell(0, 1), Some(GridCell::Note(62)));
+    assert_eq!(service.voice(0), Some("T120 C4 @2 D4"));
+    let mut reparse = service_with(&[service.voice(0).unwrap()]).1;
+    reparse.convert_to_grid().unwrap();
+    assert_eq!(reparse.grid_command(0, 1), Some("@2"));
+    assert_eq!(reparse.grid_tail(0), Some(""));
+}

@@ -127,7 +127,9 @@ pub(crate) fn parse_string(stream: &mut CharStream, literal: &str) -> Result<Str
     for expected in literal.chars() {
         match stream.peek() {
             Some(character) if character.eq_ignore_ascii_case(&expected) => {
-                parsed.push(stream.advance().unwrap());
+                if let Some(advanced) = stream.advance() {
+                    parsed.push(advanced);
+                }
             }
             Some(character) => {
                 parsed.push(character);

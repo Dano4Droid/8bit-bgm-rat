@@ -95,6 +95,14 @@ fn positive_repeats_expand_and_infinite_repeats_refuse_whole_conversion() {
     let (_directory, service) = converted(&["[[c4 d4]2 e4]2"]);
     assert_eq!(service.grid_timed_rows(), 10);
 
+    let (_directory, service) = converted(&["[V50]1000001 c4"]);
+    assert_eq!(service.grid_timed_rows(), 1);
+    assert_eq!(service.grid_cell(0, 0), Some(GridCell::Note(60)));
+    assert_eq!(service.grid_command(0, 0), Some("V50"));
+
+    let (_directory, service) = converted(&["[T140]1000001 c4"]);
+    assert_eq!(service.shared_tempo(), 140);
+
     for text in ["[c4]", "[c4]0", "[c4&]0 c4"] {
         let (_directory, mut service) = service_with(&[text]);
         service

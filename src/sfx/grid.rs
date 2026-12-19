@@ -37,11 +37,6 @@ impl GridVoice {
     pub fn len(&self) -> usize {
         self.cells.len()
     }
-
-    /// Whether the voice has no timed rows and no state commands.
-    pub fn is_empty(&self) -> bool {
-        self.cells.is_empty() && self.tail.trim().is_empty()
-    }
 }
 
 /// Whole-document SFX grid state, atomically paired with document snapshots.
@@ -105,11 +100,6 @@ impl SfxGrid {
     /// One voice's grid.
     pub fn voice(&self, index: usize) -> Option<&GridVoice> {
         self.voices.get(index)
-    }
-
-    /// Number of voices represented in the grid.
-    pub fn voice_count(&self) -> usize {
-        self.voices.len()
     }
 
     /// One note cell, if the row is inside that voice's timed length.

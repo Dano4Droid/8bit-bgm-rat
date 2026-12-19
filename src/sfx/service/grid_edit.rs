@@ -114,9 +114,15 @@ impl SfxService {
                 target.tail = String::new();
                 changed = true;
             } else {
-                if row >= target.cells.len() {
+                let old_len = target.cells.len();
+                if row >= old_len {
                     target.cells.resize(row + 1, GridCell::Hold);
                     target.commands.resize(row + 1, String::new());
+                    let tail = target.tail.trim().to_owned();
+                    if !tail.is_empty() {
+                        target.commands[old_len] = tail;
+                        target.tail.clear();
+                    }
                     changed = true;
                 }
                 if target.cells[row] != cell {

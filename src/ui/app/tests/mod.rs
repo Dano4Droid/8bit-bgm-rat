@@ -65,6 +65,7 @@ mod regeneration_tracker_keys;
 mod regeneration_tracker_lifecycle;
 mod sfx_editor;
 mod sfx_grid;
+mod sfx_grid_edit;
 mod sfx_history;
 mod sfx_lifecycle;
 mod sfx_mode;

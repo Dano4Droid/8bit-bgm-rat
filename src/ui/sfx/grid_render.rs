@@ -70,7 +70,7 @@ pub(crate) fn draw_grid(app: &mut App, frame: &mut Frame, area: Rect) {
         }
         let mut spans: Vec<Span> = Vec::new();
         let marker = if row == timed_rows { "^" } else { " " };
-        spans.push(Span::raw(format!("{row:>2}{marker} ")));
+        spans.push(Span::raw(format!("{row:>3}{marker}")));
         for voice_index in 0..voice_count {
             let voice = sfx.grid().voice(voice_index);
             let cell = voice.and_then(|voice| voice.cells.get(row).copied());
