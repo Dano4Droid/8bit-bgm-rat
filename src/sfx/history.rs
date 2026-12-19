@@ -7,15 +7,23 @@
 use std::collections::VecDeque;
 
 use super::document::SfxDocument;
+use super::grid::SfxGrid;
 
 /// Maximum number of undo snapshots kept for an SFX document.
 pub(crate) const UNDO_CAP: usize = 100;
 
+/// One atomic content snapshot: texts and their derived grid state.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SfxSnapshot {
+    pub document: SfxDocument,
+    pub grid: SfxGrid,
+}
+
 /// Snapshot undo/redo stacks for one SFX document.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct SfxHistory {
-    undo: VecDeque<SfxDocument>,
-    redo: Vec<SfxDocument>,
+    undo: VecDeque<SfxSnapshot>,
+    redo: Vec<SfxSnapshot>,
     typing_open: bool,
 }
 
@@ -23,7 +31,7 @@ impl SfxHistory {
     /// Record `before` for a mutation. With `coalesce` and an open typing
     /// group the existing snapshot is kept, merging the edit into it;
     /// otherwise a new snapshot is pushed and any redo history is dropped.
-    pub(crate) fn record(&mut self, before: &SfxDocument, coalesce: bool) {
+    pub(crate) fn record(&mut self, before: &SfxSnapshot, coalesce: bool) {
         if coalesce && self.typing_open {
             self.redo.clear();
             return;
@@ -50,7 +58,7 @@ impl SfxHistory {
     }
 
     /// Pop the previous snapshot, pushing `current` onto redo.
-    pub(crate) fn undo(&mut self, current: &SfxDocument) -> Option<SfxDocument> {
+    pub(crate) fn undo(&mut self, current: &SfxSnapshot) -> Option<SfxSnapshot> {
         let previous = self.undo.pop_back()?;
         self.redo.push(current.clone());
         self.typing_open = false;
@@ -58,7 +66,7 @@ impl SfxHistory {
     }
 
     /// Pop the next redo snapshot, pushing `current` onto undo.
-    pub(crate) fn redo(&mut self, current: &SfxDocument) -> Option<SfxDocument> {
+    pub(crate) fn redo(&mut self, current: &SfxSnapshot) -> Option<SfxSnapshot> {
         let next = self.redo.pop()?;
         self.undo.push_back(current.clone());
         if self.undo.len() > UNDO_CAP {

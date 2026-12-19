@@ -6,6 +6,14 @@
 
 use thiserror::Error;
 
+/// One per-voice reason a Convert to grid refused the whole conversion.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConversionReason {
+    /// 1-based voice number for user-facing messages.
+    pub voice: usize,
+    pub message: String,
+}
+
 /// Why an SFX document, name or operation was refused.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum SfxError {
@@ -34,6 +42,15 @@ pub enum SfxError {
     /// Reading, writing or serializing the workspace failed.
     #[error("{message}")]
     Io { message: String },
+    /// A grid edit was attempted while the grid is stale or out of bounds.
+    #[error("{message}")]
+    Grid { message: String },
+    /// Convert to grid refused the whole conversion with per-voice reasons.
+    #[error("{message}")]
+    Conversion {
+        message: String,
+        reasons: Vec<ConversionReason>,
+    },
 }
 
 impl SfxError {

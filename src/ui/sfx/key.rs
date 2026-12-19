@@ -52,6 +52,14 @@ pub(crate) fn key(app: &mut App, key: KeyEvent) {
                     app.sfx_redo_action();
                     return;
                 }
+                'g' if !picker_open => {
+                    app.convert_sfx_to_grid();
+                    return;
+                }
+                't' if !picker_open => {
+                    app.trim_sfx_selected_to_cursor();
+                    return;
+                }
                 '1'..='4' if !picker_open => {
                     let index = (character as u8 - b'1') as usize;
                     select_voice(app, index);
@@ -67,7 +75,15 @@ pub(crate) fn key(app: &mut App, key: KeyEvent) {
     }
 
     if alt {
-        // Music octave shortcuts are blocked while SFX is active.
+        // Music octave shortcuts are blocked while SFX is active; the SFX
+        // editor keeps its own full-range entry octave instead.
+        if app.sfx_ui.picker.is_none() {
+            match key.code {
+                KeyCode::Left => app.shift_sfx_entry_octave(-1),
+                KeyCode::Right => app.shift_sfx_entry_octave(1),
+                _ => {}
+            }
+        }
         return;
     }
 
@@ -103,30 +119,18 @@ pub(crate) fn key(app: &mut App, key: KeyEvent) {
 
     match app.sfx_ui.focus {
         SfxFocus::Text => editor::key(app, key),
-        SfxFocus::Grid => grid_key(app, key),
+        SfxFocus::Grid => super::grid::grid_key(app, key),
     }
 }
 
-fn grid_key(app: &mut App, key: KeyEvent) {
-    match key.code {
-        KeyCode::Char('?') => {
-            app.help_open = true;
-            app.help_page = 0;
-            app.help_page_count = 1;
-            app.last_strip_note = None;
-        }
-        KeyCode::Char('[') | KeyCode::Char(']') => app.set_status(SHOW_CLOSE_HINT),
-        _ => app.set_status(SHOW_CLOSE_HINT),
-    }
-}
-
-fn select_voice(app: &mut App, index: usize) {
+pub(super) fn select_voice(app: &mut App, index: usize) {
     let count = app.sfx.as_ref().map_or(0, |sfx| sfx.voice_count());
     if index >= count {
         return;
     }
     app.close_sfx_typing_group();
     app.sfx_ui.selected_voice = index;
+    app.sfx_ui.grid_column = index * 2;
     let text = app
         .sfx
         .as_ref()
@@ -145,8 +149,10 @@ fn add_voice(app: &mut App) {
         Ok(index) => {
             app.stop_sfx_playback_for_edit();
             app.sfx_ui.selected_voice = index;
+            app.sfx_ui.grid_column = index * 2;
             app.sfx_ui.cursor = 0;
             app.sfx_ui.scroll = 0;
+            app.clamp_sfx_grid_view();
             app.status.clear();
         }
         Err(error) => app.set_status(error.message()),
@@ -164,13 +170,10 @@ fn remove_voice(app: &mut App) {
             let count = app.sfx.as_ref().map_or(1, |sfx| sfx.voice_count());
             let next = selected.min(count.saturating_sub(1));
             app.sfx_ui.selected_voice = next;
-            let text = app
-                .sfx
-                .as_ref()
-                .and_then(|sfx| sfx.voice(next))
-                .unwrap_or("");
-            app.sfx_ui.cursor = text.chars().count();
+            app.sfx_ui.grid_column = next * 2;
+            app.sync_text_cursor();
             app.sfx_ui.scroll = 0;
+            app.clamp_sfx_grid_view();
             app.status.clear();
         }
         Err(error) => app.set_status(error.message()),

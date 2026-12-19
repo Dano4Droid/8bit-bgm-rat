@@ -3,6 +3,8 @@
 mod actions;
 mod editor;
 mod files;
+mod grid;
+mod grid_render;
 mod history;
 mod key;
 mod picker;

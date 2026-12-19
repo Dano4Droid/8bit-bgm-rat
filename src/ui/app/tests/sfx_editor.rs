@@ -341,8 +341,8 @@ fn focus_tab_help_precedence_and_text_bracket_typing() {
     press(&mut app, KeyCode::Char(' '));
     assert_eq!(
         app.status_message(),
-        Some("Close SFX to return to music"),
-        "blocked transport key shows the mode-lock message"
+        Some("Convert to grid first (Ctrl+G)"),
+        "grid note keys are blocked until the stale text is converted"
     );
     press_with(&mut app, KeyCode::Char('l'), KeyModifiers::CONTROL);
     assert_eq!(

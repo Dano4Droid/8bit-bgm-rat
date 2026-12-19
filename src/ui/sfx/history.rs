@@ -47,7 +47,8 @@ impl App {
         }
     }
 
-    /// Keep the selected voice and cursor inside the restored document.
+    /// Keep the selected voice, text cursor and grid cursor inside the
+    /// restored document.
     fn clamp_sfx_view(&mut self) {
         let count = self.sfx.as_ref().map_or(1, |sfx| sfx.voice_count());
         let selected = self.sfx_ui.selected_voice.min(count.saturating_sub(1));
@@ -58,5 +59,6 @@ impl App {
             .and_then(|sfx| sfx.voice(selected))
             .map_or(0, |text| text.chars().count());
         self.sfx_ui.cursor = self.sfx_ui.cursor.min(len);
+        self.clamp_sfx_grid_view();
     }
 }

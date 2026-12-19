@@ -1,5 +1,5 @@
-//! Drawing the SFX tab: header, multiline MML pane, validation and the Open
-//! picker overlay.
+//! Drawing the SFX tab: header, multiline MML pane, tracker grid, validation
+//! and the Open picker overlay.
 
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -8,7 +8,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph, Wrap};
 
 use super::super::app::App;
-use super::{SfxFocus, editor};
+use super::{SfxFocus, editor, grid_render};
 
 /// Draw the SFX page (and its picker overlay) into `area`.
 pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
@@ -27,7 +27,7 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
         None => "untitled".to_owned(),
     };
     let dirty = if sfx.is_dirty() { "*" } else { "" };
-    let voice_text = sfx.voice(selected).unwrap_or("");
+    let voice_text = sfx.voice(selected).unwrap_or("").to_owned();
     let overall = sfx.validate();
     let selected_error = sfx.validate_voice_at(selected).err();
     let state = if overall.is_ok() { "valid" } else { "invalid" };
@@ -35,8 +35,12 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
         SfxFocus::Text => "text",
         SfxFocus::Grid => "grid",
     };
+    let resolution = sfx
+        .grid_resolution_label()
+        .unwrap_or_else(|| "-".to_owned());
+    let tempo = sfx.shared_tempo();
     let header = format!(
-        "SFX  {name}{dirty}  voice {}/{count}  {state}  focus {focus}  oct {}  loop {}",
+        "SFX  {name}{dirty}  voice {}/{count}  {state}  focus {focus}  res {resolution}  tempo {tempo}  oct {}  loop {}",
         selected + 1,
         app.sfx_ui.entry_octave,
         if app.sfx_ui.loop_enabled { "on" } else { "off" }
@@ -73,7 +77,7 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     );
     let block = Block::bordered().title(title);
     let inner = block.inner(pane);
-    let (cursor_line, cursor_column) = line_and_column(voice_text, app.sfx_ui.cursor);
+    let (cursor_line, cursor_column) = line_and_column(&voice_text, app.sfx_ui.cursor);
     let lines: Vec<String> = voice_text.split('\n').map(str::to_owned).collect();
     let capacity = usize::from(inner.height.max(1));
     if cursor_line < app.sfx_ui.scroll {
@@ -101,6 +105,8 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
             .block(block),
         pane,
     );
+
+    grid_render::draw_grid(app, frame, grid_pane);
 
     if app.sfx_ui.picker.is_some() {
         draw_picker(app, frame, area);

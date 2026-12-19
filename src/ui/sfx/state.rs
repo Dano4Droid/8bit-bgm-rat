@@ -43,8 +43,14 @@ pub(crate) struct SfxUiState {
     pub picker: Option<SfxPicker>,
     /// Runtime-only loop placeholder for later playback tickets.
     pub loop_enabled: bool,
-    /// SFX-local note entry octave placeholder (`O-1..O9`).
+    /// SFX-local note entry octave (`O-1..O9`).
     pub entry_octave: i8,
+    /// Grid cursor row (0 = first row; `timed_rows` is the editable pad row).
+    pub grid_row: usize,
+    /// Grid cursor cell column: `voice * 2` note, `voice * 2 + 1` command.
+    pub grid_column: usize,
+    /// First visible grid row.
+    pub grid_scroll: usize,
 }
 
 impl SfxUiState {
@@ -57,6 +63,9 @@ impl SfxUiState {
             picker: None,
             loop_enabled: false,
             entry_octave: 4,
+            grid_row: 0,
+            grid_column: 0,
+            grid_scroll: 0,
         }
     }
 
