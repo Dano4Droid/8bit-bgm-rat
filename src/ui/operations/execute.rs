@@ -11,7 +11,7 @@ use crate::model::note::bpm;
 use crate::storage::{list_songs, load_song, song_path};
 
 use super::super::app::App;
-use super::super::files::{FileKind, FileRow};
+use super::super::files::FileRow;
 use super::outputs::OperationOutput;
 use super::requests::OperationRequest;
 use super::support::{open_song, pattern};
@@ -334,15 +334,14 @@ fn song_list(app: &App) -> Result<Vec<FileRow>, OperationError> {
             ),
             Err(_) => (String::new(), None, 0, 0),
         };
-        rows.push(FileRow {
-            kind: FileKind::Song,
-            name: entry.name,
+        rows.push(FileRow::song(
+            entry.name,
             title,
             bpm,
             bars,
             patterns,
-            modified: entry.modified,
-        });
+            entry.modified,
+        ));
     }
     Ok(rows)
 }

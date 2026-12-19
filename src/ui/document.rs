@@ -37,6 +37,14 @@ impl App {
         }
     }
 
+    /// The selected Files row when it is a song; SFX rows are ignored by
+    /// song-only row actions.
+    fn selected_song_row(&self) -> Option<&super::files::FileRow> {
+        self.files
+            .get(self.file_selection)
+            .filter(|row| row.kind == super::files::FileKind::Song)
+    }
+
     /// Open the selected Files row, prompting first when the song is dirty.
     pub(crate) fn open_selected_song(&mut self) {
         // Opening a song while an SFX is active is a cross-mode document
@@ -45,11 +53,7 @@ impl App {
         if self.sfx.is_some() {
             return;
         }
-        let Some(row) = self
-            .files
-            .get(self.file_selection)
-            .filter(|row| row.kind == super::files::FileKind::Song)
-        else {
+        let Some(row) = self.selected_song_row() else {
             return;
         };
         let name = row.name.clone();
@@ -217,11 +221,7 @@ impl App {
     }
 
     pub(crate) fn prompt_rename_song(&mut self) {
-        let Some(row) = self
-            .files
-            .get(self.file_selection)
-            .filter(|row| row.kind == super::files::FileKind::Song)
-        else {
+        let Some(row) = self.selected_song_row() else {
             return;
         };
         let name = row.name.clone();
@@ -233,11 +233,7 @@ impl App {
     }
 
     pub(crate) fn prompt_delete_song(&mut self) {
-        let Some(row) = self
-            .files
-            .get(self.file_selection)
-            .filter(|row| row.kind == super::files::FileKind::Song)
-        else {
+        let Some(row) = self.selected_song_row() else {
             return;
         };
         self.dialog = Some(Dialog::confirm(
