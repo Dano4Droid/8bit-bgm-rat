@@ -173,7 +173,10 @@ pub fn refresh_with_selection(app: &mut App, prefer: Option<(FileKind, &str)>) {
     let mut rows: Vec<FileRow> = songs;
     rows.extend(sfx);
     app.files = rows;
-    app.file_selection = prefer
+    let wanted = prefer
+        .map(|(kind, name)| (kind, name.to_owned()))
+        .or(previous_selection);
+    app.file_selection = wanted
         .and_then(|(kind, name)| {
             app.files
                 .iter()
