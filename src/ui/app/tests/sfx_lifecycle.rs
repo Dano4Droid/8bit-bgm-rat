@@ -6,6 +6,7 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
 use super::{press, press_with, retype};
 use crate::sfx::SfxService;
+use crate::sfx::storage::sfx_path;
 use crate::ui::dialog::Dialog;
 use crate::ui::screen::Tab;
 use crate::ui::test_support::{draw, row_text};
@@ -25,10 +26,6 @@ fn save_sfx(directory: &Path, name: &str, text: &str) {
     let mut service = SfxService::new(directory);
     service.set_voice_text(0, text.to_owned()).unwrap();
     service.save_as(name, true).unwrap();
-}
-
-fn sfx_path(directory: &Path, name: &str) -> std::path::PathBuf {
-    directory.join("sfx").join(format!("{name}.bgmrat-sfx"))
 }
 
 fn picker_names(app: &crate::ui::App) -> Vec<String> {

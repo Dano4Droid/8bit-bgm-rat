@@ -106,6 +106,45 @@ fn rename_requires_a_saved_binding_and_a_free_target_unless_overwrite() {
     let error = service.rename("Target", "bad:name", false).unwrap_err();
     assert!(error.message().starts_with("sfx name"), "{error:?}");
     assert_eq!(service.filename(), Some("Target"));
+
+    // Renaming another file onto the active binding is refused even with
+    // overwrite, so the active saved content can never be replaced underneath
+    // its live document and saved marker.
+    save_new(directory.path(), "Third", "f4");
+    let before = service.clone();
+    let error = service.rename("Third", "Target", true).unwrap_err();
+    assert!(matches!(error, SfxError::Conflict { .. }), "{error:?}");
+    assert_eq!(service, before);
+    assert!(sfx_path(directory.path(), "Third").exists());
+    assert_eq!(
+        SfxService::open(directory.path(), "Target")
+            .unwrap()
+            .voice(0),
+        Some("c4")
+    );
+}
+
+#[test]
+fn inactive_rename_and_delete_leave_active_document_and_typing_group_untouched() {
+    let directory = workspace();
+    save_new(directory.path(), "Other", "d4");
+    let mut service = SfxService::new(directory.path());
+    service.edit_voice_text(0, "c".to_owned(), true).unwrap();
+    let before = service.clone();
+    service.rename("Other", "Moved", false).unwrap();
+    assert_eq!(
+        service, before,
+        "inactive rename leaves typing/history alone"
+    );
+    service.delete("Moved", true).unwrap();
+    assert_eq!(
+        service, before,
+        "inactive delete leaves typing/history alone"
+    );
+    // The still-open typing group coalesces the next plain character.
+    service.edit_voice_text(0, "cd".to_owned(), true).unwrap();
+    service.undo().unwrap();
+    assert_eq!(service.voice(0), Some(""));
 }
 
 #[test]

@@ -21,20 +21,21 @@ impl App {
     }
 
     /// Reload the picker list after rename/delete/refresh, keeping selection
-    /// on `prefer` when it still exists and clamping otherwise.
-    pub(crate) fn refresh_sfx_picker(&mut self, prefer: Option<&str>) {
+    /// on `prefer` when it still exists and clamping otherwise. Returns
+    /// whether the list scan succeeded; a failure surfaces in the status line.
+    pub(crate) fn refresh_sfx_picker(&mut self, prefer: Option<&str>) -> bool {
         let Some(sfx) = self.sfx.as_ref() else {
-            return;
+            return false;
         };
         let entries = match sfx.list() {
             Ok(entries) => entries,
             Err(error) => {
                 self.set_status(error.message());
-                return;
+                return false;
             }
         };
         let Some(picker) = self.sfx_ui.picker.as_mut() else {
-            return;
+            return true;
         };
         let previous = picker.selection;
         picker.entries = entries;
@@ -47,6 +48,7 @@ impl App {
                     .position(|entry| entry.name.eq_ignore_ascii_case(name))
             })
             .unwrap_or_else(|| previous.min(last));
+        true
     }
 
     /// Prompt to rename the picker's selected saved SFX.
@@ -55,8 +57,8 @@ impl App {
             .sfx_ui
             .picker
             .as_ref()
-            .and_then(|picker| picker.entries.get(picker.selection))
-            .map(|entry| entry.name.clone())
+            .and_then(SfxPicker::selected_name)
+            .map(str::to_owned)
         else {
             self.set_status("no SFX to rename");
             return;
@@ -86,8 +88,8 @@ impl App {
             .sfx_ui
             .picker
             .as_ref()
-            .and_then(|picker| picker.entries.get(picker.selection))
-            .map(|entry| entry.name.clone())
+            .and_then(SfxPicker::selected_name)
+            .map(str::to_owned)
         else {
             self.set_status("no SFX to delete");
             return;
@@ -102,14 +104,26 @@ impl App {
     /// Apply a committed SFX rename prompt, refreshing the picker and
     /// reporting the success or refusal.
     pub(crate) fn rename_sfx_file(&mut self, old: &str, new: &str) -> bool {
-        let Some(sfx) = self.sfx.as_mut() else {
-            self.set_status("no SFX is active");
-            return false;
+        let active_old = self.sfx.as_ref().is_some_and(|sfx| {
+            sfx.filename()
+                .is_some_and(|bound| bound.eq_ignore_ascii_case(old))
+        });
+        let result = match self.sfx.as_mut() {
+            Some(sfx) if active_old => sfx.rename_active(new, false),
+            Some(sfx) => sfx.rename(old, new, false).map(|_| ()),
+            None => {
+                self.set_status("no SFX is active");
+                return false;
+            }
         };
-        match sfx.rename(old, new, false) {
-            Ok(_) => {
-                self.refresh_sfx_picker(Some(new));
-                self.set_status(format!("Renamed SFX {old} to {new}"));
+        match result {
+            Ok(()) => {
+                if active_old {
+                    self.stop_sfx_playback_for_edit();
+                }
+                if self.refresh_sfx_picker(Some(new)) {
+                    self.set_status(format!("Renamed SFX {old} to {new}"));
+                }
                 true
             }
             Err(error) => {
@@ -122,14 +136,25 @@ impl App {
     /// Apply a confirmed SFX delete, refreshing the picker and reporting the
     /// outcome.
     pub(crate) fn delete_sfx_file(&mut self, name: &str) -> bool {
-        let Some(sfx) = self.sfx.as_mut() else {
-            self.set_status("no SFX is active");
-            return false;
+        let active = self.sfx.as_ref().is_some_and(|sfx| {
+            sfx.filename()
+                .is_some_and(|bound| bound.eq_ignore_ascii_case(name))
+        });
+        let result = match self.sfx.as_mut() {
+            Some(sfx) => sfx.delete(name, true),
+            None => {
+                self.set_status("no SFX is active");
+                return false;
+            }
         };
-        match sfx.delete(name, true) {
+        match result {
             Ok(()) => {
-                self.refresh_sfx_picker(None);
-                self.set_status(format!("Deleted SFX {name}"));
+                if active {
+                    self.stop_sfx_playback_for_edit();
+                }
+                if self.refresh_sfx_picker(None) {
+                    self.set_status(format!("Deleted SFX {name}"));
+                }
                 true
             }
             Err(error) => {
@@ -147,6 +172,7 @@ impl App {
         };
         match sfx.open_into(name) {
             Ok(()) => {
+                self.stop_sfx_playback_for_edit();
                 self.sfx_ui.reset_document();
                 let length = self
                     .sfx

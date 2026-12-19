@@ -26,11 +26,18 @@ impl SfxService {
         overwrite: bool,
     ) -> Result<bool, SfxError> {
         let was_active = self.is_bound(name);
-        let changed = storage::rename_sfx(&self.workspace, name, new_name, overwrite)?;
-        if was_active && (changed || self.filename.as_deref() != Some(new_name)) {
-            self.filename = Some(new_name.to_owned());
+        if !was_active && self.is_bound(new_name) {
+            return Err(SfxError::Conflict {
+                message: format!(
+                    "cannot rename SFX \"{name}\" onto \"{new_name}\": it is the active SFX"
+                ),
+            });
         }
-        self.history.close_typing_group();
+        let changed = storage::rename_sfx(&self.workspace, name, new_name, overwrite)?;
+        if was_active && changed {
+            self.filename = Some(new_name.to_owned());
+            self.history.close_typing_group();
+        }
         Ok(was_active)
     }
 
@@ -51,8 +58,8 @@ impl SfxService {
             self.filename = None;
             self.saved = None;
             self.dirty = true;
+            self.history.close_typing_group();
         }
-        self.history.close_typing_group();
         Ok(())
     }
 

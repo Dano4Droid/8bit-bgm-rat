@@ -20,13 +20,11 @@ pub(crate) fn key(app: &mut App, key: KeyEvent) {
         KeyCode::Esc => app.sfx_ui.picker = None,
         KeyCode::F(2) => app.prompt_rename_picker_sfx(),
         KeyCode::Delete => app.prompt_delete_picker_sfx(),
-        KeyCode::Char('r') | KeyCode::Char('R') => app.refresh_sfx_picker(None),
+        KeyCode::Char('r') | KeyCode::Char('R') => {
+            app.refresh_sfx_picker(None);
+        }
         KeyCode::Enter => {
-            let Some(name) = picker
-                .entries
-                .get(picker.selection)
-                .map(|entry| entry.name.clone())
-            else {
+            let Some(name) = picker.selected_name().map(str::to_owned) else {
                 return;
             };
             if app.sfx_dirty() {

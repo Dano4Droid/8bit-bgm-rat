@@ -28,6 +28,9 @@ pub enum SfxError {
     /// An undo/redo request has no snapshot to restore.
     #[error("{message}")]
     History { message: String },
+    /// The operation would collide with the active document's binding.
+    #[error("{message}")]
+    Conflict { message: String },
     /// Reading, writing or serializing the workspace failed.
     #[error("{message}")]
     Io { message: String },

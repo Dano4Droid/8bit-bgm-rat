@@ -130,6 +130,9 @@ impl App {
     /// Replace the active SFX with a new untitled clean one-voice document,
     /// resetting loop/entry placeholders and picker state.
     pub(crate) fn new_sfx(&mut self) {
+        if self.sfx.is_some() {
+            self.stop_sfx_playback_for_edit();
+        }
         if let Some(sfx) = self.sfx.as_mut() {
             sfx.new_document();
             self.sfx_ui.reset_document();

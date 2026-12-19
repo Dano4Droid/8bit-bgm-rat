@@ -23,6 +23,12 @@ impl SfxPicker {
             selection: 0,
         }
     }
+
+    pub(crate) fn selected_name(&self) -> Option<&str> {
+        self.entries
+            .get(self.selection)
+            .map(|entry| entry.name.as_str())
+    }
 }
 
 /// SFX tab view state (not part of the saved document).
