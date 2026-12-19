@@ -66,7 +66,11 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
         Layout::vertical([Constraint::Length(header_height), Constraint::Min(0)]).split(area);
     frame.render_widget(Paragraph::new(header_lines), chunks[0]);
 
-    let pane = chunks[1];
+    let split =
+        Layout::vertical([Constraint::Percentage(35), Constraint::Percentage(65)]).split(chunks[1]);
+    let pane = split[0];
+    let grid_pane = split[1];
+
     let title = format!(
         "Voice {} — MML ({})",
         selected + 1,

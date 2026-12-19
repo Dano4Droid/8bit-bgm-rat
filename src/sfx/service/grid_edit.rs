@@ -3,6 +3,7 @@
 use super::super::error::SfxError;
 use super::super::grid::{GridCell, GridVoice, SfxGrid};
 use super::super::mml::regenerate::regenerate_voice;
+use super::SfxService;
 
 const MAX_GRID_ROWS: usize = 1_000_000;
 const STALE_MESSAGE: &str = "Convert to grid first (Ctrl+G)";
