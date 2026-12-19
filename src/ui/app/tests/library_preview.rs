@@ -114,7 +114,7 @@ fn a_drums_preview_replaces_playback_compiles_the_row_and_leaves_song_state_alon
     app.set_tab(Tab::Library);
     library::show_page(&mut app, Page::Drums);
     press(&mut app, KeyCode::Char('p'));
-    app.set_tab(Tab::Songs);
+    app.set_tab(Tab::Files);
     assert!(app.preview.is_none());
     app.set_tab(Tab::Library);
     library::show_page(&mut app, Page::Drums);

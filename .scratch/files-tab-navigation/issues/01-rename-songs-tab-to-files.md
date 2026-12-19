@@ -4,10 +4,10 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Tab label reads `Files`, page heading reads `Files in this folder`, and the help topic title and help-topic test names read `Files`.
-- [ ] Shared file-manager identity is renamed to Files names everywhere (no stale Songs naming on the shared tab/module/row/command/list-id/state types); song-specific operations keep song names.
-- [ ] README and any in-app text that names the Songs tab now say Files.
-- [ ] All existing app UI tests pass with updated names/labels; no behavior change (tab cycling, SFX entry by tab, song/file actions, help-topic order all unchanged).
-- [ ] Formatter is clean and the affected tests are green.
+- [x] Tab label reads `Files`, page heading reads `Files in this folder`, and the help topic title and help-topic test names read `Files`.
+- [x] Shared file-manager identity is renamed to Files names everywhere (no stale Songs naming on the shared tab/module/row/command/list-id/state types); song-specific operations keep song names.
+- [x] README and any in-app text that names the Songs tab now says Files.
+- [x] All existing app UI tests pass with updated names/labels; no behavior change (tab cycling, SFX entry by tab, song/file actions, help-topic order all unchanged).
+- [x] Formatter is clean and the affected tests are green.

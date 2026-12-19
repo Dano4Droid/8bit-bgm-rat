@@ -219,7 +219,7 @@ mod tests {
     fn tab_rects_fit_all_labels_in_order() {
         let rects = tab_rects(Rect::new(0, 1, 110, 1));
         assert_eq!(rects.len(), Tab::ALL.len());
-        assert_eq!(rects[0].0, Tab::Songs);
+        assert_eq!(rects[0].0, Tab::Files);
         assert_eq!(rects[5].0, Tab::Sfx);
         #[cfg(windows)]
         assert_eq!(rects[6].0, Tab::Chat);

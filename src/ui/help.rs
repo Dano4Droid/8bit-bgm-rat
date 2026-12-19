@@ -52,7 +52,7 @@ const TOPICS: &[Topic] = &[
         ],
     },
     Topic {
-        title: "Songs",
+        title: "Files",
         blocks: &[
             TopicBlock::entry("Up/Down", "move the selection"),
             TopicBlock::entry("PageUp/PageDown", "move the selection by ten"),

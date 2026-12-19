@@ -16,7 +16,7 @@ use crate::model::song::{RowChoice, SongGenerator};
 use crate::model::step::{Lane, Meter};
 use crate::model::tone::Tone;
 
-use super::super::songs::SongRow;
+use super::super::files::FileRow;
 use super::outputs_app::AppOutput;
 use super::outputs_file::FileOutput;
 use super::song_analysis::SongAnalysis;
@@ -26,7 +26,7 @@ use super::types::{LibraryKind, RegenLane};
 /// The typed result of one operation.
 #[derive(Debug, Clone, PartialEq)]
 pub enum OperationOutput {
-    SongList(Vec<SongRow>),
+    SongList(Vec<FileRow>),
     PatternRenamed {
         pattern_id: PatternId,
         previous_name: String,

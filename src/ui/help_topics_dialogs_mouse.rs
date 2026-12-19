@@ -85,7 +85,7 @@ pub const MOUSE_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "wheel",
-            "over the Songs and Configs tables moves the selection by three rows; over help, pages backward / forward one page",
+            "over the Files and Configs tables moves the selection by three rows; over help, pages backward / forward one page",
         ),
         TopicBlock::entry(
             "drag S/E",

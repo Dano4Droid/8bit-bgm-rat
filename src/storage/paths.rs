@@ -16,7 +16,7 @@ pub const TEMPLATE_EXTENSION: &str = "bgmrat-config";
 /// File name of the app-level settings file.
 pub const SETTINGS_FILE_NAME: &str = ".bgmrat-settings";
 
-/// One row of the Songs or Configs table.
+/// One row of the Files or Configs table.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FileEntry {
     /// File stem, without the extension.

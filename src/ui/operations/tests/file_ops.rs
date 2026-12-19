@@ -128,7 +128,7 @@ fn open_song_over_dirty_needs_discard_and_swaps_the_binding() {
     seed_song_file(directory.path(), &app, "Other");
     assert!(app.save_to("First", None));
     app.mark_edited();
-    app.set_tab(Tab::Songs);
+    app.set_tab(Tab::Files);
     let before = app.song.clone();
 
     let error = execute(
@@ -161,7 +161,7 @@ fn open_song_over_dirty_needs_discard_and_swaps_the_binding() {
     assert_eq!(output.summary().as_deref(), Some("Opened song \"Other\""));
     assert_eq!(
         app.tab(),
-        Tab::Songs,
+        Tab::Files,
         "tab switching stays a UI-handler effect"
     );
 }

@@ -37,9 +37,9 @@ impl App {
         }
     }
 
-    /// Open the selected Songs row, prompting first when the song is dirty.
+    /// Open the selected Files row, prompting first when the song is dirty.
     pub(crate) fn open_selected_song(&mut self) {
-        let Some(row) = self.songs.get(self.song_selection) else {
+        let Some(row) = self.files.get(self.file_selection) else {
             return;
         };
         let name = row.name.clone();
@@ -195,7 +195,7 @@ impl App {
     }
 
     pub(crate) fn prompt_rename_song(&mut self) {
-        let Some(row) = self.songs.get(self.song_selection) else {
+        let Some(row) = self.files.get(self.file_selection) else {
             return;
         };
         let name = row.name.clone();
@@ -207,7 +207,7 @@ impl App {
     }
 
     pub(crate) fn prompt_delete_song(&mut self) {
-        let Some(row) = self.songs.get(self.song_selection) else {
+        let Some(row) = self.files.get(self.file_selection) else {
             return;
         };
         self.dialog = Some(Dialog::confirm(

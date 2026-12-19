@@ -5,9 +5,9 @@ use ratatui::layout::Rect;
 
 use super::screen::Tab;
 
-/// A command a Songs-page button runs.
+/// A command a Files-page button runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SongCommand {
+pub enum FileCommand {
     New,
     Open,
     Save,
@@ -47,7 +47,7 @@ pub enum ConfigCommand {
 /// A scrollable area a wheel event may target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ListId {
-    Songs,
+    Files,
     Templates,
     Help,
     Chat,
@@ -57,9 +57,9 @@ pub enum ListId {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MouseAction {
     Tab(Tab),
-    SongRow(usize),
+    FileRow(usize),
     TemplateRow(usize),
-    SongCommand(SongCommand),
+    FileCommand(FileCommand),
     ConfigCommand(ConfigCommand),
     Export,
     SongPatternRow(usize),
@@ -150,10 +150,10 @@ mod tests {
     #[test]
     fn the_topmost_rect_wins() {
         let mut registry = MouseRegistry::default();
-        registry.push(Rect::new(0, 0, 10, 10), MouseAction::Tab(Tab::Songs));
+        registry.push(Rect::new(0, 0, 10, 10), MouseAction::Tab(Tab::Files));
         registry.push(Rect::new(2, 2, 4, 4), MouseAction::Export);
         assert_eq!(registry.action_at(4, 4), Some(MouseAction::Export));
-        assert_eq!(registry.action_at(9, 9), Some(MouseAction::Tab(Tab::Songs)));
+        assert_eq!(registry.action_at(9, 9), Some(MouseAction::Tab(Tab::Files)));
         assert_eq!(registry.action_at(20, 20), None);
         registry.clear();
         assert_eq!(registry.action_at(4, 4), None);

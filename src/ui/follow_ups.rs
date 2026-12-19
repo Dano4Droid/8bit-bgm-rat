@@ -50,11 +50,11 @@ impl App {
                     super::tracker::refresh_lanes(self);
                 }
             }
-            // A rename/delete changes the song files the Songs table shows,
+            // A rename/delete changes the song files the Files table shows,
             // exactly as the UI handlers refresh it after their commits.
             OperationOutput::File(FileOutput::SongRenamed { changed: true, .. })
             | OperationOutput::File(FileOutput::SongDeleted { .. }) => {
-                super::songs::refresh(self);
+                super::files::refresh(self);
             }
             // A template file change changes the Configs table exactly as
             // the UI commits refresh it after theirs.

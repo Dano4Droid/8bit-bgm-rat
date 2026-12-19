@@ -27,13 +27,13 @@ use super::configs::{self, ConfigRow};
 use super::derived::DerivedCache;
 use super::dialog::Dialog;
 use super::export::{self, Summary};
+use super::files::{self, FileRow};
 use super::generator::GeneratorState;
 use super::mouse::{MouseAction, MouseRegistry};
 use super::regeneration::{RegenerationState, RetainedRegeneration};
 use super::screen::{Screen, Tab};
 use super::sfx::SfxUiState;
 use super::shell::{self, ShellLayout};
-use super::songs::{self, SongRow};
 use super::status::StatusLine;
 use super::strip::{self, MarkerCells, StepView};
 use super::tracker::TrackerState;
@@ -76,11 +76,11 @@ pub struct App {
     pub(crate) derived: DerivedCache,
     pub(crate) filename: Option<String>,
     pub(crate) dirty: bool,
-    pub(crate) songs: Vec<SongRow>,
+    pub(crate) files: Vec<FileRow>,
     pub(crate) templates: Vec<ConfigRow>,
-    pub(crate) song_selection: usize,
+    pub(crate) file_selection: usize,
     pub(crate) template_selection: usize,
-    pub(crate) song_scroll: usize,
+    pub(crate) file_scroll: usize,
     pub(crate) template_scroll: usize,
     pub(crate) markers: MarkerCells,
     pub(crate) held_key: Option<u8>,
@@ -178,11 +178,11 @@ impl App {
             derived: DerivedCache::new(),
             filename: None,
             dirty: false,
-            songs: Vec::new(),
+            files: Vec::new(),
             templates: Vec::new(),
-            song_selection: 0,
+            file_selection: 0,
             template_selection: 0,
-            song_scroll: 0,
+            file_scroll: 0,
             template_scroll: 0,
             markers: MarkerCells::default(),
             held_key: None,
@@ -224,7 +224,7 @@ impl App {
             sfx: None,
             sfx_ui: SfxUiState::fresh(),
         };
-        songs::refresh(&mut app);
+        files::refresh(&mut app);
         configs::refresh(&mut app);
         app.new_song();
         app

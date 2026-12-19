@@ -24,7 +24,7 @@ pyxel is unavailable, the app starts with a silent backend: the status line says
 
 ## Tabs
 
-The tab row has seven pages on Windows, in this order: **Songs**, **Configs**, **Song**,
+The tab row has seven pages on Windows, in this order: **Files**, **Configs**, **Song**,
 **Library**, **Export**, **SFX**, **Chat**. On other platforms the Chat tab is hidden and
 the row has the first six. The active tab is highlighted. Switch with `[` (previous) and
 `]` (next), wrapping around, or by clicking a tab label. The SFX tab is a self-contained
@@ -55,9 +55,9 @@ text is elided with `…` so the transient message stays visible. Below 30 termi
 rows the hint row is dropped; below 29 the drum abbreviations go; below 28 the
 range-bar row goes. The two piano key rows never drop.
 
-### Songs
+### Files
 
-The Songs tab lists the `<name>.bgmrat` files in the working directory with their name (or
+The Files tab lists the `<name>.bgmrat` files in the working directory with their name (or
 the song title when it has one), BPM, bar count, pattern count and modified time. It is the
 place to open, create, save, rename and delete song files.
 
@@ -387,7 +387,7 @@ other tab, music shortcut, Configs/Chat function, song transport and song API op
 is blocked with the status message `Close SFX to return to music`; clicking another tab,
 pressing grid-focus `[`/`]` or an unbound music key shows the same message. Closing the
 SFX (`Ctrl+W`, after its dirty guard) drops it and restores startup-style music state: a
-fresh unsaved song on the Song tab with the existing Songs-tab load/new workflow. Quitting
+fresh unsaved song on the Song tab with the existing Files-tab load/new workflow. Quitting
 (`Ctrl+Q`) guards a dirty SFX and then exits; it does not switch back to music.
 
 #### Saved files and validation
@@ -652,7 +652,7 @@ exists`.
 
 #### Disabled music and API behavior
 
-While an SFX document is active there is no song in memory: all music pages (Songs,
+While an SFX document is active there is no song in memory: all music pages (Files,
 Configs, Song, Library, Export, Chat), music transport and shortcuts, template operations
 and song file operations are disabled or blocked with `Close SFX to return to music` (tab
 clicks and blocked keys), and no song is installed behind the editor. The localhost HTTP
@@ -1221,7 +1221,7 @@ operations and persists no overrides, recipes or new fields. The song format sta
 ### Help (overlay)
 
 `?` opens a content-area keymap overlay listing the complete keymap in topic order:
-Global, Songs, Configs, Song, Library, Export, SFX, Chat, Tracker, Popups, Generator,
+Global, Files, Configs, Song, Library, Export, SFX, Chat, Tracker, Popups, Generator,
 Regeneration, Dialogs and Mouse. The keymap flows across pages inside the overlay:
 unmodified `Up` /
 `Down` move between pages, clamped at the first and last page, and scrolling the wheel
@@ -1293,7 +1293,7 @@ stays live. The SFX hint row adapts to the terminal width: at 100+ columns it sh
 The mouse registry is rebuilt every frame; the topmost target under the pointer wins. Click
 tab labels, buttons (`[Label]`), list rows, pool and arrangement rows, library sub-tabs,
 form rows, grid cells and action buttons. Clicking a Bass, Drums or Rhythms grid cell cycles
-it; right-clicking one clears it. Wheel scrolling moves the Songs and Configs selections by
+it; right-clicking one clears it. Wheel scrolling moves the Files and Configs selections by
 three rows; over the help overlay it pages backward / forward one page at a time instead of
 scrolling the list beneath; over the Chat transcript it scrolls the transcript, and clicking
 the Chat input row, Session id box or transcript area focuses that surface. Dialogs
@@ -1349,6 +1349,6 @@ All files live in the app's working directory.
 
 Song and template saves validate first, then replace the target atomically through a
 temporary file and rename, so a failed save leaves the previous file byte-identical. SFX
-saves follow the same validate-then-atomic-write rule into `sfx/`. The Songs list is a
+saves follow the same validate-then-atomic-write rule into `sfx/`. The Files list is a
 non-recursive scan of the working directory for the `.bgmrat` extension, and the Configs
 list does the same for `.bgmrat-config`.

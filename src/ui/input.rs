@@ -8,14 +8,14 @@ use super::app::{ActiveOverlay, App, Control};
 use super::chat;
 use super::configs;
 use super::export;
+use super::files;
 use super::format::move_selection;
 use super::generator;
 use super::library;
-use super::mouse::{ConfigCommand, ListId, MouseAction, SongCommand};
+use super::mouse::{ConfigCommand, FileCommand, ListId, MouseAction};
 use super::regeneration;
 use super::screen::Tab;
 use super::song;
-use super::songs;
 use super::tracker;
 
 impl App {
@@ -188,8 +188,8 @@ impl App {
 
     fn handle_page_key(&mut self, key: KeyEvent) {
         match self.tab {
-            Tab::Songs => {
-                songs::key(self, key);
+            Tab::Files => {
+                files::key(self, key);
             }
             Tab::Configs => {
                 configs::key(self, key);
@@ -291,8 +291,8 @@ impl App {
             return;
         };
         match action {
-            MouseAction::Scroll(ListId::Songs) => {
-                move_selection(&mut self.song_selection, self.songs.len(), delta)
+            MouseAction::Scroll(ListId::Files) => {
+                move_selection(&mut self.file_selection, self.files.len(), delta)
             }
             MouseAction::Scroll(ListId::Templates) => {
                 move_selection(&mut self.template_selection, self.templates.len(), delta)
@@ -305,13 +305,13 @@ impl App {
     fn run_mouse(&mut self, action: MouseAction, click_column: u16) {
         match action {
             MouseAction::Tab(tab) => self.set_tab(tab),
-            MouseAction::SongRow(index) => {
-                self.song_selection = index;
+            MouseAction::FileRow(index) => {
+                self.file_selection = index;
             }
             MouseAction::TemplateRow(index) => {
                 self.template_selection = index;
             }
-            MouseAction::SongCommand(command) => self.song_command(command),
+            MouseAction::FileCommand(command) => self.file_command(command),
             MouseAction::ConfigCommand(command) => self.config_command(command),
             MouseAction::Export => export::export(self),
             MouseAction::SongPatternRow(index) => {
@@ -363,15 +363,15 @@ impl App {
         }
     }
 
-    fn song_command(&mut self, command: SongCommand) {
+    fn file_command(&mut self, command: FileCommand) {
         match command {
-            SongCommand::New => self.request_new(),
-            SongCommand::Open => self.open_selected_song(),
-            SongCommand::Save => self.save_song_action(),
-            SongCommand::SaveAs => self.prompt_save_as(None),
-            SongCommand::Rename => self.prompt_rename_song(),
-            SongCommand::Delete => self.prompt_delete_song(),
-            SongCommand::Refresh => songs::refresh(self),
+            FileCommand::New => self.request_new(),
+            FileCommand::Open => self.open_selected_song(),
+            FileCommand::Save => self.save_song_action(),
+            FileCommand::SaveAs => self.prompt_save_as(None),
+            FileCommand::Rename => self.prompt_rename_song(),
+            FileCommand::Delete => self.prompt_delete_song(),
+            FileCommand::Refresh => files::refresh(self),
         }
     }
 

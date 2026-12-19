@@ -1,6 +1,6 @@
 //! Song file operations: new, open, save, save-as, rename and delete.
 //!
-//! These are the shared mutations behind both the Songs-tab UI and the
+//! These are the shared mutations behind both the Files-tab UI and the
 //! HTTPS API. Each one validates its names before any path is joined,
 //! writes through the storage layer's atomic temp+rename path, and updates
 //! the saved-file binding (`App::filename`) coherently: opening binds the

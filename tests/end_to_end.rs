@@ -243,13 +243,13 @@ fn create_generate_edit_share_save_export_and_reload() {
         assert_eq!(token_at(exported_notes, tick), token);
     }
 
-    // Reload the saved file: the model is byte-stable through load, and the Songs page
+    // Reload the saved file: the model is byte-stable through load, and the Files page
     // opens the very same document.
     let reloaded = load_song(&path).expect("the saved song loads");
     assert_eq!(reloaded, edited, "the reload equals the saved song");
     let mut reopened = App::new(Box::new(SilentAudio), directory.path());
     press(&mut reopened, KeyCode::Char('[')); // Configs
-    press(&mut reopened, KeyCode::Char('[')); // Songs
+    press(&mut reopened, KeyCode::Char('[')); // Files
     press(&mut reopened, KeyCode::Enter);
     assert_eq!(reopened.filename(), Some("Song"));
     assert_eq!(reopened.song(), Some(&reloaded));

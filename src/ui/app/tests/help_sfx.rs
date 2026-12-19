@@ -26,7 +26,7 @@ fn sfx_help_covers_workflow_keys_precedence_messages_and_mode_lock() {
     let flat = flatten(&pages);
     let text = trimmed(&flat);
     let sfx = normalized(section(&text, "SFX", "Chat"));
-    let global = normalized(section(&text, "Global", "Songs"));
+    let global = normalized(section(&text, "Global", "Files"));
 
     let mut at = 0;
     for subheading in SFX_SUBHEADINGS {

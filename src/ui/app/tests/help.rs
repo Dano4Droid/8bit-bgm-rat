@@ -10,7 +10,7 @@ use crate::ui::test_support::{draw, row_text};
 
 pub(super) const TOPICS: [&str; 14] = [
     "Global",
-    "Songs",
+    "Files",
     "Configs",
     "Song",
     "Library",

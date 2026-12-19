@@ -168,7 +168,7 @@ fn apply_to_song_refuses_a_template_missing_a_used_tone_or_drum_key_and_names_it
 fn a_song_alone_in_an_empty_directory_opens_compiles_plays_and_exports() {
     let (directory, mut app, log) = app();
     super::seed_song(directory.path(), "Only");
-    crate::ui::songs::refresh(&mut app);
+    crate::ui::files::refresh(&mut app);
     let files_before: Vec<_> = std::fs::read_dir(directory.path())
         .unwrap()
         .map(|entry| entry.unwrap().file_name())

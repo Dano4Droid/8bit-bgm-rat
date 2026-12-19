@@ -50,7 +50,7 @@ fn brackets_cycle_music_tabs_to_the_sfx_boundary_and_keep_shift_meanings() {
     press(&mut app2, KeyCode::Char('['));
     assert_eq!(app2.tab(), Tab::Configs, "previous wraps");
     press(&mut app2, KeyCode::Char('['));
-    assert_eq!(app2.tab(), Tab::Songs, "previous wraps to Songs");
+    assert_eq!(app2.tab(), Tab::Files, "previous wraps to Files");
 
     // Shift+[ / Shift+] never switch main tabs, in either encoding.
     press(&mut app2, KeyCode::Char(']'));
@@ -260,19 +260,19 @@ fn the_mouse_registry_selects_rows_and_the_wheel_scrolls_the_list() {
     for name in ["A", "B", "C", "D", "E", "F"] {
         super::seed_song(directory.path(), name);
     }
-    crate::ui::songs::refresh(&mut app);
-    app.set_tab(Tab::Songs);
+    crate::ui::files::refresh(&mut app);
+    app.set_tab(Tab::Files);
     let buffer = draw(&mut app, 120, 30);
     assert!(buffer.area.height == 30);
 
     // The table starts under the heading; row 4 is the first song.
     click(&mut app, 4, 5);
-    assert_eq!(app.song_selection, 1);
+    assert_eq!(app.file_selection, 1);
 
     wheel(&mut app, 10, 5, true);
-    assert_eq!(app.song_selection, 4, "wheel selects further down the list");
+    assert_eq!(app.file_selection, 4, "wheel selects further down the list");
     wheel(&mut app, 10, 5, false);
-    assert_eq!(app.song_selection, 1, "wheel up moves back");
+    assert_eq!(app.file_selection, 1, "wheel up moves back");
 }
 
 #[test]
@@ -290,11 +290,11 @@ fn audition_tone_precedence_prefers_the_tracker_lane_over_the_pool() {
 fn a_tab_rect_includes_its_padding_and_trailing_character() {
     let (_directory, mut app, _log) = app();
     draw(&mut app, 100, 30);
-    // " Songs " spans 0..7; clicking its final `s` still switches to Songs.
+    // " Files " spans 0..7; clicking its final `s` still switches to Files.
     app.tab = Tab::Export;
     draw(&mut app, 100, 30);
     click(&mut app, 5, 1);
-    assert_eq!(app.tab(), Tab::Songs);
+    assert_eq!(app.tab(), Tab::Files);
 }
 
 #[test]
@@ -339,12 +339,12 @@ fn a_dialog_blocks_wheel_scrolling_too() {
     for name in ["A", "B", "C", "D", "E"] {
         super::seed_song(directory.path(), name);
     }
-    crate::ui::songs::refresh(&mut app);
+    crate::ui::files::refresh(&mut app);
     app.mark_edited();
     press_with(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL);
     assert!(app.dialog.is_some());
     draw(&mut app, 120, 30);
-    let before = app.song_selection;
+    let before = app.file_selection;
     wheel(&mut app, 10, 5, true);
-    assert_eq!(app.song_selection, before, "the dialog captures the wheel");
+    assert_eq!(app.file_selection, before, "the dialog captures the wheel");
 }

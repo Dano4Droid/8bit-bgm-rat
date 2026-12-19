@@ -15,7 +15,7 @@ impl App {
                         flags: ConfirmFlags::confirmed(),
                     },
                 ) {
-                    Ok(_) => super::songs::refresh(self),
+                    Ok(_) => super::files::refresh(self),
                     Err(error) => self.set_status(error.message()),
                 }
             }
@@ -116,7 +116,7 @@ impl App {
                     },
                 ) {
                     Ok(_) => {
-                        super::songs::refresh(self);
+                        super::files::refresh(self);
                         true
                     }
                     Err(error) => {

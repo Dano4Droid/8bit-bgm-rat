@@ -8,14 +8,14 @@ use ratatui::Frame;
 use ratatui::layout::Rect;
 
 use super::{
-    App, chat, configs, export, generator, help, library, regeneration, sfx, song, songs, tracker,
+    App, chat, configs, export, files, generator, help, library, regeneration, sfx, song, tracker,
 };
 
 /// One of the mode tabs, in `[`/`]` order. `Chat` is Windows-only and
 /// absent from [`Tab::ALL`] (hence from the tab row and cycling) elsewhere.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
-    Songs,
+    Files,
     Configs,
     Song,
     Library,
@@ -28,7 +28,7 @@ impl Tab {
     /// All tabs in switching order: seven on Windows, six elsewhere.
     #[cfg(windows)]
     pub const ALL: [Self; 7] = [
-        Self::Songs,
+        Self::Files,
         Self::Configs,
         Self::Song,
         Self::Library,
@@ -40,7 +40,7 @@ impl Tab {
     /// All tabs in switching order: seven on Windows, six elsewhere.
     #[cfg(not(windows))]
     pub const ALL: [Self; 6] = [
-        Self::Songs,
+        Self::Files,
         Self::Configs,
         Self::Song,
         Self::Library,
@@ -63,7 +63,7 @@ impl Tab {
     /// The label shown in the tab row.
     pub const fn label(self) -> &'static str {
         match self {
-            Self::Songs => "Songs",
+            Self::Files => "Files",
             Self::Configs => "Configs",
             Self::Song => "Song",
             Self::Library => "Library",
@@ -76,7 +76,7 @@ impl Tab {
     /// The screen this tab shows.
     pub const fn screen(self) -> Screen {
         match self {
-            Self::Songs => Screen::Songs,
+            Self::Files => Screen::Files,
             Self::Configs => Screen::Configs,
             Self::Song => Screen::Song,
             Self::Library => Screen::Library,
@@ -90,7 +90,7 @@ impl Tab {
 /// A renderable screen: a tab page or the help overlay.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
-    Songs,
+    Files,
     Configs,
     Song,
     Library,
@@ -123,7 +123,7 @@ const fn tab_entry(tab: Tab, render: fn(&mut App, &mut Frame, Rect)) -> ScreenEn
 
 /// The shared ten entries, without the Windows-only Chat tab.
 const COMMON_SCREENS: [ScreenEntry; 10] = [
-    tab_entry(Tab::Songs, songs::draw),
+    tab_entry(Tab::Files, files::draw),
     tab_entry(Tab::Configs, configs::draw),
     tab_entry(Tab::Song, song::draw),
     tab_entry(Tab::Library, library::draw),
@@ -177,7 +177,7 @@ impl Screen {
     #[allow(dead_code)] // the whole-shell test walks the registry through this
     pub fn tab(self) -> Option<Tab> {
         match self {
-            Self::Songs => Some(Tab::Songs),
+            Self::Files => Some(Tab::Files),
             Self::Configs => Some(Tab::Configs),
             Self::Song => Some(Tab::Song),
             Self::Library => Some(Tab::Library),

@@ -79,7 +79,7 @@ fn help_blocks_tab_and_content_clicks_wheel_pages_help_and_the_strip_stays_live(
     for name in ["A", "B", "C", "D"] {
         super::seed_song(directory.path(), name);
     }
-    crate::ui::songs::refresh(&mut app);
+    crate::ui::files::refresh(&mut app);
     open_help(&mut app, 100, 30);
     log.borrow_mut().clear();
     let page = app.help_page;
@@ -87,16 +87,16 @@ fn help_blocks_tab_and_content_clicks_wheel_pages_help_and_the_strip_stays_live(
     click(&mut app, 25, 1);
     assert_eq!(app.tab(), Tab::Song, "tab clicks are blocked");
     click(&mut app, 4, 5);
-    assert_eq!(app.song_selection, 0, "content clicks are blocked");
+    assert_eq!(app.file_selection, 0, "content clicks are blocked");
     wheel(&mut app, 10, 5, true);
     assert_eq!(app.help_page, page + 1, "the wheel pages help forward");
     assert_eq!(
-        app.song_selection, 0,
+        app.file_selection, 0,
         "the wheel does not scroll the page beneath"
     );
     wheel(&mut app, 10, 5, false);
     assert_eq!(app.help_page, page, "the wheel pages help backward");
-    assert_eq!(app.song_selection, 0);
+    assert_eq!(app.file_selection, 0);
 
     wheel(&mut app, 2, 28, true);
     wheel(&mut app, 2, 28, false);
@@ -157,15 +157,15 @@ fn wheel_pages_one_page_per_event_and_clamps_at_both_ends() {
     for name in ["A", "B", "C", "D"] {
         super::seed_song(directory.path(), name);
     }
-    crate::ui::songs::refresh(&mut app);
+    crate::ui::files::refresh(&mut app);
     draw(&mut app, 100, 30);
     press(&mut app, KeyCode::Char('?'));
     assert_eq!(app.help_page_count, 1, "no draw has stored a count yet");
     wheel(&mut app, 10, 5, true);
     assert_eq!(app.help_page, 0, "the wheel is inert before the first draw");
     assert_eq!(
-        app.song_selection, 0,
-        "the wheel does not fall through to the Songs list beneath"
+        app.file_selection, 0,
+        "the wheel does not fall through to the Files list beneath"
     );
     wheel(&mut app, 10, 5, false);
     assert_eq!(app.help_page, 0);
@@ -191,7 +191,7 @@ fn wheel_pages_one_page_per_event_and_clamps_at_both_ends() {
     );
     wheel(&mut app, 10, 5, true);
     assert_eq!(app.help_page, count - 1);
-    assert_eq!(app.song_selection, 0, "the Songs list never scrolled");
+    assert_eq!(app.file_selection, 0, "the Files list never scrolled");
 }
 
 #[test]

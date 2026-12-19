@@ -155,7 +155,7 @@ fn music_tabs_clicks_and_shortcuts_are_blocked_with_the_close_message() {
     let (_directory, mut app, _log) = super::app();
     enter_sfx(&mut app);
     for tab in [
-        Tab::Songs,
+        Tab::Files,
         Tab::Configs,
         Tab::Song,
         Tab::Library,
@@ -167,11 +167,11 @@ fn music_tabs_clicks_and_shortcuts_are_blocked_with_the_close_message() {
     }
     let buffer = draw(&mut app, 100, 30);
     let tabs = row_text(&buffer, 1);
-    for label in ["Songs", "Configs", "Song", "Library", "Export", "SFX"] {
+    for label in ["Files", "Configs", "Song", "Library", "Export", "SFX"] {
         assert!(tabs.contains(label), "tab {label} remains visible: {tabs}");
     }
-    let songs_x = tabs.find("Songs").unwrap() as u16;
-    click(&mut app, songs_x + 1, 1);
+    let files_x = tabs.find("Files").unwrap() as u16;
+    click(&mut app, files_x + 1, 1);
     assert_eq!(app.tab(), Tab::Sfx, "tab click blocked");
     assert_eq!(app.status_message(), Some("Close SFX to return to music"));
 
@@ -354,10 +354,10 @@ fn open_picker_lists_saved_sfx_opens_selected_and_surfaces_bad_files() {
 }
 
 #[test]
-fn closing_sfx_returns_to_startup_style_music_and_songs_stay_openable() {
+fn closing_sfx_returns_to_startup_style_music_and_files_stay_openable() {
     let (directory, mut app, _log) = super::app();
     seed_song(directory.path(), "Existing");
-    crate::ui::songs::refresh(&mut app);
+    crate::ui::files::refresh(&mut app);
     enter_sfx(&mut app);
     assert_eq!(app.sfx_ui.entry_octave, 4);
     app.sfx_ui.loop_enabled = true;
@@ -377,16 +377,16 @@ fn closing_sfx_returns_to_startup_style_music_and_songs_stay_openable() {
     assert!(!app.sfx_ui.loop_enabled, "closing resets placeholders");
     assert_eq!(app.sfx_ui.entry_octave, 4);
     assert_eq!(
-        app.songs
+        app.files
             .iter()
             .map(|row| row.name.as_str())
             .collect::<Vec<_>>(),
         ["Existing"],
-        "Songs list refreshed and intact"
+        "Files list refreshed and intact"
     );
 
-    app.set_tab(Tab::Songs);
-    app.song_selection = 0;
+    app.set_tab(Tab::Files);
+    app.file_selection = 0;
     press(&mut app, KeyCode::Enter);
     assert_eq!(app.tab(), Tab::Song);
     assert_eq!(app.filename(), Some("Existing"));

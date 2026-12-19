@@ -112,7 +112,7 @@ fn ctrl_r_is_chat_only_and_accepts_uppercase_and_shift_encodings() {
     let (directory, mut app, _handle) = enabled_app();
     let stored = session_box_text(&mut app);
 
-    app.set_tab(Tab::Songs);
+    app.set_tab(Tab::Files);
     ctrl_r(&mut app);
     app.set_tab(Tab::Chat);
     assert!(

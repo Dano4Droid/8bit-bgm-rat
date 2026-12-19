@@ -565,7 +565,7 @@ fn clear_chat_key_is_inert_off_the_chat_tab() {
     emit(&handle, ChatEvent::AgentEnd);
     let _ = frame_text(&mut app);
 
-    app.set_tab(Tab::Songs);
+    app.set_tab(Tab::Files);
     press_with(&mut app, KeyCode::Char('X'), SHIFT_CTRL);
     app.set_tab(Tab::Chat);
     let text = frame_text(&mut app);

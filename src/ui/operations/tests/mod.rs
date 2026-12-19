@@ -46,7 +46,7 @@ use super::{
 use crate::model::ids::PatternId;
 use crate::model::song::Song;
 use crate::ui::App;
-use crate::ui::songs::SongRow;
+use crate::ui::files::FileRow;
 use crate::ui::test_support::RecordingAudio;
 
 fn app_with_pattern() -> (tempfile::TempDir, App, PatternId) {
@@ -386,7 +386,7 @@ fn list_songs_reads_the_directory_without_touching_app_state() {
     let (_directory, mut app, _id) = app_with_pattern();
     assert!(app.save_to("Beta", None));
     assert!(app.save_to("alpha", None));
-    app.songs = vec![SongRow {
+    app.files = vec![FileRow {
         name: "sentinel".to_owned(),
         title: String::new(),
         bpm: None,
@@ -406,8 +406,8 @@ fn list_songs_reads_the_directory_without_touching_app_state() {
     assert_eq!(names, ["alpha", "Beta"]);
     assert!(rows.iter().all(|row| row.patterns == 1));
     // A read is side-effect free: the UI-owned list, dirty flag and undo stack stay put.
-    assert_eq!(app.songs.len(), 1);
-    assert_eq!(app.songs[0].name, "sentinel");
+    assert_eq!(app.files.len(), 1);
+    assert_eq!(app.files[0].name, "sentinel");
     assert!(app.dirty);
     assert_eq!(app.undo.len(), undo_before);
 }

@@ -280,14 +280,14 @@ fn file_operations_never_open_a_dialog() {
 }
 
 #[test]
-fn api_rename_and_delete_refresh_the_songs_table() {
+fn api_rename_and_delete_refresh_the_files_table() {
     let mut server = started_app();
     seed_two(&mut server, "Beta");
-    crate::ui::songs::refresh(&mut server.app);
+    crate::ui::files::refresh(&mut server.app);
     let listed = |server: &StartedApp| {
         server
             .app
-            .songs
+            .files
             .iter()
             .map(|row| row.name.clone())
             .collect::<Vec<_>>()

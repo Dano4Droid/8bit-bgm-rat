@@ -77,10 +77,10 @@ fn pasting_into_save_as_dialog_inserts_free_text_and_filters_controls() {
 fn pasting_into_rename_song_dialog_filters_to_the_name_charset() {
     let (directory, mut app, _log) = app();
     seed_song(directory.path(), "Old");
-    crate::ui::songs::refresh(&mut app);
-    app.tab = Tab::Songs;
-    app.song_selection = app
-        .songs
+    crate::ui::files::refresh(&mut app);
+    app.tab = Tab::Files;
+    app.file_selection = app
+        .files
         .iter()
         .position(|row| row.name == "Old")
         .expect("seeded song row");

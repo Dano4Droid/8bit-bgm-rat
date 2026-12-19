@@ -11,7 +11,7 @@ use crate::model::note::bpm;
 use crate::storage::{list_songs, load_song, song_path};
 
 use super::super::app::App;
-use super::super::songs::SongRow;
+use super::super::files::FileRow;
 use super::outputs::OperationOutput;
 use super::requests::OperationRequest;
 use super::support::{open_song, pattern};
@@ -317,8 +317,8 @@ pub(crate) fn execute_inner(
 }
 
 /// Every song file in the workspace with its table metadata. An unreadable
-/// song still lists, with empty metadata, exactly as the Songs table showed.
-fn song_list(app: &App) -> Result<Vec<SongRow>, OperationError> {
+/// song still lists, with empty metadata, exactly as the Files table showed.
+fn song_list(app: &App) -> Result<Vec<FileRow>, OperationError> {
     let entries = list_songs(&app.dir).map_err(|error| OperationError::Io {
         message: error.to_string(),
     })?;
@@ -334,7 +334,7 @@ fn song_list(app: &App) -> Result<Vec<SongRow>, OperationError> {
             ),
             Err(_) => (String::new(), None, 0, 0),
         };
-        rows.push(SongRow {
+        rows.push(FileRow {
             name: entry.name,
             title,
             bpm,

@@ -1,4 +1,4 @@
-//! Songs and Configs page behaviour, dirty prompts and Save As.
+//! Files and Configs page behaviour, dirty prompts and Save As.
 
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
@@ -12,24 +12,24 @@ fn renaming_and_deleting_a_song_file_updates_the_list_without_touching_state() {
     let (directory, mut app, _log) = app();
     super::seed_song(directory.path(), "Alpha");
     super::seed_song(directory.path(), "Beta");
-    crate::ui::songs::refresh(&mut app);
+    crate::ui::files::refresh(&mut app);
     app.open_song_name("Beta");
-    app.set_tab(Tab::Songs);
+    app.set_tab(Tab::Files);
     let before = app.song.clone();
     assert_eq!(app.filename(), Some("Beta"));
 
-    app.song_selection = 0; // Alpha
+    app.file_selection = 0; // Alpha
     press(&mut app, KeyCode::F(2));
     retype(&mut app, "renamed");
     assert!(song_path(directory.path(), "renamed").exists());
     assert!(!song_path(directory.path(), "Alpha").exists());
-    assert!(app.songs.iter().any(|row| row.name == "renamed"));
+    assert!(app.files.iter().any(|row| row.name == "renamed"));
     assert_eq!(app.song, before, "open song untouched");
     assert_eq!(app.filename(), Some("Beta"), "the other file is still open");
     assert!(!app.is_dirty());
 
-    app.song_selection = app
-        .songs
+    app.file_selection = app
+        .files
         .iter()
         .position(|row| row.name == "renamed")
         .unwrap();
@@ -38,7 +38,7 @@ fn renaming_and_deleting_a_song_file_updates_the_list_without_touching_state() {
     press(&mut app, KeyCode::Left);
     press(&mut app, KeyCode::Enter);
     assert!(!song_path(directory.path(), "renamed").exists());
-    assert!(app.songs.iter().all(|row| row.name != "renamed"));
+    assert!(app.files.iter().all(|row| row.name != "renamed"));
     assert_eq!(app.song, before);
 }
 
@@ -46,9 +46,9 @@ fn renaming_and_deleting_a_song_file_updates_the_list_without_touching_state() {
 fn renaming_the_open_song_rebinds_it_without_touching_the_document() {
     let (directory, mut app, _log) = app();
     super::seed_song(directory.path(), "Open");
-    crate::ui::songs::refresh(&mut app);
+    crate::ui::files::refresh(&mut app);
     app.open_song_name("Open");
-    app.set_tab(Tab::Songs);
+    app.set_tab(Tab::Files);
     let before = app.song.clone();
 
     press(&mut app, KeyCode::F(2));
@@ -69,9 +69,9 @@ fn renaming_the_open_song_rebinds_it_without_touching_the_document() {
 fn deleting_the_open_song_leaves_it_open_untitled_and_unsaved() {
     let (directory, mut app, _log) = app();
     super::seed_song(directory.path(), "Open");
-    crate::ui::songs::refresh(&mut app);
+    crate::ui::files::refresh(&mut app);
     app.open_song_name("Open");
-    app.set_tab(Tab::Songs);
+    app.set_tab(Tab::Files);
     let before = app.song.clone();
     assert!(!app.is_dirty());
 
@@ -126,7 +126,7 @@ fn save_as_onto_an_existing_song_asks_before_overwriting() {
 fn every_invalid_song_file_leaves_the_open_document_untouched() {
     let (directory, mut app, _log) = app();
     super::seed_song(directory.path(), "Good");
-    crate::ui::songs::refresh(&mut app);
+    crate::ui::files::refresh(&mut app);
     app.open_song_name("Good");
     let before = app.song.clone();
     let good = serde_json::to_vec(app.song.as_ref().unwrap()).unwrap();
@@ -151,15 +151,15 @@ fn every_invalid_song_file_leaves_the_open_document_untouched() {
     for (name, bytes) in &cases {
         std::fs::write(song_path(directory.path(), name), bytes).unwrap();
     }
-    crate::ui::songs::refresh(&mut app);
-    app.set_tab(Tab::Songs);
+    crate::ui::files::refresh(&mut app);
+    app.set_tab(Tab::Files);
 
     for (name, _) in &cases {
-        app.song_selection = app.songs.iter().position(|row| row.name == *name).unwrap();
+        app.file_selection = app.files.iter().position(|row| row.name == *name).unwrap();
         press(&mut app, KeyCode::Enter);
         assert_eq!(app.song, edited, "{name} swapped the open document");
         assert_eq!(app.filename(), Some("Good"));
-        assert_eq!(app.tab(), Tab::Songs, "{name} switched the tab");
+        assert_eq!(app.tab(), Tab::Files, "{name} switched the tab");
         assert!(!app.is_dirty());
         let message = app.status_message().expect("the failure is shown");
         assert!(message.contains(name), "{name}: {message}");
@@ -195,9 +195,9 @@ fn song_and_template_rows_are_built_from_the_compressed_files() {
     assert!(app.save_to("Tune", None));
     let saved = load_song(&song_path(directory.path(), "Tune")).unwrap();
 
-    crate::ui::songs::refresh(&mut app);
+    crate::ui::files::refresh(&mut app);
     let row = app
-        .songs
+        .files
         .iter()
         .find(|row| row.name == "Tune")
         .expect("the saved song is listed");
@@ -274,14 +274,14 @@ fn opening_another_song_while_dirty_prompts_and_cancel_keeps_the_document() {
     let (directory, mut app, _log) = app();
     super::seed_song(directory.path(), "First");
     super::seed_song(directory.path(), "Second");
-    crate::ui::songs::refresh(&mut app);
+    crate::ui::files::refresh(&mut app);
     app.open_song_name("First");
-    app.set_tab(Tab::Songs);
+    app.set_tab(Tab::Files);
     app.mark_edited();
     let before = app.song.clone();
 
-    app.song_selection = app
-        .songs
+    app.file_selection = app
+        .files
         .iter()
         .position(|row| row.name == "Second")
         .unwrap();
@@ -290,11 +290,11 @@ fn opening_another_song_while_dirty_prompts_and_cancel_keeps_the_document() {
     press(&mut app, KeyCode::Esc);
     assert_eq!(app.filename(), Some("First"));
     assert_eq!(app.song, before);
-    assert_eq!(app.tab(), Tab::Songs, "Cancel stays on the Songs tab");
+    assert_eq!(app.tab(), Tab::Files, "Cancel stays on the Files tab");
     assert!(app.is_dirty());
 
-    app.song_selection = app
-        .songs
+    app.file_selection = app
+        .files
         .iter()
         .position(|row| row.name == "Second")
         .unwrap();
@@ -310,10 +310,10 @@ fn opening_another_song_while_dirty_prompts_and_cancel_keeps_the_document() {
 fn pressing_enter_on_a_song_loads_it_and_switches_to_the_song_tab() {
     let (directory, mut app, _log) = app();
     super::seed_song(directory.path(), "Pick");
-    crate::ui::songs::refresh(&mut app);
-    app.set_tab(Tab::Songs);
+    crate::ui::files::refresh(&mut app);
+    app.set_tab(Tab::Files);
 
-    app.song_selection = app.songs.iter().position(|row| row.name == "Pick").unwrap();
+    app.file_selection = app.files.iter().position(|row| row.name == "Pick").unwrap();
     press(&mut app, KeyCode::Enter);
 
     assert_eq!(app.filename(), Some("Pick"));
@@ -325,7 +325,7 @@ fn pressing_enter_on_a_song_loads_it_and_switches_to_the_song_tab() {
 fn creating_a_song_while_dirty_prompts_and_cancel_keeps_the_document() {
     let (directory, mut app, _log) = app();
     super::seed_song(directory.path(), "Keep");
-    crate::ui::songs::refresh(&mut app);
+    crate::ui::files::refresh(&mut app);
     app.open_song_name("Keep");
     app.mark_edited();
     let before = app.song.clone();
@@ -428,9 +428,9 @@ fn a_rename_to_an_existing_song_is_refused_inline() {
     let (directory, mut app, _log) = app();
     super::seed_song(directory.path(), "One");
     super::seed_song(directory.path(), "Two");
-    crate::ui::songs::refresh(&mut app);
-    app.set_tab(Tab::Songs);
-    app.song_selection = 0;
+    crate::ui::files::refresh(&mut app);
+    app.set_tab(Tab::Files);
+    app.file_selection = 0;
     press(&mut app, KeyCode::F(2));
     retype(&mut app, "two");
     assert!(app.dialog.is_some(), "collision keeps the prompt");
@@ -443,9 +443,9 @@ fn a_text_dialog_clears_its_error_on_edit_and_reraises_it_on_a_failing_commit() 
     let (directory, mut app, _log) = app();
     super::seed_song(directory.path(), "One");
     super::seed_song(directory.path(), "Two");
-    crate::ui::songs::refresh(&mut app);
-    app.set_tab(Tab::Songs);
-    app.song_selection = 0;
+    crate::ui::files::refresh(&mut app);
+    app.set_tab(Tab::Files);
+    app.file_selection = 0;
     press(&mut app, KeyCode::F(2));
     retype(&mut app, "two");
 

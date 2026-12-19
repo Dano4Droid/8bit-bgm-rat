@@ -89,13 +89,13 @@ impl App {
         self.stop_audio_and_clear_view();
         self.chat_runner.stop();
         self.derived = super::super::derived::DerivedCache::new();
-        self.song_selection = 0;
+        self.file_selection = 0;
         self.template_selection = 0;
-        self.song_scroll = 0;
+        self.file_scroll = 0;
         self.template_scroll = 0;
-        self.songs.clear();
+        self.files.clear();
         self.templates.clear();
-        super::super::songs::refresh(self);
+        super::super::files::refresh(self);
         super::super::configs::refresh(self);
         self.new_song();
         self.chat = ChatState::new();

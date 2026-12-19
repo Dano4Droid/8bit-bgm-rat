@@ -144,7 +144,7 @@ fn the_tab_row_lists_all_tabs_and_highlight_moves() {
     let (_directory, mut app, _log) = app();
     let buffer = draw(&mut app, 110, 30);
     let tabs = row_text(&buffer, 1);
-    for label in ["Songs", "Configs", "Song", "Library", "Export", "SFX"] {
+    for label in ["Files", "Configs", "Song", "Library", "Export", "SFX"] {
         assert!(tabs.contains(label), "{label} missing from {tabs}");
     }
     #[cfg(windows)]
@@ -155,7 +155,7 @@ fn the_tab_row_lists_all_tabs_and_highlight_moves() {
     assert!(buffer[(song_x, 1)].modifier.contains(Modifier::REVERSED));
     assert!(
         !buffer[(1, 1)].modifier.contains(Modifier::REVERSED),
-        "Songs is not highlighted at startup"
+        "Files is not highlighted at startup"
     );
 }
 
@@ -175,11 +175,11 @@ fn help_is_a_registry_overlay_that_toggles_and_stays_above_the_strip() {
 }
 
 #[test]
-fn songs_and_configs_tables_render_their_headers() {
+fn files_and_configs_tables_render_their_headers() {
     let (directory, mut app, _log) = app();
     super::seed_song(directory.path(), "Alpha");
-    crate::ui::songs::refresh(&mut app);
-    app.set_tab(Tab::Songs);
+    crate::ui::files::refresh(&mut app);
+    app.set_tab(Tab::Files);
     let buffer = draw(&mut app, 120, 30);
     let header = row_text(&buffer, 3);
     assert!(header.contains("name"), "{header}");
