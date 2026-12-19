@@ -12,7 +12,14 @@ impl App {
 
     /// Stop SFX playback before an edit, undo or redo when audio is running.
     pub(crate) fn stop_sfx_playback_for_edit(&mut self) {
-        if self.is_playing() {
+        if self.sfx.is_some() {
+            if self.is_playing() {
+                self.stop_sfx_playback();
+            } else {
+                self.step_view = None;
+                self.markers.clear();
+            }
+        } else if self.is_playing() {
             self.stop_transport();
         }
     }

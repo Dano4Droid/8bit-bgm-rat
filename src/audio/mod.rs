@@ -28,6 +28,15 @@ use silent::SilentAudio;
 /// The four pyxel channels the whole audio module works with.
 pub(super) const CHANNELS: usize = 4;
 
+/// Which playback contract an MML transport was started under.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum MmlMode {
+    /// Prepared, equal-duration padded voices with a cursor start offset.
+    Synced,
+    /// Raw unpadded voices from the start with an optional finite total.
+    Raw,
+}
+
 /// Playhead position inside the played slice: the slot being played and the step within
 /// that slot (0-based, as the tracker grid numbers rows).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -63,6 +72,27 @@ pub trait Audio {
     /// out. A no-op when nothing is playing; backends without a transport
     /// ignore it.
     fn set_looped(&mut self, _looped: bool) {}
+    /// Start grid-synced MML playback at `start_secs` for `total_secs`, looping when asked.
+    fn play_mml_synced(
+        &mut self,
+        _voices: &[String],
+        _start_secs: f64,
+        _total_secs: f64,
+        _looped: bool,
+    ) {
+    }
+    /// Start raw text MML playback from the beginning; `total_secs` is `None` when unbounded.
+    fn play_mml_raw(&mut self, _voices: &[String], _total_secs: Option<f64>, _looped: bool) {}
+    /// Whether an MML transport is currently sounding.
+    fn mml_active(&self) -> bool {
+        false
+    }
+    /// Elapsed seconds from the MML sound start while active.
+    fn mml_elapsed(&self) -> Option<f64> {
+        None
+    }
+    /// Audition one written pitch through Pyxel's tone bank on the reserved channel.
+    fn audition_sfx_note(&mut self, _pitch: u8, _tone: u32) {}
     fn stop(&mut self);
     fn stop_preview(&mut self);
     fn position(&self) -> Option<StepPosition>;
@@ -208,6 +238,40 @@ impl Audio for AudioSystem {
         }
     }
 
+    fn play_mml_synced(
+        &mut self,
+        voices: &[String],
+        start_secs: f64,
+        total_secs: f64,
+        looped: bool,
+    ) {
+        AudioSystem::play_mml_synced(self, voices, start_secs, total_secs, looped);
+    }
+
+    fn play_mml_raw(&mut self, voices: &[String], total_secs: Option<f64>, looped: bool) {
+        AudioSystem::play_mml_raw(self, voices, total_secs, looped);
+    }
+
+    fn mml_active(&self) -> bool {
+        match &self.backend {
+            Backend::Pyxel(player) => player.mml_active(),
+            Backend::Silent(audio) => audio.mml_active(),
+        }
+    }
+
+    fn mml_elapsed(&self) -> Option<f64> {
+        match &self.backend {
+            Backend::Pyxel(player) => player.mml_elapsed(),
+            Backend::Silent(audio) => audio.mml_elapsed(),
+        }
+    }
+
+    fn audition_sfx_note(&mut self, pitch: u8, tone: u32) {
+        if let Backend::Pyxel(player) = &mut self.backend {
+            player.audition_sfx_note(pitch, tone);
+        }
+    }
+
     fn stop(&mut self) {
         match &mut self.backend {
             Backend::Pyxel(player) => player.stop(),
@@ -266,132 +330,4 @@ where
 mod test_support;
 
 #[cfg(test)]
-mod tests {
-    use super::test_support::{FakeClock, compiled};
-    use super::*;
-    use crate::model::instrument::Instrument;
-    use crate::model::layout::Layout;
-    use crate::model::preset::Preset;
-    use crate::model::tone::{Tone, Wave};
-
-    #[test]
-    fn set_library_keeps_only_audition_families() {
-        let source = Library {
-            presets: vec![Preset {
-                id: 4,
-                name: "Preset".into(),
-                speed: 216,
-                chord: 0,
-                bass: 0,
-                bass_quantize: 1,
-                drums: 0,
-                melo_tone: 3,
-                sub_tone: 3,
-                melo_lowest_note: 28,
-                melo_density: 2,
-                melo_use16: true,
-                layout: Layout::SUB_DRUMS,
-            }],
-            tones: vec![Tone {
-                id: 3,
-                name: "Tone".into(),
-                wave: Wave::Triangle,
-                attack: 0,
-                decay: 0,
-                sustain: 100,
-                release: 0,
-                vibrato: 0,
-            }],
-            instruments: vec![Instrument {
-                id: 5,
-                key: 1,
-                abbr: "BD".into(),
-                name: "Bass Drum".into(),
-                wave: Wave::Noise,
-                notes: vec![36],
-                decay: 8,
-                sustain: 0,
-                velocity: 100,
-            }],
-            ..Library::default()
-        };
-        let mut audio = AudioSystem::silent();
-        audio.set_library(&source);
-        assert!(audio.library.presets.is_empty());
-        assert_eq!(audio.library.tones, source.tones);
-        assert_eq!(audio.library.instruments, source.instruments);
-        assert_eq!(
-            audio.library.tone(3).map(|tone| tone.name.as_str()),
-            Some("Tone")
-        );
-        assert_eq!(
-            audio
-                .library
-                .instrument(5)
-                .map(|instrument| instrument.name.as_str()),
-            Some("Bass Drum")
-        );
-    }
-
-    #[test]
-    fn an_init_error_selects_the_silent_backend() {
-        let audio = start(|| Err("no audio device".to_string()));
-        assert_eq!(audio.state(), AudioState::Unavailable);
-    }
-
-    #[test]
-    fn an_init_panic_is_caught_and_selects_the_silent_backend() {
-        let audio = start(|| panic!("no audio device"));
-        assert_eq!(audio.state(), AudioState::Unavailable);
-    }
-
-    #[test]
-    fn guard_init_catches_an_error_or_a_panic() {
-        assert!(!guard_init(|| Err("no device".to_string())));
-        assert!(!guard_init(|| panic!("boom")));
-        assert!(guard_init(|| Ok(())));
-    }
-
-    #[test]
-    fn silent_playback_moves_the_playhead_but_makes_no_request() {
-        let clock = FakeClock::default();
-        let mut audio = AudioSystem::silent_with_clock(Box::new(clock.clone()));
-        audio.play_slots(&compiled(), 0, 0, false);
-        clock.advance(0.25);
-        assert_eq!(audio.position(), Some(StepPosition { slot: 0, step: 2 }));
-        // Audition and stop are silent no-ops; the playhead keeps its own progress.
-        audio.preview_note(36, 0);
-        audio.preview_instrument(36, 0, 0);
-        audio.stop_preview();
-        assert_eq!(audio.position(), Some(StepPosition { slot: 0, step: 2 }));
-        audio.stop();
-        assert_eq!(audio.position(), None);
-    }
-
-    #[test]
-    fn turning_loop_off_through_the_system_handle_ends_at_the_pass_end() {
-        let clock = FakeClock::default();
-        let mut audio = AudioSystem::silent_with_clock(Box::new(clock.clone()));
-        audio.play_slots(&compiled(), 0, 0, true);
-        // Into the second pass (60 ticks), one step in.
-        clock.advance(0.625);
-        assert_eq!(audio.position(), Some(StepPosition { slot: 0, step: 1 }));
-        audio.set_looped(false);
-        // The current pass finishes and the transport ends instead of looping.
-        clock.advance(0.375);
-        assert_eq!(audio.position(), None);
-    }
-
-    #[test]
-    #[ignore = "initializes the real pyxel/SDL audio backend; run manually (cargo test -- --ignored)"]
-    fn pyxel_initializes_at_most_once_and_never_blocks_startup() {
-        let first = init();
-        assert!(matches!(
-            first.state(),
-            AudioState::Ready | AudioState::Unavailable
-        ));
-        // A second call must not initialize pyxel again; pyxel asserts on that.
-        let second = init();
-        assert_eq!(second.state(), AudioState::Unavailable);
-    }
-}
+mod tests;

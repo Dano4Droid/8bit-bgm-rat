@@ -33,6 +33,10 @@ impl App {
     /// Audition `note` through the audio seam, honouring the tone precedence.
     /// Runs on the reserved audition channel, so playback never refuses it.
     pub(crate) fn audition(&mut self, note: u8) {
+        if self.sfx.is_some() {
+            self.sfx_audition_note(note.saturating_add(12));
+            return;
+        }
         let library = self.library();
         if library.tones.is_empty() {
             return;

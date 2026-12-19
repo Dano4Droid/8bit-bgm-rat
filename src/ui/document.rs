@@ -98,6 +98,7 @@ impl App {
     /// Quit, prompting first when the song is dirty.
     pub(crate) fn request_quit(&mut self) {
         if self.sfx.is_some() {
+            self.stop_sfx_playback_for_edit();
             if self.sfx_dirty() {
                 self.dialog = Some(Dialog::dirty(Intent::Quit));
             } else {

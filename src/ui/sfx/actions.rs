@@ -108,6 +108,7 @@ impl App {
         if self.sfx.is_none() {
             return;
         }
+        self.stop_sfx_playback_for_edit();
         if self.sfx_dirty() {
             self.dialog = Some(Dialog::dirty(Intent::CloseSfx));
         } else {
@@ -120,6 +121,7 @@ impl App {
         if self.sfx.is_none() {
             return;
         }
+        self.stop_sfx_playback_for_edit();
         if self.sfx_dirty() {
             self.dialog = Some(Dialog::dirty(Intent::NewSfx));
         } else {

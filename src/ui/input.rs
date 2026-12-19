@@ -343,8 +343,20 @@ impl App {
                 self.last_strip_note = Some(note);
                 self.audition(note);
             }
-            MouseAction::OctaveDown => self.shift_octave(-1),
-            MouseAction::OctaveUp => self.shift_octave(1),
+            MouseAction::OctaveDown => {
+                if self.sfx.is_some() {
+                    self.shift_sfx_entry_octave(-1);
+                } else {
+                    self.shift_octave(-1);
+                }
+            }
+            MouseAction::OctaveUp => {
+                if self.sfx.is_some() {
+                    self.shift_sfx_entry_octave(1);
+                } else {
+                    self.shift_octave(1);
+                }
+            }
             MouseAction::Scroll(_) => {}
             MouseAction::LibrarySubtab(index) => library::subtab_click(self, index),
             MouseAction::LibraryItem(index) => library::item_click(self, index),

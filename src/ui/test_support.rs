@@ -16,7 +16,7 @@ use crate::model::library::Library;
 use crate::tracker::CompiledSong;
 
 /// One request the shell made through the audio seam.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Call {
     Note(u8, ToneId),
     Instrument(u8, InstrumentId, ToneId),
@@ -27,6 +27,21 @@ pub enum Call {
         slice_start_tick: usize,
         seek_tick: usize,
         looped: bool,
+    },
+    MmlSynced {
+        voices: Vec<String>,
+        start_secs: f64,
+        total_secs: f64,
+        looped: bool,
+    },
+    MmlRaw {
+        voices: Vec<String>,
+        total_secs: Option<f64>,
+        looped: bool,
+    },
+    SfxAudition {
+        pitch: u8,
+        tone: u32,
     },
     SetLooped(bool),
     Stop,
@@ -42,11 +57,15 @@ pub type CallLog = Rc<RefCell<Vec<Call>>>;
 /// position the fake reports — test support only, never a production seam.
 pub type PositionHandle = Rc<RefCell<Option<StepPosition>>>;
 
+/// An MML elapsed-seconds handle shared with the recording backend.
+pub type MmlHandle = Rc<RefCell<Option<f64>>>;
+
 /// An audio backend that records requests instead of making sound.
 pub struct RecordingAudio {
     calls: CallLog,
     state: AudioState,
     position: PositionHandle,
+    mml_position: MmlHandle,
 }
 
 impl RecordingAudio {
@@ -58,6 +77,7 @@ impl RecordingAudio {
                 calls: Rc::clone(&calls),
                 state: AudioState::Ready,
                 position: Rc::new(RefCell::new(None)),
+                mml_position: Rc::new(RefCell::new(None)),
             },
             calls,
         )
@@ -73,6 +93,11 @@ impl RecordingAudio {
     /// The shared handle a test sets the reported playhead position through.
     pub fn position_handle(&self) -> PositionHandle {
         Rc::clone(&self.position)
+    }
+
+    /// The shared handle a test sets the MML elapsed seconds through.
+    pub fn mml_handle(&self) -> MmlHandle {
+        Rc::clone(&self.mml_position)
     }
 
     /// Pretend the transport is running: the playhead reports a position.
@@ -133,12 +158,60 @@ impl Audio for RecordingAudio {
         });
     }
 
+    fn play_mml_synced(
+        &mut self,
+        voices: &[String],
+        start_secs: f64,
+        total_secs: f64,
+        looped: bool,
+    ) {
+        *self.mml_position.borrow_mut() = if total_secs > 0.0 {
+            if looped {
+                Some(start_secs % total_secs)
+            } else {
+                (start_secs < total_secs).then_some(start_secs)
+            }
+        } else {
+            looped.then_some(0.0)
+        };
+        self.calls.borrow_mut().push(Call::MmlSynced {
+            voices: voices.to_vec(),
+            start_secs,
+            total_secs,
+            looped,
+        });
+    }
+
+    fn play_mml_raw(&mut self, voices: &[String], total_secs: Option<f64>, looped: bool) {
+        *self.mml_position.borrow_mut() = Some(0.0);
+        self.calls.borrow_mut().push(Call::MmlRaw {
+            voices: voices.to_vec(),
+            total_secs,
+            looped,
+        });
+    }
+
+    fn mml_active(&self) -> bool {
+        self.mml_position.borrow().is_some()
+    }
+
+    fn mml_elapsed(&self) -> Option<f64> {
+        *self.mml_position.borrow()
+    }
+
+    fn audition_sfx_note(&mut self, pitch: u8, tone: u32) {
+        self.calls
+            .borrow_mut()
+            .push(Call::SfxAudition { pitch, tone });
+    }
+
     fn set_looped(&mut self, looped: bool) {
         self.calls.borrow_mut().push(Call::SetLooped(looped));
     }
 
     fn stop(&mut self) {
         *self.position.borrow_mut() = None;
+        *self.mml_position.borrow_mut() = None;
         self.calls.borrow_mut().push(Call::Stop);
     }
 

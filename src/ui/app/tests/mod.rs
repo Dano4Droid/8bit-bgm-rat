@@ -70,6 +70,7 @@ mod sfx_grid_edit;
 mod sfx_history;
 mod sfx_lifecycle;
 mod sfx_mode;
+mod sfx_playback;
 mod sfx_tempo;
 mod shell_render;
 mod song;
@@ -104,7 +105,7 @@ use tempfile::TempDir;
 
 use super::App;
 pub use crate::ui::test_support::paste;
-use crate::ui::test_support::{CallLog, PositionHandle, RecordingAudio, draw, row_text};
+use crate::ui::test_support::{CallLog, MmlHandle, PositionHandle, RecordingAudio, draw, row_text};
 
 /// A temp-directory app with a recording backend.
 pub fn app() -> (TempDir, App, CallLog) {
@@ -121,6 +122,15 @@ pub fn app_with_position() -> (TempDir, App, CallLog, PositionHandle) {
     let position = audio.position_handle();
     let app = App::new(Box::new(audio), directory.path());
     (directory, app, log, position)
+}
+
+/// A temp-directory app whose fake MML elapsed handle a test can drive.
+pub fn app_with_mml() -> (TempDir, App, CallLog, MmlHandle) {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let (audio, log) = RecordingAudio::new();
+    let handle = audio.mml_handle();
+    let app = App::new(Box::new(audio), directory.path());
+    (directory, app, log, handle)
 }
 
 pub fn press(app: &mut App, code: KeyCode) {

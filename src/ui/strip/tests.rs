@@ -14,6 +14,7 @@ fn input<'a>(area: Rect, octave: u8) -> StripInput<'a> {
         instruments: &[],
         step: None,
         cursor: None,
+        sfx_octave: None,
     }
 }
 

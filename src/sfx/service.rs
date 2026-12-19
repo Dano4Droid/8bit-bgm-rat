@@ -20,7 +20,10 @@ mod files;
 mod grid_command;
 mod grid_convert;
 mod grid_edit;
+mod playback;
 mod tempo;
+
+pub use playback::{RawPlayback, SyncedPlayback};
 
 /// The active SFX document and its workspace binding.
 #[derive(Debug, Clone, PartialEq, Eq)]

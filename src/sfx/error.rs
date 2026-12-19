@@ -51,6 +51,9 @@ pub enum SfxError {
         message: String,
         reasons: Vec<ConversionReason>,
     },
+    /// Playback preparation refused (for example, no voice has a Note command).
+    #[error("{message}")]
+    Playback { message: String },
 }
 
 impl SfxError {

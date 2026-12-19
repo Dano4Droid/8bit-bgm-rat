@@ -4,7 +4,8 @@
 //! recording fake in tests. Playback slices the compiled song once, sets one fresh sound
 //! per transport channel, and only then starts all four channels, so a failure creates no
 //! playback. Audition plays on a reserved channel through dedicated preview methods that
-//! never address a transport channel. A transport `set`/`play` error disables everything;
+//! never address a transport channel. MML transport shares the four transport channels;
+//! only one transport runs at a time. A transport `set`/`play` error disables everything;
 //! an audition error disables only further auditions, leaving the transport untouched.
 
 use crate::model::ids::{InstrumentId, ToneId};
@@ -16,6 +17,8 @@ use crate::tracker::preview_channel;
 use super::CHANNELS;
 use super::StepPosition;
 use super::position::{Playhead, TICKS_PER_SECOND};
+
+mod mml;
 
 /// Transport channel operations plus the reserved audition channel.
 pub(super) trait Sink {
@@ -30,13 +33,25 @@ pub(super) trait Sink {
         start_secs: f32,
         looped: bool,
     ) -> Result<(), String>;
+    /// Play one MML string on a transport channel from `start_secs`.
+    fn play_mml(
+        &mut self,
+        channel: usize,
+        code: &str,
+        start_secs: f32,
+        looped: bool,
+    ) -> Result<(), String>;
     fn stop(&mut self, channel: usize);
     /// Play a one-note audition on the reserved audition channel.
     fn play_preview(&mut self, sound: Self::Sound) -> Result<(), String>;
+    /// Play one MML audition string on the reserved audition channel.
+    fn play_mml_preview(&mut self, code: &str) -> Result<(), String>;
     /// Stop the reserved audition channel; never touches a transport channel.
     fn stop_preview(&mut self);
     /// Elapsed seconds of channel 0's current sound, including any start seek.
     fn position(&self) -> Option<f32>;
+    /// Elapsed seconds of one transport channel's current sound while playing.
+    fn mml_position(&self, channel: usize) -> Option<f32>;
 }
 
 /// Playback and audition over a `Sink`.
@@ -46,6 +61,8 @@ pub(super) struct Player<S: Sink> {
     /// the same slice from the current position with the new loop flag.
     sounds: Vec<S::Sound>,
     playhead: Option<Playhead>,
+    /// Active MML transport, if any; mutually exclusive with the compiled transport.
+    mml: Option<mml::MmlPlayback>,
     failure: Option<String>,
     /// An audition error disables further auditions only; the transport keeps playing.
     audition_failed: bool,
@@ -57,6 +74,7 @@ impl<S: Sink> Player<S> {
             sink,
             sounds: Vec::new(),
             playhead: None,
+            mml: None,
             failure: None,
             audition_failed: false,
         }
@@ -107,6 +125,7 @@ impl<S: Sink> Player<S> {
                 return;
             }
         }
+        self.mml = None;
         self.sounds = sounds;
         self.playhead = Some(Playhead::new(
             compiled,
@@ -127,6 +146,7 @@ impl<S: Sink> Player<S> {
             return;
         }
         let Some(playhead) = self.playhead.as_ref() else {
+            self.set_mml_looped(looped);
             return;
         };
         if playhead.looped() == looped || self.sounds.is_empty() {
@@ -150,6 +170,7 @@ impl<S: Sink> Player<S> {
     pub(super) fn stop(&mut self) {
         self.sounds.clear();
         self.playhead = None;
+        self.mml = None;
         for channel in 0..CHANNELS {
             self.sink.stop(channel);
         }
@@ -213,6 +234,7 @@ impl<S: Sink> Player<S> {
         self.failure = Some(message);
         self.sounds.clear();
         self.playhead = None;
+        self.mml = None;
         for channel in 0..CHANNELS {
             self.sink.stop(channel);
         }
@@ -229,3 +251,6 @@ impl<S: Sink> Player<S> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod mml_tests;

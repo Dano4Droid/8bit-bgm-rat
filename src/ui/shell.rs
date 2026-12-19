@@ -130,7 +130,7 @@ pub fn draw_tabs(frame: &mut Frame, app: &App, area: Rect) {
 pub fn draw_hints(frame: &mut Frame, app: &App, area: Rect) {
     use ratatui::style::{Modifier, Style};
     let text = if app.sfx.is_some() {
-        "Tab focus  Ctrl+S save  Ctrl+G convert  Ctrl+B tempo  Enter command  Alt+\u{2190}/\u{2192} octave  ? help"
+        "Tab focus F5 play F6 loop Ctrl+S Ctrl+G convert Enter command Alt+\u{2190}/\u{2192} octave Ctrl+W close ? help"
     } else {
         "[/] tabs  Alt+\u{2190}/\u{2192} octave  ? help  Ctrl+S save  Ctrl+N new  Ctrl+Q quit"
     };

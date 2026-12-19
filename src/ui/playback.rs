@@ -28,9 +28,13 @@ impl App {
         self.audio.position()
     }
 
-    /// Whether any playback (song or tracker) is running.
+    /// Whether any playback (song, tracker or SFX MML) is running.
     pub(crate) fn is_playing(&self) -> bool {
-        self.audio.position().is_some()
+        if self.sfx.is_some() {
+            self.audio.mml_active()
+        } else {
+            self.audio.position().is_some()
+        }
     }
 
     /// The status-line BPM for the active playback context.
@@ -120,6 +124,9 @@ impl App {
         self.playing = PlaybackKind::Stopped;
         self.step_view = None;
         self.preview = None;
+        if self.sfx.is_some() {
+            self.markers.clear();
+        }
         if was_tracker
             && let Some(tracker) = self.tracker.as_mut()
             && let Some(row) = tracker.last_played_row.take()
@@ -162,6 +169,14 @@ impl App {
 
     /// Rebuild the strip's step view and the tracker playhead from the playhead.
     pub(crate) fn refresh_playback_view(&mut self) {
+        if self.sfx.is_some() {
+            self.playing = PlaybackKind::Stopped;
+            self.step_view = self.sfx_step_view();
+            if self.step_view.is_none() {
+                self.markers.clear();
+            }
+            return;
+        }
         let Some(position) = self.transport_position() else {
             if self.playing != PlaybackKind::Stopped {
                 self.playing = PlaybackKind::Stopped;

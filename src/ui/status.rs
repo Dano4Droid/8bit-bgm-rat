@@ -97,9 +97,26 @@ fn sfx_line(app: &App, sfx: &crate::sfx::SfxService) -> String {
     } else {
         "invalid"
     };
-    parts.push_str(&format!("  SFX  voice {}/{count}  {state}", selected + 1));
-    let bpm = sfx.status_tempo_label(selected, app.sfx_ui.grid_row);
-    parts.push_str(&format!("  BPM {bpm}  "));
+    let synced = sfx.grid_synced();
+    let playback_row = app.sfx_playback_row();
+    let row = playback_row.unwrap_or(app.sfx_ui.grid_row);
+    let playing = if app.sfx_playback_active() {
+        "playing"
+    } else {
+        "stopped"
+    };
+    parts.push_str(&format!(
+        "  SFX  voice {}/{count}  {state}  {playing}",
+        selected + 1
+    ));
+    let bpm = sfx.status_tempo_label(selected, row);
+    parts.push_str(&format!("  BPM {bpm}"));
+    if synced {
+        parts.push_str(&format!("  row {row}/{}", sfx.grid_timed_rows()));
+    } else {
+        parts.push_str("  stale");
+    }
+    parts.push_str("  ");
     parts.push_str(&audio_text(&app.audio_state()));
     if let Some(message) = app.status_message() {
         parts.push_str("  | ");

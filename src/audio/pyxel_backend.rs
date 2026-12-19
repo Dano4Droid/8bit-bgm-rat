@@ -68,6 +68,16 @@ impl Sink for PyxelSink {
         lock(&self.channels[channel]).play(vec![sound], Some(start_secs), looped, false)
     }
 
+    fn play_mml(
+        &mut self,
+        channel: usize,
+        code: &str,
+        start_secs: f32,
+        looped: bool,
+    ) -> Result<(), String> {
+        lock(&self.channels[channel]).play_mml(code, Some(start_secs), looped, false)
+    }
+
     fn stop(&mut self, channel: usize) {
         lock(&self.channels[channel]).stop();
     }
@@ -76,12 +86,22 @@ impl Sink for PyxelSink {
         lock(&self.audition).play(vec![sound], Some(0.0), false, false)
     }
 
+    fn play_mml_preview(&mut self, code: &str) -> Result<(), String> {
+        lock(&self.audition).play_mml(code, Some(0.0), false, false)
+    }
+
     fn stop_preview(&mut self) {
         lock(&self.audition).stop();
     }
 
     fn position(&self) -> Option<f32> {
         lock(&self.channels[0])
+            .play_position()
+            .map(|(_sound, seconds)| seconds)
+    }
+
+    fn mml_position(&self, channel: usize) -> Option<f32> {
+        lock(&self.channels[channel])
             .play_position()
             .map(|(_sound, seconds)| seconds)
     }

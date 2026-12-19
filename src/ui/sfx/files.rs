@@ -63,6 +63,13 @@ impl App {
             self.set_status("no SFX to rename");
             return;
         };
+        let active = self.sfx.as_ref().is_some_and(|sfx| {
+            sfx.filename()
+                .is_some_and(|bound| bound.eq_ignore_ascii_case(&name))
+        });
+        if active {
+            self.stop_sfx_playback_for_edit();
+        }
         let action = TextAction::RenameSfx(name.clone());
         self.dialog = Some(Dialog::text("Rename SFX", &name, action));
     }
@@ -77,6 +84,7 @@ impl App {
             self.set_status("save first");
             return;
         };
+        self.stop_sfx_playback_for_edit();
         let action = TextAction::RenameSfx(name.clone());
         self.dialog = Some(Dialog::text("Rename SFX", &name, action));
     }
@@ -94,6 +102,13 @@ impl App {
             self.set_status("no SFX to delete");
             return;
         };
+        let active = self.sfx.as_ref().is_some_and(|sfx| {
+            sfx.filename()
+                .is_some_and(|bound| bound.eq_ignore_ascii_case(&name))
+        });
+        if active {
+            self.stop_sfx_playback_for_edit();
+        }
         self.dialog = Some(Dialog::confirm(
             format!("Delete SFX {name}?"),
             &["Delete", "Cancel"],
@@ -108,6 +123,9 @@ impl App {
             sfx.filename()
                 .is_some_and(|bound| bound.eq_ignore_ascii_case(old))
         });
+        if active_old {
+            self.stop_sfx_playback_for_edit();
+        }
         let result = match self.sfx.as_mut() {
             Some(sfx) if active_old => sfx.rename_active(new, false),
             Some(sfx) => sfx.rename(old, new, false).map(|_| ()),
@@ -140,6 +158,9 @@ impl App {
             sfx.filename()
                 .is_some_and(|bound| bound.eq_ignore_ascii_case(name))
         });
+        if active {
+            self.stop_sfx_playback_for_edit();
+        }
         let result = match self.sfx.as_mut() {
             Some(sfx) => sfx.delete(name, true),
             None => {
@@ -167,6 +188,10 @@ impl App {
     /// Load the saved SFX `name` into the active service. Failure leaves the
     /// current document, binding, dirty flag and picker untouched.
     pub(crate) fn open_sfx_name(&mut self, name: &str) -> bool {
+        if self.sfx.is_none() {
+            return false;
+        }
+        self.stop_sfx_playback_for_edit();
         let Some(sfx) = self.sfx.as_mut() else {
             return false;
         };

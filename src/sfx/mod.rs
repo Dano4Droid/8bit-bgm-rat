@@ -16,7 +16,7 @@ pub use document::{MAX_VOICES, MIN_VOICES, SfxDocument, validate_voice};
 pub use error::{ConversionReason, SfxError};
 pub use grid::{GridCell, GridVoice, SfxGrid, display_pitch};
 pub use mml::SharedTempo;
-pub use service::SfxService;
+pub use service::{RawPlayback, SfxService, SyncedPlayback};
 pub use timing::SfxTimingPlan;
 
 #[cfg(test)]
@@ -27,6 +27,8 @@ mod grid_edit_tests;
 mod grid_tests;
 #[cfg(test)]
 mod lifecycle_tests;
+#[cfg(test)]
+mod playback_tests;
 #[cfg(test)]
 mod tempo_timing_tests;
 #[cfg(test)]

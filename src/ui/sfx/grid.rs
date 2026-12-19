@@ -191,6 +191,9 @@ pub(crate) fn grid_key(app: &mut App, key: KeyEvent) {
             if changed {
                 app.stop_sfx_playback_for_edit();
             }
+            if let GridCell::Note(pitch) = cell {
+                app.sfx_audition_note(pitch);
+            }
             app.sync_text_cursor();
             app.status.clear();
         }
@@ -202,6 +205,7 @@ pub(crate) fn grid_key(app: &mut App, key: KeyEvent) {
 fn enter_cell(app: &mut App) {
     let on_command = app.sfx_ui.grid_column % 2 == 1;
     if !on_command {
+        app.toggle_sfx_playback();
         return;
     }
     let synced = app.sfx.as_ref().is_some_and(|sfx| sfx.grid_synced());

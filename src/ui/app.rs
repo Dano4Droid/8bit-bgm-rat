@@ -303,6 +303,7 @@ impl App {
     /// Whether the event loop should keep redrawing.
     pub fn animating(&self) -> bool {
         self.audio.position().is_some()
+            || (self.sfx.is_some() && self.audio.mml_active())
             || self.status.visible(Instant::now()).is_some()
             || self.chat.run.is_running()
     }

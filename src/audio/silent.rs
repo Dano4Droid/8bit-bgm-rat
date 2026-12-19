@@ -8,9 +8,8 @@ use std::time::Instant;
 use crate::model::ids::{InstrumentId, ToneId};
 use crate::tracker::CompiledSong;
 
-use super::Audio;
-use super::StepPosition;
 use super::position::Playhead;
+use super::{Audio, MmlMode, StepPosition};
 
 /// A monotonic seconds source; tests inject a controllable one.
 pub(crate) trait Clock {
@@ -36,6 +35,38 @@ impl Clock for SystemClock {
     }
 }
 
+/// One silent MML transport, advanced by the same wall clock.
+struct SilentMml {
+    mode: MmlMode,
+    start_secs: f64,
+    started: f64,
+    total_secs: Option<f64>,
+    looped: bool,
+    voices: usize,
+}
+
+impl SilentMml {
+    /// Elapsed seconds while active, `None` once a finite one-shot has ended.
+    fn elapsed(&self, now: f64) -> Option<f64> {
+        if self.voices == 0 {
+            return None;
+        }
+        let dt = (now - self.started).max(0.0);
+        match self.total_secs {
+            Some(total) if total > 0.0 => {
+                if self.looped {
+                    Some((self.start_secs + dt) % total)
+                } else {
+                    let elapsed = self.start_secs + dt;
+                    (elapsed < total).then_some(elapsed)
+                }
+            }
+            Some(_) => self.looped.then_some(0.0),
+            None => Some(self.start_secs + dt),
+        }
+    }
+}
+
 /// Silent audio: no pyxel, no channels, a clock-driven playhead.
 pub(super) struct SilentAudio {
     clock: Box<dyn Clock>,
@@ -44,6 +75,7 @@ pub(super) struct SilentAudio {
     /// so the silent playhead must start where a real seek would.
     seek_secs: f64,
     playhead: Option<Playhead>,
+    mml: Option<SilentMml>,
 }
 
 impl SilentAudio {
@@ -57,6 +89,7 @@ impl SilentAudio {
             started: 0.0,
             seek_secs: 0.0,
             playhead: None,
+            mml: None,
         }
     }
 
@@ -80,6 +113,7 @@ impl Audio for SilentAudio {
         seek_tick: usize,
         looped: bool,
     ) {
+        self.mml = None;
         self.started = self.clock.seconds();
         self.seek_secs = seek_tick as f64 / super::position::TICKS_PER_SECOND;
         self.playhead = Some(Playhead::new(
@@ -91,15 +125,72 @@ impl Audio for SilentAudio {
         ));
     }
 
+    fn play_mml_synced(
+        &mut self,
+        voices: &[String],
+        start_secs: f64,
+        total_secs: f64,
+        looped: bool,
+    ) {
+        self.start_mml(
+            MmlMode::Synced,
+            voices.len(),
+            start_secs,
+            Some(total_secs),
+            looped,
+        );
+    }
+
+    fn play_mml_raw(&mut self, voices: &[String], total_secs: Option<f64>, looped: bool) {
+        self.start_mml(MmlMode::Raw, voices.len(), 0.0, total_secs, looped);
+    }
+
+    fn mml_active(&self) -> bool {
+        self.mml_now().is_some()
+    }
+
+    fn mml_elapsed(&self) -> Option<f64> {
+        self.mml_now()
+    }
+
     fn set_looped(&mut self, looped: bool) {
-        let elapsed = self.elapsed_secs();
-        if let Some(playhead) = self.playhead.as_mut() {
-            playhead.set_looped(looped, elapsed);
+        if self.playhead.is_some() {
+            let elapsed = self.elapsed_secs();
+            if let Some(playhead) = self.playhead.as_mut() {
+                playhead.set_looped(looped, elapsed);
+            }
+            return;
+        }
+        let now = self.clock.seconds();
+        let Some(mml) = self.mml.as_mut() else {
+            return;
+        };
+        if mml.looped == looped {
+            return;
+        }
+        match mml.mode {
+            MmlMode::Synced => {
+                let Some(current) = mml.elapsed(now) else {
+                    // A finished one-shot is never resurrected by turning loop on.
+                    return;
+                };
+                mml.start_secs = current;
+                mml.started = now;
+                mml.looped = looped;
+            }
+            MmlMode::Raw => {
+                if mml.elapsed(now).is_some() {
+                    mml.start_secs = 0.0;
+                    mml.started = now;
+                }
+                mml.looped = looped;
+            }
         }
     }
 
     fn stop(&mut self) {
         self.playhead = None;
+        self.mml = None;
     }
 
     fn stop_preview(&mut self) {}

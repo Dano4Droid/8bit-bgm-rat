@@ -41,11 +41,13 @@ pub fn draw(
             }
         }
     }
-    for note in layout.band.clone() {
-        if let Some(rect) = key_rect(note, layout.area.x + ARROW_CELLS) {
-            for y in strip_rows.into_iter().flatten() {
-                for x in rect.x..rect.x + rect.width {
-                    highlight(buffer, x, y, input_style);
+    if layout.show_input_band {
+        for note in layout.band.clone() {
+            if let Some(rect) = key_rect(note, layout.area.x + ARROW_CELLS) {
+                for y in strip_rows.into_iter().flatten() {
+                    for x in rect.x..rect.x + rect.width {
+                        highlight(buffer, x, y, input_style);
+                    }
                 }
             }
         }

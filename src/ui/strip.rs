@@ -1,9 +1,7 @@
 //! The shell-owned piano strip: fixed five-octave geometry, input band, note-range
-//! bars, playback markers, the song name and the drum abbreviations.
-//!
-//! Geometry is pure and testable: notes map to fixed cells on the 70-cell key band
-//! between the `<<` and `>>` arrow cells, and [`StripLayout::hit`] resolves a cell to a
-//! note or an octave arrow. Rendering only paints that layout.
+//! bars, playback markers, the song name and drum abbreviations. Geometry is pure:
+//! notes map to fixed cells on the key band and [`StripLayout::hit`] resolves a cell
+//! to a note or an octave arrow; rendering only paints that layout.
 
 use std::ops::RangeInclusive;
 
@@ -155,6 +153,8 @@ pub struct StripInput<'a> {
     pub step: Option<&'a StepView>,
     /// The tracker cursor's lane and note; ticket 08 supplies it.
     pub cursor: Option<(Lane, Option<u8>)>,
+    /// While SFX mode is active, its full-range entry octave `O-1..O9`.
+    pub sfx_octave: Option<i8>,
 }
 
 /// A resolved strip: key rects, band, bars, labels and markers.
@@ -162,6 +162,10 @@ pub struct StripInput<'a> {
 pub struct StripLayout {
     pub area: Rect,
     pub input_octave: u8,
+    /// SFX mode's entry octave when active, else `None`.
+    pub sfx_octave: Option<i8>,
+    /// Whether the input-band highlight is shown (SFX hides it outside 0..=4).
+    pub show_input_band: bool,
     pub band: RangeInclusive<u8>,
     pub keys: Vec<KeyRect>,
     pub melody_bar: Option<RangeInclusive<u8>>,
@@ -182,10 +186,18 @@ pub enum StripHit {
 }
 
 impl StripLayout {
-    /// Whether `delta` can be applied to the input octave.
+    /// Whether `delta` can be applied to the active input octave.
     pub fn can_shift(&self, delta: i8) -> bool {
-        let target = i16::from(self.input_octave) + i16::from(delta);
-        (0..=i16::from(INPUT_OCTAVE_MAX)).contains(&target)
+        match self.sfx_octave {
+            Some(octave) => {
+                let target = i16::from(octave) + i16::from(delta);
+                (-1..=9).contains(&target)
+            }
+            None => {
+                let target = i16::from(self.input_octave) + i16::from(delta);
+                (0..=i16::from(INPUT_OCTAVE_MAX)).contains(&target)
+            }
+        }
     }
 
     /// Resolve an absolute cell on a key row (or the bar row for the arrows only).
@@ -232,10 +244,17 @@ pub fn layout(input: StripInput<'_>, previous: &mut MarkerCells) -> StripLayout 
         let note = note?;
         MarkerCells::index(lane).map(|_| (lane, note.min(KEYBOARD_NOTES - 1)))
     });
-    let input_octave = input.input_octave.min(INPUT_OCTAVE_MAX);
+    let sfx_octave = input.sfx_octave;
+    let input_octave = sfx_octave.map_or_else(
+        || input.input_octave.min(INPUT_OCTAVE_MAX),
+        |octave| octave.clamp(0, 4) as u8,
+    );
+    let show_input_band = sfx_octave.is_none_or(|octave| (0..=4).contains(&octave));
     StripLayout {
         area: input.area,
         input_octave,
+        sfx_octave,
+        show_input_band,
         band: input_octave * 12..=input_octave * 12 + 11,
         keys,
         melody_bar,

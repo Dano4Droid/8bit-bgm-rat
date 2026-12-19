@@ -16,6 +16,7 @@ const NOTE_WIDTH: usize = 5;
 const CMD_WIDTH: usize = 12;
 
 pub(crate) fn draw_grid(app: &mut App, frame: &mut Frame, area: Rect) {
+    let playback_row = app.sfx_playback_row();
     let Some(sfx) = app.sfx.as_ref() else {
         return;
     };
@@ -103,7 +104,11 @@ pub(crate) fn draw_grid(app: &mut App, frame: &mut Frame, area: Rect) {
                 cell_style(command_selected, !command_text.is_empty()),
             ));
         }
-        lines.push(Line::from(spans));
+        let mut line = Line::from(spans);
+        if synced && playback_row == Some(row) {
+            line = line.style(Style::default().add_modifier(Modifier::REVERSED));
+        }
+        lines.push(line);
     }
     frame.render_widget(Paragraph::new(lines).block(block), area);
 }

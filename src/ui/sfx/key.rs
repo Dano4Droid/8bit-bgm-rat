@@ -105,6 +105,14 @@ pub(crate) fn key(app: &mut App, key: KeyEvent) {
             app.prompt_rename_active_sfx();
             return;
         }
+        KeyCode::F(5) => {
+            app.toggle_sfx_playback();
+            return;
+        }
+        KeyCode::F(6) => {
+            app.toggle_sfx_loop();
+            return;
+        }
         KeyCode::F(7) => {
             add_voice(app);
             return;
