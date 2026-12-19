@@ -693,11 +693,13 @@ onto an existing name refuses inline with `an SFX named <name> already exists`.
 
 #### Disabled music and API behavior
 
-While an SFX document is active there is no song in memory: all music pages (Files,
-Configs, Song, Library, Export, Chat), music transport and shortcuts, template operations
-and song file operations are disabled or blocked with `Close SFX to return to music` (tab
-clicks and blocked keys), and no song is installed behind the editor. The localhost HTTP
-API keeps serving its static reference data, but every song/app operation is rejected
+While an SFX document is active there is no song in memory: only SFX and Files stay
+enabled. Every other music page (Configs, Song, Library, Export, Chat), music transport
+and music shortcuts, template operations and API song file operations are disabled or
+blocked with `Close SFX to return to music` (tab clicks and blocked keys), and no song is
+installed behind the editor. Files remains reachable to open or create a song (dirty-SFX
+guard first), manage saved files and show the active SFX status. The localhost HTTP API
+keeps serving its static reference data, but every song/app operation is rejected
 uniformly with HTTP 404 and the JSON envelope:
 
 ```json
@@ -1325,13 +1327,14 @@ or generator, and only then the active page.
 
 While an SFX document is active, key dispatch is layered: document shortcuts act on the
 SFX from either SFX or Files, the active SFX tab then applies its focus ring (Neutral,
-Text, Grid), and Files keeps its own page keys. `Ctrl+Q` quits, and music tabs, music
-shortcuts and unbound keys show `Close SFX to return to music`; `Ctrl+O` is unbound on
-both SFX and Files and opens nothing. The command overlay captures its own keys (see SFX),
-while the strip stays live. Hint rows follow the active tab and focus: Files shows its
-own keys (also while an SFX is active), the SFX tab adapts to the current focus state, and
-music pages keep their existing hints. The SFX hint row adapts to the terminal width and
-focus state: at 100+ columns it names the current focus state and `Ctrl+S save`; on
+Text, Grid), and Files keeps its own page keys. `Ctrl+Q` quits, and music tabs show
+`Close SFX to return to music` without switching. On the SFX tab, unbound music shortcuts
+and unbound keys show the same message; Files ignores unbound keys. `Ctrl+O` is unbound
+on both SFX and Files and opens nothing. The command overlay captures its own keys (see
+SFX), while the strip stays live. Hint rows follow the active tab and focus: Files shows
+its own keys (also while an SFX is active), the SFX tab adapts to the current focus state,
+and music pages keep their existing hints. The SFX hint row adapts to the terminal width
+and focus state: at 100+ columns it names the current focus state and `Ctrl+S save`; on
 narrower terminals it shows a compact form that stays whole.
 
 The mouse registry is rebuilt every frame; the topmost target under the pointer wins. Click

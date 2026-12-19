@@ -4,6 +4,8 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
 use super::{paste, press, press_with, retype, select_file_row};
 use crate::sfx::{GridCell, SfxService};
+use crate::ui::files::FileKind;
+use crate::ui::screen::Tab;
 use crate::ui::test_support::{draw, row_text};
 
 fn enter_sfx(app: &mut crate::ui::App) {
@@ -111,8 +113,8 @@ fn save_and_open_stale_resolution_dash_and_new_resets_history() {
     saved.save_as("Saved", true).unwrap();
 
     enter_sfx(&mut app);
-    app.set_tab(crate::ui::screen::Tab::Files);
-    select_file_row(&mut app, crate::ui::files::FileKind::Sfx, "Saved");
+    app.set_tab(Tab::Files);
+    select_file_row(&mut app, FileKind::Sfx, "Saved");
     press(&mut app, KeyCode::Enter);
     assert_eq!(app.sfx.as_ref().unwrap().filename(), Some("Saved"));
     assert!(frame(&mut app).contains("res -"));
