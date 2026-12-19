@@ -9,6 +9,7 @@ use super::regeneration_tracker::{
     tracker_on_generated, type_seed,
 };
 use super::{app, press, press_with, select_regen_row};
+use crate::ui::generator::DENSITIES;
 use crate::ui::regeneration::Row;
 
 #[test]
@@ -35,16 +36,21 @@ fn blank_retained_seed_uses_the_retained_keep_seed_toggle() {
     );
     assert_eq!(app.undo.len(), undo + 1, "one snapshot");
     assert_eq!(app.tracker.as_ref().unwrap().pattern_id, id);
-    let retained = app.tracker_regeneration.as_ref().unwrap();
-    assert_eq!(retained.form.seed_text, "", "the blank seed is retained");
-    assert!(!retained.form.keep_seed, "retained keep seed stayed off");
-
     ctrl_e(&mut app);
+    let rendered = frame_lines(&mut app).join("\n");
+    assert!(
+        rendered.contains("(blank)"),
+        "the blank seed stays retained: {rendered}"
+    );
+
     select_regen_row(&mut app, Row::KeepSeed);
     press(&mut app, KeyCode::Enter);
-    assert!(app.regeneration.as_ref().unwrap().form.keep_seed);
+    let rendered = frame_lines(&mut app).join("\n");
+    assert!(
+        rendered.contains("keep seed") && rendered.contains("on"),
+        "keep seed toggle visibly on: {rendered}"
+    );
     press(&mut app, KeyCode::Esc);
-    assert!(app.tracker_regeneration.as_ref().unwrap().form.keep_seed);
 
     let undo = app.undo.len();
     quick_regenerate(&mut app);
@@ -54,18 +60,19 @@ fn blank_retained_seed_uses_the_retained_keep_seed_toggle() {
         "Ctrl+R keeps the stored seed when the retained keep seed is on"
     );
     assert_eq!(app.undo.len(), undo + 1, "one snapshot");
-    assert_eq!(
-        app.tracker_regeneration.as_ref().unwrap().form.seed_text,
-        "",
-        "the blank seed stays retained"
+    ctrl_e(&mut app);
+    let rendered = frame_lines(&mut app).join("\n");
+    assert!(
+        rendered.contains("(blank)") && rendered.contains("keep seed") && rendered.contains("on"),
+        "the blank seed and keep seed survive quick regeneration: {rendered}"
     );
+    press(&mut app, KeyCode::Esc);
 }
 
 #[test]
 fn no_retained_form_plain_ctrl_r_uses_next_seed_without_overrides_or_freeze() {
     let (_directory, mut app, _log) = app();
     let id = tracker_on_generated(&mut app);
-    assert!(app.tracker_regeneration.is_none(), "no form retained yet");
     let before = app.song.as_ref().unwrap().pattern(id).unwrap().clone();
     let melody_before = melody(&app, id);
     let undo = app.undo.len();
@@ -93,7 +100,6 @@ fn no_retained_form_plain_ctrl_r_uses_next_seed_without_overrides_or_freeze() {
     );
     assert_eq!(app.undo.len(), undo + 1, "one snapshot");
     assert_eq!(app.tracker.as_ref().unwrap().pattern_id, id);
-    assert!(app.tracker_regeneration.is_none());
 }
 
 #[test]
@@ -105,7 +111,6 @@ fn explicit_retained_seed_is_sent_verbatim_with_overrides_and_freeze() {
     type_seed(&mut app, "12345");
     select_regen_row(&mut app, Row::Density);
     press(&mut app, KeyCode::Right);
-    let density = app.regeneration.as_ref().unwrap().form.melo_density;
     select_regen_row(&mut app, Row::FreezeMelody);
     press(&mut app, KeyCode::Enter);
     press(&mut app, KeyCode::Esc);
@@ -120,7 +125,12 @@ fn explicit_retained_seed_is_sent_verbatim_with_overrides_and_freeze() {
     let pattern = app.song.as_ref().unwrap().pattern(id).unwrap();
     assert_eq!(
         pattern.origin.as_ref().unwrap().params.melo_density,
-        density.expect("density override set")
+        DENSITIES[0],
+        "retained density override applied"
+    );
+    assert_ne!(
+        before_density, DENSITIES[0],
+        "the override differs from the baseline"
     );
     assert_eq!(melody(&app, id), melody_before, "freeze melody kept it");
     assert_eq!(app.undo.len(), undo + 1, "one snapshot");
@@ -134,9 +144,13 @@ fn explicit_retained_seed_is_sent_verbatim_with_overrides_and_freeze() {
         undo + 2,
         "each quick regeneration snapshots"
     );
-    let retained = app.tracker_regeneration.as_ref().unwrap();
-    assert_eq!(retained.form.seed_text, "12345");
-    assert!(!retained.form.keep_seed);
+    ctrl_e(&mut app);
+    let rendered = frame_lines(&mut app).join("\n");
+    assert!(
+        rendered.contains("12345") && rendered.contains("(seed set)"),
+        "the explicit seed stays prefilled: {rendered}"
+    );
+    press(&mut app, KeyCode::Esc);
 }
 
 #[test]

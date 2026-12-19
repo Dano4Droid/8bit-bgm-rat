@@ -185,6 +185,43 @@ fn ctrl_shortcuts_still_work_from_the_song_form() {
 }
 
 #[test]
+fn ctrl_shortcuts_still_work_from_the_pattern_form() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    let id = pattern_ready_to_rebuild(&mut app);
+
+    open_pattern_target(&mut app);
+    press_with(&mut app, KeyCode::Char('b'), KeyModifiers::CONTROL);
+    assert_eq!(app.undo.len(), 1, "Ctrl+B rebuilds the selected pattern");
+    assert_eq!(pitch(&app, id, 0, Lane::Melody), LaneNote::Pitch(30));
+    assert_ne!(pitch(&app, id, 0, Lane::Bass), LaneNote::Pitch(59));
+
+    press_with(&mut app, KeyCode::Char('r'), KeyModifiers::CONTROL);
+    assert_eq!(app.undo.len(), 2, "Ctrl+R regenerates the selected pattern");
+    press_with(
+        &mut app,
+        KeyCode::Char('R'),
+        KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+    );
+    assert_eq!(
+        app.undo.len(),
+        3,
+        "Ctrl+Shift+R regenerates with the same seed"
+    );
+    press_with(
+        &mut app,
+        KeyCode::Char('r'),
+        KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+    );
+    assert_eq!(
+        app.undo.len(),
+        4,
+        "lowercase Shift-reported Ctrl+Shift+R regenerates too"
+    );
+    assert!(app.generator.is_some(), "the overlay stays open");
+}
+
+#[test]
 fn g_opens_the_song_form_and_shift_g_opens_the_pattern_form() {
     let (_directory, mut app, _log) = app();
     app.new_song();

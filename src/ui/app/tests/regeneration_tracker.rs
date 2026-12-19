@@ -200,7 +200,7 @@ fn a_song_overlay_starts_fresh_and_never_overwrites_tracker_retained_settings() 
     );
     crate::ui::regeneration::open_pattern(&mut app, id);
     assert!(
-        app.regeneration.as_ref().unwrap().form.seed_text.is_empty(),
+        frame_lines(&mut app).join("\n").contains("(blank)"),
         "Song overlay discards its own form on close"
     );
     press(&mut app, KeyCode::Esc);
