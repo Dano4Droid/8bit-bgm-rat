@@ -56,15 +56,26 @@ fn selected_label(lines: &[String]) -> String {
     }
 }
 
-/// The rendered value text for a field row label (padded column form).
+/// The rendered editable value text for a field row label (padded column form),
+/// split from the read-only baseline column using the aligned header.
 fn shown_value(lines: &[String], label: &str) -> String {
+    let header = lines
+        .iter()
+        .map(|line| row_content(line))
+        .find(|content| content.contains("when not overridden"))
+        .expect("baseline header is rendered");
+    let baseline_at = header.find("when not overridden").expect("header label");
+    let value_width = baseline_at.saturating_sub(1);
     let padded = format!("{label:<20} ");
     let line = lines
         .iter()
         .map(|line| row_content(line))
         .find(|content| content.starts_with(&padded))
         .unwrap_or_else(|| panic!("row {label} is rendered in {lines:?}"));
-    line[padded.len()..].trim_end_matches(['│', ' ']).to_owned()
+    let tail = &line[padded.len()..];
+    tail[..value_width.min(tail.len())]
+        .trim_end_matches(['│', ' '])
+        .to_owned()
 }
 
 #[test]

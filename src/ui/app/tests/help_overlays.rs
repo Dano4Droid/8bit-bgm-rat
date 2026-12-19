@@ -96,6 +96,8 @@ fn the_complete_keymap_covers_every_topic_subheading_and_representative_binding(
         "r / Regenerate open the Regeneration overlay for the selected pool pattern",
         "open on the Song page with the pool focused, r or the Regenerate action button opens the full-screen keyboard-only overlay for the selected pool pattern",
         "Preview candidate dry-run with the current form; renders Preview — seed <seed>",
+        "an aligned header line labels the editable value column and the read-only when not overridden column",
+        "every override row shows the value regeneration would inherit if left unchanged",
         "Commit regeneration commits through the existing pattern-regeneration operation and keeps the overlay open",
         "starts on Cancel",
         "starts on the last option",

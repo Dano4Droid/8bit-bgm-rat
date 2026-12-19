@@ -809,7 +809,18 @@ settings, so closing one discards the entered values.
 
 Rows are a seed field and `keep seed` toggle, all twelve partial overrides with an
 `unchanged` sentinel, the ten freeze toggles, and the action rows `Preview candidate`,
-`Commit regeneration` and `Close`.
+`Commit regeneration` and `Close`. Above the rows an aligned header labels the editable
+`value` column and a read-only, dimmed `when not overridden` column. Every override row
+shows in that second column the value regeneration would inherit if the field is left
+unchanged, whether the row is overridden or still `unchanged`: the pattern's stored origin
+params and rows when it has an origin, otherwise the song generator params with
+`basic`/`basic` rows; `default layout` shows the stored pattern layout when present,
+otherwise the baseline params layout. Baseline text uses the same formatting as editable
+values (library id plus name, `+n`/`-n` transpose, `on`/`off`, row labels, layout text,
+and `-` for a missing library id). Seed, `keep seed`, freeze and action rows leave the
+baseline blank. An arrangement-slot target resolves its baseline from the slot's current
+source pattern and shows blank baselines when that target is missing or stale, without
+changing stale-target refusal behavior.
 
 - `Up` / `Down` move between rows with auto-scroll; `Left` / `Right` cycle enumerated and
   optional rows backward/forward including `unchanged` and toggle boolean rows.

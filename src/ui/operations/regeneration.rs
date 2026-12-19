@@ -7,8 +7,9 @@ use crate::generator::{
     FreezeSet, FreezeToken, RegenerationInput, Timing, next_seed, regenerate_bar, resolve_freeze,
 };
 use crate::model::ids::PatternId;
+use crate::model::layout::Layout;
 use crate::model::library::Library;
-use crate::model::song::{GeneratorParams, Pattern, RowChoice};
+use crate::model::song::{GeneratorParams, Pattern, RowChoice, Song};
 use crate::model::validation::{
     ValidationError, check_bass_quantize, check_density, check_layout, check_lowest_note,
     check_references, check_transpose,
@@ -19,6 +20,30 @@ use super::support::{open_song, pattern, validation_failed};
 use super::types::{OperationError, RegenOverrides};
 
 const BASIC_ROWS: (RowChoice, RowChoice) = (RowChoice::Basic, RowChoice::Basic);
+
+/// The inherited settings regeneration layers overrides onto: origin params
+/// and rows when present, otherwise the song generator params with
+/// `basic`/`basic` rows, plus the effective layout with no layout override.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RegenerationBaseline {
+    pub params: GeneratorParams,
+    pub rows: (RowChoice, RowChoice),
+    pub layout: Layout,
+}
+
+/// Resolve the baseline regeneration inherits for `pattern`.
+pub(crate) fn regeneration_baseline(song: &Song, pattern: &Pattern) -> RegenerationBaseline {
+    let (params, rows) = match &pattern.origin {
+        Some(origin) => (origin.params.clone(), (origin.bass_row, origin.drums_row)),
+        None => (GeneratorParams::from(&song.generator), BASIC_ROWS),
+    };
+    let layout = pattern.layout.unwrap_or(params.layout);
+    RegenerationBaseline {
+        params,
+        rows,
+        layout,
+    }
+}
 
 /// One prepared regeneration candidate, pure until the caller commits it.
 pub(crate) struct RegenerationCandidate {
@@ -46,20 +71,14 @@ pub(crate) fn regenerate_candidate(
     let source = pattern(song, pattern_id)?.clone();
     validate_overrides(overrides.as_ref(), &song.libraries)?;
 
-    let (params_context, base_params, base_rows) = match &source.origin {
-        Some(origin) => (
-            "origin.params",
-            origin.params.clone(),
-            (origin.bass_row, origin.drums_row),
-        ),
-        None => (
-            "generator",
-            GeneratorParams::from(&song.generator),
-            BASIC_ROWS,
-        ),
+    let params_context = if source.origin.is_some() {
+        "origin.params"
+    } else {
+        "generator"
     };
-    let mut params = base_params;
-    let mut rows = base_rows;
+    let baseline = regeneration_baseline(song, &source);
+    let mut params = baseline.params;
+    let mut rows = baseline.rows;
     let layout_override = overrides.as_ref().and_then(|value| value.layout);
     if let Some(value) = overrides {
         if let Some(bass) = value.bass {

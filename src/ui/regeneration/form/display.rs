@@ -2,6 +2,7 @@
 
 use crate::model::library::Library;
 use crate::ui::format::layout_text;
+use crate::ui::operations::regeneration::RegenerationBaseline;
 use crate::ui::song::row_label;
 
 use super::{RegenerationForm, Row};
@@ -72,6 +73,47 @@ impl RegenerationForm {
     }
 }
 
+/// The read-only baseline text for one row: the effective value regeneration
+/// inherits when that field is not overridden. Non-override rows are blank.
+pub(crate) fn baseline_text(
+    row: Row,
+    baseline: &RegenerationBaseline,
+    library: &Library,
+) -> String {
+    let params = &baseline.params;
+    match row {
+        Row::Bass => named(
+            params.bass,
+            library.bass(params.bass).map(|entry| entry.name.as_str()),
+        ),
+        Row::Drums => named(
+            params.drums,
+            library.drums(params.drums).map(|entry| entry.name.as_str()),
+        ),
+        Row::BassQuantize => params.bass_quantize.to_string(),
+        Row::MeloTone => named(
+            params.melo_tone,
+            library
+                .tone(params.melo_tone)
+                .map(|entry| entry.name.as_str()),
+        ),
+        Row::SubTone => named(
+            params.sub_tone,
+            library
+                .tone(params.sub_tone)
+                .map(|entry| entry.name.as_str()),
+        ),
+        Row::LowestNote => params.melo_lowest_note.to_string(),
+        Row::Density => params.melo_density.to_string(),
+        Row::Use16 => yes(params.melo_use16),
+        Row::Transpose => format!("{:+}", params.transpose),
+        Row::Layout => layout_text(baseline.layout),
+        Row::BassRow => row_label(baseline.rows.0).to_owned(),
+        Row::DrumsRow => row_label(baseline.rows.1).to_owned(),
+        _ => String::new(),
+    }
+}
+
 fn yes(value: bool) -> String {
     if value { "on" } else { "off" }.to_owned()
 }
@@ -83,6 +125,10 @@ fn optional_value<T: ToString>(value: Option<T>) -> String {
 fn optional_named<T: ToString>(value: Option<T>, name: Option<&str>) -> String {
     match value {
         None => "unchanged".to_owned(),
-        Some(id) => format!("{} {}", id.to_string(), name.unwrap_or("-")),
+        Some(id) => named(id, name),
     }
+}
+
+fn named<T: ToString>(id: T, name: Option<&str>) -> String {
+    format!("{} {}", id.to_string(), name.unwrap_or("-"))
 }

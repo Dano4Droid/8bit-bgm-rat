@@ -49,6 +49,8 @@ mod library_templates;
 mod pages;
 mod regen_playback;
 mod regeneration_actions;
+mod regeneration_baseline;
+mod regeneration_baseline_slot;
 mod regeneration_feedback;
 mod regeneration_keymap;
 mod regeneration_mapping;

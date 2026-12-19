@@ -7,6 +7,7 @@ mod cycle;
 mod display;
 mod rows;
 
+pub(crate) use display::baseline_text;
 pub(crate) use rows::{RegenerationTarget, Row};
 
 use crate::generator::FreezeToken;

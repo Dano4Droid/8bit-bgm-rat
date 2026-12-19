@@ -62,6 +62,10 @@ pub const REGENERATION_TOPIC: Topic = Topic {
             "bass, drums, bass quantize, melody tone, sub tone, lowest note, density, use 16ths, transpose, default layout, bass row and drums row start unchanged and cycle the generator-form domains, unchanged first; only explicitly set fields are sent; Backspace/Delete resets to unchanged",
         ),
         TopicBlock::entry(
+            "baseline column",
+            "an aligned header line labels the editable value column and the read-only when not overridden column; every override row shows the value regeneration would inherit if left unchanged (origin params and rows for a pattern with an origin, otherwise song generator params with basic rows; default layout is the stored pattern layout or else the baseline params layout) using the same formatting as editable values, even while overridden; seed, keep seed, freeze and action rows leave the baseline blank; the baseline column is dimmed and arrangement-slot targets use the slot's current source pattern, leaving baselines blank when the target is missing or stale",
+        ),
+        TopicBlock::entry(
             "layout",
             "default layout renders with the existing layout text helper (none, sub+drums, reverb, ...)",
         ),
