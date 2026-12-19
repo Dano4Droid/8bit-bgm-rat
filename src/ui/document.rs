@@ -56,15 +56,19 @@ impl App {
         }
     }
 
-    /// Open a song row: guard the active document (song in music mode, SFX
-    /// while SFX is active), then load and install the song.
-    fn request_open_song(&mut self, name: &str) {
-        let dirty = if self.sfx.is_some() {
+    /// Whether the active document (song or SFX) has unsaved changes.
+    fn active_document_dirty(&self) -> bool {
+        if self.sfx.is_some() {
             self.sfx_dirty()
         } else {
             self.dirty
-        };
-        if dirty {
+        }
+    }
+
+    /// Open a song row: guard the active document (song in music mode, SFX
+    /// while SFX is active), then load and install the song.
+    fn request_open_song(&mut self, name: &str) {
+        if self.active_document_dirty() {
             self.dialog = Some(Dialog::dirty(Intent::Open(name.to_owned())));
         } else {
             self.open_song_name(name);
@@ -74,12 +78,7 @@ impl App {
     /// Open a saved SFX row: guard the active document (song in music mode,
     /// SFX while SFX is active), then load it into SFX mode.
     fn request_open_sfx(&mut self, name: &str) {
-        let dirty = if self.sfx.is_some() {
-            self.sfx_dirty()
-        } else {
-            self.dirty
-        };
-        if dirty {
+        if self.active_document_dirty() {
             self.dialog = Some(Dialog::dirty(Intent::OpenSfx(name.to_owned())));
         } else {
             self.open_sfx_name(name);

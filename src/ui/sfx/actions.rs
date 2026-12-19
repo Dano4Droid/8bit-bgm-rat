@@ -36,29 +36,22 @@ impl App {
             return;
         }
         let service = SfxService::new(self.dir.clone());
-        self.enter_sfx_with_service(service, None);
+        self.enter_sfx_with_service(service);
     }
 
     /// Drop the song and all song-scoped runtime state, then enter SFX mode
     /// with an already loaded (or freshly created) service.
-    pub(crate) fn enter_sfx_with_service(&mut self, service: SfxService, status: Option<String>) {
+    pub(crate) fn enter_sfx_with_service(&mut self, service: SfxService) {
         self.drop_song_for_sfx();
         self.chat_runner.stop();
         self.chat = ChatState::new();
         self.sfx = Some(service);
         self.sfx_ui = SfxUiState::fresh();
-        self.sfx_ui.cursor = self
-            .sfx
-            .as_ref()
-            .and_then(|sfx| sfx.voice(0))
-            .map_or(0, |text| text.chars().count());
+        self.sync_text_cursor();
         self.help_open = false;
         self.tab = Tab::Sfx;
         self.status.clear();
         super::super::files::refresh(self);
-        if let Some(message) = status {
-            self.set_status(message);
-        }
     }
 
     /// Drop the active SFX document and its view state when an opened song

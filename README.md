@@ -61,22 +61,36 @@ The Files tab lists the `<name>.bgmrat` songs and saved `<name>.bgmrat-sfx` SFX 
 one table, songs first and then SFX, each group sorted case-insensitively by name. Columns
 are name (song title or file name for songs, file name for SFX), kind (`song` or `sfx`),
 BPM, bar count, pattern count and modified time; SFX rows show `-` for BPM, bars and
-patterns without parsing the files. It is the place to open, create, save, rename and
-delete song files; SFX rows list saved SFX with no active SFX document.
+patterns without parsing the files. It is the place to open or create either document
+kind and to save the active document; rename and delete currently act on song files. A
+saved SFX row can be opened with no active SFX document, and opening it enters SFX mode.
 
 - `Up` / `Down`, `PageUp` / `PageDown`, `Home` / `End` move the selection.
-- `Enter` opens the selected song. If the open song is dirty, a Save / Discard / Cancel
-  prompt appears first.
-- `F2` renames the selected file, `Delete` deletes it after a confirmation, and `F5`
-  rescans the song and SFX lists.
-- The button row runs `New`, `Open`, `Save`, `Save As`, `Rename`, `Delete` and `Refresh`.
-  `New` creates a song from the built-in library, prompting first when the current song is
-  dirty. `Save` writes the open song (asking for a name when it has none) and `Save As`
-  always asks for a name.
+- `Enter` opens the selected song or saved SFX. It first guards the active document (the
+  song in music mode, or the active SFX while SFX is active) with a Save / Discard /
+  Cancel prompt when dirty; Cancel stays on Files with the document untouched. Opening a
+  song while an SFX is active loads the song first, then drops the SFX and activates the
+  Song tab with music tabs re-enabled. Opening an SFX while a song is active loads the
+  SFX first, then drops the song and activates the SFX tab in Neutral focus; opening
+  another SFX swaps the active document and lands on the SFX tab in Neutral focus. A
+  failed load shows an error status and leaves the originating tab and active document,
+  dirty state, scoped state and file binding untouched.
+- `n` opens a new song on the Song tab guarded by the active document's dirty guard;
+  `N` opens a new untitled SFX on the SFX tab in Neutral focus, guarded the same way.
+  While an SFX is active, `Ctrl+N` is New SFX; in music mode it is New Song.
+- `F2` renames the selected song file, `Delete` deletes the selected song file after a
+  confirmation, and `F5` rescans the song and SFX lists.
+- The button row runs `New Song`, `New SFX`, `Open`, `Save`, `Save As`, `Rename`,
+  `Delete` and `Refresh`. `New Song` and `New SFX` follow the same guard and destination
+  rules as `n` and `N`. `Open` opens the selected row, `Save` writes the active document
+  (the song or the active SFX, asking for a name when untitled), and `Save As` always asks
+  for a name for the active document. The list refreshes after open, new and save
+  mutations.
 - Click a row to select it, click a button to run it, and scroll the wheel over the table
   to move the selection; the mouse buttons act on the selected row.
 - Renaming or deleting files never mutates the open document, its dirty flag or its
-  filename.
+  filename. While Files is focused with an SFX active, the status line keeps describing
+  that active SFX document.
 
 ### Configs
 
@@ -382,19 +396,22 @@ the shared `tempo` (`<bpm>`, `mixed` or `-`), the grid `res` (`1/L` or `-`), the
 `oct`, and `loop on|off`. An invalid selected voice adds a red `Error: voice <n>:
 <message>` line.
 
-The app holds **one active document at a time: either a song or one SFX**. Entering SFX
-from Files with `N` / New SFX while a song is active runs the usual Save / Discard /
-Cancel dirty prompt when the song is dirty (Cancel stays on Files), then drops the song
-and every song-scoped state (library caches, tracker/generator state, music undo, chat
-binding and pending music transport) and opens a new untitled SFX with one empty voice in
-Neutral focus. While SFX is active, every music tab, music shortcut, Configs/Chat
-function, song transport and song API operation is blocked with the status message
-`Close SFX to return to music`; clicking a greyed tab or an unbound music key shows the
-same message, while Files stays reachable and `[` / `]` cycle between SFX and Files in
-Neutral and Grid focus. Closing the SFX (`Ctrl+W`, after its dirty guard) drops it and
-restores startup-style music state: a fresh unsaved song on the Song tab with the
-existing Files-tab load/new workflow. Quitting (`Ctrl+Q`) guards a dirty SFX and then
-exits; it does not switch back to music.
+The app holds **one active document at a time: either a song or one SFX**. SFX mode is
+entered from Files with `N` / New SFX or by opening a saved SFX row; with a song active
+this runs the usual Save / Discard / Cancel dirty prompt when the song is dirty (Cancel
+stays on Files), loads and validates the SFX before dropping the song and every
+song-scoped state (library caches, tracker/generator state, music undo, chat binding and
+pending music transport), and opens it in Neutral focus. While SFX is active, every
+music tab, music shortcut, Configs/Chat function, song transport and song API operation
+is blocked with the status message `Close SFX to return to music`; clicking a greyed tab
+or an unbound music key shows the same message, while Files stays reachable and `[` / `]`
+cycle between SFX and Files in Neutral and Grid focus. From Files, opening a song row
+runs the dirty-SFX guard, loads the song first, then drops the SFX and activates the
+Song tab; opening another SFX row guards the dirty SFX and swaps documents in Neutral
+focus. Closing the SFX (`Ctrl+W`, after its dirty guard) drops it and restores
+startup-style music state: a fresh unsaved song on the Song tab with the existing
+Files-tab load/new workflow. Quitting (`Ctrl+Q`) guards a dirty SFX and then exits; it
+does not switch back to music.
 
 #### Saved files and validation
 

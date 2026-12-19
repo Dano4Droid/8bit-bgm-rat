@@ -190,18 +190,14 @@ impl App {
             }
         };
         if self.sfx.is_none() {
-            self.enter_sfx_with_service(loaded, Some(format!("Loaded {name}")));
+            self.enter_sfx_with_service(loaded);
+            self.set_status(format!("Loaded {name}"));
             return true;
         }
         self.stop_sfx_playback_for_edit();
         self.sfx = Some(loaded);
         self.sfx_ui.reset_document();
-        let length = self
-            .sfx
-            .as_ref()
-            .and_then(|sfx| sfx.voice(0))
-            .map_or(0, |text| text.chars().count());
-        self.sfx_ui.cursor = length;
+        self.sync_text_cursor();
         self.set_tab(Tab::Sfx);
         super::super::files::refresh(self);
         self.set_status(format!("Loaded {name}"));
