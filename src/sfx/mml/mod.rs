@@ -2,6 +2,7 @@
 
 pub(crate) mod command;
 pub(crate) mod convert;
+#[cfg(test)]
 pub(crate) mod duration;
 pub(crate) mod parse;
 mod parse_commands;

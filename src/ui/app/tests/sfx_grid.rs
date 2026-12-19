@@ -3,7 +3,7 @@
 
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
-use super::{paste, press, press_with, retype};
+use super::{paste, press, press_with};
 use crate::sfx::{GridCell, SfxService};
 use crate::ui::screen::Tab;
 use crate::ui::test_support::{draw, row_text};
