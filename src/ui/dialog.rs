@@ -59,14 +59,18 @@ pub enum ConfirmAction {
 /// The file action a text prompt performs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TextAction {
-    SaveAs { after: Option<Intent> },
+    SaveAs {
+        after: Option<Intent>,
+    },
     RenameSong(String),
     RenameTemplate(String),
     NewTemplate,
     RenamePattern(PatternId),
     /// Rename a saved SFX file from `old` to the committed value.
     RenameSfx(String),
-    SaveSfxAs { after: Option<Intent> },
+    SaveSfxAs {
+        after: Option<Intent>,
+    },
 }
 
 /// An open modal dialog.

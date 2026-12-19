@@ -139,6 +139,77 @@ pub fn load_sfx(path: &Path) -> Result<SfxDocument, SfxError> {
     Ok(document)
 }
 
+/// Move one saved SFX file to `new_name`. A same-name rename is a no-op; a
+/// case-only rename moves the file without removing it first. An existing
+/// other target needs `overwrite` and is replaced only after validation.
+pub fn rename_sfx(
+    directory: &Path,
+    name: &str,
+    new_name: &str,
+    overwrite: bool,
+) -> Result<bool, SfxError> {
+    validate_sfx_name(name)?;
+    validate_sfx_name(new_name)?;
+    if name == new_name {
+        return Ok(false);
+    }
+    let source = sfx_path(directory, name);
+    let target = sfx_path(directory, new_name);
+    if !source.is_file() {
+        return Err(SfxError::Io {
+            message: format!("SFX \"{name}\" not found"),
+        });
+    }
+    if same_file(&source, &target) {
+        fs::rename(&source, &target).map_err(|error| rename_error(name, error))?;
+        return Ok(true);
+    }
+    if target.exists() {
+        if !overwrite {
+            return Err(SfxError::ConfirmationNeeded {
+                message: format!("an SFX named {new_name} already exists"),
+            });
+        }
+        fs::remove_file(&target).map_err(|error| rename_error(name, error))?;
+    }
+    fs::rename(&source, &target).map_err(|error| rename_error(name, error))?;
+    Ok(true)
+}
+
+/// Remove one saved SFX file. Missing files fail with a user-visible error.
+pub fn delete_sfx(directory: &Path, name: &str) -> Result<(), SfxError> {
+    validate_sfx_name(name)?;
+    let path = sfx_path(directory, name);
+    match fs::remove_file(&path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Err(SfxError::Io {
+            message: format!("SFX \"{name}\" not found"),
+        }),
+        Err(error) => Err(SfxError::Io {
+            message: format!("cannot delete SFX {name}: {error}"),
+        }),
+    }
+}
+
+fn validate_sfx_name(name: &str) -> Result<(), SfxError> {
+    validate_name(name).map_err(|error| SfxError::InvalidName {
+        message: error.message().to_owned(),
+    })
+}
+
+fn rename_error(name: &str, error: io::Error) -> SfxError {
+    SfxError::Io {
+        message: format!("cannot rename SFX {name}: {error}"),
+    }
+}
+
+fn same_file(left: &Path, right: &Path) -> bool {
+    left.canonicalize()
+        .ok()
+        .zip(right.canonicalize().ok())
+        .is_some_and(|(left, right)| left == right)
+}
+
 /// Validate every voice, then atomically write `path` as plain JSON.
 pub fn save_sfx(path: &Path, document: &SfxDocument) -> Result<(), SfxError> {
     document.validate()?;
