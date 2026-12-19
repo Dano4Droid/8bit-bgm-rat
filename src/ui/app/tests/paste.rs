@@ -143,6 +143,52 @@ fn pasting_into_library_numeric_rows_filters_to_digits_and_clamps() {
 }
 
 #[test]
+fn pasting_into_chords_bars_edits_it_but_pasting_the_entry_table_is_ignored() {
+    let (_directory, mut app, _log) = app();
+    app.new_song();
+    app.set_tab(Tab::Library);
+    library::show_page(&mut app, Page::Chords);
+    app.library.focus = LibraryFocus::Editor;
+    app.library.item = 0;
+    app.library.row = 1;
+    app.library.column = 0;
+
+    paste(&mut app, "1x2");
+    assert_eq!(app.library.bars_draft, Some(12));
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(app.song.as_ref().unwrap().libraries.chords[0].bars, 12);
+
+    let (item, entry) = app
+        .song
+        .as_ref()
+        .unwrap()
+        .libraries
+        .chords
+        .iter()
+        .enumerate()
+        .find_map(|(item, chord)| {
+            chord
+                .entries
+                .iter()
+                .position(|entry| entry.notes.is_some())
+                .map(|entry| (item, entry))
+        })
+        .expect("a built-in chord with a mask entry");
+    let before = app.song.as_ref().unwrap().libraries.chords[item].clone();
+    app.library.item = item;
+    app.library.row = 2;
+    app.library.entry = entry;
+    app.library.column = 2;
+
+    paste(&mut app, "1239rR");
+    assert_eq!(
+        app.song.as_ref().unwrap().libraries.chords[item],
+        before,
+        "the entry/mask table ignores paste"
+    );
+}
+
+#[test]
 fn pasting_into_generator_numeric_row_keeps_existing_digit_and_clamp_rules() {
     let (_directory, mut app, _log) = app();
     app.new_song();
