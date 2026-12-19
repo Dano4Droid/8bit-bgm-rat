@@ -35,6 +35,7 @@ mod files_actions;
 mod files_manage;
 mod files_open_failures;
 mod files_open_switch;
+mod files_refresh;
 mod files_table;
 mod generator;
 mod generator_preset_mapping;

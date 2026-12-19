@@ -179,13 +179,6 @@ pub fn refresh_with_selection(app: &mut App, prefer: Option<(FileKind, &str)>) {
                 .iter()
                 .position(|row| row.kind == kind && row.name == name)
         })
-        .or_else(|| {
-            previous_selection.and_then(|(kind, name)| {
-                app.files
-                    .iter()
-                    .position(|row| row.kind == kind && row.name == name)
-            })
-        })
         .unwrap_or_else(|| previous_index.min(app.files.len().saturating_sub(1)));
     app.file_scroll = app.file_scroll.min(app.file_selection);
     if !errors.is_empty() {

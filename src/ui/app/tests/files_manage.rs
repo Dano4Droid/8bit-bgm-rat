@@ -233,8 +233,8 @@ fn files_deletes_song_rows_with_binding_rules_and_selection_follow() {
     let before = app.song.clone();
     assert!(app.is_dirty());
 
-    // Delete an inactive row before the selected open file: selection follows
-    // Beta by kind + name and the open document stays untouched.
+    // Delete an inactive row before the open file: selection clamps to the
+    // same index (now Beta) and the open document stays untouched.
     select(&mut app, FileKind::Song, "Alpha");
     press(&mut app, KeyCode::Delete);
     match app.dialog.as_ref().expect("delete song confirm") {
@@ -252,7 +252,7 @@ fn files_deletes_song_rows_with_binding_rules_and_selection_follow() {
     assert!(app.is_dirty());
     assert_eq!(selected(&app), (FileKind::Song, "Beta".to_owned()));
 
-    // Delete another inactive row after Beta: selection follows Beta.
+    // Delete another inactive row after Beta: selection clamps back to Beta.
     select(&mut app, FileKind::Song, "Gamma");
     press(&mut app, KeyCode::Delete);
     press(&mut app, KeyCode::Left);
@@ -272,109 +272,6 @@ fn files_deletes_song_rows_with_binding_rules_and_selection_follow() {
     assert_eq!(app.filename(), None);
     assert!(app.is_dirty());
     assert_eq!(app.file_selection, 0);
-}
-
-#[test]
-fn files_refresh_button_reloads_both_groups_and_selection_follows() {
-    let (directory, mut app, _log) = app();
-    seed_song(directory.path(), "Beta");
-    seed_song(directory.path(), "Alpha");
-    seed_sfx(directory.path(), "Delta");
-    seed_sfx(directory.path(), "Gamma");
-    files::refresh(&mut app);
-    app.set_tab(Tab::Files);
-    assert!(
-        app.sfx.is_none(),
-        "SFX rows refresh statelessly with no active SFX"
-    );
-
-    select(&mut app, FileKind::Sfx, "Gamma");
-    let previous_index = app.file_selection;
-    seed_song(directory.path(), "Aardvark");
-    seed_sfx(directory.path(), "Echo");
-    seed_sfx(directory.path(), "Omega");
-    click_files_button(&mut app, "Refresh");
-    assert_eq!(
-        selected(&app),
-        (FileKind::Sfx, "Gamma".to_owned()),
-        "selection follows the same kind + name"
-    );
-    assert_eq!(
-        app.file_selection,
-        previous_index + 2,
-        "songs and SFX were both reloaded and re-sorted"
-    );
-    assert!(
-        app.files
-            .iter()
-            .any(|row| row.kind == FileKind::Song && row.name == "Aardvark")
-    );
-    assert!(
-        app.files
-            .iter()
-            .any(|row| row.kind == FileKind::Sfx && row.name == "Omega")
-    );
-
-    // A removed selection clamps to the new length; scrolling keeps it visible.
-    let buffer = draw(&mut app, 100, 12);
-    let selected_name = app.files[app.file_selection].name.clone();
-    let page: String = (0..12).map(|y| row_text(&buffer, y)).collect();
-    assert!(
-        page.contains(&selected_name),
-        "selection stays visible after refresh: {page}"
-    );
-    std::fs::remove_file(sfx_path(directory.path(), "Gamma")).unwrap();
-    press(&mut app, KeyCode::F(5));
-    assert_eq!(
-        app.file_selection,
-        app.files.len() - 1,
-        "removed selection clamps old index to the new length"
-    );
-    assert!(app.file_scroll <= app.file_selection);
-    let buffer = draw(&mut app, 100, 12);
-    let page: String = (0..12).map(|y| row_text(&buffer, y)).collect();
-    let selected_name = app.files[app.file_selection].name.clone();
-    assert!(page.contains(&selected_name), "{page}");
-}
-
-#[test]
-fn files_rename_and_delete_with_no_selection_or_empty_table_are_noops() {
-    // Empty table: no dialog and no status change for both keys and buttons.
-    let (_directory, mut empty_app, _log) = app();
-    empty_app.set_tab(Tab::Files);
-    assert!(empty_app.files.is_empty());
-    let status_before = empty_app.status_message().map(str::to_owned);
-    press(&mut empty_app, KeyCode::F(2));
-    press(&mut empty_app, KeyCode::Delete);
-    click_files_button(&mut empty_app, "Rename");
-    click_files_button(&mut empty_app, "Delete");
-    assert!(empty_app.dialog.is_none());
-    assert_eq!(empty_app.status_message().map(str::to_owned), status_before);
-    press(&mut empty_app, KeyCode::F(5));
-    click_files_button(&mut empty_app, "Refresh");
-    assert!(empty_app.files.is_empty());
-    assert!(empty_app.dialog.is_none());
-    assert_eq!(empty_app.status_message().map(str::to_owned), status_before);
-
-    // Non-empty table with an out-of-range selection: still a silent no-op.
-    let (directory, mut app, _log) = app();
-    seed_song(directory.path(), "Alpha");
-    seed_sfx(directory.path(), "Zap");
-    files::refresh(&mut app);
-    app.set_tab(Tab::Files);
-    app.file_selection = app.files.len();
-    let status_before = app.status_message().map(str::to_owned);
-    press(&mut app, KeyCode::F(2));
-    press(&mut app, KeyCode::Delete);
-    click_files_button(&mut app, "Rename");
-    click_files_button(&mut app, "Delete");
-    assert!(app.dialog.is_none());
-    assert_eq!(app.status_message().map(str::to_owned), status_before);
-    assert_eq!(app.files.len(), 2);
-    press(&mut app, KeyCode::F(5));
-    assert_eq!(app.files.len(), 2);
-    assert!(app.dialog.is_none());
-    assert_eq!(app.status_message().map(str::to_owned), status_before);
 }
 
 #[test]

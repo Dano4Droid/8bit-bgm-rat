@@ -24,21 +24,20 @@ impl App {
     }
 
     /// Reload the picker list after rename/delete/refresh, keeping selection
-    /// on `prefer` when it still exists and clamping otherwise. Returns
-    /// whether the list scan succeeded; a failure surfaces in the status line.
-    pub(crate) fn refresh_sfx_picker(&mut self, prefer: Option<&str>) -> bool {
+    /// on `prefer` when it still exists and clamping otherwise.
+    pub(crate) fn refresh_sfx_picker(&mut self, prefer: Option<&str>) {
         let Some(sfx) = self.sfx.as_ref() else {
-            return false;
+            return;
         };
         let entries = match sfx.list() {
             Ok(entries) => entries,
             Err(error) => {
                 self.set_status(error.message());
-                return false;
+                return;
             }
         };
         let Some(picker) = self.sfx_ui.picker.as_mut() else {
-            return true;
+            return;
         };
         let previous = picker.selection;
         picker.entries = entries;
@@ -51,7 +50,6 @@ impl App {
                     .position(|entry| entry.name.eq_ignore_ascii_case(name))
             })
             .unwrap_or_else(|| previous.min(last));
-        true
     }
 
     /// Prompt to rename the picker's selected saved SFX.

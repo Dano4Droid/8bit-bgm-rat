@@ -256,14 +256,17 @@ impl App {
         }
     }
 
+    /// The selected Files row's kind and file name, if the selection is valid.
+    fn selected_file_row(&self) -> Option<(super::files::FileKind, String)> {
+        self.files
+            .get(self.file_selection)
+            .map(|row| (row.kind, row.name.clone()))
+    }
+
     /// Prompt to rename the selected Files row of either kind, using the
     /// row's own file name. No selection is a silent no-op.
     pub(crate) fn prompt_rename_selected_file(&mut self) {
-        let Some((kind, name)) = self
-            .files
-            .get(self.file_selection)
-            .map(|row| (row.kind, row.name.clone()))
-        else {
+        let Some((kind, name)) = self.selected_file_row() else {
             return;
         };
         match kind {
@@ -288,11 +291,7 @@ impl App {
     /// Confirm deleting the selected Files row of either kind. No selection
     /// is a silent no-op.
     pub(crate) fn prompt_delete_selected_file(&mut self) {
-        let Some((kind, name)) = self
-            .files
-            .get(self.file_selection)
-            .map(|row| (row.kind, row.name.clone()))
-        else {
+        let Some((kind, name)) = self.selected_file_row() else {
             return;
         };
         match kind {
