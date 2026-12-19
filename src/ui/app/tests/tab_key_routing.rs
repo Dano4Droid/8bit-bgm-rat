@@ -140,27 +140,41 @@ fn hints_follow_the_active_tab_in_both_modes() {
 }
 
 #[test]
-fn ctrl_q_still_quits_while_the_legacy_picker_is_open() {
+fn ctrl_o_is_unbound_on_both_enabled_tabs() {
     let (_directory, mut app, _log) = super::app();
     enter_sfx(&mut app);
-    press(&mut app, KeyCode::Char('c'));
-    press(&mut app, KeyCode::Char('4'));
-    assert!(app.sfx_dirty());
+    assert_eq!(app.sfx_ui.focus, SfxFocus::Text);
+    let voice_before = app.sfx.as_ref().unwrap().voice(0).map(str::to_owned);
+    app.status.clear();
     press_with(&mut app, KeyCode::Char('o'), KeyModifiers::CONTROL);
-    assert!(app.sfx_ui.picker.is_some());
-
-    press_with(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL);
-    assert!(
-        matches!(app.dialog, Some(Dialog::Dirty { .. })),
-        "quit guard opens from the picker"
-    );
-    press(&mut app, KeyCode::Enter); // Cancel
-    assert!(!app.should_quit());
     assert_eq!(app.tab(), Tab::Sfx);
-    assert!(
-        app.sfx_ui.picker.is_some(),
-        "Cancel returns to the still-open picker"
+    assert_eq!(app.sfx_ui.focus, SfxFocus::Text);
+    assert_eq!(
+        app.sfx.as_ref().unwrap().voice(0).map(str::to_owned),
+        voice_before
     );
+    assert!(!app.sfx_dirty());
+    assert!(app.dialog.is_none());
+    assert_eq!(app.status_message(), Some("Close SFX to return to music"));
+    let buffer = draw(&mut app, 100, 30);
+    let frame: String = (0..30).map(|y| row_text(&buffer, y)).collect();
+    assert!(!frame.contains("Open SFX"), "no picker renders: {frame}");
+
+    // Files also treats Ctrl+O as an ordinary unbound key: no picker, no
+    // selection, dialog or status change.
+    app.set_tab(Tab::Files);
+    app.status.clear();
+    let selection = app.file_selection;
+    press_with(&mut app, KeyCode::Char('o'), KeyModifiers::CONTROL);
+    assert_eq!(app.tab(), Tab::Files);
+    assert_eq!(app.file_selection, selection);
+    assert_eq!(app.status_message(), None);
+    assert!(!app.sfx_dirty());
+    assert!(app.dialog.is_none());
+    assert!(!app.help_open);
+    let buffer = draw(&mut app, 100, 30);
+    let frame: String = (0..30).map(|y| row_text(&buffer, y)).collect();
+    assert!(!frame.contains("Open SFX"), "no picker renders: {frame}");
 }
 
 #[test]

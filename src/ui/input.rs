@@ -57,8 +57,7 @@ impl App {
 
         // 3. Document-level shortcuts selected by the active document kind.
         if self.sfx.is_some() {
-            let picker_captures = self.tab == Tab::Sfx && self.sfx_ui.picker.is_some();
-            if self.sfx_document_key(key, picker_captures) {
+            if self.sfx_document_key(key) {
                 return self.control();
             }
             // 4. SFX-active active-tab handling: only SFX and Files are enabled.
@@ -205,9 +204,8 @@ impl App {
     }
 
     /// SFX-document document-level shortcut layer; runs on either enabled tab
-    /// (SFX or Files) while an SFX is active. Quit stays global even while the
-    /// legacy Open picker captures the SFX tab (the picker is removed later).
-    fn sfx_document_key(&mut self, key: KeyEvent, picker_captures: bool) -> bool {
+    /// (SFX or Files) while an SFX is active.
+    fn sfx_document_key(&mut self, key: KeyEvent) -> bool {
         if !key.modifiers.contains(KeyModifiers::CONTROL) {
             return false;
         }
@@ -219,9 +217,6 @@ impl App {
         if lower == 'q' {
             self.request_quit();
             return true;
-        }
-        if picker_captures {
-            return false;
         }
         match lower {
             's' => {

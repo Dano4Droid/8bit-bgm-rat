@@ -167,6 +167,16 @@ pub fn enter_sfx_neutral(app: &mut App) {
     );
 }
 
+/// Rescan both Files groups and select the row of `kind` named `name`.
+pub fn select_file_row(app: &mut App, kind: crate::ui::files::FileKind, name: &str) {
+    crate::ui::files::refresh(app);
+    app.file_selection = app
+        .files
+        .iter()
+        .position(|row| row.kind == kind && row.name == name)
+        .unwrap_or_else(|| panic!("Files row {kind:?} {name} missing"));
+}
+
 /// Enter SFX mode and Tab into the MML text pane, the starting point for
 /// tests that type MML immediately.
 pub fn enter_sfx(app: &mut App) {

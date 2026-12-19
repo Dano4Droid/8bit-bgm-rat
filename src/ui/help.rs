@@ -24,8 +24,16 @@ const TOPICS: &[Topic] = &[
                 "previous / next enabled tab; greyed tabs are skipped and never switch; on the SFX tab they cycle SFX and Files in Neutral and Grid focus, while Text focus types them",
             ),
             TopicBlock::entry(
+                "Tab",
+                "on the SFX tab cycle focus Neutral -> Text -> Grid -> Neutral (Shift+Tab reverses); in Neutral no key reaches the text pane or grid and paste is ignored, in Text focus printable keys including ? [ ] type and paste inserts, and in Grid focus tracker keys work while ? opens help and [ / ] cycle the enabled tabs",
+            ),
+            TopicBlock::entry(
                 "greyed tabs",
                 "in music mode SFX is greyed and clicking it shows Open or create an SFX in Files; while SFX is active only SFX and Files are enabled and other tabs show Close SFX to return to music without switching",
+            ),
+            TopicBlock::entry(
+                "Ctrl+O",
+                "unbound: opens no picker in SFX or Files mode; manage saved SFX in Files with New SFX, Open, Rename, Delete and Refresh",
             ),
             TopicBlock::entry(
                 "?",
@@ -54,7 +62,7 @@ const TOPICS: &[Topic] = &[
             ),
             TopicBlock::entry(
                 "SFX mode",
-                "one active document: SFX is entered from Files with New SFX or by opening a saved SFX row (dirty guard first); every entry and New SFX or Open starts in Neutral focus, while active only SFX and Files stay enabled, music tabs are greyed and show Close SFX to return to music, and Ctrl+W closes SFX; see the SFX topic",
+                "one active document: SFX is entered from Files with New SFX or by opening a saved SFX row (dirty guard first); every entry and New SFX or Open starts in Neutral focus, while active only SFX and Files stay enabled, Files keeps its page keys and shows the active SFX status, other tabs are greyed and show Close SFX to return to music, and Ctrl+W closes SFX; see the SFX topic",
             ),
         ],
     },
@@ -86,6 +94,14 @@ const TOPICS: &[Topic] = &[
                 "delete the selected song or saved SFX file after a confirmation",
             ),
             TopicBlock::entry("F5", "refresh the song and SFX lists"),
+            TopicBlock::entry(
+                "? / [ ]",
+                "open help or cycle enabled tabs; while an SFX is active Files and SFX are the enabled pair",
+            ),
+            TopicBlock::entry(
+                "SFX active",
+                "Files stays enabled while only SFX and Files are enabled; greyed music tabs show Close SFX to return to music, switching tabs preserves the SFX focus state, and the status line keeps describing the active SFX document",
+            ),
         ],
     },
     Topic {

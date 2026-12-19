@@ -1,18 +1,17 @@
-//! Drawing the SFX tab: header, multiline MML pane, tracker grid, validation
-//! and the Open picker overlay.
+//! Drawing the SFX tab: header, multiline MML pane, tracker grid and validation
+//! errors.
 
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Clear, Paragraph};
+use ratatui::widgets::{Block, Paragraph};
 
 use super::super::app::App;
 use super::super::mouse::MouseAction;
-use super::layout::{fit_popup, truncate};
 use super::{SfxFocus, command, editor, grid_render};
 
-/// Draw the SFX page (and its picker overlay) into `area`.
+/// Draw the SFX page into `area`.
 pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     let Some(sfx) = app.sfx.as_ref() else {
         frame.render_widget(
@@ -126,9 +125,6 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
 
     grid_render::draw_grid(app, frame, grid_pane);
 
-    if app.sfx_ui.picker.is_some() {
-        draw_picker(app, frame, area);
-    }
     if app.sfx_ui.command_editor.is_some() {
         command::draw_overlay(app, frame, area);
     }
@@ -208,50 +204,4 @@ fn cursor_line_view(line: &str, column: usize) -> Line<'static> {
         spans.push(Span::raw(after));
     }
     Line::from(spans)
-}
-
-fn draw_picker(app: &mut App, frame: &mut Frame, area: Rect) {
-    let Some(picker) = app.sfx_ui.picker.as_ref() else {
-        return;
-    };
-    let width = area.width.saturating_sub(4).clamp(24, 60);
-    let wanted = (picker.entries.len() as u16)
-        .saturating_add(4)
-        .min(area.height);
-    let popup = fit_popup(area, width, wanted, 5);
-    frame.render_widget(Clear, popup);
-    let mut lines = Vec::new();
-    if picker.entries.is_empty() {
-        lines.push(Line::from("(no saved SFX)"));
-    } else {
-        let name_width = usize::from(popup.width.saturating_sub(4));
-        for (index, entry) in picker.entries.iter().enumerate() {
-            let selected = index == picker.selection;
-            let marker = if selected { "> " } else { "  " };
-            let style = if selected {
-                Style::default().add_modifier(Modifier::REVERSED)
-            } else {
-                Style::default()
-            };
-            lines.push(Line::from(Span::styled(
-                format!("{marker}{}", truncate(&entry.name, name_width)),
-                style,
-            )));
-        }
-    }
-    let visible_rows = usize::from(popup.height.saturating_sub(3));
-    if picker.selection >= visible_rows && visible_rows > 0 {
-        let start = picker.selection + 1 - visible_rows;
-        lines = lines.into_iter().skip(start).take(visible_rows).collect();
-    } else {
-        lines.truncate(visible_rows);
-    }
-    lines.push(Line::from(Span::styled(
-        "Enter open  F2 rename  Del delete  R refresh  Esc cancel",
-        Style::default().add_modifier(Modifier::DIM),
-    )));
-    frame.render_widget(
-        Paragraph::new(lines).block(Block::bordered().title("Open SFX")),
-        popup,
-    );
 }

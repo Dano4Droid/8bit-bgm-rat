@@ -1,6 +1,4 @@
-//! SFX tab view state: focus, selected voice, cursor, picker and placeholders.
-
-use crate::storage::FileEntry;
+//! SFX tab view state: focus, selected voice, cursor and placeholders.
 
 /// Which SFX surface owns the keyboard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,28 +25,6 @@ impl SfxFocus {
             Self::Text => Self::Neutral,
             Self::Grid => Self::Text,
         }
-    }
-}
-
-/// The Open picker overlay's state.
-#[derive(Debug, Clone)]
-pub(crate) struct SfxPicker {
-    pub entries: Vec<FileEntry>,
-    pub selection: usize,
-}
-
-impl SfxPicker {
-    pub(crate) fn new(entries: Vec<FileEntry>) -> Self {
-        Self {
-            entries,
-            selection: 0,
-        }
-    }
-
-    pub(crate) fn selected_name(&self) -> Option<&str> {
-        self.entries
-            .get(self.selection)
-            .map(|entry| entry.name.as_str())
     }
 }
 
@@ -101,7 +77,6 @@ pub(crate) struct SfxUiState {
     pub cursor: usize,
     /// First visible line of the selected voice's text pane.
     pub scroll: usize,
-    pub picker: Option<SfxPicker>,
     /// Open command-cell overlay editor, if any.
     pub command_editor: Option<CommandEditor>,
     /// Runtime-only loop toggle, never persisted.
@@ -126,7 +101,6 @@ impl SfxUiState {
             selected_voice: 0,
             cursor: 0,
             scroll: 0,
-            picker: None,
             command_editor: None,
             loop_enabled: false,
             playback_was_active: false,

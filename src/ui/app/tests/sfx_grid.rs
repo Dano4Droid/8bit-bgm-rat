@@ -3,8 +3,10 @@
 
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
-use super::{paste, press, press_with};
+use super::{paste, press, press_with, select_file_row};
 use crate::sfx::{GridCell, SfxService};
+use crate::ui::files::FileKind;
+use crate::ui::screen::Tab;
 use crate::ui::test_support::{draw, row_text};
 
 fn enter_sfx(app: &mut crate::ui::App) {
@@ -52,7 +54,8 @@ fn header_resolution_is_new_1_16_stale_dash_and_computed_after_convert() {
         press(&mut app, KeyCode::Left);
         press(&mut app, KeyCode::Enter);
     }
-    ctrl(&mut app, 'o');
+    app.set_tab(Tab::Files);
+    select_file_row(&mut app, FileKind::Sfx, "Saved");
     press(&mut app, KeyCode::Enter);
     let text = frame(&mut app);
     assert!(text.contains("res -"), "{text}");

@@ -7,7 +7,7 @@
 use super::help_blocks::{Topic, TopicBlock};
 
 /// The SFX topic: workflow, keys, text pane, grid, command overlay, playback,
-/// picker, saved files and mode lock.
+/// saved files and mode lock.
 pub const SFX_TOPIC: Topic = Topic {
     title: "SFX",
     blocks: &[
@@ -42,7 +42,7 @@ pub const SFX_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "Ctrl+O",
-            "open the Open SFX picker overlay; browsing never guards the active document, only loading a chosen file guards a dirty SFX",
+            "unbound: opens no picker; use Files to open, create, save, rename, delete or refresh saved SFX",
         ),
         TopicBlock::entry(
             "Ctrl+Z/Y",
@@ -66,7 +66,7 @@ pub const SFX_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "F2",
-            "rename the active saved SFX (prefilled Rename SFX prompt); untitled shows save first; in the picker F2 renames the selected file",
+            "rename the active saved SFX (prefilled Rename SFX prompt); untitled shows save first; in Files F2 renames the selected song or saved SFX row",
         ),
         TopicBlock::entry(
             "F5",
@@ -187,16 +187,11 @@ pub const SFX_TOPIC: Topic = Topic {
             "loop",
             "F6 toggles loop at runtime only; in grid-synced playback Pyxel wraps to row 0 after the cursor-started pass; in stale/text playback F6 mid-play restarts the raw voices with the new flag; indefinite-repeat voices ignore the flag",
         ),
-        TopicBlock::subheading("Open picker"),
-        TopicBlock::entry(
-            "picker keys",
-            "Up/Down select (clamped at the ends), PageUp/PageDown move ten, Home/End first/last, Enter load the selected SFX (dirty guard first; Cancel returns to the picker), Esc cancel, F2 rename, Delete delete after Delete SFX <name>? with Delete / Cancel, R refresh the list",
-        ),
-        TopicBlock::entry(
-            "picker files",
-            "the picker lists <name>.bgmrat-sfx files in sfx/ sorted case-insensitively; a missing sfx/ folder lists (no saved SFX); a failed load leaves the current document untouched and surfaces the error; renames and deletes refresh the list",
-        ),
         TopicBlock::subheading("Files and status"),
+        TopicBlock::entry(
+            "Files",
+            "saved SFX are listed, opened, created (N), renamed (F2), deleted (Del) and refreshed (F5) in Files, and opening or creating them from Files enters SFX mode in Neutral focus; browsing, renaming and deleting never guard the active document, while opening, New SFX, New Song, Close and Quit guard a dirty document (Cancel stays on the originating tab; a failed load leaves the current document untouched from Files)",
+        ),
         TopicBlock::entry(
             "saved files",
             "sfx/<name>.bgmrat-sfx is plain JSON: format 8bit-bgm-rat-sfx, version 1 and a voices array of 1-4 Pyxel MML strings; save validates every voice and writes atomically; load validates JSON, format, version, voice count/types and each voice's MML, leaving the current state untouched on failure; unknown top-level fields are ignored",

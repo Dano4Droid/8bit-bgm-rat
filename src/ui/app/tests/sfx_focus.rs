@@ -4,9 +4,10 @@
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 use ratatui::style::Modifier;
 
-use super::{enter_sfx_neutral, paste, press, press_with};
+use super::{enter_sfx_neutral, paste, press, press_with, select_file_row};
 use crate::sfx::SfxService;
 use crate::ui::dialog::Dialog;
+use crate::ui::files::FileKind;
 use crate::ui::screen::Tab;
 use crate::ui::sfx::SfxFocus;
 use crate::ui::test_support::{draw, row_text};
@@ -112,11 +113,12 @@ fn entries_start_neutral_and_tab_switching_preserves_focus() {
     assert_eq!(app.sfx_ui.focus, SfxFocus::Neutral);
     assert_eq!(app.tab(), Tab::Sfx);
 
-    // Opening a saved SFX through the legacy picker resets to Neutral too.
+    // Opening a saved SFX from Files resets to Neutral too.
     press(&mut app, KeyCode::Tab);
     press(&mut app, KeyCode::Tab);
     assert_eq!(app.sfx_ui.focus, SfxFocus::Grid);
-    press_with(&mut app, KeyCode::Char('o'), KeyModifiers::CONTROL);
+    app.set_tab(Tab::Files);
+    select_file_row(&mut app, FileKind::Sfx, "Alpha");
     press(&mut app, KeyCode::Enter);
     assert_eq!(app.sfx.as_ref().unwrap().filename(), Some("Alpha"));
     assert_eq!(app.sfx_ui.focus, SfxFocus::Neutral);

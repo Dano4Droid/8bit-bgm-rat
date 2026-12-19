@@ -2,9 +2,11 @@
 
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
-use super::{paste, press, press_with, retype, type_text};
+use super::{paste, press, press_with, retype, select_file_row, type_text};
 use crate::sfx::SfxService;
 use crate::ui::dialog::Dialog;
+use crate::ui::files::FileKind;
+use crate::ui::screen::Tab;
 use crate::ui::sfx::SfxFocus;
 use crate::ui::test_support::{draw, row_text};
 
@@ -382,7 +384,6 @@ fn new_and_open_reset_loop_and_entry_octave_placeholders() {
     enter_sfx(&mut app);
     app.sfx_ui.loop_enabled = true;
     app.sfx_ui.entry_octave = 8;
-    app.sfx_ui.picker = None;
     app.sfx_ui.focus = SfxFocus::Grid;
     press_with(&mut app, KeyCode::Char('n'), KeyModifiers::CONTROL);
     assert!(!app.sfx_ui.loop_enabled);
@@ -392,7 +393,8 @@ fn new_and_open_reset_loop_and_entry_octave_placeholders() {
 
     app.sfx_ui.loop_enabled = true;
     app.sfx_ui.entry_octave = -1;
-    press_with(&mut app, KeyCode::Char('o'), KeyModifiers::CONTROL);
+    app.set_tab(Tab::Files);
+    select_file_row(&mut app, FileKind::Sfx, "Saved");
     press(&mut app, KeyCode::Enter);
     assert_eq!(app.sfx.as_ref().unwrap().filename(), Some("Saved"));
     assert!(!app.sfx_ui.loop_enabled);

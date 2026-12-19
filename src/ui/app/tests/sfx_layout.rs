@@ -4,7 +4,6 @@
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
 use super::{app_with_mml, paste, press, press_with};
-use crate::sfx::SfxService;
 use crate::ui::test_support::{draw, row_text};
 
 fn enter_sfx(app: &mut crate::ui::App) {
@@ -205,26 +204,9 @@ fn wrapped_text_scrolls_with_the_cursor_at_80_24() {
 }
 
 #[test]
-fn command_overlay_and_picker_fit_and_scroll_at_80_columns() {
-    let (directory, mut app, _log) = super::app();
-    let long_name = "very-long-sound-effect-name-that-needs-ellipsis-in-the-picker-overlay";
-    let mut service = SfxService::new(directory.path());
-    service.set_voice_text(0, "c4".into()).unwrap();
-    service.save_as(long_name, true).unwrap();
-
+fn command_overlay_fits_and_scrolls_at_80_columns() {
+    let (_directory, mut app, _log) = super::app();
     enter_sfx(&mut app);
-    ctrl(&mut app, 'o');
-    let buffer = draw(&mut app, 80, 24);
-    let frame: String = (0..24).map(|y| row_text(&buffer, y)).collect();
-    assert!(frame.contains("Open SFX"), "{frame}");
-    assert!(frame.contains("Esc cancel"), "{frame}");
-    assert!(
-        frame.contains('…'),
-        "long picker name is ellipsized: {frame}"
-    );
-    assert!(frame.contains("very-long-sound"), "{frame}");
-    press(&mut app, KeyCode::Esc);
-
     paste(&mut app, "c4 d4");
     ctrl(&mut app, 'g');
     press(&mut app, KeyCode::Tab);

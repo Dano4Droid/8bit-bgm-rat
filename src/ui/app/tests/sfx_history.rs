@@ -2,9 +2,11 @@
 
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
-use super::{paste, press, press_with, retype, type_text};
+use super::{paste, press, press_with, retype, select_file_row, type_text};
 use crate::sfx::SfxService;
 use crate::ui::dialog::Dialog;
+use crate::ui::files::FileKind;
+use crate::ui::screen::Tab;
 use crate::ui::sfx::SfxFocus;
 
 fn enter_sfx(app: &mut crate::ui::App) {
@@ -41,10 +43,6 @@ fn ctrl_z(app: &mut crate::ui::App) {
 
 fn ctrl_y(app: &mut crate::ui::App) {
     press_with(app, KeyCode::Char('y'), KeyModifiers::CONTROL);
-}
-
-fn ctrl_o(app: &mut crate::ui::App) {
-    press_with(app, KeyCode::Char('o'), KeyModifiers::CONTROL);
 }
 
 #[test]
@@ -201,7 +199,8 @@ fn undo_redo_works_from_any_focus_with_typing_groups_and_structural_steps() {
     type_chars(&mut app, "c4");
     ctrl_z(&mut app);
     assert_eq!(app.sfx.as_ref().unwrap().voice(0), Some(""));
-    ctrl_o(&mut app);
+    app.set_tab(Tab::Files);
+    select_file_row(&mut app, FileKind::Sfx, "Saved");
     press(&mut app, KeyCode::Enter); // load Saved (dirty guard shows)
     assert!(matches!(app.dialog, Some(Dialog::Dirty { .. })));
     press(&mut app, KeyCode::Left);

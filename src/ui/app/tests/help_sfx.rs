@@ -27,6 +27,7 @@ fn sfx_help_covers_workflow_keys_precedence_messages_and_mode_lock() {
     let text = trimmed(&flat);
     let sfx = normalized(section(&text, "SFX", "Chat"));
     let global = normalized(section(&text, "Global", "Files"));
+    let files = normalized(section(&text, "Files", "Configs"));
 
     let mut at = 0;
     for subheading in SFX_SUBHEADINGS {
@@ -42,7 +43,7 @@ fn sfx_help_covers_workflow_keys_precedence_messages_and_mode_lock() {
         "Ctrl+S save the active SFX",
         "Ctrl+Shift+S Save As prompt prefilled with the bound name",
         "Ctrl+N new untitled SFX",
-        "Ctrl+O open the Open SFX picker overlay",
+        "Ctrl+O unbound: opens no picker; use Files to open, create, save, rename, delete or refresh saved SFX",
         "Ctrl+Z/Y undo / redo from either focus",
         "Ctrl+E export: validate every voice",
         "Ctrl+G convert all voices to the grid",
@@ -62,8 +63,8 @@ fn sfx_help_covers_workflow_keys_precedence_messages_and_mode_lock() {
         "[ / ] in the text pane and command overlay they type; in Neutral and Grid focus they cycle the enabled tabs between SFX and Files, skipping greyed music tabs",
         "Enter note on a note cell Enter starts or stops playback",
         "Enter command on a command cell Enter opens the command overlay when synced",
-        "Up/Down select (clamped at the ends), PageUp/PageDown move ten, Home/End first/last, Enter load the selected SFX",
-        "Esc cancel, F2 rename, Delete delete after Delete SFX <name>? with Delete / Cancel, R refresh the list",
+        "Files saved SFX are listed, opened, created (N), renamed (F2), deleted (Del) and refreshed (F5) in Files",
+        "Cancel stays on the originating tab; a failed load leaves the current document untouched from Files",
         "cycle focus Neutral -> Text -> Grid -> Neutral",
         "focus neutral/text/grid",
         "bracketed paste inserts multiline text with CR/CRLF normalized to LF as one undo step only on the SFX tab in Text focus or inside the command overlay, and is ignored on Files and in Neutral or Grid focus",
@@ -99,6 +100,10 @@ fn sfx_help_covers_workflow_keys_precedence_messages_and_mode_lock() {
     for binding in [
         "while SFX is active only SFX and Files are enabled and other tabs show Close SFX to return to music without switching",
         "in music mode SFX is greyed and clicking it shows Open or create an SFX in Files",
+        "on the SFX tab cycle focus Neutral -> Text -> Grid -> Neutral (Shift+Tab reverses)",
+        "in Neutral no key reaches the text pane or grid and paste is ignored",
+        "in Text focus printable keys including ? [ ] type and paste inserts",
+        "Ctrl+O unbound: opens no picker in SFX or Files mode",
         "in the SFX Text focus pane ? types, while in Neutral and Grid focus ? opens help",
         "Ctrl+S save the active document",
         "SFX mode one active document: SFX is entered from Files with New SFX or by opening a saved SFX row (dirty guard first); every entry and New SFX or Open starts in Neutral focus, while active only SFX and Files stay enabled",
@@ -106,6 +111,24 @@ fn sfx_help_covers_workflow_keys_precedence_messages_and_mode_lock() {
         assert!(
             global.contains(binding),
             "Global help contains {binding:?}: {global}"
+        );
+    }
+    for binding in [
+        "table songs first, then saved SFX, each group sorted case-insensitively by name",
+        "columns name | kind | BPM | bars | patterns | modified",
+        "kind is song or sfx and SFX rows show - for BPM, bars and patterns",
+        "n new song (dirty guard on the active document; opens on the Song tab)",
+        "N new untitled SFX (dirty guard on the active document; opens on the SFX tab in Neutral focus)",
+        "Enter open the selected song or saved SFX (dirty guard on the active document; activates its tab; SFX starts in Neutral focus)",
+        "F2 rename the selected song or saved SFX file",
+        "Del delete the selected song or saved SFX file after a confirmation",
+        "F5 refresh the song and SFX lists",
+        "? / [ ] open help or cycle enabled tabs; while an SFX is active Files and SFX are the enabled pair",
+        "Files stays enabled while only SFX and Files are enabled; greyed music tabs show Close SFX to return to music, switching tabs preserves the SFX focus state, and the status line keeps describing the active SFX document",
+    ] {
+        assert!(
+            files.contains(binding),
+            "Files help contains {binding:?}: {files}"
         );
     }
 }

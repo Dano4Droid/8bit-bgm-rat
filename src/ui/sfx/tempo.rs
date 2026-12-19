@@ -9,7 +9,7 @@ impl App {
     /// Open the shared-tempo prompt preloaded with the agreed tempo when
     /// content voices agree.
     pub(crate) fn open_sfx_tempo_editor(&mut self) {
-        if self.sfx_ui.command_editor.is_some() || self.sfx_ui.picker.is_some() {
+        if self.sfx_ui.command_editor.is_some() {
             return;
         }
         let Some(sfx) = self.sfx.as_ref() else {

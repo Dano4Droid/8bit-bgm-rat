@@ -25,12 +25,11 @@ pub(super) const TOPICS: [&str; 14] = [
     "Mouse",
 ];
 
-pub(super) const SFX_SUBHEADINGS: [&str; 6] = [
+pub(super) const SFX_SUBHEADINGS: [&str; 5] = [
     "Keys",
     "Text pane",
     "Grid",
     "Mode and playback",
-    "Open picker",
     "Files and status",
 ];
 
@@ -438,7 +437,7 @@ fn one_and_two_row_bodies_are_plain_slices_of_every_line_in_order() {
     // when a help entry is added or its wording changes wrap counts.
     assert_eq!(
         one.iter().filter(|line| !line.trim().is_empty()).count(),
-        815
+        824
     );
 
     let (_directory, mut app, _log) = super::app();
@@ -451,9 +450,8 @@ fn one_and_two_row_bodies_are_plain_slices_of_every_line_in_order() {
     assert_eq!(trimmed(&one), two_text, "both slice the same stream");
     assert_eq!(trimmed(&one)[0], "Global");
     assert!(
-        normalized(&one).contains(
-            "the SFX Open picker and command overlay capture input while the strip stays live"
-        ),
+        normalized(&one)
+            .contains("the SFX command overlay captures input while the strip stays live"),
         "the last binding stays reachable"
     );
 }
@@ -500,9 +498,7 @@ fn three_rows_fall_back_to_slices_when_a_heading_chain_cannot_fit() {
     assert_eq!(text[0], "Global");
     let joined = normalized(&flat);
     assert!(
-        joined.contains(
-            "the SFX Open picker and command overlay capture input while the strip stays live"
-        ),
+        joined.contains("the SFX command overlay captures input while the strip stays live"),
         "the whole keymap is reachable through the slices: {joined}"
     );
 }

@@ -4,10 +4,10 @@
 
 **Blocked by:** 05: Open and switch documents from Files with guards and load-before-commit; 06: Manage both file kinds from Files: rename, delete, refresh, selection
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Picker overlay state, rendering, key handling, `Ctrl+O` binding, help entries, and picker-only tests are deleted; no picker opens on any key in SFX or Files mode.
-- [ ] `Ctrl+O` behaves like an unbound key on both enabled tabs (no picker, no state change beyond standard unbound-key handling).
-- [ ] SFX-tab `F2` rename-active and `Ctrl+W` close still work; all picker behaviors remain reachable via Files row actions.
-- [ ] Help topics (Files, Global, SFX) and README describe: the Files table with kind column and `-` placeholders, the `n`/`N`/Enter/F2/Del/F5 keys, greyed tabs and their status messages, the neutral → Text → Grid focus ring (including `?`/`[`/`]` ownership and paste rules), SFX entry/switching through Files, and the enabled set during SFX; hint rows follow the active tab and focus.
-- [ ] Help-topic tests cover the updated Files/Global/SFX content; existing tests that referenced the picker or `Ctrl+O` are removed or updated; formatter clean and affected tests green.
+- [x] Picker overlay state, rendering, key handling, `Ctrl+O` binding, help entries, and picker-only tests are deleted; no picker opens on any key in SFX or Files mode.
+- [x] `Ctrl+O` behaves like an unbound key on both enabled tabs (no picker, no state change beyond standard unbound-key handling).
+- [x] SFX-tab `F2` rename-active and `Ctrl+W` close still work; all picker behaviors remain reachable via Files row actions.
+- [x] Help topics (Files, Global, SFX) and README describe: the Files table with kind column and `-` placeholders, the `n`/`N`/Enter/F2/Del/F5 keys, greyed tabs and their status messages, the neutral → Text → Grid focus ring (including `?`/`[`/`]` ownership and paste rules), SFX entry/switching through Files, and the enabled set during SFX; hint rows follow the active tab and focus.
+- [x] Help-topic tests cover the updated Files/Global/SFX content; existing tests that referenced the picker or `Ctrl+O` are removed or updated; formatter clean and affected tests green.

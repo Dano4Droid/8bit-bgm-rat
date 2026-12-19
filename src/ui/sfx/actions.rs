@@ -153,7 +153,7 @@ impl App {
     }
 
     /// Replace the active SFX with a new untitled clean one-voice document,
-    /// resetting loop/entry placeholders and picker state.
+    /// resetting focus, loop and entry-octave placeholders.
     pub(crate) fn new_sfx(&mut self) {
         if self.sfx.is_some() {
             self.stop_sfx_playback_for_edit();

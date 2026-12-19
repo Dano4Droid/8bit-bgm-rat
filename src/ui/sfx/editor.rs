@@ -69,7 +69,7 @@ pub(crate) fn insert_text(app: &mut App, text: &str) {
 
 /// Route a bracketed paste into the focused SFX text pane.
 pub(crate) fn paste(app: &mut App, text: &str) {
-    if app.sfx_ui.picker.is_none() && app.sfx_ui.focus == SfxFocus::Text {
+    if app.sfx_ui.focus == SfxFocus::Text {
         insert_text(app, text);
     }
 }

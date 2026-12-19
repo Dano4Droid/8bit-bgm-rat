@@ -2,12 +2,17 @@
 
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
-use super::{app_with_position, click, open_tracker, press, press_with, seed_song, type_text};
+use super::{
+    app_with_position, click, open_tracker, press, press_with, seed_song, select_file_row,
+    type_text,
+};
 use crate::audio::StepPosition;
 use crate::sfx::SfxService;
 use crate::storage::load_song;
 use crate::ui::dialog::Dialog;
+use crate::ui::files::FileKind;
 use crate::ui::screen::Tab;
+use crate::ui::sfx::SfxFocus;
 use crate::ui::test_support::{Call, FakeChatRunner, draw, row_text};
 
 fn enter_sfx(app: &mut crate::ui::App) {
@@ -224,28 +229,28 @@ fn sfx_dirty_guards_cover_new_open_close_and_quit() {
     assert_eq!(app.sfx.as_ref().unwrap().voice_count(), 1);
     assert!(!app.sfx_dirty());
 
-    // Open guard: Cancel returns to the still-dirty picker/editor.
+    // Open guard: opening a saved SFX from Files guards a dirty SFX and
+    // Cancel stays on Files with the draft untouched.
     press(&mut app, KeyCode::Tab); // Neutral -> Text after New
     type_chars(&mut app, "c4");
-    press_with(&mut app, KeyCode::Char('o'), KeyModifiers::CONTROL);
-    assert!(app.sfx_ui.picker.is_some());
-    press(&mut app, KeyCode::Enter); // selects Alpha
+    app.set_tab(Tab::Files);
+    select_file_row(&mut app, FileKind::Sfx, "Alpha");
+    press(&mut app, KeyCode::Enter);
     assert!(matches!(app.dialog, Some(Dialog::Dirty { .. })));
     press(&mut app, KeyCode::Enter); // Cancel
     assert!(app.dialog.is_none());
-    assert!(
-        app.sfx_ui.picker.is_some(),
-        "picker stays open after Cancel"
-    );
+    assert_eq!(app.tab(), Tab::Files, "Cancel stays on Files");
     assert_eq!(app.sfx.as_ref().unwrap().voice(0), Some("c4"));
     assert!(app.sfx_dirty());
+    assert_eq!(app.sfx.as_ref().unwrap().filename(), None);
     press(&mut app, KeyCode::Enter); // guard again
     press(&mut app, KeyCode::Left); // Discard
     press(&mut app, KeyCode::Enter);
-    assert!(app.sfx_ui.picker.is_none(), "loaded file closes picker");
+    assert_eq!(app.tab(), Tab::Sfx);
     assert_eq!(app.sfx.as_ref().unwrap().filename(), Some("Alpha"));
     assert_eq!(app.sfx.as_ref().unwrap().voice(0), Some("t120 c4"));
     assert!(!app.sfx_dirty());
+    assert_eq!(app.sfx_ui.focus, SfxFocus::Neutral);
 
     // Close guard: Save writes and returns to music; Cancel and Discard work.
     press(&mut app, KeyCode::Tab); // Neutral -> Text after Open
@@ -289,7 +294,8 @@ fn invalid_bound_sfx_refuses_save_through_the_close_guard() {
     let (directory, mut app, _log) = super::app();
     save_sfx(directory.path(), "Good", "c4");
     enter_sfx(&mut app);
-    press_with(&mut app, KeyCode::Char('o'), KeyModifiers::CONTROL);
+    app.set_tab(Tab::Files);
+    select_file_row(&mut app, FileKind::Sfx, "Good");
     press(&mut app, KeyCode::Enter);
     assert_eq!(app.sfx.as_ref().unwrap().filename(), Some("Good"));
     press(&mut app, KeyCode::Tab); // Neutral -> Text after Open
@@ -313,55 +319,6 @@ fn invalid_bound_sfx_refuses_save_through_the_close_guard() {
         std::fs::read(directory.path().join("sfx").join("Good.bgmrat-sfx")).unwrap(),
         before
     );
-}
-
-#[test]
-fn open_picker_lists_saved_sfx_opens_selected_and_surfaces_bad_files() {
-    let (directory, mut app, _log) = super::app();
-    save_sfx(directory.path(), "Alpha", "t120 c4");
-    save_sfx(directory.path(), "Beta", "d4");
-    std::fs::create_dir_all(directory.path().join("sfx")).unwrap();
-    std::fs::write(
-        directory.path().join("sfx").join("Broken.bgmrat-sfx"),
-        b"{not json",
-    )
-    .unwrap();
-    enter_sfx(&mut app);
-    app.sfx_ui.loop_enabled = true;
-    app.sfx_ui.entry_octave = 8;
-    press_with(&mut app, KeyCode::Char('o'), KeyModifiers::CONTROL);
-    let buffer = draw(&mut app, 100, 30);
-    let frame: String = (0..30).map(|y| row_text(&buffer, y)).collect();
-    assert!(frame.contains("Open SFX"), "{frame}");
-    assert!(frame.contains("Alpha") && frame.contains("Beta"), "{frame}");
-    assert!(frame.contains("Broken"), "{frame}");
-
-    press(&mut app, KeyCode::Down);
-    press(&mut app, KeyCode::Enter); // Beta
-    assert!(app.sfx_ui.picker.is_none());
-    assert_eq!(app.sfx.as_ref().unwrap().filename(), Some("Beta"));
-    assert_eq!(app.sfx.as_ref().unwrap().voice(0), Some("d4"));
-    assert!(!app.sfx_ui.loop_enabled, "open resets loop placeholder");
-    assert_eq!(app.sfx_ui.entry_octave, 4, "open resets entry octave");
-
-    // Selecting an invalid saved file leaves the current document untouched.
-    press_with(&mut app, KeyCode::Char('o'), KeyModifiers::CONTROL);
-    press(&mut app, KeyCode::Down);
-    press(&mut app, KeyCode::Down); // Broken
-    press(&mut app, KeyCode::Enter);
-    assert!(
-        app.sfx_ui.picker.is_some(),
-        "picker stays for a failed load"
-    );
-    assert_eq!(app.sfx.as_ref().unwrap().filename(), Some("Beta"));
-    assert_eq!(app.sfx.as_ref().unwrap().voice(0), Some("d4"));
-    assert!(
-        app.status_message()
-            .is_some_and(|message| !message.is_empty()),
-        "load error surfaced"
-    );
-    press(&mut app, KeyCode::Esc);
-    assert!(app.sfx_ui.picker.is_none());
 }
 
 #[test]

@@ -109,7 +109,7 @@ pub const MOUSE_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "overlay",
-            "tracker, generator, regeneration and help block content and tab clicks; the strip stays live (audition, octave arrows, an active range drag); the SFX Open picker and command overlay capture input while the strip stays live",
+            "tracker, generator, regeneration and help block content and tab clicks; the strip stays live (audition, octave arrows, an active range drag); the SFX command overlay captures input while the strip stays live",
         ),
     ],
 };

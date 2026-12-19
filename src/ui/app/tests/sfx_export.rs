@@ -5,9 +5,12 @@ use std::path::Path;
 
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
-use super::{paste, press, press_with, type_text};
+use super::{paste, press, press_with, select_file_row, type_text};
 use crate::sfx::{SfxService, validate_voice};
 use crate::ui::dialog::Dialog;
+use crate::ui::files::FileKind;
+use crate::ui::screen::Tab;
+use crate::ui::sfx::SfxFocus;
 
 fn enter_sfx(app: &mut crate::ui::App) {
     super::enter_sfx(app);
@@ -158,10 +161,11 @@ fn ctrl_e_exports_bound_voices_cleans_stale_files_and_leaves_music_export_untouc
     fs::write(folder.join("notes.txt"), b"keep").unwrap();
 
     enter_sfx(&mut app);
-    press_with(&mut app, KeyCode::Char('o'), KeyModifiers::CONTROL);
+    app.set_tab(Tab::Files);
+    select_file_row(&mut app, FileKind::Sfx, "Sting");
     press(&mut app, KeyCode::Enter);
     assert_eq!(app.sfx.as_ref().unwrap().filename(), Some("Sting"));
-    assert!(app.sfx_ui.picker.is_none());
+    assert_eq!(app.sfx_ui.focus, SfxFocus::Neutral);
 
     ctrl_e(&mut app);
     assert_eq!(

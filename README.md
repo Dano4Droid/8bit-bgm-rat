@@ -26,8 +26,16 @@ pyxel is unavailable, the app starts with a silent backend: the status line says
 
 The tab row has seven pages on Windows, in this order: **Files**, **Configs**, **Song**,
 **Library**, **Export**, **SFX**, **Chat**. On other platforms the Chat tab is hidden and
-the row has the first six. The active tab is highlighted. Switch with `[` (previous) and
-`]` (next), wrapping around, or by clicking a tab label. The SFX tab is a self-contained
+the row has the first six. All tabs stay visible in the tab row: the active tab is
+highlighted, enabled tabs are normal, and currently disabled tabs are greyed out. Switch
+with `[` (previous) and `]` (next) among the enabled tabs, wrapping around and skipping
+greyed tabs, or by clicking an enabled tab label. In music mode (a song is active) every
+tab is enabled except SFX: clicking greyed SFX shows `Open or create an SFX in Files`,
+and SFX is entered only from Files with `N` / New SFX or by opening a saved SFX row (dirty
+guard first, landing on the SFX tab in Neutral focus). While an SFX is active only SFX and
+Files are enabled; all music tabs (Configs, Song, Library, Export, Chat) are greyed and
+clicking one or pressing an unbound music key shows `Close SFX to return to music`
+without switching, while Files stays reachable. The SFX tab is a self-contained
 single-document mode; see SFX below. The Tracker is a content-area overlay opened from
 the Song page; the Generator is opened there too, or by applying a Library preset. Help is
 a content-area overlay opened from anywhere.
@@ -78,12 +86,13 @@ can be renamed or deleted with no active SFX document, and opening it enters SFX
 - `n` opens a new song on the Song tab guarded by the active document's dirty guard;
   `N` opens a new untitled SFX on the SFX tab in Neutral focus, guarded the same way.
   While an SFX is active, `Ctrl+N` is New SFX; in music mode it is New Song.
-- `F2` renames the selected song or saved SFX file, and `Delete` deletes the selected
-  row after a confirmation (`Delete song <name>?` or `Delete SFX <name>?`). Renaming the
-  open file rebinds it; deleting the open song leaves an untitled dirty song, while
-  deleting the open SFX clears its filename/saved binding and keeps the editor open and
-  dirty in SFX mode. Deleting an inactive row only updates the list. `F5` rescans the
-  song and SFX lists, keeping the selection on the same file or clamping it.
+- `F2` renames the selected song or saved SFX file, and `Del` (`Delete`) deletes the
+  selected row after a confirmation (`Delete song <name>?` or `Delete SFX <name>?`).
+  Renaming the open file rebinds it; deleting the open song leaves an untitled dirty
+  song, while deleting the open SFX clears its filename/saved binding and keeps the
+  editor open and dirty in SFX mode. Deleting an inactive row only updates the list.
+  `F5` rescans the song and SFX lists, keeping the selection on the same file or clamping
+  it.
 - The button row runs `New Song`, `New SFX`, `Open`, `Save`, `Save As`, `Rename`,
   `Delete` and `Refresh`. `New Song` and `New SFX` follow the same guard and destination
   rules as `n` and `N`. `Open` opens the selected row, `Save` writes the active document
@@ -96,6 +105,9 @@ can be renamed or deleted with no active SFX document, and opening it enters SFX
 - Renaming or deleting an inactive file never mutates the open document, its dirty flag
   or its filename. While Files is focused with an SFX active, the status line keeps
   describing that active SFX document.
+- Files is the only file picker: the in-SFX `Ctrl+O` picker is gone and `Ctrl+O` is
+  unbound. Opening, creating, saving, renaming, deleting and refreshing saved SFX files
+  all run through this table, with the same dirty guards and active-binding rules.
 
 ### Configs
 
@@ -436,7 +448,7 @@ gzipped), one file per asset:
   extra top-level fields are ignored for forward compatibility; missing or wrongly typed
   fields, wrong format/version, a voice count outside 1–4, non-string voices and invalid
   MML reject the load. A failed load leaves the active document, binding, dirty flag,
-  history and picker untouched and reports the error.
+  history and view state untouched and reports the error.
 - The SFX list scans only the `sfx/` folder for `.bgmrat-sfx` files, sorted
   case-insensitively; a missing `sfx/` folder is an empty list. Reading or listing is
   independent of song, template and settings files.
@@ -468,13 +480,12 @@ it is fixed.
 | `Ctrl+S` | Save the active SFX (an untitled SFX opens the `Save SFX as` prompt) |
 | `Ctrl+Shift+S` | Save As, prefilled with the bound name; an existing other name asks `Overwrite existing SFX <name>?` with `Overwrite` / `Cancel` |
 | `Ctrl+N` | New untitled SFX, dirty-guarded; resets focus to Neutral, loop and entry octave |
-| `Ctrl+O` | Open the `Open SFX` picker overlay |
 | `Ctrl+E` | Export the MML assets (see Export below) |
 | `Ctrl+G` | Convert all voices to the grid |
 | `Ctrl+B` | Edit the shared start tempo (also click the SFX header) |
 | `Ctrl+T` | Trim the selected voice's end to the grid cursor row plus one |
 | `Ctrl+Z` / `Ctrl+Y` | Undo / redo across every SFX edit |
-| `F2` | Rename the active saved SFX (untitled shows `save first`); in the picker, rename the selected file |
+| `F2` | Rename the active saved SFX (untitled shows `save first`); in Files, rename the selected song or saved SFX row |
 | `F5` | Play / Stop the active SFX |
 | `F6` | Toggle loop (runtime only) |
 | `F7` / `F8` | Add an empty voice (max 4) / remove the selected voice (min 1) |
@@ -485,6 +496,10 @@ it is fixed.
 | `Alt+Left` / `Alt+Right` | Lower / raise the SFX entry octave `O-1..O9` (also the strip `<<`/`>>` arrows) |
 | `?` | Open help in Neutral and Grid focus; in Text focus and the command overlay `?` types |
 | `[` / `]` | Type in Text focus and the command overlay; in Neutral and Grid focus they cycle the enabled tabs between SFX and Files |
+
+The in-SFX picker is gone: `Ctrl+O` is unbound and opens nothing. Everything it did
+(open or switch with dirty guards, rename, delete, refresh) lives in Files row actions
+with the same underlying rules.
 
 Every entry, New SFX and Open starts in Neutral focus; switching between SFX and Files
 preserves the current SFX focus state, and the text-pane cursor appears only in Text
@@ -596,18 +611,8 @@ grid actions.
   it never lengthens. Success shows `Trimmed`; an eventless voice or a cursor row at or
   beyond the voice end is a no-op showing `Nothing to trim`; a stale grid shows `Convert to
   grid first (Ctrl+G)`.
-- **Command overlay and picker input.** The command overlay captures every key until
-  `Enter` commits or `Esc` cancels (Ctrl/Alt shortcuts are ignored). The `Open SFX` picker
-  lists saved files with the selection highlighted and a footer:
-  `Enter open  F2 rename  Del delete  R refresh  Esc cancel`. `Up`/`Down` move the
-  selection (clamped at the ends), `PageUp`/`PageDown` move ten, `Home`/`End` jump to the first/last
-  file, `Enter` loads the selected file, `Esc` closes the picker, `F2` renames the
-  selected saved file, `Delete` deletes it after `Delete SFX <name>?` with `Delete` /
-  `Cancel`, and `R` rescans. Browsing, renaming and deleting never guard the active
-  document; only choosing a file to load while the active SFX is dirty runs the Save /
-  Discard / Cancel prompt (Cancel returns to the open picker). A failed load keeps the
-  picker open and leaves the current document untouched. An empty list shows `(no saved
-  SFX)`; long names are ellipsized to the popup width.
+- **Command overlay input.** The command overlay captures every key until `Enter`
+  commits or `Esc` cancels (Ctrl/Alt shortcuts are ignored).
 
 #### Playback
 
@@ -675,16 +680,16 @@ equals the saved marker (so untitled documents and an active file deleted from d
 dirty even if undone to their content). Save keeps history and moves the saved marker;
 Save As rebinds the name and marks the new snapshot saved; New/Open reset history.
 Deleting the active saved file removes the file, clears the name binding and saved marker,
-keeps the content as an untitled dirty editor, and refreshes the picker. Renaming the
-active saved file moves the file, rebinds the name and refreshes the picker
+keeps the content as an untitled dirty editor, and refreshes the Files list. Renaming the
+active saved file moves the file, rebinds the name and refreshes the Files list
 (`Renamed SFX <old> to <new>`); `F2` on an untitled SFX shows `save first`.
 
 New and opening a selected file guard a dirty active SFX with Save / Discard / Cancel;
-Cancel returns safely (New keeps the document, Open returns to the picker). Closing
-(`Ctrl+W`) guards a dirty SFX and then returns to fresh music state; quitting (`Ctrl+Q`)
-guards it and exits. Loading a file reports `Loaded <name>`; deleting reports `Deleted SFX
-<name>`; a rename onto an existing name refuses inline with `an SFX named <name> already
-exists`.
+Cancel stays on the originating tab (Files when opened from Files, the SFX tab for
+`Ctrl+N`/`Ctrl+W`/`Ctrl+Q`) and leaves the document untouched. Closing (`Ctrl+W`) guards a
+dirty SFX and then returns to fresh music state; quitting (`Ctrl+Q`) guards it and exits.
+Loading a file reports `Loaded <name>`; deleting reports `Deleted SFX <name>`; a rename
+onto an existing name refuses inline with `an SFX named <name> already exists`.
 
 #### Disabled music and API behavior
 
@@ -1321,11 +1326,13 @@ or generator, and only then the active page.
 While an SFX document is active, key dispatch is layered: document shortcuts act on the
 SFX from either SFX or Files, the active SFX tab then applies its focus ring (Neutral,
 Text, Grid), and Files keeps its own page keys. `Ctrl+Q` quits, and music tabs, music
-shortcuts and unbound keys show `Close SFX to return to music`. The Open picker overlay
-and command overlay capture their own keys (see SFX), while the strip stays live. The SFX
-hint row adapts to the terminal width and focus state: at 100+ columns it names the
-current focus state and `Ctrl+S save`; on narrower terminals it shows a compact form that
-stays whole.
+shortcuts and unbound keys show `Close SFX to return to music`; `Ctrl+O` is unbound on
+both SFX and Files and opens nothing. The command overlay captures its own keys (see SFX),
+while the strip stays live. Hint rows follow the active tab and focus: Files shows its
+own keys (also while an SFX is active), the SFX tab adapts to the current focus state, and
+music pages keep their existing hints. The SFX hint row adapts to the terminal width and
+focus state: at 100+ columns it names the current focus state and `Ctrl+S save`; on
+narrower terminals it shows a compact form that stays whole.
 
 The mouse registry is rebuilt every frame; the topmost target under the pointer wins. Click
 tab labels, buttons (`[Label]`), list rows, pool and arrangement rows, library sub-tabs,

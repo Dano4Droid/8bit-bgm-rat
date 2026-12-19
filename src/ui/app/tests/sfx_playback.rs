@@ -3,9 +3,11 @@
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 use ratatui::style::Color;
 
-use super::{app_with_mml, click, paste, press, press_with, retype, type_text};
+use super::{app_with_mml, click, paste, press, press_with, retype, select_file_row, type_text};
 use crate::model::step::Lane;
 use crate::sfx::SfxService;
+use crate::ui::files::FileKind;
+use crate::ui::screen::Tab;
 use crate::ui::sfx::SfxFocus;
 use crate::ui::strip::STRIP_WIDTH;
 use crate::ui::test_support::{Call, draw, row_text};
@@ -481,12 +483,14 @@ fn playback_stops_on_new_open_close_quit_rename_and_active_delete() {
     let (dir, mut app, _log, _handle) = app_with_mml();
     save_sfx(dir.path(), "Loaded", "c4");
     enter(&mut app);
-    ctrl(&mut app, 'o');
+    app.set_tab(Tab::Files);
+    select_file_row(&mut app, FileKind::Sfx, "Loaded");
     press(&mut app, KeyCode::Enter);
     assert_eq!(app.sfx.as_ref().unwrap().filename(), Some("Loaded"));
     press(&mut app, KeyCode::F(5));
     assert!(app.audio.mml_active());
-    ctrl(&mut app, 'o');
+    app.set_tab(Tab::Files);
+    select_file_row(&mut app, FileKind::Sfx, "Loaded");
     press(&mut app, KeyCode::Enter);
     assert!(!app.audio.mml_active());
 
@@ -494,7 +498,8 @@ fn playback_stops_on_new_open_close_quit_rename_and_active_delete() {
     let (dir, mut app, _log, _handle) = app_with_mml();
     save_sfx(dir.path(), "Active", "c4");
     enter(&mut app);
-    ctrl(&mut app, 'o');
+    app.set_tab(Tab::Files);
+    select_file_row(&mut app, FileKind::Sfx, "Active");
     press(&mut app, KeyCode::Enter);
     press(&mut app, KeyCode::F(5));
     assert!(app.audio.mml_active());
@@ -505,7 +510,8 @@ fn playback_stops_on_new_open_close_quit_rename_and_active_delete() {
     // Active delete stops at invocation.
     press(&mut app, KeyCode::F(5));
     assert!(app.audio.mml_active());
-    ctrl(&mut app, 'o');
+    app.set_tab(Tab::Files);
+    select_file_row(&mut app, FileKind::Sfx, "Active");
     press(&mut app, KeyCode::Delete);
     assert!(!app.audio.mml_active(), "active delete stops");
     press(&mut app, KeyCode::Esc);

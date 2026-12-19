@@ -1,4 +1,4 @@
-//! Shared narrow-terminal fitting for SFX renderers, pickers and overlays.
+//! Shared narrow-terminal fitting for SFX renderers and overlays.
 
 use ratatui::layout::Rect;
 

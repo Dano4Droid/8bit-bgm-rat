@@ -4,7 +4,7 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::super::app::App;
-use super::{SfxFocus, editor, picker};
+use super::{SfxFocus, editor};
 
 const SHOW_CLOSE_HINT: &str = "Close SFX to return to music";
 
@@ -16,54 +16,40 @@ pub(crate) fn key(app: &mut App, key: KeyEvent) {
     let alt = key.modifiers.contains(KeyModifiers::ALT);
 
     if ctrl {
-        let picker_open = app.sfx_ui.picker.is_some();
-        if !picker_open {
-            if let KeyCode::Char(character) = key.code {
-                match character.to_ascii_lowercase() {
-                    'o' => {
-                        app.open_sfx_picker();
-                        return;
-                    }
-                    'g' => {
-                        app.convert_sfx_to_grid();
-                        return;
-                    }
-                    'b' => {
-                        app.open_sfx_tempo_editor();
-                        return;
-                    }
-                    't' => {
-                        app.trim_sfx_selected_to_cursor();
-                        return;
-                    }
-                    '1'..='4' => {
-                        let index = (character as u8 - b'1') as usize;
-                        select_voice(app, index);
-                        return;
-                    }
-                    _ => {}
+        if let KeyCode::Char(character) = key.code {
+            match character.to_ascii_lowercase() {
+                'g' => {
+                    app.convert_sfx_to_grid();
+                    return;
                 }
+                'b' => {
+                    app.open_sfx_tempo_editor();
+                    return;
+                }
+                't' => {
+                    app.trim_sfx_selected_to_cursor();
+                    return;
+                }
+                '1'..='4' => {
+                    let index = (character as u8 - b'1') as usize;
+                    select_voice(app, index);
+                    return;
+                }
+                _ => {}
             }
-            app.set_status(SHOW_CLOSE_HINT);
         }
+        app.set_status(SHOW_CLOSE_HINT);
         return;
     }
 
     if alt {
         // Music octave shortcuts are blocked while SFX is active; the SFX
         // editor keeps its own full-range entry octave instead.
-        if app.sfx_ui.picker.is_none() {
-            match key.code {
-                KeyCode::Left => app.shift_sfx_entry_octave(-1),
-                KeyCode::Right => app.shift_sfx_entry_octave(1),
-                _ => {}
-            }
+        match key.code {
+            KeyCode::Left => app.shift_sfx_entry_octave(-1),
+            KeyCode::Right => app.shift_sfx_entry_octave(1),
+            _ => {}
         }
-        return;
-    }
-
-    if app.sfx_ui.picker.is_some() {
-        picker::key(app, key);
         return;
     }
 

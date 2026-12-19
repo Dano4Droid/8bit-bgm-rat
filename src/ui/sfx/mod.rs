@@ -1,4 +1,4 @@
-//! SFX tab modules: state, actions, editing, input routing, picker and draw.
+//! SFX tab modules: state, actions, editing, input routing and draw.
 
 mod actions;
 mod command;
@@ -10,7 +10,6 @@ mod grid_render;
 mod history;
 mod key;
 mod layout;
-mod picker;
 mod playback;
 mod render;
 mod state;
@@ -22,7 +21,7 @@ pub(crate) use command::key as command_key;
 pub(crate) use editor::selected_voice;
 pub(crate) use key::key;
 pub(crate) use render::draw;
-pub(crate) use state::{CommandEditor, SfxFocus, SfxPicker, SfxUiState};
+pub(crate) use state::{CommandEditor, SfxFocus, SfxUiState};
 
 /// Route bracketed paste into the focused SFX editable surface (command
 /// overlay first, then the MML text pane).
