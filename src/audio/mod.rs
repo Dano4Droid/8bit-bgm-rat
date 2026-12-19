@@ -165,6 +165,30 @@ impl AudioSystem {
         }
     }
 
+    /// Play prepared grid-synced SFX MML on the transport channels.
+    pub fn play_mml_synced(
+        &mut self,
+        voices: &[String],
+        start_secs: f64,
+        total_secs: f64,
+        looped: bool,
+    ) {
+        match &mut self.backend {
+            Backend::Pyxel(player) => {
+                player.play_mml_synced(voices, start_secs, total_secs, looped)
+            }
+            Backend::Silent(audio) => audio.play_mml_synced(voices, start_secs, total_secs, looped),
+        }
+    }
+
+    /// Play raw text-mode SFX MML on the transport channels.
+    pub fn play_mml_raw(&mut self, voices: &[String], total_secs: Option<f64>, looped: bool) {
+        match &mut self.backend {
+            Backend::Pyxel(player) => player.play_mml_raw(voices, total_secs, looped),
+            Backend::Silent(audio) => audio.play_mml_raw(voices, total_secs, looped),
+        }
+    }
+
     pub(crate) fn silent() -> Self {
         Self {
             backend: Backend::Silent(SilentAudio::new()),

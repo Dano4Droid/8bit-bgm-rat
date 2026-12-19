@@ -19,6 +19,14 @@ pub use mml::SharedTempo;
 pub use service::{RawPlayback, SfxService, SyncedPlayback};
 pub use timing::SfxTimingPlan;
 
+/// Pyxel MML audition note for one written pitch and tone, on the reserved channel
+/// contract. Uses the pinned defaults `V100` and `Q80`; `None` outside 0..=132.
+pub(crate) fn note_audition_mml(pitch: u8, tone: u32) -> Option<String> {
+    let (octave, letter, accidental) = mml::serialize::pitch_parts(u32::from(pitch))?;
+    let accidental = accidental.map_or_else(String::new, String::from);
+    Some(format!("@{tone} V100 Q80 O{octave} {letter}{accidental}16"))
+}
+
 #[cfg(test)]
 mod command_tests;
 #[cfg(test)]

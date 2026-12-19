@@ -97,6 +97,30 @@ impl SilentAudio {
     fn elapsed_secs(&self) -> f64 {
         self.seek_secs + (self.clock.seconds() - self.started).max(0.0)
     }
+
+    fn start_mml(
+        &mut self,
+        mode: MmlMode,
+        voices: usize,
+        start_secs: f64,
+        total: Option<f64>,
+        looped: bool,
+    ) {
+        self.playhead = None;
+        self.mml = (voices > 0).then(|| SilentMml {
+            mode,
+            start_secs,
+            started: self.clock.seconds(),
+            total_secs: total,
+            looped,
+            voices,
+        });
+    }
+
+    fn mml_now(&self) -> Option<f64> {
+        let mml = self.mml.as_ref()?;
+        mml.elapsed(self.clock.seconds())
+    }
 }
 
 impl Audio for SilentAudio {
