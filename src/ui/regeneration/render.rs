@@ -101,16 +101,7 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
 /// pattern. A missing or stale target yields no baseline (blank column).
 fn baseline_for_target(app: &App, target: &RegenerationTarget) -> Option<RegenerationBaseline> {
     let song = app.song.as_ref()?;
-    let pattern = match target {
-        RegenerationTarget::Pattern { pattern_id, .. } => song.pattern(*pattern_id),
-        RegenerationTarget::ArrangementSlot {
-            slot, pattern_id, ..
-        } => song
-            .arrangement
-            .get(*slot)
-            .filter(|current| *current == pattern_id)
-            .and_then(|_| song.pattern(*pattern_id)),
-    }?;
+    let pattern = target.pattern(song)?;
     Some(regeneration_baseline(song, pattern))
 }
 

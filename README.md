@@ -802,7 +802,10 @@ it for the selected arrangement slot. The fixed title is
 at open. In the Tracker, `Ctrl+E` opens the same overlay for the current pattern
 (`Regeneration — pattern <id> (<name>)`), prefilled from that pattern's retained settings.
 The overlay owns content input while open (Song keys and tracker/generator shortcuts are
-inert, and there are no mouse actions inside the overlay). `Esc` or the `Close` action row
+inert, and there are no mouse actions inside the overlay), with one global-key exception:
+plain `Ctrl+S` toggles the seed freeze as described below instead of saving, while
+`Ctrl+Shift+S` and uppercase-Control-`S` encodings keep the global save/Save As path.
+`Esc` or the `Close` action row
 closes it with no song side effects and restores the previous screen and selection;
 Song-tab overlays start from the default form every time and never write Tracker retained
 settings, so closing one discards the entered values.
@@ -832,6 +835,16 @@ changing stale-target refusal behavior.
   disabled `keep seed` row and sends `seed: Some(value), keep_seed: false`; clearing the
   seed restores the blank-seed toggle behavior. Overflowing a `u64` shows an inline error
   and keeps the previous value; a conflicting seed/keep-seed request is never emitted.
+  Plain `Ctrl+S` (Control plus lowercase `s` with no Shift) toggles the seed at the
+  pattern's existing seed: the origin seed when the pattern has an origin, otherwise the
+  song generator seed. A blank or different seed row (including a manually typed seed) is
+  filled with that existing seed; pressing `Ctrl+S` again while the row holds it clears the
+  row to blank. It works on Song-page and Tracker overlays and on pattern and
+  arrangement-slot targets (using the slot's current source pattern). A filled seed behaves
+  exactly like the same seed typed digit by digit: `keep seed` shows `(seed set)`,
+  preview/commit send it verbatim, and stale preview/error feedback clears. While the
+  Regeneration overlay is open, plain `Ctrl+S` never saves, opens Save As or dirties the
+  song; other save encodings keep the global save/Save As behavior.
 - Every override row starts `unchanged` and cycles the existing generator-form domains
   with `unchanged` first: `bass`, `drums`, `bass quantize`, `melody tone`, `sub tone`,
   `lowest note`, `density`, `use 16ths`, `transpose`, `default layout` (using the existing
@@ -933,7 +946,9 @@ These bindings apply everywhere; per-page keys are in the sections above.
 | `Ctrl+R` | toggle Chat session disabled/stateless mode (Chat tab only; ignored while a run is active or the song is unsaved) |
 
 `Ctrl+Q`, `Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+N` and `Ctrl+Z` / `Ctrl+Y` stay global even while
-the tracker or generator overlay is open. `Ctrl+Shift+X` and `Ctrl+R` in the table above
+the tracker or generator overlay is open, except plain `Ctrl+S` while the Regeneration
+overlay is open toggles that overlay's seed freeze instead of saving (`Ctrl+Shift+S` and
+uppercase-Control-`S` encodings still save/Save As). `Ctrl+Shift+X` and `Ctrl+R` in the table above
 are the exceptions: they work on the Chat tab only (and `Ctrl+R` keeps its
 regenerate meaning in the tracker/generator overlays). While the Chat
 input or Session id box is focused, printable keys

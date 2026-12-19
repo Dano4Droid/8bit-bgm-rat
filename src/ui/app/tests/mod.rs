@@ -55,6 +55,7 @@ mod regeneration_feedback;
 mod regeneration_keymap;
 mod regeneration_mapping;
 mod regeneration_overlay;
+mod regeneration_seed_toggle;
 mod regeneration_slot;
 mod regeneration_slot_stale;
 mod regeneration_slot_support;

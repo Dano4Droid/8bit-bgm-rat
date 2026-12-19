@@ -26,7 +26,10 @@ const TOPICS: &[Topic] = &[
                 "page backward / forward while help is open",
             ),
             TopicBlock::entry("Esc", "close an overlay or dialog"),
-            TopicBlock::entry("Ctrl+S", "save the song"),
+            TopicBlock::entry(
+                "Ctrl+S",
+                "save the song; while the Regeneration overlay is open, plain Ctrl+S toggles the seed at the pattern's existing seed instead and never saves",
+            ),
             TopicBlock::entry("Ctrl+Shift+S", "save as"),
             TopicBlock::entry("Ctrl+N", "new song"),
             TopicBlock::entry("Ctrl+Q", "quit"),

@@ -4,7 +4,8 @@
 //! `↑`/`↓` move with auto-scroll, `←`/`→` cycle optional rows including the
 //! `unchanged` sentinel, `Enter` toggles booleans/freeze rows and runs action
 //! rows, digits type the optional seed (`Backspace` pops a digit, `Delete`
-//! clears), and `Backspace`/`Delete` reset override/freeze rows. Editing any
+//! clears), `Ctrl+S` toggles the seed between the pattern's existing seed and
+//! blank, and `Backspace`/`Delete` reset override/freeze rows. Editing any
 //! field clears the inline error and prior result block.
 
 mod actions;
@@ -90,6 +91,9 @@ pub(crate) fn key(app: &mut App, key: KeyEvent) -> bool {
         return false;
     }
     if key.modifiers.contains(KeyModifiers::CONTROL) {
+        if key.code == KeyCode::Char('s') && !key.modifiers.contains(KeyModifiers::SHIFT) {
+            toggle_existing_seed(app);
+        }
         return true;
     }
     match key.code {
@@ -210,6 +214,28 @@ fn reset_or_clear(app: &mut App, row: Row) {
         state.clear_feedback();
     } else if row.is_freeze() {
         state.form.clear_freeze(row);
+        state.clear_feedback();
+    }
+}
+
+/// Toggle the seed row between the target pattern's existing seed (origin
+/// seed when present, otherwise the song generator seed) and blank. A missing
+/// or stale target has no existing seed, so the toggle does nothing.
+fn toggle_existing_seed(app: &mut App) {
+    let Some(existing) = app.regeneration.as_ref().and_then(|state| {
+        let song = app.song.as_ref()?;
+        let pattern = state.target.pattern(song)?;
+        Some(
+            pattern
+                .origin
+                .as_ref()
+                .map_or(song.generator.seed, |origin| origin.seed),
+        )
+    }) else {
+        return;
+    };
+    if let Some(state) = app.regeneration.as_mut() {
+        state.form.toggle_existing_seed(existing);
         state.clear_feedback();
     }
 }

@@ -68,6 +68,7 @@ fn the_complete_keymap_covers_every_topic_subheading_and_representative_binding(
     let normalized = normalized(&flat);
     for binding in [
         "Ctrl+S save the song",
+        "plain Ctrl+S toggles the seed at the pattern's existing seed instead and never saves",
         "F2 rename the selected song file",
         "a apply the selected template's library to the open song",
         "F2 rename the selected pool pattern",
@@ -98,6 +99,8 @@ fn the_complete_keymap_covers_every_topic_subheading_and_representative_binding(
         "Preview candidate dry-run with the current form; renders Preview — seed <seed>",
         "an aligned header line labels the editable value column and the read-only when not overridden column",
         "every override row shows the value regeneration would inherit if left unchanged",
+        "Ctrl+S toggle the seed at the pattern's existing seed (origin seed when present, otherwise the song generator seed)",
+        "plain Ctrl+S is routed here before global save and never saves, opens Save As or dirties the song",
         "Commit regeneration commits through the existing pattern-regeneration operation and keeps the overlay open",
         "starts on Cancel",
         "starts on the last option",
@@ -170,6 +173,7 @@ fn the_new_topics_wrap_at_narrow_widths_without_clipping() {
         "o / i transpose the selection up / down",
         "w write a span at the chosen step from the chosen progression entry",
         "Ctrl+Shift+R regenerate the selected pool pattern keeping its seed",
+        "Ctrl+S toggle the seed at the pattern's existing seed",
         "starts on the last option",
         "wheel over the Songs and Configs tables moves the selection by three rows; over help, pages backward / forward one page",
     ] {

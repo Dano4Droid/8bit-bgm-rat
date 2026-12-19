@@ -114,6 +114,18 @@ impl RegenerationForm {
         self.seed_text.clear();
     }
 
+    /// Toggle the seed row against the pattern's existing seed: replace a
+    /// different value with `existing`, or clear the row when it already
+    /// holds `existing`.
+    pub fn toggle_existing_seed(&mut self, existing: u64) {
+        let existing = existing.to_string();
+        if self.seed_text == existing {
+            self.seed_text.clear();
+        } else {
+            self.seed_text = existing;
+        }
+    }
+
     /// The shared overrides object carrying only explicitly set fields; `None`
     /// when every override is still `unchanged`.
     pub fn overrides(&self) -> Option<RegenOverrides> {

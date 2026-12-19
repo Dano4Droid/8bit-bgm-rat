@@ -56,6 +56,13 @@ impl App {
         }
 
         if key.modifiers.contains(KeyModifiers::CONTROL) {
+            if self.active_overlay() == ActiveOverlay::Regeneration
+                && key.code == KeyCode::Char('s')
+                && !key.modifiers.contains(KeyModifiers::SHIFT)
+            {
+                regeneration::key(self, key);
+                return self.control();
+            }
             let mut global = false;
             if let KeyCode::Char(c) = key.code {
                 match c.to_ascii_lowercase() {

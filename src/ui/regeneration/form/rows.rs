@@ -2,6 +2,7 @@
 //! and its classification, in display order.
 
 use crate::model::ids::PatternId;
+use crate::model::song::{Pattern, Song};
 
 /// Which regeneration target the overlay was opened for. Captured at open and
 /// fixed while the overlay is open. A slot target also captures the source
@@ -20,6 +21,22 @@ pub(crate) enum RegenerationTarget {
 }
 
 impl RegenerationTarget {
+    /// The current pattern this target regenerates, or `None` when the song or
+    /// pattern is missing or an arrangement slot no longer references the
+    /// captured source pattern.
+    pub fn pattern<'a>(&self, song: &'a Song) -> Option<&'a Pattern> {
+        match self {
+            Self::Pattern { pattern_id, .. } => song.pattern(*pattern_id),
+            Self::ArrangementSlot {
+                slot, pattern_id, ..
+            } => song
+                .arrangement
+                .get(*slot)
+                .filter(|current| *current == pattern_id)
+                .and_then(|_| song.pattern(*pattern_id)),
+        }
+    }
+
     /// The fixed overlay title for this target.
     pub fn title(&self) -> String {
         match self {

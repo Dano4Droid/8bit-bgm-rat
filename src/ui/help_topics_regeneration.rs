@@ -54,6 +54,10 @@ pub const REGENERATION_TOPIC: Topic = Topic {
             "digits append decimal digits; Backspace removes the last digit and clears to blank; Delete clears; an overflowing u64 shows an inline error and keeps the previous value",
         ),
         TopicBlock::entry(
+            "Ctrl+S",
+            "toggle the seed at the pattern's existing seed (origin seed when present, otherwise the song generator seed): a blank or different seed row is filled with it, and pressing Ctrl+S again while the row holds it clears the row to blank; works on Song and Tracker overlays and pattern and arrangement-slot targets; the filled seed behaves like a typed explicit seed and clears stale preview/error feedback; plain Ctrl+S is routed here before global save and never saves, opens Save As or dirties the song, while Ctrl+Shift+S and uppercase Control+S keep the global save/Save As path",
+        ),
+        TopicBlock::entry(
             "seed/keep seed",
             "blank seed renders (blank) and sends seed None with keep seed off (next seed) or on (keep current); an explicit seed renders (seed set) on keep seed, disables it and sends seed Some(value) with keep_seed false; no conflicting pair is emitted",
         ),
