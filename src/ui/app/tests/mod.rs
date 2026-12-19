@@ -95,6 +95,7 @@ use ratatui::crossterm::event::{
 use tempfile::TempDir;
 
 use super::App;
+pub use crate::ui::test_support::paste;
 use crate::ui::test_support::{CallLog, PositionHandle, RecordingAudio, draw, row_text};
 
 /// A temp-directory app with a recording backend.
@@ -116,11 +117,6 @@ pub fn app_with_position() -> (TempDir, App, CallLog, PositionHandle) {
 
 pub fn press(app: &mut App, code: KeyCode) {
     app.handle_key(KeyEvent::new(code, KeyModifiers::NONE));
-}
-
-/// Send one bracketed-paste payload through the app seam.
-pub fn paste(app: &mut App, text: &str) {
-    crate::ui::test_support::paste(app, text);
 }
 
 pub fn press_with(app: &mut App, code: KeyCode, modifiers: KeyModifiers) {

@@ -103,14 +103,20 @@ impl TextField {
             if c.is_control() || !self.accepts(c) || self.value.len() >= self.max_chars {
                 continue;
             }
-            self.value.insert(self.cursor, c);
-            self.cursor += 1;
+            self.insert_accepted(c);
             edited = true;
         }
         if edited {
             TextFieldOutcome::Edited
         } else {
             TextFieldOutcome::Ignored
+        }
+    }
+
+    fn insert_accepted(&mut self, c: char) {
+        if self.value.len() < self.max_chars {
+            self.value.insert(self.cursor, c);
+            self.cursor += 1;
         }
     }
 
@@ -125,13 +131,8 @@ impl TextField {
             KeyCode::Enter => TextFieldOutcome::Commit,
             KeyCode::Esc => TextFieldOutcome::Cancel,
             KeyCode::Char(c) if self.accepts(c) => {
-                if self.value.len() < self.max_chars {
-                    self.value.insert(self.cursor, c);
-                    self.cursor += 1;
-                    TextFieldOutcome::Edited
-                } else {
-                    TextFieldOutcome::Edited
-                }
+                self.insert_accepted(c);
+                TextFieldOutcome::Edited
             }
             KeyCode::Backspace => {
                 if self.cursor > 0 {

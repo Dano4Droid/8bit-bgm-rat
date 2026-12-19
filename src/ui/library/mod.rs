@@ -17,6 +17,7 @@ mod keys;
 mod mouse;
 mod paste;
 mod presets;
+pub(crate) use self::paste::paste;
 mod preview;
 pub(crate) mod references;
 pub(crate) mod reset;
@@ -49,11 +50,6 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
 /// Handle one Library key; returns whether it was consumed.
 pub(crate) fn key(app: &mut App, key: KeyEvent) -> bool {
     keys::key(app, key)
-}
-
-/// Route bracketed-paste text into the focused Library text or numeric editor.
-pub(crate) fn paste(app: &mut App, text: &str) {
-    self::paste::paste(app, text);
 }
 
 /// Stop any running library preview; screen and tab changes call this.
