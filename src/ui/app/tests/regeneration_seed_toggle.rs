@@ -131,30 +131,20 @@ fn ctrl_s_works_from_the_tracker_and_esc_or_close_retains_the_filled_seed() {
         seed.to_string()
     );
     press(&mut app, KeyCode::Esc);
-    assert_eq!(
-        app.tracker_regeneration
-            .as_ref()
-            .expect("Esc retains the tracker form")
-            .form
-            .seed_text,
-        seed.to_string()
-    );
-
     ctrl_e(&mut app);
     assert_eq!(
         shown_value(&frame_lines(&mut app), "seed"),
-        seed.to_string()
+        seed.to_string(),
+        "Esc retains the filled seed for reopening"
     );
     select_regen_row(&mut app, Row::Close);
     press(&mut app, KeyCode::Enter);
     assert!(app.regeneration.is_none());
+    ctrl_e(&mut app);
     assert_eq!(
-        app.tracker_regeneration
-            .as_ref()
-            .expect("Close retains the tracker form")
-            .form
-            .seed_text,
-        seed.to_string()
+        shown_value(&frame_lines(&mut app), "seed"),
+        seed.to_string(),
+        "Close retains the filled seed for reopening"
     );
 }
 

@@ -27,7 +27,7 @@ use ratatui::layout::Rect;
 
 use crate::model::ids::PatternId;
 
-use super::app::App;
+use super::app::{ActiveOverlay, App};
 
 /// Open the overlay for a pool pattern, capturing its identity and name.
 pub(crate) fn open_pattern(app: &mut App, pattern_id: PatternId) {
@@ -85,13 +85,26 @@ pub(crate) fn close(app: &mut App) {
     tracker::retain_on_close(app, state);
 }
 
+/// Whether a key is plain Control+S (lowercase `s`, no Shift), the overlay
+/// seed-freeze toggle.
+pub(crate) fn is_seed_toggle_key(key: KeyEvent) -> bool {
+    key.code == KeyCode::Char('s')
+        && key.modifiers.contains(KeyModifiers::CONTROL)
+        && !key.modifiers.contains(KeyModifiers::SHIFT)
+}
+
+/// Whether the active Regeneration overlay handles `key` as its seed toggle.
+pub(crate) fn handles_seed_toggle(app: &App, key: KeyEvent) -> bool {
+    app.active_overlay() == ActiveOverlay::Regeneration && is_seed_toggle_key(key)
+}
+
 /// Dispatch one key press while the overlay is open; it owns content input.
 pub(crate) fn key(app: &mut App, key: KeyEvent) -> bool {
     if app.regeneration.is_none() {
         return false;
     }
     if key.modifiers.contains(KeyModifiers::CONTROL) {
-        if key.code == KeyCode::Char('s') && !key.modifiers.contains(KeyModifiers::SHIFT) {
+        if is_seed_toggle_key(key) {
             toggle_existing_seed(app);
         }
         return true;

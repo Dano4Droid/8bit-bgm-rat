@@ -56,13 +56,6 @@ impl App {
         }
 
         if key.modifiers.contains(KeyModifiers::CONTROL) {
-            if self.active_overlay() == ActiveOverlay::Regeneration
-                && key.code == KeyCode::Char('s')
-                && !key.modifiers.contains(KeyModifiers::SHIFT)
-            {
-                regeneration::key(self, key);
-                return self.control();
-            }
             let mut global = false;
             if let KeyCode::Char(c) = key.code {
                 match c.to_ascii_lowercase() {
@@ -70,13 +63,18 @@ impl App {
                         global = true;
                         self.request_quit();
                     }
-                    's' if key.modifiers.contains(KeyModifiers::SHIFT) => {
-                        global = true;
-                        self.prompt_save_as(None);
-                    }
                     's' => {
-                        global = true;
-                        self.save_song_action();
+                        let overlay_toggle = regeneration::handles_seed_toggle(self, key);
+                        if overlay_toggle {
+                            global = true;
+                            regeneration::key(self, key);
+                        } else if key.modifiers.contains(KeyModifiers::SHIFT) {
+                            global = true;
+                            self.prompt_save_as(None);
+                        } else {
+                            global = true;
+                            self.save_song_action();
+                        }
                     }
                     'n' => {
                         global = true;
