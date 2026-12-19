@@ -11,7 +11,7 @@ use crate::model::note::bpm;
 use crate::storage::{list_songs, load_song, song_path};
 
 use super::super::app::App;
-use super::super::files::FileRow;
+use super::super::files::{FileKind, FileRow};
 use super::outputs::OperationOutput;
 use super::requests::OperationRequest;
 use super::support::{open_song, pattern};
