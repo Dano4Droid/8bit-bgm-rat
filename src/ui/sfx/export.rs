@@ -9,16 +9,12 @@ impl App {
     /// Ctrl+E: export the active SFX's non-empty voices to
     /// `export/sfx/<name>/voice-<index>.mml`.
     pub(crate) fn export_sfx_action(&mut self) {
-        let validation = match self.sfx.as_ref() {
-            Some(sfx) => sfx.validate(),
+        let preflight = match self.sfx.as_ref() {
+            Some(sfx) => sfx.export_preflight(),
             None => return,
         };
-        if let Err(error) = validation {
+        if let Err(error) = preflight {
             self.set_status(error.message());
-            return;
-        }
-        if !self.sfx.as_ref().is_some_and(|sfx| sfx.has_note()) {
-            self.set_status("nothing to export");
             return;
         }
         if self

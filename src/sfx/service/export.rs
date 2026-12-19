@@ -18,18 +18,26 @@ pub struct SfxExport {
 }
 
 impl SfxService {
-    /// Validate all voices with Pyxel, refuse documents with no Note command
-    /// (`nothing to export`), require a saved name, then atomically write each
-    /// non-empty voice to `export/sfx/<name>/voice-<index>.mml`. After all
-    /// writes succeed, stale `voice-<n>.mml` files in that folder are removed;
-    /// unrelated files are left untouched.
-    pub fn export(&self) -> Result<SfxExport, SfxError> {
+    /// Export preflight shared by Export and the App name prompt: validate
+    /// every voice with Pyxel first, then refuse documents with no Note
+    /// command (`nothing to export`) before any name prompt or file write.
+    pub fn export_preflight(&self) -> Result<(), SfxError> {
         self.document.validate()?;
-        if !self.has_note() {
-            return Err(SfxError::Export {
+        if self.has_note() {
+            Ok(())
+        } else {
+            Err(SfxError::Export {
                 message: "nothing to export".to_owned(),
-            });
+            })
         }
+    }
+
+    /// Run the export preflight, require a saved name, then atomically write
+    /// each non-empty voice to `export/sfx/<name>/voice-<index>.mml`. After
+    /// all writes succeed, stale `voice-<n>.mml` files in that folder are
+    /// removed; unrelated files are left untouched.
+    pub fn export(&self) -> Result<SfxExport, SfxError> {
+        self.export_preflight()?;
         let Some(name) = self.filename.clone() else {
             return Err(SfxError::InvalidName {
                 message: "untitled SFX has no filename; use Save As".to_owned(),
@@ -69,7 +77,10 @@ fn remove_stale_voice_files(folder: &Path, keep: &[String]) -> Result<(), SfxErr
         let entry = entry.map_err(|error| SfxError::Io {
             message: format!("cannot list {}: {error}", folder.display()),
         })?;
-        if !entry.file_type().is_ok_and(|kind| kind.is_file()) {
+        let kind = entry.file_type().map_err(|error| SfxError::Io {
+            message: format!("cannot inspect {}: {error}", entry.path().display()),
+        })?;
+        if !kind.is_file() {
             continue;
         }
         let file_name = entry.file_name();
