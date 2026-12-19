@@ -266,9 +266,10 @@ fn the_chat_topic_lists_the_session_id_box_and_no_longer_claims_stateless_only_r
     let text = trimmed(&flat);
     let chat = normalized(section(&text, "Chat", "Tracker"));
     for binding in [
-        "Tab cycle focus Input, Session id, then Transcript, then back to Input",
+        "Tab cycle focus Neutral, Input, Session id, then Transcript, then back to Neutral; Shift+Tab/BackTab reverses",
+        "neutral entry focus opening or switching to Chat starts Neutral: ? opens help and bare [ / ] switch tabs, while Enter and printable keys are inert; Tab enters the input",
         "idle in Session id returns to the input",
-        "PageUp/PageDown scroll the transcript (from input, Session id or transcript focus)",
+        "PageUp/PageDown scroll the transcript (from any Chat focus)",
         "click the input row, the Session id box or the transcript focuses that surface",
         "Session id: header box with this song's omp session id",
         "empty Session id sending with an empty box generates a fresh UUID",
@@ -303,6 +304,8 @@ fn the_chat_topic_lists_the_session_id_box_and_no_longer_claims_stateless_only_r
         "clear chat from either focus",
         "the input row or the transcript focuses",
         "in input focus otherwise move to the transcript",
+        "the input is focused by default",
+        "Tab toggle focus Input, Session id, then Transcript, then back to Input",
     ] {
         assert!(
             !chat.contains(stale),

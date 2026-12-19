@@ -3,7 +3,10 @@
 //! display. The fake runner reports availability through its shared
 //! handle; the real binary is covered in `ui::chat::omp` tests.
 
+use ratatui::crossterm::event::KeyCode;
+
 use super::chat::{enabled_app, frame_text, input_row, send};
+use super::press;
 use crate::ui::screen::Tab;
 
 #[test]
@@ -14,6 +17,7 @@ fn missing_skill_warns_in_the_tab_and_refuses_sending() {
         .expect("skill removed");
     app.set_tab(Tab::Song);
     app.set_tab(Tab::Chat);
+    press(&mut app, KeyCode::Tab);
 
     let text = frame_text(&mut app);
     assert!(text.contains("bgmrat-api skill missing"), "{text}");

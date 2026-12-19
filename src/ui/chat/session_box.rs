@@ -29,10 +29,6 @@ pub(crate) fn session_editable(app: &App) -> bool {
 /// was consumed here and the shell must not also see it.
 pub(crate) fn session_key(app: &mut App, key: KeyEvent) -> bool {
     match key.code {
-        KeyCode::Tab => {
-            app.chat.focus = app.chat.focus.next();
-            true
-        }
         KeyCode::Esc => {
             if app.chat.run.is_running() {
                 stop_run(app, "Run interrupted");

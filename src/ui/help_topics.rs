@@ -238,7 +238,11 @@ pub const CHAT_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "Tab",
-            "cycle focus Input, Session id, then Transcript, then back to Input",
+            "cycle focus Neutral, Input, Session id, then Transcript, then back to Neutral; Shift+Tab/BackTab reverses",
+        ),
+        TopicBlock::entry(
+            "neutral entry focus",
+            "opening or switching to Chat starts Neutral: ? opens help and bare [ / ] switch tabs, while Enter and printable keys are inert; Tab enters the input",
         ),
         TopicBlock::entry(
             "Esc",
@@ -246,7 +250,7 @@ pub const CHAT_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "PageUp/PageDown",
-            "scroll the transcript (from input, Session id or transcript focus)",
+            "scroll the transcript (from any Chat focus)",
         ),
         TopicBlock::entry("wheel", "scroll the transcript"),
         TopicBlock::entry(

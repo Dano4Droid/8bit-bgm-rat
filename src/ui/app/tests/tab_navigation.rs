@@ -40,10 +40,12 @@ fn music_mode_greys_sfx_and_cycling_skips_it_in_both_directions() {
     {
         press(&mut app, KeyCode::Char(']'));
         assert_eq!(app.tab(), Tab::Chat, "Export -> Chat on Windows");
-        // Chat input owns printable keys; transcript focus restores shell
-        // bracket cycling, which then wraps past greyed SFX to Files.
-        press(&mut app, KeyCode::Tab);
-        press(&mut app, KeyCode::Tab);
+        assert_eq!(
+            app.chat.focus,
+            crate::ui::chat::ChatFocus::Neutral,
+            "Chat activation enters Neutral"
+        );
+        // Neutral keeps shell bracket cycling, wrapping past greyed SFX.
         press(&mut app, KeyCode::Char(']'));
         assert_eq!(app.tab(), Tab::Files, "Chat wraps to Files");
     }
@@ -58,8 +60,7 @@ fn music_mode_greys_sfx_and_cycling_skips_it_in_both_directions() {
     {
         press(&mut app, KeyCode::Char('['));
         assert_eq!(app.tab(), Tab::Chat);
-        press(&mut app, KeyCode::Tab);
-        press(&mut app, KeyCode::Tab);
+        assert_eq!(app.chat.focus, crate::ui::chat::ChatFocus::Neutral);
         press(&mut app, KeyCode::Char('['));
         assert_eq!(app.tab(), Tab::Export);
     }

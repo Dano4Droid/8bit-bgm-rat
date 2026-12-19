@@ -40,10 +40,13 @@ fn brackets_cycle_music_tabs_to_the_sfx_boundary_and_keep_shift_meanings() {
     {
         press(&mut app, KeyCode::Char(']'));
         assert_eq!(app.tab(), Tab::Chat, "] skips greyed SFX to Chat");
-        // Chat input owns printable keys; transcript focus restores shell
-        // bracket cycling, which then wraps past greyed SFX to Files.
-        press(&mut app, KeyCode::Tab);
-        press(&mut app, KeyCode::Tab);
+        assert_eq!(
+            app.chat.focus,
+            crate::ui::chat::ChatFocus::Neutral,
+            "Chat activation enters Neutral, never Input"
+        );
+        // Neutral keeps shell bracket cycling: the very next bracket leaves
+        // Chat, wrapping past greyed SFX to Files, without any Tab.
         press(&mut app, KeyCode::Char(']'));
         assert_eq!(app.tab(), Tab::Files, "] wraps from Chat to Files");
     }

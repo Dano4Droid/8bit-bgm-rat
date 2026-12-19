@@ -48,7 +48,8 @@ impl App {
             super::super::files::refresh(self);
         }
         if tab == Tab::Chat {
-            // Chat activation focuses the input and lazily starts the API.
+            // Chat activation enters Neutral focus (never auto-focuses the
+            // input) and lazily starts the API.
             super::super::chat::activate(self);
         }
     }

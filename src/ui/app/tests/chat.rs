@@ -23,11 +23,14 @@ fn chat_app() -> (TempDir, App, FakeChatHandle) {
     (directory, app, handle)
 }
 
-/// A chat app whose song is saved (Chat enabled), already on the tab.
+/// A chat app whose song is saved (Chat enabled), on the tab with the
+/// input explicitly focused for tests that type prompts or edit text.
 pub(super) fn enabled_app() -> (TempDir, App, FakeChatHandle) {
     let (directory, mut app, handle) = chat_app();
     assert!(app.save_to("ChatSong", None), "song saves");
     app.set_tab(Tab::Chat);
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.chat.focus, ChatFocus::Input);
     (directory, app, handle)
 }
 
@@ -86,6 +89,8 @@ fn unsaved_song_shows_the_save_first_banner_and_refuses_to_send() {
     let text = frame_text(&mut app);
     assert!(!text.contains("Save the song first to use Chat."), "{text}");
 
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.chat.focus, ChatFocus::Input);
     send(&mut app, "hello chat");
     let text = frame_text(&mut app);
     assert!(text.contains("Save the song first to use Chat."), "{text}");
@@ -216,9 +221,117 @@ fn esc_from_input_without_a_run_moves_focus_and_keeps_the_text() {
     assert!(row.contains("draft") && !row.contains('!'), "{row}");
 
     press(&mut app, KeyCode::Tab);
-    assert_eq!(app.chat.focus, ChatFocus::Input, "Tab returns focus");
+    assert_eq!(app.chat.focus, ChatFocus::Neutral, "Transcript -> Neutral");
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.chat.focus, ChatFocus::Input, "Neutral -> Input");
     type_prompt(&mut app, "!");
     assert!(input_row(&mut app).contains("draft!"));
+}
+
+#[test]
+fn activation_enters_neutral_and_immediate_brackets_and_question_stay_shell_owned() {
+    let (_directory, mut app, handle) = chat_app();
+    assert!(app.save_to("ChatSong", None), "song saves");
+    app.set_tab(Tab::Chat);
+    assert_eq!(
+        app.chat.focus,
+        ChatFocus::Neutral,
+        "activation never auto-focuses Input"
+    );
+
+    // `?` opens help from Neutral; closing returns to Chat Neutral.
+    press(&mut app, KeyCode::Char('?'));
+    assert!(app.help_open, "? opens help from Neutral");
+    press(&mut app, KeyCode::Esc);
+    assert!(!app.help_open);
+    assert_eq!(app.chat.focus, ChatFocus::Neutral);
+
+    // Printable keys and Enter are inert in Neutral: no typing, no send.
+    type_prompt(&mut app, "nope");
+    press(&mut app, KeyCode::Enter);
+    assert!(input_row(&mut app).trim().ends_with('>'));
+    assert!(handle.borrow().prompts.is_empty());
+
+    #[cfg(windows)]
+    {
+        // The immediate bracket after arrival cycles past to the previous tab.
+        press(&mut app, KeyCode::Char('['));
+        assert_eq!(app.tab(), Tab::Export, "[ leaves Neutral Chat");
+        press(&mut app, KeyCode::Char(']'));
+        assert_eq!(app.tab(), Tab::Chat);
+        assert_eq!(
+            app.chat.focus,
+            ChatFocus::Neutral,
+            "re-entry resets to Neutral"
+        );
+    }
+}
+
+#[test]
+fn neutral_tab_enters_input_and_shift_tab_reverses_and_brackets_type_once_focused() {
+    let (_directory, mut app, _handle) = chat_app();
+    assert!(app.save_to("ChatSong", None), "song saves");
+    app.set_tab(Tab::Chat);
+    assert_eq!(app.chat.focus, ChatFocus::Neutral);
+
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.chat.focus, ChatFocus::Input, "Neutral -> Input");
+    type_prompt(&mut app, "what? [x]");
+    assert_eq!(app.tab(), Tab::Chat, "brackets type in Input");
+    assert!(!app.help_open, "? types in Input");
+    assert!(input_row(&mut app).contains("what? [x]"));
+
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.chat.focus, ChatFocus::SessionId, "Input -> Session id");
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(
+        app.chat.focus,
+        ChatFocus::Transcript,
+        "Session id -> Transcript"
+    );
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.chat.focus, ChatFocus::Neutral, "Transcript -> Neutral");
+
+    press(&mut app, KeyCode::BackTab);
+    assert_eq!(app.chat.focus, ChatFocus::Transcript, "BackTab reverses");
+    press(&mut app, KeyCode::BackTab);
+    assert_eq!(app.chat.focus, ChatFocus::SessionId);
+    press(&mut app, KeyCode::BackTab);
+    assert_eq!(app.chat.focus, ChatFocus::Input);
+    press_with(&mut app, KeyCode::Tab, KeyModifiers::SHIFT);
+    assert_eq!(app.chat.focus, ChatFocus::Neutral, "Shift+Tab reverses");
+}
+
+#[test]
+fn clicking_input_row_from_neutral_focuses_input_and_esc_moves_to_transcript() {
+    let (_directory, mut app, _handle) = chat_app();
+    assert!(app.save_to("ChatSong", None), "song saves");
+    app.set_tab(Tab::Chat);
+    let _ = draw(&mut app, 100, 30);
+    click(&mut app, 10, 25);
+    assert_eq!(app.chat.focus, ChatFocus::Input, "input row click");
+    type_prompt(&mut app, "a");
+    assert!(input_row(&mut app).contains("> a"));
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(
+        app.chat.focus,
+        ChatFocus::Transcript,
+        "idle Esc -> Transcript"
+    );
+}
+
+#[test]
+fn active_run_esc_stops_from_neutral_after_switching_back_to_chat() {
+    let (_directory, mut app, handle) = enabled_app();
+    send(&mut app, "work");
+    assert_eq!(handle.borrow().prompts, ["work"]);
+
+    app.set_tab(Tab::Files);
+    app.set_tab(Tab::Chat);
+    assert_eq!(app.chat.focus, ChatFocus::Neutral);
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(handle.borrow().stops, 1, "Neutral Esc stops the run");
+    assert!(frame_text(&mut app).contains("interrupted"));
 }
 
 #[test]

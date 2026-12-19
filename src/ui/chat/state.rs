@@ -19,6 +19,8 @@ pub const MAX_PROMPT_CHARS: usize = 4000;
 /// Which surface of the Chat tab currently owns the keyboard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChatFocus {
+    /// No Chat surface owns printable keys: shell `?` and `[`/`]` stay live.
+    Neutral,
     /// Printable keys type into the single-line input.
     Input,
     /// Printable/editing keys edit the header session id box.
@@ -28,13 +30,25 @@ pub enum ChatFocus {
 }
 
 impl ChatFocus {
-    /// The next surface in the Tab cycle: Input → Session id →
-    /// Transcript → Input.
+    /// The next surface in the Tab cycle: Neutral → Input → Session id →
+    /// Transcript → Neutral.
     pub fn next(self) -> Self {
         match self {
+            Self::Neutral => Self::Input,
             Self::Input => Self::SessionId,
             Self::SessionId => Self::Transcript,
-            Self::Transcript => Self::Input,
+            Self::Transcript => Self::Neutral,
+        }
+    }
+
+    /// Reverse along the ring: Neutral → Transcript → Session id → Input →
+    /// Neutral.
+    pub fn previous(self) -> Self {
+        match self {
+            Self::Neutral => Self::Transcript,
+            Self::Input => Self::Neutral,
+            Self::SessionId => Self::Input,
+            Self::Transcript => Self::SessionId,
         }
     }
 }
@@ -203,7 +217,7 @@ impl ChatState {
         let session = SessionState::fresh();
         let session_id_input = TextField::new(&session.id);
         Self {
-            focus: ChatFocus::Input,
+            focus: ChatFocus::Neutral,
             input: TextField::new(""),
             entries: Vec::new(),
             history: Vec::new(),

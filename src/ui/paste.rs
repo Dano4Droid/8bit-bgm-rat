@@ -84,7 +84,7 @@ fn paste_chat(app: &mut App, text: &str) {
                 app.chat.session_id_input.insert_str(text);
             }
         }
-        ChatFocus::Transcript => {}
+        ChatFocus::Neutral | ChatFocus::Transcript => {}
     }
 }
 

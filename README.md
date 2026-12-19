@@ -791,11 +791,16 @@ below), so partial or invalid text cannot corrupt the stored id.
 
 #### Keys
 
-The single-line input is focused by default when you open the tab; clicking the input
-row focuses it again, clicking the Session id box focuses it, and clicking the
-transcript area focuses the transcript. `Tab` cycles focus Input → Session id →
-Transcript → Input.
+The Chat tab opens in **Neutral** focus; it never grabs the input automatically, so
+`?` and bare `[` / `]` keep their shell meanings on arrival. `Tab` cycles focus
+Neutral → Input → Session id → Transcript → Neutral and `Shift+Tab` / `BackTab`
+reverses. Clicking the input row focuses the input, clicking the Session id box
+focuses it, and clicking the transcript area focuses the transcript.
 
+- **Neutral focused (entry):** `?` opens help and bare `[` / `]` switch tabs;
+  printable keys and `Enter` are inert. `Tab` enters the input (`Shift+Tab` /
+  `BackTab` goes to the transcript). `Esc` stops a running omp, and `PageUp` /
+  `PageDown` scroll the transcript.
 - **Input focused:** printable characters type, including `?`, `[` and `]` (they do not
   open help or switch tabs from here). `Backspace` / `Delete` erase, `Left` / `Right` /
   `Home` / `End` move in the text. `Enter` sends: a blank prompt is ignored, a prompt
@@ -809,9 +814,10 @@ Transcript → Input.
   moves focus to the transcript. `Esc` stops a running omp without moving focus, or,
   when idle, returns focus to the input. `PageUp` / `PageDown` scroll the transcript,
   as they do from the other focuses; mouse-wheel scrolling stays transcript scrolling.
-- **Transcript focused:** `Tab` returns focus to the input. `Esc` stops a running omp.
-  `PageUp` / `PageDown` and mouse-wheel scrolling move through the transcript. `?`, `[`
-  and `]` keep their normal shell meanings (help, tab switching).
+- **Transcript focused:** `Tab` moves focus to Neutral (then `Neutral → Input`).
+  `Esc` stops a running omp. `PageUp` / `PageDown` and mouse-wheel scrolling move
+  through the transcript. `?`, `[` and `]` keep their normal shell meanings (help, tab
+  switching).
 - `Ctrl+R` toggles the per-song disabled (stateless) session state from any Chat
   focus (see Session id above); it is inert while a run is active or the song is
   unsaved.
@@ -1299,7 +1305,7 @@ These bindings apply everywhere; per-page keys are in the sections above.
 
 | Key | Action |
 | --- | --- |
-| `[` / `]` | previous / next enabled tab (while SFX is active, music tabs are greyed and only SFX and Files cycle; in the SFX Text focus pane they type) |
+| `[` / `]` | previous / next enabled tab (while SFX is active, music tabs are greyed and only SFX and Files cycle; in the SFX Text focus pane and the Chat Input/Session id fields they type) |
 | `Alt+Left` / `Alt+Right` | lower / raise the input octave (in SFX mode, the SFX entry octave `O-1..O9`) |
 | `?` | open help; `Esc` or `?` closes it (in SFX Text focus `?` types; in Neutral and Grid focus it opens help) |
 | `Ctrl+S` | save the active song or SFX (asks for a name when it has none) |
@@ -1315,7 +1321,9 @@ music is active, even while the tracker or generator overlay is open, except pla
 overlay is open toggles that overlay's seed freeze instead of saving (`Ctrl+Shift+S` and
 uppercase-Control-`S` encodings still save/Save As). `Ctrl+Shift+X` and `Ctrl+R` in the table above
 are the exceptions: they work on the Chat tab only (and `Ctrl+R` keeps its
-regenerate meaning in the tracker/generator overlays). While the Chat
+regenerate meaning in the tracker/generator overlays). The Chat tab's Neutral and
+Transcript focuses keep `?` and `[` / `]` as shell keys (Chat entry always starts
+Neutral). While the Chat
 input or Session id box is focused, printable keys
 (including `?`, `[` and `]`) type into that field instead (in the Session id box,
 only while resume is enabled), and those Ctrl shortcuts plus

@@ -2,21 +2,23 @@
 //! event application, Stop/interrupted, scrolling, lazy API start on
 //! activation, and song-binding sync.
 //!
-//! Focus precedence (spec): with the input focused, printable keys —
-//! `?`, `[`, `]` included — type; Enter sends; Tab cycles to the
-//! session id box; Esc stops a run or moves focus (text kept); Page
-//! keys scroll. With the session box focused, the same text-field keys
-//! edit the draft id, Enter is ignored, Esc stops a run staying in the
-//! box or returns to the input when idle, and Tab cycles on to the
-//! transcript. With the transcript focused, `?`/`[`/`]` and Ctrl
-//! shortcuts keep their shell meanings and Tab returns to the input.
-//! Ctrl+Shift+X clears from any focus but is ignored while running
-//! (see [`super::history`]). Prompts, operation summaries and replies
-//! are recorded through `super::history` so they also reach the
-//! sidecar; a malformed sidecar blocks sending until Clear chat
-//! resets it.
+//! Focus precedence (spec): activation enters Neutral, where `?` and
+//! bare `[`/`]` keep their shell meanings, Enter is inert, printable
+//! keys are ignored, Esc stops a run, and Page keys scroll; Tab enters
+//! the input (Shift+Tab/BackTab cycles backward). With the input
+//! focused, printable keys — `?`, `[`, `]` included — type; Enter sends;
+//! Esc stops a run or moves focus (text kept); Page keys scroll. With
+//! the session box focused, the same text-field keys edit the draft id,
+//! Enter is ignored, Esc stops a run staying in the box or returns to
+//! the input when idle, and Tab cycles on to the transcript. With the
+//! transcript focused, `?`/`[`/`]` and Ctrl shortcuts keep their shell
+//! meanings and Tab returns to Neutral. Ctrl+Shift+X clears from any
+//! focus but is ignored while running (see [`super::history`]).
+//! Prompts, operation summaries and replies are recorded through
+//! `super::history` so they also reach the sidecar; a malformed sidecar
+//! blocks sending until Clear chat resets it.
 
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::addendum::{AddendumFacts, build_addendum};
 use super::history::{record as record_history, sync_binding};
@@ -46,11 +48,12 @@ pub(crate) fn is_enabled(app: &App) -> bool {
     app.filename.is_some()
 }
 
-/// First Chat activation: focus the input and lazily start the localhost
-/// API. A start failure surfaces as an error line in the tab.
+/// Chat activation: enter Neutral focus (never auto-focus the input) and
+/// lazily start the localhost API. A start failure surfaces as an error
+/// line in the tab.
 pub(crate) fn activate(app: &mut App) {
     sync_binding(app);
-    app.chat.focus = ChatFocus::Input;
+    app.chat.focus = ChatFocus::Neutral;
     refresh_skill(app);
     app.chat_runner.begin_probe();
     poll_availability(app);
@@ -100,19 +103,46 @@ pub(crate) fn set_focus(app: &mut App, focus: ChatFocus) {
 /// Handle one Chat-page key; true when the key was consumed here and the
 /// shell's normal `?`/`[`/`]` handling must not also see it.
 pub(crate) fn key(app: &mut App, key: KeyEvent) -> bool {
+    if key.code == KeyCode::BackTab
+        || (key.code == KeyCode::Tab && key.modifiers.contains(KeyModifiers::SHIFT))
+    {
+        app.chat.focus = app.chat.focus.previous();
+        return true;
+    }
+    if key.code == KeyCode::Tab {
+        app.chat.focus = app.chat.focus.next();
+        return true;
+    }
     match app.chat.focus {
+        ChatFocus::Neutral => neutral_key(app, key),
         ChatFocus::Input => input_key(app, key),
         ChatFocus::SessionId => super::session_box::session_key(app, key),
         ChatFocus::Transcript => transcript_key(app, key),
     }
 }
 
-fn input_key(app: &mut App, key: KeyEvent) -> bool {
+/// Neutral keeps shell keys (`?`, bare `[`/`]`) and declines everything
+/// else; only run-stop and scrolling are Chat-local here.
+fn neutral_key(app: &mut App, key: KeyEvent) -> bool {
     match key.code {
-        KeyCode::Tab => {
-            app.chat.focus = app.chat.focus.next();
+        KeyCode::Esc if app.chat.run.is_running() => {
+            stop_run(app, "Run interrupted");
             true
         }
+        KeyCode::PageUp => {
+            scroll_page(app, true);
+            true
+        }
+        KeyCode::PageDown => {
+            scroll_page(app, false);
+            true
+        }
+        _ => false,
+    }
+}
+
+fn input_key(app: &mut App, key: KeyEvent) -> bool {
+    match key.code {
         KeyCode::Esc => {
             if app.chat.run.is_running() {
                 stop_run(app, "Run interrupted");
@@ -146,10 +176,6 @@ fn input_key(app: &mut App, key: KeyEvent) -> bool {
 
 fn transcript_key(app: &mut App, key: KeyEvent) -> bool {
     match key.code {
-        KeyCode::Tab => {
-            app.chat.focus = app.chat.focus.next();
-            true
-        }
         KeyCode::Esc if app.chat.run.is_running() => {
             stop_run(app, "Run interrupted");
             true

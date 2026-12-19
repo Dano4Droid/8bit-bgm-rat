@@ -37,6 +37,7 @@ fn pasting_into_chat_input_and_session_box_edits_the_focused_text() {
 
     press(&mut app, KeyCode::Tab);
     press(&mut app, KeyCode::Tab);
+    press(&mut app, KeyCode::Tab);
     assert_eq!(app.chat.focus, ChatFocus::Input);
     press(&mut app, KeyCode::Enter);
     assert_eq!(handle.borrow().prompts, ["aX?[Y]b"]);
@@ -50,6 +51,21 @@ fn pasting_into_chat_input_and_session_box_edits_the_focused_text() {
     assert_eq!(app.chat.focus, ChatFocus::Transcript);
     paste(&mut app, "ignored");
     assert_eq!(app.chat.input.value(), "");
+}
+
+#[test]
+fn pasting_in_chat_neutral_is_ignored() {
+    let (_directory, mut app, _handle) = super::chat::enabled_app();
+    app.set_tab(Tab::Files);
+    app.set_tab(Tab::Chat);
+    assert_eq!(app.chat.focus, ChatFocus::Neutral);
+    paste(&mut app, "ignored-neutral");
+    assert_eq!(app.chat.input.value(), "", "Neutral ignores paste");
+    assert_eq!(app.chat.session_id_input.value().len(), 36);
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.chat.focus, ChatFocus::Input);
+    paste(&mut app, "accepted");
+    assert_eq!(app.chat.input.value(), "accepted");
 }
 
 #[test]

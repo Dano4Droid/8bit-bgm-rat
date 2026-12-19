@@ -43,6 +43,7 @@ pub(super) fn saved_app(name: &str) -> (TempDir, App, FakeChatHandle) {
     let (directory, mut app, handle) = chat_app();
     assert!(app.save_to(name, None), "song saves");
     app.set_tab(Tab::Chat);
+    press(&mut app, KeyCode::Tab);
     (directory, app, handle)
 }
 
@@ -318,6 +319,12 @@ fn malformed_sidecar_blocks_sending_preserves_bytes_and_clear_resets_it() {
         },
     );
     app.set_tab(Tab::Chat);
+    assert_eq!(
+        app.chat.focus,
+        crate::ui::chat::ChatFocus::Neutral,
+        "activation enters Neutral"
+    );
+    press(&mut app, KeyCode::Tab);
 
     let text = frame_text(&mut app);
     assert!(text.contains("malformed"), "visible error: {text}");
@@ -385,6 +392,7 @@ fn schema_invalid_sidecar_is_malformed_at_open_too() {
         },
     );
     app.set_tab(Tab::Chat);
+    press(&mut app, KeyCode::Tab);
     assert!(frame_text(&mut app).contains("malformed"));
     send(&mut app, "anyone there");
     assert!(

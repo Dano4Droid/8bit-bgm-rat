@@ -59,7 +59,12 @@ pub(super) fn prompt_row(app: &mut App) -> String {
 }
 
 pub(super) fn focus_session(app: &mut App) {
-    press(app, KeyCode::Tab);
+    for _ in 0..4 {
+        if app.chat.focus == ChatFocus::SessionId {
+            return;
+        }
+        press(app, KeyCode::Tab);
+    }
     assert_eq!(app.chat.focus, ChatFocus::SessionId, "Tab into the box");
 }
 
@@ -81,8 +86,12 @@ pub(super) fn set_box(app: &mut App, text: &str) {
 
 /// The session before moving on, from Session id focus.
 pub(super) fn back_to_input(app: &mut App) {
-    press(app, KeyCode::Tab);
-    press(app, KeyCode::Tab);
+    for _ in 0..4 {
+        if app.chat.focus == ChatFocus::Input {
+            return;
+        }
+        press(app, KeyCode::Tab);
+    }
     assert_eq!(app.chat.focus, ChatFocus::Input);
 }
 
@@ -114,7 +123,9 @@ fn tab_cycles_input_session_transcript_and_click_focuses_the_box() {
         "Session id -> Transcript"
     );
     press(&mut app, KeyCode::Tab);
-    assert_eq!(app.chat.focus, ChatFocus::Input, "Transcript -> Input");
+    assert_eq!(app.chat.focus, ChatFocus::Neutral, "Transcript -> Neutral");
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.chat.focus, ChatFocus::Input, "Neutral -> Input");
 
     // Clicking the rendered session line focuses the box.
     let buffer = draw(&mut app, 100, 30);
