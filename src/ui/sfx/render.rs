@@ -187,7 +187,7 @@ fn draw_picker(app: &mut App, frame: &mut Frame, area: Rect) {
         lines.truncate(visible_rows);
     }
     lines.push(Line::from(Span::styled(
-        "Enter open  Esc cancel",
+        "Enter open  F2 rename  Del delete  R refresh  Esc cancel",
         Style::default().add_modifier(Modifier::DIM),
     )));
     frame.render_widget(

@@ -2,6 +2,8 @@
 
 mod actions;
 mod editor;
+mod files;
+mod history;
 mod key;
 mod picker;
 mod render;

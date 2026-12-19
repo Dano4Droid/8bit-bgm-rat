@@ -18,6 +18,9 @@ pub(crate) fn key(app: &mut App, key: KeyEvent) {
         KeyCode::Home => picker.selection = 0,
         KeyCode::End => picker.selection = picker.entries.len().saturating_sub(1),
         KeyCode::Esc => app.sfx_ui.picker = None,
+        KeyCode::F(2) => app.prompt_rename_picker_sfx(),
+        KeyCode::Delete => app.prompt_delete_picker_sfx(),
+        KeyCode::Char('r') | KeyCode::Char('R') => app.refresh_sfx_picker(None),
         KeyCode::Enter => {
             let Some(name) = picker
                 .entries

@@ -344,12 +344,18 @@ fn focus_tab_help_precedence_and_text_bracket_typing() {
         Some("Close SFX to return to music"),
         "blocked transport key shows the mode-lock message"
     );
-    press_with(&mut app, KeyCode::Char('z'), KeyModifiers::CONTROL);
+    press_with(&mut app, KeyCode::Char('l'), KeyModifiers::CONTROL);
     assert_eq!(
         app.status_message(),
         Some("Close SFX to return to music"),
         "blocked music shortcut shows the mode-lock message"
     );
+    // Ctrl+Z/Ctrl+Y now act on the SFX snapshot history from grid focus.
+    press_with(&mut app, KeyCode::Char('z'), KeyModifiers::CONTROL);
+    assert_eq!(app.status_message(), Some("Undone"));
+    assert_eq!(app.sfx.as_ref().unwrap().voice(0), Some(""));
+    press_with(&mut app, KeyCode::Char('y'), KeyModifiers::CONTROL);
+    assert_eq!(app.status_message(), Some("Redone"));
     assert_eq!(app.sfx.as_ref().unwrap().voice(0), Some("?[]"));
 
     press(&mut app, KeyCode::Tab);

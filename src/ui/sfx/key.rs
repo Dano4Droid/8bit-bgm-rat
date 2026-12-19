@@ -44,6 +44,14 @@ pub(crate) fn key(app: &mut App, key: KeyEvent) {
                     app.request_close_sfx();
                     return;
                 }
+                'z' if !picker_open => {
+                    app.sfx_undo_action();
+                    return;
+                }
+                'y' if !picker_open => {
+                    app.sfx_redo_action();
+                    return;
+                }
                 '1'..='4' if !picker_open => {
                     let index = (character as u8 - b'1') as usize;
                     select_voice(app, index);
@@ -69,6 +77,10 @@ pub(crate) fn key(app: &mut App, key: KeyEvent) {
     }
 
     match key.code {
+        KeyCode::F(2) => {
+            app.prompt_rename_active_sfx();
+            return;
+        }
         KeyCode::F(7) => {
             add_voice(app);
             return;
@@ -78,6 +90,7 @@ pub(crate) fn key(app: &mut App, key: KeyEvent) {
             return;
         }
         KeyCode::Tab => {
+            app.close_sfx_typing_group();
             app.sfx_ui.focus = match app.sfx_ui.focus {
                 SfxFocus::Text => SfxFocus::Grid,
                 SfxFocus::Grid => SfxFocus::Text,
@@ -112,6 +125,7 @@ fn select_voice(app: &mut App, index: usize) {
     if index >= count {
         return;
     }
+    app.close_sfx_typing_group();
     app.sfx_ui.selected_voice = index;
     let text = app
         .sfx
@@ -129,6 +143,7 @@ fn add_voice(app: &mut App) {
     };
     match sfx.add_voice() {
         Ok(index) => {
+            app.stop_sfx_playback_for_edit();
             app.sfx_ui.selected_voice = index;
             app.sfx_ui.cursor = 0;
             app.sfx_ui.scroll = 0;
@@ -145,10 +160,15 @@ fn remove_voice(app: &mut App) {
     };
     match sfx.remove_voice(selected) {
         Ok(_) => {
-            let count = sfx.voice_count();
+            app.stop_sfx_playback_for_edit();
+            let count = app.sfx.as_ref().map_or(1, |sfx| sfx.voice_count());
             let next = selected.min(count.saturating_sub(1));
             app.sfx_ui.selected_voice = next;
-            let text = sfx.voice(next).unwrap_or("");
+            let text = app
+                .sfx
+                .as_ref()
+                .and_then(|sfx| sfx.voice(next))
+                .unwrap_or("");
             app.sfx_ui.cursor = text.chars().count();
             app.sfx_ui.scroll = 0;
             app.status.clear();

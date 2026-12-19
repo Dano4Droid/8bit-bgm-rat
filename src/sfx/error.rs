@@ -25,6 +25,9 @@ pub enum SfxError {
     /// A saved file failed structural or MML validation.
     #[error("{message}")]
     Load { message: String },
+    /// An undo/redo request has no snapshot to restore.
+    #[error("{message}")]
+    History { message: String },
     /// Reading, writing or serializing the workspace failed.
     #[error("{message}")]
     Io { message: String },

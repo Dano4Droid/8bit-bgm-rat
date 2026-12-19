@@ -1,11 +1,11 @@
-//! Mode transitions and document actions for the SFX tab.
+//! Mode transitions and document save actions for the SFX tab.
 
 use super::super::app::App;
 use super::super::chat::ChatState;
 use super::super::dialog::{Dialog, Intent, TextAction};
 use super::super::playback::PlaybackKind;
 use super::super::screen::Tab;
-use super::{SfxPicker, SfxUiState};
+use super::SfxUiState;
 use crate::sfx::SfxService;
 
 impl App {
@@ -134,45 +134,6 @@ impl App {
             sfx.new_document();
             self.sfx_ui.reset_document();
             self.status.clear();
-        }
-    }
-
-    /// Open the saved-SFX picker overlay (browsing never guards).
-    pub(crate) fn open_sfx_picker(&mut self) {
-        let Some(sfx) = self.sfx.as_ref() else {
-            return;
-        };
-        match sfx.list() {
-            Ok(entries) => {
-                self.sfx_ui.picker = Some(SfxPicker::new(entries));
-                self.status.clear();
-            }
-            Err(error) => self.set_status(error.message()),
-        }
-    }
-
-    /// Load the saved SFX `name` into the active service. Failure leaves the
-    /// current document, binding, dirty flag and picker untouched.
-    pub(crate) fn open_sfx_name(&mut self, name: &str) -> bool {
-        let Some(sfx) = self.sfx.as_mut() else {
-            return false;
-        };
-        match sfx.open_into(name) {
-            Ok(()) => {
-                self.sfx_ui.reset_document();
-                let length = self
-                    .sfx
-                    .as_ref()
-                    .and_then(|sfx| sfx.voice(0))
-                    .map_or(0, |text| text.chars().count());
-                self.sfx_ui.cursor = length;
-                self.set_status(format!("Loaded {name}"));
-                true
-            }
-            Err(error) => {
-                self.set_status(error.message());
-                false
-            }
         }
     }
 

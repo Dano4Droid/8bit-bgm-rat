@@ -34,6 +34,9 @@ impl App {
                     Err(error) => self.set_status(error.message()),
                 }
             }
+            ConfirmAction::DeleteSfx(name) => {
+                self.delete_sfx_file(&name);
+            }
             ConfirmAction::DeleteTemplate(name) => {
                 match execute(
                     self,
@@ -164,6 +167,7 @@ impl App {
                     }
                 }
             }
+            TextAction::RenameSfx(old) => self.rename_sfx_file(&old, value),
             TextAction::SaveSfxAs { after } => {
                 let result = match self.sfx.as_mut() {
                     Some(sfx) => sfx.save_as(value, false),

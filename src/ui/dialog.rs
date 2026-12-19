@@ -42,6 +42,8 @@ pub enum ConfirmAction {
         after: Option<Intent>,
     },
     DeleteTemplate(String),
+    /// Delete a saved SFX file after its confirmation prompt.
+    DeleteSfx(String),
     DeletePattern(PatternId),
     GenerateSong,
     /// Clear chat confirmed the reset of the bound song's history sidecar.
@@ -62,6 +64,8 @@ pub enum TextAction {
     RenameTemplate(String),
     NewTemplate,
     RenamePattern(PatternId),
+    /// Rename a saved SFX file from `old` to the committed value.
+    RenameSfx(String),
     SaveSfxAs { after: Option<Intent> },
 }
 

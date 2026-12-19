@@ -22,13 +22,23 @@ pub(crate) fn selected_text(app: &App) -> String {
 }
 
 /// Replace the selected voice's text, updating the cursor and clearing status.
-fn replace_selected(app: &mut App, text: String, cursor: usize) {
+/// `coalesce` marks plain typing/deletion runs; explicit boundaries pass
+/// `false` and start their own history step.
+fn replace_selected(app: &mut App, text: String, cursor: usize, coalesce: bool) {
     let index = selected_voice(app);
-    let result = app.sfx.as_mut().map(|sfx| sfx.set_voice_text(index, text));
-    if let Some(Err(error)) = result {
-        app.set_status(error.message());
-    } else {
-        app.status.clear();
+    let result = app
+        .sfx
+        .as_mut()
+        .map(|sfx| sfx.edit_voice_text(index, text, coalesce));
+    match result {
+        Some(Ok(changed)) => {
+            if changed {
+                app.stop_sfx_playback_for_edit();
+            }
+            app.status.clear();
+        }
+        Some(Err(error)) => app.set_status(error.message()),
+        None => app.status.clear(),
     }
     app.sfx_ui.cursor = cursor;
     app.sfx_ui.selected_voice = index;
@@ -40,20 +50,21 @@ fn char_len(text: &str) -> usize {
 }
 
 /// Insert `inserted` at the selected voice's cursor.
-fn insert_at_cursor(app: &mut App, inserted: &str) {
+fn insert_at_cursor(app: &mut App, inserted: &str, coalesce: bool) {
     let text = selected_text(app);
     let mut chars: Vec<char> = text.chars().collect();
     let cursor = app.sfx_ui.cursor.min(chars.len());
     let added: Vec<char> = inserted.chars().collect();
     let count = added.len();
     chars.splice(cursor..cursor, added);
-    replace_selected(app, chars.into_iter().collect(), cursor + count);
+    replace_selected(app, chars.into_iter().collect(), cursor + count, coalesce);
 }
 
-/// Insert pasted text (normalizing CR/CRLF to LF), including newlines.
+/// Insert pasted text (normalizing CR/CRLF to LF), including newlines. Paste
+/// is its own history step and closes any open typing group.
 pub(crate) fn insert_text(app: &mut App, text: &str) {
     let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
-    insert_at_cursor(app, &normalized);
+    insert_at_cursor(app, &normalized, false);
 }
 
 /// Route a bracketed paste into the focused SFX text pane.
@@ -68,15 +79,15 @@ pub(crate) fn paste(app: &mut App, text: &str) {
 /// caller or as newline here.
 pub(crate) fn key(app: &mut App, key: KeyEvent) {
     match key.code {
-        KeyCode::Char(c) if !c.is_control() => insert_at_cursor(app, &c.to_string()),
-        KeyCode::Enter => insert_at_cursor(app, "\n"),
+        KeyCode::Char(c) if !c.is_control() => insert_at_cursor(app, &c.to_string(), true),
+        KeyCode::Enter => insert_at_cursor(app, "\n", false),
         KeyCode::Backspace => {
             let text = selected_text(app);
             let mut chars: Vec<char> = text.chars().collect();
             let cursor = app.sfx_ui.cursor.min(chars.len());
             if cursor > 0 {
                 chars.remove(cursor - 1);
-                replace_selected(app, chars.into_iter().collect(), cursor - 1);
+                replace_selected(app, chars.into_iter().collect(), cursor - 1, true);
             }
         }
         KeyCode::Delete => {
@@ -85,7 +96,7 @@ pub(crate) fn key(app: &mut App, key: KeyEvent) {
             let cursor = app.sfx_ui.cursor.min(chars.len());
             if cursor < chars.len() {
                 chars.remove(cursor);
-                replace_selected(app, chars.into_iter().collect(), cursor);
+                replace_selected(app, chars.into_iter().collect(), cursor, true);
             }
         }
         KeyCode::Left => {
