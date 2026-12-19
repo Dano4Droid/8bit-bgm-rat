@@ -359,6 +359,7 @@ impl App {
                 chat::set_focus(self, super::chat::ChatFocus::SessionId)
             }
             MouseAction::ChatFocusInput => chat::set_focus(self, super::chat::ChatFocus::Input),
+            MouseAction::SfxTempo => self.open_sfx_tempo_editor(),
         }
     }
 

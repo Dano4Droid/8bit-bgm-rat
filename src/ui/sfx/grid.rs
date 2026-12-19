@@ -23,7 +23,7 @@ const NOTE_KEYS: [(char, u8); 12] = [
 ];
 
 const STALE_MESSAGE: &str = "Convert to grid first (Ctrl+G)";
-const COMMAND_READ_ONLY: &str = "Command cells are read-only";
+const COMMAND_HINT: &str = "Press Enter to edit command";
 
 fn note_semitone(code: KeyCode) -> Option<u8> {
     let KeyCode::Char(character) = code else {
@@ -128,7 +128,10 @@ pub(crate) fn grid_key(app: &mut App, key: KeyEvent) {
             move_horizontal(app, 1);
             return;
         }
-        KeyCode::Enter => return,
+        KeyCode::Enter => {
+            enter_cell(app);
+            return;
+        }
         _ => {}
     }
 
@@ -151,7 +154,11 @@ pub(crate) fn grid_key(app: &mut App, key: KeyEvent) {
         return;
     }
     if on_command {
-        app.set_status(COMMAND_READ_ONLY);
+        if sfx.grid_synced() {
+            app.set_status(COMMAND_HINT);
+        } else {
+            app.set_status(STALE_MESSAGE);
+        }
         return;
     }
     if !sfx.grid_synced() {
@@ -190,6 +197,19 @@ pub(crate) fn grid_key(app: &mut App, key: KeyEvent) {
         Some(Err(error)) => app.set_status(error.message()),
         None => {}
     }
+}
+
+fn enter_cell(app: &mut App) {
+    let on_command = app.sfx_ui.grid_column % 2 == 1;
+    if !on_command {
+        return;
+    }
+    let synced = app.sfx.as_ref().is_some_and(|sfx| sfx.grid_synced());
+    if !synced {
+        app.set_status(STALE_MESSAGE);
+        return;
+    }
+    super::command::open(app);
 }
 
 fn grid_max_row(app: &App) -> usize {

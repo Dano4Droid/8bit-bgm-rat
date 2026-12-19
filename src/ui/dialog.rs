@@ -71,6 +71,8 @@ pub enum TextAction {
     SaveSfxAs {
         after: Option<Intent>,
     },
+    /// Commit the SFX shared-tempo prompt (numeric integer >= 1).
+    SfxTempo,
 }
 
 /// An open modal dialog.

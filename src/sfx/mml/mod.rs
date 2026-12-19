@@ -8,8 +8,13 @@ pub(crate) mod parse;
 mod parse_commands;
 pub(crate) mod regenerate;
 pub(crate) mod serialize;
+pub(crate) mod snippet;
+pub(crate) mod spans;
+pub(crate) mod tempo;
 mod ties;
 mod token;
+
+pub use tempo::SharedTempo;
 
 #[cfg(test)]
 mod parity_tests;

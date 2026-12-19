@@ -4,7 +4,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::app::{ActiveOverlay, App};
 use super::chat::ChatFocus;
-use super::dialog::Dialog;
+use super::dialog::{Dialog, TextAction};
 use super::screen::Tab;
 use super::widgets::TextFieldOutcome;
 use super::{generator, library, regeneration, tracker};
@@ -48,10 +48,25 @@ impl App {
 
 /// Text prompts keep their field's charset, length cap and inline-error rule.
 fn paste_dialog(app: &mut App, text: &str) {
-    let Some(Dialog::Text { field, error, .. }) = app.dialog.as_mut() else {
+    let Some(Dialog::Text {
+        field,
+        error,
+        action,
+        ..
+    }) = app.dialog.as_mut()
+    else {
         return;
     };
-    if field.insert_str(text) == TextFieldOutcome::Edited && !field.trimmed().is_empty() {
+    let inserted = if matches!(action, TextAction::SfxTempo) {
+        let digits: String = text.chars().filter(|c| c.is_ascii_digit()).collect();
+        if digits.is_empty() {
+            return;
+        }
+        field.insert_str(&digits)
+    } else {
+        field.insert_str(text)
+    };
+    if inserted == TextFieldOutcome::Edited && !field.trimmed().is_empty() {
         *error = None;
     }
 }

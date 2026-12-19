@@ -159,7 +159,7 @@ fn grid_note_entry_rest_hold_backspace_and_entry_octave() {
 }
 
 #[test]
-fn eventless_hold_is_noop_and_command_cells_are_read_only() {
+fn eventless_hold_is_noop_and_command_typing_waits_for_enter() {
     let (_directory, mut app, _log) = super::app();
     enter_sfx(&mut app);
     paste(&mut app, "V50 @2");
@@ -170,7 +170,7 @@ fn eventless_hold_is_noop_and_command_cells_are_read_only() {
     assert_eq!(app.sfx.as_ref().unwrap().voice(0), Some("V50 @2"));
     assert_eq!(app.sfx.as_ref().unwrap().grid_timed_rows(), 0);
 
-    // Command cell is read-only in this ticket.
+    // Command cells open the overlay on Enter; direct typing does not edit.
     press_with(&mut app, KeyCode::Char('n'), KeyModifiers::CONTROL);
     press(&mut app, KeyCode::Left);
     press(&mut app, KeyCode::Enter);
@@ -181,7 +181,7 @@ fn eventless_hold_is_noop_and_command_cells_are_read_only() {
     assert_eq!(app.sfx_ui.grid_column, 1);
     assert_eq!(app.status_message(), None);
     press(&mut app, KeyCode::Char('c'));
-    assert_eq!(app.status_message(), Some("Command cells are read-only"));
+    assert_eq!(app.status_message(), Some("Press Enter to edit command"));
     assert_eq!(app.sfx.as_ref().unwrap().voice(0), Some("c4"));
 }
 

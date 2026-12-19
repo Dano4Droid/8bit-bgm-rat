@@ -1,6 +1,7 @@
 //! SFX tab modules: state, actions, editing, input routing, picker and draw.
 
 mod actions;
+mod command;
 mod editor;
 mod files;
 mod grid;
@@ -10,8 +11,20 @@ mod key;
 mod picker;
 mod render;
 mod state;
+mod tempo;
 
-pub(crate) use editor::{paste, selected_voice};
+use super::app::App;
+
+pub(crate) use editor::selected_voice;
 pub(crate) use key::key;
 pub(crate) use render::draw;
-pub(crate) use state::{SfxFocus, SfxPicker, SfxUiState};
+pub(crate) use state::{CommandEditor, SfxFocus, SfxPicker, SfxUiState};
+
+/// Route bracketed paste into the focused SFX editable surface (command
+/// overlay first, then the MML text pane).
+pub(crate) fn paste(app: &mut App, text: &str) {
+    if command::paste(app, text) {
+        return;
+    }
+    editor::paste(app, text);
+}

@@ -127,10 +127,13 @@ pub fn draw_tabs(frame: &mut Frame, app: &App, area: Rect) {
 }
 
 /// Draw the hint row.
-pub fn draw_hints(frame: &mut Frame, area: Rect) {
+pub fn draw_hints(frame: &mut Frame, app: &App, area: Rect) {
     use ratatui::style::{Modifier, Style};
-    let text =
-        "[/] tabs  Alt+\u{2190}/\u{2192} octave  ? help  Ctrl+S save  Ctrl+N new  Ctrl+Q quit";
+    let text = if app.sfx.is_some() {
+        "Tab focus  Ctrl+S save  Ctrl+G convert  Ctrl+B tempo  Enter command  Alt+\u{2190}/\u{2192} octave  ? help"
+    } else {
+        "[/] tabs  Alt+\u{2190}/\u{2192} octave  ? help  Ctrl+S save  Ctrl+N new  Ctrl+Q quit"
+    };
     frame.render_widget(
         ratatui::widgets::Paragraph::new(text).style(Style::default().add_modifier(Modifier::DIM)),
         area,

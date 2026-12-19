@@ -17,8 +17,10 @@ use super::history::{SfxHistory, SfxSnapshot};
 use super::storage::{self, validate_name};
 
 mod files;
+mod grid_command;
 mod grid_convert;
 mod grid_edit;
+mod tempo;
 
 /// The active SFX document and its workspace binding.
 #[derive(Debug, Clone, PartialEq, Eq)]

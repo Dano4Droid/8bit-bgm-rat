@@ -363,7 +363,7 @@ impl App {
         );
         self.register_strip_mouse(&strip_layout, shell);
         if let Some(hints) = shell.hints {
-            shell::draw_hints(frame, hints);
+            shell::draw_hints(frame, self, hints);
         }
         if let Some(dialog) = &self.dialog {
             dialog.draw(frame, shell.content);

@@ -8,7 +8,8 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph, Wrap};
 
 use super::super::app::App;
-use super::{SfxFocus, editor, grid_render};
+use super::super::mouse::MouseAction;
+use super::{SfxFocus, command, editor, grid_render};
 
 /// Draw the SFX page (and its picker overlay) into `area`.
 pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
@@ -38,8 +39,9 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     let resolution = sfx
         .grid_resolution_label()
         .unwrap_or_else(|| "-".to_owned());
+    let tempo = sfx.tempo_label();
     let header = format!(
-        "SFX  {name}{dirty}  voice {}/{count}  {state}  focus {focus}  res {resolution}  oct {}  loop {}",
+        "SFX  {name}{dirty}  voice {}/{count}  {state}  focus {focus}  tempo {tempo}  res {resolution}  oct {}  loop {}",
         selected + 1,
         app.sfx_ui.entry_octave,
         if app.sfx_ui.loop_enabled { "on" } else { "off" }
@@ -63,6 +65,10 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
     let header_height = header_lines.len() as u16;
     let chunks =
         Layout::vertical([Constraint::Length(header_height), Constraint::Min(0)]).split(area);
+    app.mouse.push(
+        Rect::new(area.x, area.y, area.width, 1.min(area.height)),
+        MouseAction::SfxTempo,
+    );
     frame.render_widget(Paragraph::new(header_lines), chunks[0]);
 
     let split =
@@ -113,6 +119,9 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame, area: Rect) {
 
     if app.sfx_ui.picker.is_some() {
         draw_picker(app, frame, area);
+    }
+    if app.sfx_ui.command_editor.is_some() {
+        command::draw_overlay(app, frame, area);
     }
 }
 

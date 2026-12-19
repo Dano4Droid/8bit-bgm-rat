@@ -2,7 +2,6 @@
 
 use super::super::error::SfxError;
 use super::super::grid::{GridCell, GridVoice, SfxGrid};
-use super::super::mml::regenerate::regenerate_voice;
 use super::SfxService;
 
 const MAX_GRID_ROWS: usize = 1_000_000;
@@ -27,11 +26,6 @@ impl SfxService {
     /// Header resolution label (`1/16`, `1/4`, ...) while synced, `None` (`-`).
     pub fn grid_resolution_label(&self) -> Option<String> {
         self.grid.resolution_label()
-    }
-
-    /// Shared start tempo in BPM.
-    pub fn shared_tempo(&self) -> u32 {
-        self.grid.tempo
     }
 
     /// Document timed height: max timed `L_v` across timed voices.
@@ -134,13 +128,8 @@ impl SfxService {
         if !changed {
             return Ok(false);
         }
-        let plain = regenerate_voice(
-            &self.grid.voices[voice],
-            self.grid.row_ticks,
-            self.grid.tempo,
-        );
+        self.regenerate_all_texts();
         self.history.record(&before, false);
-        self.document.set_voice(voice, plain);
         self.dirty = true;
         Ok(true)
     }
@@ -170,13 +159,8 @@ impl SfxService {
             target.cells.truncate(new_len);
             target.commands.truncate(new_len);
         }
-        let plain = regenerate_voice(
-            &self.grid.voices[voice],
-            self.grid.row_ticks,
-            self.grid.tempo,
-        );
+        self.regenerate_all_texts();
         self.history.record(&before, false);
-        self.document.set_voice(voice, plain);
         self.dirty = true;
         Ok(true)
     }

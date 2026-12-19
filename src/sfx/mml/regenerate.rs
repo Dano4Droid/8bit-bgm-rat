@@ -5,7 +5,7 @@
 //! differs from an absolute note cell, and exact length tokens (never
 //! quantizing).
 
-use crate::sfx::grid::{GridCell, GridVoice};
+use crate::sfx::grid::{GridCell, GridVoice, SfxGrid};
 
 use super::command::DEFAULT_OCTAVE;
 use super::serialize::{apply_octave_commands, duration_suffix, pitch_parts};
@@ -18,12 +18,50 @@ enum Effective {
 
 /// Regenerate one voice's canonical MML, or an empty string when it has no
 /// output at all (an eventless voice with an empty tail).
+#[cfg(test)]
 pub(crate) fn regenerate_voice(voice: &GridVoice, row_ticks: u32, tempo: u32) -> String {
-    let body = serialize_body(voice, u64::from(row_ticks));
+    let body = regenerate_body(voice, row_ticks);
     if body.is_empty() {
         return String::new();
     }
     format!("T{tempo} {body}")
+}
+
+/// Regenerate every voice of a synced grid at its shared start tempo.
+///
+/// Each voice that produces output receives exactly one leading `T<bpm>`; a
+/// voice whose only content was its leading tempo becomes empty when another
+/// voice produces output, and when no voice produces output the first voice
+/// carries `T<bpm>` so the shared tempo persists.
+pub(crate) fn regenerate_document(grid: &SfxGrid) -> Vec<String> {
+    let bodies: Vec<String> = grid
+        .voices
+        .iter()
+        .map(|voice| regenerate_body(voice, grid.row_ticks))
+        .collect();
+    let any_output = bodies.iter().any(|body| !body.is_empty());
+    if !any_output {
+        let mut texts = vec![String::new(); bodies.len()];
+        if let Some(first) = texts.first_mut() {
+            *first = format!("T{}", grid.tempo);
+        }
+        return texts;
+    }
+    bodies
+        .into_iter()
+        .map(|body| {
+            if body.is_empty() {
+                String::new()
+            } else {
+                format!("T{} {body}", grid.tempo)
+            }
+        })
+        .collect()
+}
+
+/// The canonical body of one grid voice, without the leading shared tempo.
+pub(crate) fn regenerate_body(voice: &GridVoice, row_ticks: u32) -> String {
+    serialize_body(voice, u64::from(row_ticks))
 }
 
 fn serialize_body(voice: &GridVoice, row_ticks: u64) -> String {

@@ -98,7 +98,8 @@ fn sfx_line(app: &App, sfx: &crate::sfx::SfxService) -> String {
         "invalid"
     };
     parts.push_str(&format!("  SFX  voice {}/{count}  {state}", selected + 1));
-    parts.push_str("  ");
+    let bpm = sfx.status_tempo_label(selected, app.sfx_ui.grid_row);
+    parts.push_str(&format!("  BPM {bpm}  "));
     parts.push_str(&audio_text(&app.audio_state()));
     if let Some(message) = app.status_message() {
         parts.push_str("  | ");

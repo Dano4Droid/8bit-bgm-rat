@@ -31,6 +31,46 @@ impl SfxPicker {
     }
 }
 
+/// The command-cell overlay editor: single-line text with wrapping/scrolling.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct CommandEditor {
+    pub voice: usize,
+    pub row: usize,
+    pub is_tail: bool,
+    pub text: Vec<char>,
+    pub cursor: usize,
+    pub scroll: usize,
+    pub error: Option<String>,
+}
+
+impl CommandEditor {
+    pub(crate) fn new(voice: usize, row: usize, is_tail: bool, initial: &str) -> Self {
+        let text: Vec<char> = initial.chars().collect();
+        let cursor = text.len();
+        Self {
+            voice,
+            row,
+            is_tail,
+            text,
+            cursor,
+            scroll: 0,
+            error: None,
+        }
+    }
+
+    pub(crate) fn value(&self) -> String {
+        self.text.iter().collect()
+    }
+
+    pub(crate) fn insert(&mut self, inserted: &str) {
+        let chars: Vec<char> = inserted.chars().collect();
+        let count = chars.len();
+        let cursor = self.cursor.min(self.text.len());
+        self.text.splice(cursor..cursor, chars);
+        self.cursor = cursor + count;
+    }
+}
+
 /// SFX tab view state (not part of the saved document).
 #[derive(Debug, Clone)]
 pub(crate) struct SfxUiState {
@@ -41,6 +81,8 @@ pub(crate) struct SfxUiState {
     /// First visible line of the selected voice's text pane.
     pub scroll: usize,
     pub picker: Option<SfxPicker>,
+    /// Open command-cell overlay editor, if any.
+    pub command_editor: Option<CommandEditor>,
     /// Runtime-only loop placeholder for later playback tickets.
     pub loop_enabled: bool,
     /// SFX-local note entry octave (`O-1..O9`).
@@ -61,6 +103,7 @@ impl SfxUiState {
             cursor: 0,
             scroll: 0,
             picker: None,
+            command_editor: None,
             loop_enabled: false,
             entry_octave: 4,
             grid_row: 0,

@@ -12,6 +12,10 @@ const SHOW_CLOSE_HINT: &str = "Close SFX to return to music";
 /// through; global Ctrl+Q, dialog/help handling and SFX content are the only
 /// owners.
 pub(crate) fn key(app: &mut App, key: KeyEvent) {
+    if app.sfx_ui.command_editor.is_some() {
+        super::command::key(app, key);
+        return;
+    }
     let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
     let shift = key.modifiers.contains(KeyModifiers::SHIFT);
     let alt = key.modifiers.contains(KeyModifiers::ALT);
@@ -54,6 +58,10 @@ pub(crate) fn key(app: &mut App, key: KeyEvent) {
                 }
                 'g' if !picker_open => {
                     app.convert_sfx_to_grid();
+                    return;
+                }
+                'b' if !picker_open => {
+                    app.open_sfx_tempo_editor();
                     return;
                 }
                 't' if !picker_open => {

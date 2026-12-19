@@ -87,6 +87,8 @@ pub enum MouseAction {
     ChatFocusSessionId,
     /// Clicking the chat input row focuses it for typing.
     ChatFocusInput,
+    /// Clicking the SFX header opens the shared-tempo editor.
+    SfxTempo,
 }
 
 /// One registered rectangle.
