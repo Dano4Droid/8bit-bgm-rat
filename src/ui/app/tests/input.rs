@@ -29,58 +29,40 @@ fn startup_opens_a_new_unsaved_song_on_the_song_tab() {
 }
 
 #[test]
-fn brackets_wrap_across_all_tabs() {
+fn brackets_cycle_music_tabs_to_the_sfx_boundary_and_keep_shift_meanings() {
     let (_directory, mut app, _log) = app();
     assert_eq!(app.tab(), Tab::Song);
-    let mut seen = vec![app.tab()];
-    for _ in 0..Tab::ALL.len() - 1 {
-        // On Chat the input and session box own `]` (they type); Tab
-        // through both to the transcript first so the bracket cycles
-        // again, per the focus table.
-        if app.tab() == Tab::Chat {
-            press(&mut app, KeyCode::Tab);
-            press(&mut app, KeyCode::Tab);
-        }
-        press(&mut app, KeyCode::Char(']'));
-        seen.push(app.tab());
-    }
-    #[cfg(windows)]
-    assert_eq!(
-        seen,
-        vec![
-            Tab::Song,
-            Tab::Library,
-            Tab::Export,
-            Tab::Chat,
-            Tab::Songs,
-            Tab::Configs
-        ]
-    );
-    #[cfg(not(windows))]
-    assert_eq!(
-        seen,
-        vec![
-            Tab::Song,
-            Tab::Library,
-            Tab::Export,
-            Tab::Songs,
-            Tab::Configs
-        ]
-    );
     press(&mut app, KeyCode::Char(']'));
-    assert_eq!(app.tab(), Tab::Song, "next wraps");
-    press(&mut app, KeyCode::Char('['));
-    assert_eq!(app.tab(), Tab::Configs, "previous wraps");
+    assert_eq!(app.tab(), Tab::Library);
+    press(&mut app, KeyCode::Char(']'));
+    assert_eq!(app.tab(), Tab::Export);
+    press(&mut app, KeyCode::Char(']'));
+    assert_eq!(app.tab(), Tab::Sfx, "] enters SFX from Export");
+    assert!(app.sfx.is_some(), "SFX mode is active");
+    assert!(app.song.is_none(), "the song was dropped on entry");
+    // Text focus owns the brackets as typed MML now.
+    press(&mut app, KeyCode::Char(']'));
+    assert_eq!(app.tab(), Tab::Sfx, "no tab switch while SFX is active");
+    assert_eq!(app.sfx.as_ref().unwrap().voice(0), Some("]"));
+
+    let (_directory, mut app2, _log) = super::app();
+    assert_eq!(app2.tab(), Tab::Song);
+    press(&mut app2, KeyCode::Char('['));
+    assert_eq!(app2.tab(), Tab::Configs, "previous wraps");
+    press(&mut app2, KeyCode::Char('['));
+    assert_eq!(app2.tab(), Tab::Songs, "previous wraps to Songs");
 
     // Shift+[ / Shift+] never switch main tabs, in either encoding.
-    press_with(&mut app, KeyCode::Char(']'), KeyModifiers::SHIFT);
-    assert_eq!(app.tab(), Tab::Configs);
-    press_with(&mut app, KeyCode::Char('['), KeyModifiers::SHIFT);
-    assert_eq!(app.tab(), Tab::Configs);
-    press(&mut app, KeyCode::Char('}'));
-    assert_eq!(app.tab(), Tab::Configs);
-    press(&mut app, KeyCode::Char('{'));
-    assert_eq!(app.tab(), Tab::Configs);
+    press(&mut app2, KeyCode::Char(']'));
+    assert_eq!(app2.tab(), Tab::Configs);
+    press_with(&mut app2, KeyCode::Char(']'), KeyModifiers::SHIFT);
+    assert_eq!(app2.tab(), Tab::Configs);
+    press_with(&mut app2, KeyCode::Char('['), KeyModifiers::SHIFT);
+    assert_eq!(app2.tab(), Tab::Configs);
+    press(&mut app2, KeyCode::Char('}'));
+    assert_eq!(app2.tab(), Tab::Configs);
+    press(&mut app2, KeyCode::Char('{'));
+    assert_eq!(app2.tab(), Tab::Configs);
 }
 
 #[test]

@@ -11,7 +11,6 @@ use ratatui::text::Line;
 use ratatui::widgets::{Block, Clear, Paragraph};
 
 use super::App;
-use super::operations::{ConfirmFlags, OperationError, OperationRequest, execute};
 use super::widgets::{Confirm, ConfirmOutcome, TextField, TextFieldOutcome, centered};
 use crate::model::ids::PatternId;
 
@@ -21,6 +20,14 @@ pub enum Intent {
     Quit,
     New,
     Open(String),
+    /// Enter the SFX tab from music after resolving a dirty song.
+    EnterSfx,
+    /// Close the active SFX and return to fresh music state.
+    CloseSfx,
+    /// Replace the active SFX with a new untitled document.
+    NewSfx,
+    /// Open the named saved SFX into the active SFX editor.
+    OpenSfx(String),
 }
 
 /// The destructive file action a confirm dialog protects.
@@ -39,6 +46,12 @@ pub enum ConfirmAction {
     GenerateSong,
     /// Clear chat confirmed the reset of the bound song's history sidecar.
     ClearChat,
+    /// Save As chose a name that already exists for an SFX; confirming
+    /// runs the SFX save-as with the overwrite flag.
+    OverwriteSfxAs {
+        name: String,
+        after: Option<Intent>,
+    },
 }
 
 /// The file action a text prompt performs.
@@ -49,6 +62,7 @@ pub enum TextAction {
     RenameTemplate(String),
     NewTemplate,
     RenamePattern(PatternId),
+    SaveSfxAs { after: Option<Intent> },
 }
 
 /// An open modal dialog.
@@ -165,7 +179,19 @@ impl App {
             Dialog::Dirty { intent, confirm } => match confirm.handle_key(&key) {
                 ConfirmOutcome::Confirmed(0) => {
                     let intent = intent.clone();
-                    if self.filename.is_some() {
+                    if self.sfx.is_some() {
+                        let filename = self
+                            .sfx
+                            .as_ref()
+                            .and_then(|sfx| sfx.filename().map(str::to_owned));
+                        if let Some(name) = filename {
+                            if !self.save_sfx_to(&name, Some(intent)) {
+                                self.dialog = Some(dialog);
+                            }
+                        } else {
+                            self.prompt_sfx_save_as(Some(intent));
+                        }
+                    } else if self.filename.is_some() {
                         let name = self.filename.clone().unwrap_or_default();
                         if !self.save_to(&name, Some(intent)) {
                             self.dialog = Some(dialog);
@@ -217,158 +243,6 @@ impl App {
                     }
                 }
             },
-        }
-    }
-
-    fn run_confirm(&mut self, action: ConfirmAction) {
-        match action {
-            ConfirmAction::DeleteSong(name) => {
-                match execute(
-                    self,
-                    OperationRequest::DeleteSong {
-                        name,
-                        flags: ConfirmFlags::confirmed(),
-                    },
-                ) {
-                    Ok(_) => super::songs::refresh(self),
-                    Err(error) => self.set_status(error.message()),
-                }
-            }
-            ConfirmAction::OverwriteSongAs { name, after } => {
-                match execute(
-                    self,
-                    OperationRequest::SaveSongAs {
-                        name,
-                        flags: ConfirmFlags {
-                            overwrite: true,
-                            ..ConfirmFlags::none()
-                        },
-                    },
-                ) {
-                    Ok(_) => self.finish_save(after),
-                    Err(error) => self.set_status(error.message()),
-                }
-            }
-            ConfirmAction::DeleteTemplate(name) => {
-                match execute(
-                    self,
-                    OperationRequest::DeleteTemplate {
-                        name,
-                        flags: ConfirmFlags::confirmed(),
-                    },
-                ) {
-                    Ok(_) => super::configs::refresh(self),
-                    Err(error) => self.set_status(error.message()),
-                }
-            }
-            ConfirmAction::DeletePattern(id) => self.delete_pattern_confirmed(id),
-            ConfirmAction::GenerateSong => super::generator::run_generate_song(self),
-            ConfirmAction::ClearChat => super::chat::clear_confirmed(self),
-        }
-    }
-
-    /// Run a text prompt's action; `false` keeps the dialog for an inline correction.
-    fn commit_text(&mut self, action: TextAction, value: &str) -> bool {
-        if value.is_empty() {
-            self.set_status("enter a name");
-            return false;
-        }
-        match action {
-            TextAction::SaveAs { after } => {
-                // No overwrite flag yet: an existing target raises the
-                // confirm dialog instead of being silently replaced. The
-                // dialog takes over from this text prompt on confirmation.
-                match execute(
-                    self,
-                    OperationRequest::SaveSongAs {
-                        name: value.to_owned(),
-                        flags: ConfirmFlags::none(),
-                    },
-                ) {
-                    Ok(_) => {
-                        self.finish_save(after);
-                        true
-                    }
-                    Err(OperationError::ConfirmationNeeded { .. }) => {
-                        self.dialog = Some(Dialog::confirm(
-                            format!("Overwrite existing song {value}?"),
-                            &["Overwrite", "Cancel"],
-                            ConfirmAction::OverwriteSongAs {
-                                name: value.to_owned(),
-                                after,
-                            },
-                        ));
-                        true
-                    }
-                    Err(error) => {
-                        self.set_status(error.message());
-                        false
-                    }
-                }
-            }
-            TextAction::RenameSong(old) => {
-                // The operation owns the file move and the open-song binding
-                // update; an existing target refuses inline, as before.
-                match execute(
-                    self,
-                    OperationRequest::RenameSong {
-                        name: old,
-                        new_name: value.to_owned(),
-                        flags: ConfirmFlags::none(),
-                    },
-                ) {
-                    Ok(_) => {
-                        super::songs::refresh(self);
-                        true
-                    }
-                    Err(error) => {
-                        self.set_status(error.message());
-                        false
-                    }
-                }
-            }
-            TextAction::RenameTemplate(old) => {
-                // No overwrite flag: an existing target refuses inline with
-                // the operation's refusal message, keeping the prompt open.
-                match execute(
-                    self,
-                    OperationRequest::RenameTemplate {
-                        name: old,
-                        new_name: value.to_owned(),
-                        flags: ConfirmFlags::none(),
-                    },
-                ) {
-                    Ok(_) => {
-                        super::configs::refresh(self);
-                        true
-                    }
-                    Err(error) => {
-                        self.set_status(error.message());
-                        false
-                    }
-                }
-            }
-            TextAction::RenamePattern(id) => self.rename_pattern(id, value),
-            TextAction::NewTemplate => {
-                // No overwrite flag: an existing name refuses inline with
-                // the operation's refusal message, keeping the prompt open.
-                match execute(
-                    self,
-                    OperationRequest::CreateTemplate {
-                        name: value.to_owned(),
-                        flags: ConfirmFlags::none(),
-                    },
-                ) {
-                    Ok(_) => {
-                        super::configs::refresh(self);
-                        true
-                    }
-                    Err(error) => {
-                        self.set_status(error.message());
-                        false
-                    }
-                }
-            }
         }
     }
 }

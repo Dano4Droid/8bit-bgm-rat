@@ -31,6 +31,7 @@ use super::generator::GeneratorState;
 use super::mouse::{MouseAction, MouseRegistry};
 use super::regeneration::{RegenerationState, RetainedRegeneration};
 use super::screen::{Screen, Tab};
+use super::sfx::SfxUiState;
 use super::shell::{self, ShellLayout};
 use super::songs::{self, SongRow};
 use super::status::StatusLine;
@@ -146,6 +147,11 @@ pub struct App {
     /// The injected agent runner (ticket 11's real `omp` process, a
     /// scripted fake in tests); events drain on every loop iteration.
     pub(crate) chat_runner: Box<dyn super::chat::ChatRunner>,
+    /// The active SFX document and workspace service; mutually exclusive
+    /// with `song` (single active document).
+    pub(crate) sfx: Option<crate::sfx::SfxService>,
+    /// SFX tab view state: focus, selected voice, cursor and placeholders.
+    pub(crate) sfx_ui: SfxUiState,
 }
 
 impl App {
@@ -215,6 +221,8 @@ impl App {
             api: super::api::ApiServer::new(),
             chat: super::chat::ChatState::new(),
             chat_runner: Box::new(super::chat::omp::OmpRunner::new()),
+            sfx: None,
+            sfx_ui: SfxUiState::fresh(),
         };
         songs::refresh(&mut app);
         configs::refresh(&mut app);
@@ -225,34 +233,6 @@ impl App {
     /// The active tab.
     pub fn tab(&self) -> Tab {
         self.tab
-    }
-
-    /// Switch tabs, dropping the previous screen's audition note and any preview.
-    pub(crate) fn set_tab(&mut self, tab: Tab) {
-        if self.tab == tab {
-            return;
-        }
-        if self.tab == Tab::Library {
-            self.selected_tone = None;
-            self.selected_instrument = None;
-        }
-        self.tab = tab;
-        self.last_strip_note = None;
-        super::library::stop_preview(self);
-        if tab == Tab::Chat {
-            // Chat activation focuses the input and lazily starts the API.
-            super::chat::activate(self);
-        }
-    }
-
-    /// The open document's filename, which the status line always shows.
-    pub fn filename(&self) -> Option<&str> {
-        self.filename.as_deref()
-    }
-
-    /// Whether the open song has unsaved changes.
-    pub fn is_dirty(&self) -> bool {
-        self.dirty
     }
 
     /// The open song.
@@ -393,6 +373,7 @@ impl App {
 
 mod build;
 mod edit;
+mod navigation;
 mod transaction;
 
 #[cfg(test)]

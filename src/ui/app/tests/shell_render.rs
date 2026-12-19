@@ -28,6 +28,7 @@ fn stage_screen(app: &mut crate::ui::App, screen: Screen) {
             crate::ui::regeneration::open_pattern(app, id);
             assert!(app.regeneration.is_some(), "the overlay opened");
         }
+        Screen::Sfx => app.enter_sfx(),
         _ => {}
     }
     if let Some(tab) = screen.tab() {
@@ -143,7 +144,7 @@ fn the_tab_row_lists_all_tabs_and_highlight_moves() {
     let (_directory, mut app, _log) = app();
     let buffer = draw(&mut app, 110, 30);
     let tabs = row_text(&buffer, 1);
-    for label in ["Songs", "Configs", "Song", "Library", "Export"] {
+    for label in ["Songs", "Configs", "Song", "Library", "Export", "SFX"] {
         assert!(tabs.contains(label), "{label} missing from {tabs}");
     }
     #[cfg(windows)]

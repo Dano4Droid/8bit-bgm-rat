@@ -46,6 +46,9 @@ impl StatusLine {
 
 /// The full status line text for `app`.
 pub fn line(app: &App) -> String {
+    if let Some(sfx) = app.sfx.as_ref() {
+        return sfx_line(app, sfx);
+    }
     let mut parts = String::new();
     parts.push_str("8bit BGM rat");
     parts.push_str("  ");
@@ -70,6 +73,33 @@ pub fn line(app: &App) -> String {
     parts.push_str("  ");
     let audio_state = app.audio_state();
     parts.push_str(&audio_text(&audio_state));
+    if let Some(message) = app.status_message() {
+        parts.push_str("  | ");
+        parts.push_str(message);
+    }
+    parts
+}
+
+fn sfx_line(app: &App, sfx: &crate::sfx::SfxService) -> String {
+    let mut parts = String::new();
+    parts.push_str("8bit BGM rat  ");
+    match sfx.filename() {
+        Some(name) => parts.push_str(&format!("{name}.bgmrat-sfx")),
+        None => parts.push_str("untitled"),
+    }
+    if sfx.is_dirty() {
+        parts.push('*');
+    }
+    let count = sfx.voice_count();
+    let selected = super::sfx::selected_voice(app);
+    let state = if sfx.validate().is_ok() {
+        "valid"
+    } else {
+        "invalid"
+    };
+    parts.push_str(&format!("  SFX  voice {}/{count}  {state}", selected + 1));
+    parts.push_str("  ");
+    parts.push_str(&audio_text(&app.audio_state()));
     if let Some(message) = app.status_message() {
         parts.push_str("  | ");
         parts.push_str(message);

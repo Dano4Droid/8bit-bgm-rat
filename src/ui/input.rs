@@ -46,6 +46,11 @@ impl App {
             return Control::Continue;
         }
 
+        if self.sfx.is_some() {
+            super::sfx::key(self, key);
+            return self.control();
+        }
+
         if key.modifiers.contains(KeyModifiers::ALT) {
             match key.code {
                 KeyCode::Left => self.shift_octave(-1),
@@ -201,6 +206,9 @@ impl App {
             // Chat keys already ran in the focus intercept above; reaching
             // the page key means they declined, so nothing remains to do.
             Tab::Chat => {}
+            // SFX is entered through the mode transition, never as a plain
+            // music page; the SFX branch handles every active SFX key.
+            Tab::Sfx => {}
         }
     }
 
@@ -243,7 +251,7 @@ impl App {
             }
             MouseEventKind::Drag(MouseButton::Left) => {
                 if let Some(handle) = self.play_drag {
-                    drag_range_handle(self, handle, mouse.column);
+                    song::drag_range_handle(self, handle, mouse.column);
                 }
             }
             MouseEventKind::Up(_) => {
@@ -375,26 +383,5 @@ impl App {
             ConfigCommand::Delete => self.prompt_delete_template(),
             ConfigCommand::Refresh => configs::refresh(self),
         }
-    }
-}
-
-fn drag_range_handle(app: &mut App, drag: song::PlayDrag, column: u16) {
-    let Some((rect, len)) = app.range_strip else {
-        return;
-    };
-    if rect.width == 0 || len == 0 {
-        return;
-    }
-    let handle = match drag {
-        song::PlayDrag::Handle(handle) => handle,
-        song::PlayDrag::Tie { column: from } if column > from => song::RangeHandle::End,
-        song::PlayDrag::Tie { column: from } if column < from => song::RangeHandle::Start,
-        song::PlayDrag::Tie { .. } => return,
-    };
-    let offset = column.saturating_sub(rect.x) as usize;
-    let slot = (offset * len / usize::from(rect.width)).min(len - 1);
-    match handle {
-        song::RangeHandle::Start => app.set_play_start(slot),
-        song::RangeHandle::End => app.set_play_end(slot),
     }
 }

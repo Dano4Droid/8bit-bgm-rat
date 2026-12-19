@@ -11,6 +11,9 @@ impl App {
     /// Change the input octave, clamped, and persist it. Refused inside a tracker
     /// range selection, where a shift would desync the range's note-entry anchor.
     pub(crate) fn shift_octave(&mut self, delta: i8) {
+        if self.sfx.is_some() {
+            return;
+        }
         let target = (i16::from(self.input_octave) + i16::from(delta))
             .clamp(0, i16::from(INPUT_OCTAVE_MAX)) as u8;
         if target == self.input_octave {

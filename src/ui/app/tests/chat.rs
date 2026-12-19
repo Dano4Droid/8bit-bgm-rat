@@ -120,9 +120,10 @@ fn losing_the_saved_binding_disables_chat_again() {
 
 #[cfg(windows)]
 #[test]
-fn chat_is_the_sixth_tab_in_the_row_and_the_registry() {
-    assert_eq!(Tab::ALL.len(), 6);
-    assert_eq!(Tab::ALL[5], Tab::Chat);
+fn chat_is_the_last_tab_in_the_row_and_the_registry() {
+    assert_eq!(Tab::ALL.len(), 7);
+    assert_eq!(Tab::ALL[5], Tab::Sfx);
+    assert_eq!(Tab::ALL[6], Tab::Chat);
     assert_eq!(Tab::Chat.label(), "Chat");
     assert_eq!(Tab::Chat.screen(), Screen::Chat);
     assert!(
@@ -240,7 +241,7 @@ fn transcript_focus_restores_shell_meanings_of_question_and_brackets() {
     #[cfg(windows)]
     {
         press(&mut app, KeyCode::Char('['));
-        assert_eq!(app.tab(), Tab::Export, "[ cycles tabs again");
+        assert_eq!(app.tab(), Tab::Sfx, "[ cycles tabs again");
     }
 }
 

@@ -22,6 +22,7 @@ mod regenerate_overrides;
 mod regenerate_preview;
 mod regenerate_slot;
 mod regenerate_slot_wire;
+mod sfx_guard;
 mod song_analysis;
 mod undo_redo;
 

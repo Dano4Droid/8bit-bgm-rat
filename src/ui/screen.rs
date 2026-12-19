@@ -8,7 +8,7 @@ use ratatui::Frame;
 use ratatui::layout::Rect;
 
 use super::{
-    App, chat, configs, export, generator, help, library, regeneration, song, songs, tracker,
+    App, chat, configs, export, generator, help, library, regeneration, sfx, song, songs, tracker,
 };
 
 /// One of the mode tabs, in `[`/`]` order. `Chat` is Windows-only and
@@ -20,29 +20,32 @@ pub enum Tab {
     Song,
     Library,
     Export,
+    Sfx,
     Chat,
 }
 
 impl Tab {
-    /// All tabs in switching order: six on Windows, five elsewhere.
+    /// All tabs in switching order: seven on Windows, six elsewhere.
     #[cfg(windows)]
+    pub const ALL: [Self; 7] = [
+        Self::Songs,
+        Self::Configs,
+        Self::Song,
+        Self::Library,
+        Self::Export,
+        Self::Sfx,
+        Self::Chat,
+    ];
+
+    /// All tabs in switching order: seven on Windows, six elsewhere.
+    #[cfg(not(windows))]
     pub const ALL: [Self; 6] = [
         Self::Songs,
         Self::Configs,
         Self::Song,
         Self::Library,
         Self::Export,
-        Self::Chat,
-    ];
-
-    /// All tabs in switching order: six on Windows, five elsewhere.
-    #[cfg(not(windows))]
-    pub const ALL: [Self; 5] = [
-        Self::Songs,
-        Self::Configs,
-        Self::Song,
-        Self::Library,
-        Self::Export,
+        Self::Sfx,
     ];
 
     /// The next tab, wrapping.
@@ -65,6 +68,7 @@ impl Tab {
             Self::Song => "Song",
             Self::Library => "Library",
             Self::Export => "Export",
+            Self::Sfx => "SFX",
             Self::Chat => "Chat",
         }
     }
@@ -77,6 +81,7 @@ impl Tab {
             Self::Song => Screen::Song,
             Self::Library => Screen::Library,
             Self::Export => Screen::Export,
+            Self::Sfx => Screen::Sfx,
             Self::Chat => Screen::Chat,
         }
     }
@@ -90,6 +95,7 @@ pub enum Screen {
     Song,
     Library,
     Export,
+    Sfx,
     Chat,
     Tracker,
     Generator,
@@ -115,13 +121,14 @@ const fn tab_entry(tab: Tab, render: fn(&mut App, &mut Frame, Rect)) -> ScreenEn
     }
 }
 
-/// The shared nine entries, without the Windows-only Chat tab.
-const COMMON_SCREENS: [ScreenEntry; 9] = [
+/// The shared ten entries, without the Windows-only Chat tab.
+const COMMON_SCREENS: [ScreenEntry; 10] = [
     tab_entry(Tab::Songs, songs::draw),
     tab_entry(Tab::Configs, configs::draw),
     tab_entry(Tab::Song, song::draw),
     tab_entry(Tab::Library, library::draw),
     tab_entry(Tab::Export, export::draw),
+    tab_entry(Tab::Sfx, sfx::draw),
     ScreenEntry {
         screen: Screen::Tracker,
         title: "Tracker",
@@ -144,25 +151,26 @@ const COMMON_SCREENS: [ScreenEntry; 9] = [
     },
 ];
 
-/// The registry the shell dispatches and the tests iterate. Ten entries
-/// on Windows (Chat between Export and Tracker); nine elsewhere.
+/// The registry the shell dispatches and the tests iterate. Eleven entries
+/// on Windows (Chat between SFX and Tracker); ten elsewhere.
 #[cfg(windows)]
-pub const SCREENS: [ScreenEntry; 10] = [
+pub const SCREENS: [ScreenEntry; 11] = [
     COMMON_SCREENS[0],
     COMMON_SCREENS[1],
     COMMON_SCREENS[2],
     COMMON_SCREENS[3],
     COMMON_SCREENS[4],
-    tab_entry(Tab::Chat, chat::draw),
     COMMON_SCREENS[5],
+    tab_entry(Tab::Chat, chat::draw),
     COMMON_SCREENS[6],
     COMMON_SCREENS[7],
     COMMON_SCREENS[8],
+    COMMON_SCREENS[9],
 ];
 
 /// The non-Windows registry: no Chat entry, the tab is hidden entirely.
 #[cfg(not(windows))]
-pub const SCREENS: [ScreenEntry; 9] = COMMON_SCREENS;
+pub const SCREENS: [ScreenEntry; 10] = COMMON_SCREENS;
 
 impl Screen {
     /// The tab this screen belongs to; Help is an overlay over whatever tab is active.
@@ -174,6 +182,7 @@ impl Screen {
             Self::Song => Some(Tab::Song),
             Self::Library => Some(Tab::Library),
             Self::Export => Some(Tab::Export),
+            Self::Sfx => Some(Tab::Sfx),
             Self::Chat => Some(Tab::Chat),
             Self::Tracker | Self::Generator | Self::Regeneration => Some(Tab::Song),
             Self::Help => None,

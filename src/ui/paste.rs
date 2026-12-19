@@ -24,6 +24,10 @@ impl App {
         if self.song_info || self.help_open {
             return;
         }
+        if self.sfx.is_some() {
+            super::sfx::paste(self, text);
+            return;
+        }
         if matches!(self.active_overlay(), ActiveOverlay::Page(Tab::Chat)) {
             paste_chat(self, text);
             return;

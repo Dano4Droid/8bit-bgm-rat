@@ -63,6 +63,8 @@ mod regeneration_slot_support;
 mod regeneration_tracker;
 mod regeneration_tracker_keys;
 mod regeneration_tracker_lifecycle;
+mod sfx_editor;
+mod sfx_mode;
 mod shell_render;
 mod song;
 mod song_bpm;

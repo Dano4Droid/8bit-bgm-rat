@@ -72,7 +72,7 @@ impl App {
     /// The UI-only session resets after the operation layer replaced the
     /// open document: selections, overlays and page state described the old
     /// song and must not leak into the new one.
-    fn reset_after_song_replaced(&mut self) {
+    pub(crate) fn reset_after_song_replaced(&mut self) {
         self.markers.clear();
         self.held_key = None;
         self.cursor = None;
@@ -97,6 +97,14 @@ impl App {
 
     /// Quit, prompting first when the song is dirty.
     pub(crate) fn request_quit(&mut self) {
+        if self.sfx.is_some() {
+            if self.sfx_dirty() {
+                self.dialog = Some(Dialog::dirty(Intent::Quit));
+            } else {
+                self.quit = true;
+            }
+            return;
+        }
         if self.dirty {
             self.dialog = Some(Dialog::dirty(Intent::Quit));
         } else {
@@ -175,6 +183,12 @@ impl App {
             Intent::Quit => self.quit = true,
             Intent::New => self.new_song(),
             Intent::Open(name) => self.open_song_name(&name),
+            Intent::EnterSfx => self.enter_sfx(),
+            Intent::CloseSfx => self.close_sfx_to_music(),
+            Intent::NewSfx => self.new_sfx(),
+            Intent::OpenSfx(name) => {
+                self.open_sfx_name(&name);
+            }
         }
     }
 

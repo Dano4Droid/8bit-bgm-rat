@@ -22,6 +22,7 @@ use super::super::library::LibraryState;
 use super::super::mouse::MouseRegistry;
 use super::super::playback::PlaybackKind;
 use super::super::screen::Tab;
+use super::super::sfx::SfxUiState;
 use super::super::song::SongPane;
 use super::super::status::StatusLine;
 use super::super::strip::MarkerCells;
@@ -94,6 +95,8 @@ impl App {
             api: ApiServer::new(),
             chat: ChatState::new(),
             chat_runner: Box::new(OmpRunner::new()),
+            sfx: None,
+            sfx_ui: SfxUiState::fresh(),
         }
     }
 }

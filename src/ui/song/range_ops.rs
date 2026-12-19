@@ -108,3 +108,25 @@ impl App {
         }
     }
 }
+
+/// Resolve one play-range drag column to a clamped slot and move its handle.
+pub(crate) fn drag_range_handle(app: &mut App, drag: super::PlayDrag, column: u16) {
+    let Some((rect, len)) = app.range_strip else {
+        return;
+    };
+    if rect.width == 0 || len == 0 {
+        return;
+    }
+    let handle = match drag {
+        super::PlayDrag::Handle(handle) => handle,
+        super::PlayDrag::Tie { column: from } if column > from => super::RangeHandle::End,
+        super::PlayDrag::Tie { column: from } if column < from => super::RangeHandle::Start,
+        super::PlayDrag::Tie { .. } => return,
+    };
+    let offset = column.saturating_sub(rect.x) as usize;
+    let slot = (offset * len / usize::from(rect.width)).min(len - 1);
+    match handle {
+        super::RangeHandle::Start => app.set_play_start(slot),
+        super::RangeHandle::End => app.set_play_end(slot),
+    }
+}

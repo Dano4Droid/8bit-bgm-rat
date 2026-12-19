@@ -1,0 +1,158 @@
+//! SFX tab input routing: mode-locked keys, voice management, focus and
+//! help precedence.
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+use super::super::app::App;
+use super::{SfxFocus, editor, picker};
+
+const SHOW_CLOSE_HINT: &str = "Close SFX to return to music";
+
+/// Handle one key while an SFX document is active. Music keys never fall
+/// through; global Ctrl+Q, dialog/help handling and SFX content are the only
+/// owners.
+pub(crate) fn key(app: &mut App, key: KeyEvent) {
+    let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+    let shift = key.modifiers.contains(KeyModifiers::SHIFT);
+    let alt = key.modifiers.contains(KeyModifiers::ALT);
+
+    if ctrl {
+        let picker_open = app.sfx_ui.picker.is_some();
+        if let KeyCode::Char(character) = key.code {
+            match character.to_ascii_lowercase() {
+                'q' => {
+                    app.request_quit();
+                    return;
+                }
+                's' if !picker_open => {
+                    if shift || character == 'S' {
+                        app.prompt_sfx_save_as(None);
+                    } else {
+                        app.save_sfx_action(None);
+                    }
+                    return;
+                }
+                'n' if !picker_open => {
+                    app.request_new_sfx();
+                    return;
+                }
+                'o' if !picker_open => {
+                    app.open_sfx_picker();
+                    return;
+                }
+                'w' if !picker_open => {
+                    app.request_close_sfx();
+                    return;
+                }
+                '1'..='4' if !picker_open => {
+                    let index = (character as u8 - b'1') as usize;
+                    select_voice(app, index);
+                    return;
+                }
+                _ => {}
+            }
+        }
+        if !picker_open {
+            app.set_status(SHOW_CLOSE_HINT);
+        }
+        return;
+    }
+
+    if alt {
+        // Music octave shortcuts are blocked while SFX is active.
+        return;
+    }
+
+    if app.sfx_ui.picker.is_some() {
+        picker::key(app, key);
+        return;
+    }
+
+    match key.code {
+        KeyCode::F(7) => {
+            add_voice(app);
+            return;
+        }
+        KeyCode::F(8) => {
+            remove_voice(app);
+            return;
+        }
+        KeyCode::Tab => {
+            app.sfx_ui.focus = match app.sfx_ui.focus {
+                SfxFocus::Text => SfxFocus::Grid,
+                SfxFocus::Grid => SfxFocus::Text,
+            };
+            app.status.clear();
+            return;
+        }
+        _ => {}
+    }
+
+    match app.sfx_ui.focus {
+        SfxFocus::Text => editor::key(app, key),
+        SfxFocus::Grid => grid_key(app, key),
+    }
+}
+
+fn grid_key(app: &mut App, key: KeyEvent) {
+    match key.code {
+        KeyCode::Char('?') => {
+            app.help_open = true;
+            app.help_page = 0;
+            app.help_page_count = 1;
+            app.last_strip_note = None;
+        }
+        KeyCode::Char('[') | KeyCode::Char(']') => app.set_status(SHOW_CLOSE_HINT),
+        _ => app.set_status(SHOW_CLOSE_HINT),
+    }
+}
+
+fn select_voice(app: &mut App, index: usize) {
+    let count = app.sfx.as_ref().map_or(0, |sfx| sfx.voice_count());
+    if index >= count {
+        return;
+    }
+    app.sfx_ui.selected_voice = index;
+    let text = app
+        .sfx
+        .as_ref()
+        .and_then(|sfx| sfx.voice(index))
+        .unwrap_or("");
+    app.sfx_ui.cursor = text.chars().count();
+    app.sfx_ui.scroll = 0;
+    app.status.clear();
+}
+
+fn add_voice(app: &mut App) {
+    let Some(sfx) = app.sfx.as_mut() else {
+        return;
+    };
+    match sfx.add_voice() {
+        Ok(index) => {
+            app.sfx_ui.selected_voice = index;
+            app.sfx_ui.cursor = 0;
+            app.sfx_ui.scroll = 0;
+            app.status.clear();
+        }
+        Err(error) => app.set_status(error.message()),
+    }
+}
+
+fn remove_voice(app: &mut App) {
+    let selected = editor::selected_voice(app);
+    let Some(sfx) = app.sfx.as_mut() else {
+        return;
+    };
+    match sfx.remove_voice(selected) {
+        Ok(_) => {
+            let count = sfx.voice_count();
+            let next = selected.min(count.saturating_sub(1));
+            app.sfx_ui.selected_voice = next;
+            let text = sfx.voice(next).unwrap_or("");
+            app.sfx_ui.cursor = text.chars().count();
+            app.sfx_ui.scroll = 0;
+            app.status.clear();
+        }
+        Err(error) => app.set_status(error.message()),
+    }
+}

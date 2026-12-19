@@ -22,6 +22,7 @@ use ratatui::widgets::{Block, Paragraph};
 
 pub use self::key::key;
 pub(crate) use self::key::{command, info_key};
+pub(crate) use self::range_ops::drag_range_handle;
 pub(crate) use self::rows::{SongRows, derive_rows, pool_columns};
 #[cfg(test)]
 pub(crate) use self::rows::{fresh_rows, pool_rows};

@@ -43,6 +43,13 @@ pub fn execute_from_api(
     app: &mut App,
     request: OperationRequest,
 ) -> Result<OperationOutput, OperationError> {
+    if app.sfx.is_some() {
+        // Single-document mode: every song/app operation (including a whole
+        // batch) is rejected uniformly, mutating nothing.
+        return Err(OperationError::NotFound {
+            resource: "no song active (SFX mode)".to_owned(),
+        });
+    }
     execute_tracked(app, request, OperationOrigin::Api)
 }
 
