@@ -16,7 +16,7 @@ pub use document::{MAX_VOICES, MIN_VOICES, SfxDocument, validate_voice};
 pub use error::{ConversionReason, SfxError};
 pub use grid::{GridCell, GridVoice, SfxGrid, display_pitch};
 pub use mml::SharedTempo;
-pub use service::{RawPlayback, SfxService, SyncedPlayback};
+pub use service::{RawPlayback, SfxExport, SfxService, SyncedPlayback};
 pub use timing::SfxTimingPlan;
 
 /// Pyxel MML octave bounds for SFX note entry.
@@ -34,6 +34,9 @@ pub(crate) fn note_audition_mml(pitch: u8, tone: u32) -> Option<String> {
 
 #[cfg(test)]
 mod command_tests;
+
+#[cfg(test)]
+mod export_tests;
 #[cfg(test)]
 mod grid_edit_tests;
 #[cfg(test)]

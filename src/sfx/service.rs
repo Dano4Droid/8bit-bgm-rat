@@ -16,6 +16,7 @@ use super::grid::{GridVoice, SfxGrid};
 use super::history::{SfxHistory, SfxSnapshot};
 use super::storage::{self, validate_name};
 
+mod export;
 mod files;
 mod grid_command;
 mod grid_convert;
@@ -23,6 +24,7 @@ mod grid_edit;
 mod playback;
 mod tempo;
 
+pub use export::SfxExport;
 pub use playback::{RawPlayback, SyncedPlayback};
 
 /// The active SFX document and its workspace binding.

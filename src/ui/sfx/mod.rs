@@ -3,6 +3,7 @@
 mod actions;
 mod command;
 mod editor;
+mod export;
 mod files;
 mod grid;
 mod grid_render;

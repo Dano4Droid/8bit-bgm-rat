@@ -190,6 +190,7 @@ impl App {
             Intent::OpenSfx(name) => {
                 self.open_sfx_name(&name);
             }
+            Intent::ExportSfx => self.export_sfx_action(),
         }
     }
 

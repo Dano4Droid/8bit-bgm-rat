@@ -60,6 +60,10 @@ pub(crate) fn key(app: &mut App, key: KeyEvent) {
                     app.convert_sfx_to_grid();
                     return;
                 }
+                'e' if !picker_open => {
+                    app.export_sfx_action();
+                    return;
+                }
                 'b' if !picker_open => {
                     app.open_sfx_tempo_editor();
                     return;

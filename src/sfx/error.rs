@@ -54,6 +54,9 @@ pub enum SfxError {
     /// Playback preparation refused (for example, no voice has a Note command).
     #[error("{message}")]
     Playback { message: String },
+    /// SFX export refused (for example, no voice has a Note command).
+    #[error("{message}")]
+    Export { message: String },
 }
 
 impl SfxError {

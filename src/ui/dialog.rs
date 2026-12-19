@@ -28,6 +28,8 @@ pub enum Intent {
     NewSfx,
     /// Open the named saved SFX into the active SFX editor.
     OpenSfx(String),
+    /// Export the active SFX after its Save/Save As name prompt succeeds.
+    ExportSfx,
 }
 
 /// The destructive file action a confirm dialog protects.
