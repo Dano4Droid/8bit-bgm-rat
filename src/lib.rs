@@ -7,6 +7,7 @@
 pub mod audio;
 pub mod generator;
 pub mod model;
+pub mod sfx;
 pub mod storage;
 pub mod tracker;
 pub mod ui;

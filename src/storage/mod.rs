@@ -10,12 +10,14 @@
 pub(crate) mod atomic;
 mod document;
 mod errors;
+mod names;
 mod paths;
 mod settings;
 mod song;
 mod template;
 
 pub use errors::{LoadError, SaveError};
+pub use names::{FileNameError, validate_file_name};
 pub use paths::{
     FileEntry, SETTINGS_FILE_NAME, SONG_EXTENSION, TEMPLATE_EXTENSION, list_songs, list_templates,
     song_path, template_path,

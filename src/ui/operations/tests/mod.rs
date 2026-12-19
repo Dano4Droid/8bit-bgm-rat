@@ -243,6 +243,47 @@ fn file_names_reject_separators_traversal_and_absurd_names() {
 }
 
 #[test]
+fn file_name_validation_keeps_exact_song_wording_for_every_rule() {
+    let long = "a".repeat(249);
+    let cases = [
+        ("", "song name must not be empty"),
+        ("   ", "song name must not be empty"),
+        (
+            " leading",
+            "song name must not have leading or trailing whitespace",
+        ),
+        (
+            "trailing ",
+            "song name must not have leading or trailing whitespace",
+        ),
+        ("..", "song name must not be a traversal component"),
+        (".", "song name must not be a traversal component"),
+        ("a/b", "song name must not contain path separators"),
+        (r"a\b", "song name must not contain path separators"),
+        ("trailingdot.", "song name must not end with a dot"),
+        (long.as_str(), "song name exceeds 248 characters"),
+        (
+            "bad:name",
+            "song name contains characters that are invalid in a file name",
+        ),
+        (
+            "bad*name",
+            "song name contains characters that are invalid in a file name",
+        ),
+        (
+            "tab\tname",
+            "song name contains characters that are invalid in a file name",
+        ),
+        ("CON", "song name \"CON\" is a reserved device name"),
+        ("con.txt", "song name \"con.txt\" is a reserved device name"),
+    ];
+    for (name, message) in cases {
+        let error = validate_file_name(name).expect_err("must reject");
+        assert_eq!(error.message(), message, "{name:?}");
+    }
+}
+
+#[test]
 fn pattern_names_reject_empty_overlong_and_non_printable_names() {
     for valid in ["Lead", "My Pattern *1", "a"] {
         assert!(validate_pattern_name(valid).is_ok(), "{valid:?} must pass");

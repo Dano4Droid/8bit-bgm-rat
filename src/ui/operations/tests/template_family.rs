@@ -111,6 +111,25 @@ fn create_template_writes_the_builtin_snapshot_behind_the_overwrite_flag() {
     )
     .expect_err("traversal");
     assert_eq!(bad.code(), "validation_failed");
+    assert_eq!(bad.message(), "song name must not contain path separators");
+}
+
+#[test]
+fn template_names_keep_the_existing_song_worded_validation_messages() {
+    let (_directory, mut app, _log) = app();
+    let refused = execute(
+        &mut app,
+        OperationRequest::CreateTemplate {
+            name: "CON".to_owned(),
+            flags: ConfirmFlags::none(),
+        },
+    )
+    .expect_err("reserved device name");
+    assert_eq!(refused.code(), "validation_failed");
+    assert_eq!(
+        refused.message(),
+        "song name \"CON\" is a reserved device name"
+    );
 }
 
 #[test]
