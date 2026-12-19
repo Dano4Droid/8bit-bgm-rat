@@ -9,6 +9,7 @@ use crate::storage::atomic;
 
 use super::super::error::SfxError;
 use super::SfxService;
+use super::validate_sfx_name;
 
 /// A successful export: workspace-relative written paths in voice order.
 #[derive(Debug, Clone, PartialEq, Eq)]
