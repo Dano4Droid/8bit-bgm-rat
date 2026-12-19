@@ -67,10 +67,7 @@ impl App {
 
     /// Run a text prompt's action; `false` keeps the dialog for an inline correction.
     pub(crate) fn commit_text(&mut self, action: TextAction, value: &str) -> bool {
-        if matches!(action, TextAction::SfxTempo) {
-            return self.commit_sfx_tempo(value);
-        }
-        if value.is_empty() {
+        if value.is_empty() && !matches!(action, TextAction::SfxTempo) {
             self.set_status("enter a name");
             return false;
         }

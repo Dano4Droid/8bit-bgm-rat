@@ -174,9 +174,11 @@ pub(crate) fn draw_overlay(app: &mut App, frame: &mut Frame, area: Rect) {
         let end = (start + inner_width).min(chars.len());
         let mut spans: Vec<Span> = Vec::new();
         if start < end {
-            let before: String = chars[start..cursor.min(end)].iter().collect();
-            if !before.is_empty() {
-                spans.push(Span::raw(before));
+            if cursor > start {
+                let before: String = chars[start..cursor.min(end)].iter().collect();
+                if !before.is_empty() {
+                    spans.push(Span::raw(before));
+                }
             }
             if cursor >= start && cursor < end {
                 let current = chars[cursor].to_string();
@@ -188,6 +190,9 @@ pub(crate) fn draw_overlay(app: &mut App, frame: &mut Frame, area: Rect) {
                 if !after.is_empty() {
                     spans.push(Span::raw(after));
                 }
+            } else if cursor < start {
+                let whole: String = chars[start..end].iter().collect();
+                spans.push(Span::raw(whole));
             }
         } else if cursor == chars.len() && line_index == cursor_line {
             spans.push(Span::styled(

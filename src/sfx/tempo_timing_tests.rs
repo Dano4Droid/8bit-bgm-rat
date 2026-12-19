@@ -255,6 +255,23 @@ fn add_voice_on_non_120_tempo_ignores_empty_voice_and_regenerates_with_shared_t(
 }
 
 #[test]
+fn removing_the_only_content_voice_keeps_synced_tempo_consistent_at_120() {
+    let (_directory, mut service) = service_with(&["", "T140 c4"]);
+    service.convert_to_grid().unwrap();
+    assert_eq!(service.shared_tempo(), 140);
+    service.remove_voice(1).unwrap();
+    assert_eq!(service.voice_count(), 1);
+    assert_eq!(service.voice(0), Some(""));
+    assert_eq!(service.shared_tempo_state(), SharedTempo::Agreed(120));
+    assert_eq!(service.tempo_label(), "120");
+    assert_eq!(service.status_tempo_label(0, 0), "120");
+    assert_eq!(service.grid_tempo_at(0, 0), Some(120));
+    service.undo().unwrap();
+    assert_eq!(service.shared_tempo_state(), SharedTempo::Agreed(140));
+    assert_eq!(service.status_tempo_label(1, 0), "140");
+}
+
+#[test]
 fn conversion_refuses_multi_voice_divergence_but_ignores_empty_voices() {
     let (_directory, mut service) = service_with(&["T140 c4", ""]);
     service.convert_to_grid().expect("empty voice ignored");

@@ -114,6 +114,13 @@ fn command_overlay_commits_cancels_rejects_invalid_and_accepts_paste() {
     let text = frame(&mut app);
     assert!(text.contains("Command voice 1 row 0"), "{text}");
     assert!(text.contains("Y25"), "wrapped tail visible: {text}");
+    press(&mut app, KeyCode::Home);
+    let text = frame(&mut app);
+    assert!(
+        text.contains("@ENV1"),
+        "cursor moved to wrapped first line: {text}"
+    );
+    press(&mut app, KeyCode::End);
     press(&mut app, KeyCode::Enter);
     assert!(
         app.sfx_ui.command_editor.is_none(),

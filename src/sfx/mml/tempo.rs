@@ -32,7 +32,6 @@ impl SharedTempo {
 /// ignored and never cause `Mixed`.
 pub(crate) fn shared_tempo_state(voices: &[String]) -> SharedTempo {
     let mut agreed: Option<u32> = None;
-    let mut content = false;
     for text in voices {
         if text.trim().is_empty() {
             continue;
@@ -40,7 +39,6 @@ pub(crate) fn shared_tempo_state(voices: &[String]) -> SharedTempo {
         let Ok(commands) = parse_mml(text) else {
             return SharedTempo::Invalid;
         };
-        content = true;
         let tempo = effective_start_tempo(&commands);
         match agreed {
             None => agreed = Some(tempo),
@@ -48,7 +46,6 @@ pub(crate) fn shared_tempo_state(voices: &[String]) -> SharedTempo {
             Some(_) => {}
         }
     }
-    let _ = content;
     SharedTempo::Agreed(agreed.unwrap_or(DEFAULT_TEMPO))
 }
 

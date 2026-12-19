@@ -174,6 +174,7 @@ impl SfxService {
         if index < self.grid.voices.len() {
             self.grid.voices.remove(index);
         }
+        self.refresh_synced_tempo();
         self.dirty = true;
         Ok(removed)
     }

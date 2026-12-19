@@ -63,11 +63,30 @@ impl SfxService {
     /// is synced, otherwise the shared start tempo, `mixed` or `-`.
     pub fn status_tempo_label(&self, voice: usize, row: usize) -> String {
         if self.grid.synced {
+            if self
+                .document
+                .voices()
+                .iter()
+                .all(|text| text.trim().is_empty())
+            {
+                return self.tempo_label();
+            }
             self.grid_tempo_at(voice, row)
                 .unwrap_or(self.grid.tempo)
                 .to_string()
         } else {
             self.tempo_label()
+        }
+    }
+
+    /// Keep a synced grid's shared tempo aligned with remaining content
+    /// voices after structural voice changes (all-empty defaults to 120).
+    pub(super) fn refresh_synced_tempo(&mut self) {
+        if !self.grid.synced {
+            return;
+        }
+        if let SharedTempo::Agreed(bpm) = compute_shared_tempo(self.document.voices()) {
+            self.grid.tempo = bpm;
         }
     }
 
