@@ -30,6 +30,7 @@ mod help_topics_sfx;
 mod input;
 pub(crate) mod library;
 mod mouse;
+mod mouse_input;
 pub mod operations;
 mod paste;
 mod pattern_actions;

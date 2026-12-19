@@ -1,5 +1,6 @@
 //! Song/app operations are rejected uniformly while SFX mode is active.
 
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::json;
 
 use super::{HttpResponse, StartedApp, TestRequest, exchange, started_app};
@@ -9,6 +10,13 @@ use crate::ui::screen::Tab;
 fn post(server: &mut StartedApp, operation: &str, body: serde_json::Value) -> HttpResponse {
     let request = TestRequest::post(&server.endpoint, operation, body.to_string());
     exchange(server, &request.render())
+}
+
+fn enter_sfx(app: &mut crate::ui::App) {
+    app.set_tab(Tab::Files);
+    app.handle_key(KeyEvent::new(KeyCode::Char('N'), KeyModifiers::NONE));
+    assert!(app.sfx.is_some(), "SFX active");
+    assert_eq!(app.tab(), Tab::Sfx);
 }
 
 fn assert_sfx_guard(response: &HttpResponse, label: &str) {
@@ -33,7 +41,7 @@ fn every_song_and_app_operation_is_rejected_while_sfx_is_active() {
     let octave_before = SettingsStore::new(settings_path.clone())
         .load()
         .input_octave;
-    server.app.set_tab(Tab::Sfx);
+    enter_sfx(&mut server.app);
     assert!(server.app.sfx.is_some(), "SFX active");
     assert!(server.app.song.is_none(), "song dropped");
     let sfx_before = server.app.sfx.clone();
@@ -84,7 +92,7 @@ fn every_song_and_app_operation_is_rejected_while_sfx_is_active() {
 #[test]
 fn api_works_again_after_closing_sfx_to_fresh_music_state() {
     let mut server = started_app();
-    server.app.set_tab(Tab::Sfx);
+    enter_sfx(&mut server.app);
     assert_sfx_guard(&post(&mut server, "get_song", json!({})), "sfx");
 
     server.app.close_sfx_to_music();

@@ -19,8 +19,9 @@ use super::operations::{OperationOutput, OperationRequest, execute};
 use super::screen::Tab;
 use super::widgets::{Column, Table, row_at};
 
-const BUTTONS: [(FileCommand, &str); 7] = [
-    (FileCommand::New, "New"),
+const BUTTONS: [(FileCommand, &str); 8] = [
+    (FileCommand::New, "New Song"),
+    (FileCommand::NewSfx, "New SFX"),
     (FileCommand::Open, "Open"),
     (FileCommand::Save, "Save"),
     (FileCommand::SaveAs, "Save As"),
@@ -160,6 +161,8 @@ pub fn key(app: &mut App, key: ratatui::crossterm::event::KeyEvent) -> bool {
         KeyCode::F(2) => app.prompt_rename_song(),
         KeyCode::Delete => app.prompt_delete_song(),
         KeyCode::F(5) => refresh(app),
+        KeyCode::Char('n') => app.request_new_song(),
+        KeyCode::Char('N') => app.request_new_sfx_from_files(),
         _ => return false,
     }
     true

@@ -9,6 +9,7 @@ use super::screen::Tab;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileCommand {
     New,
+    NewSfx,
     Open,
     Save,
     SaveAs,

@@ -28,7 +28,7 @@ fn stage_screen(app: &mut crate::ui::App, screen: Screen) {
             crate::ui::regeneration::open_pattern(app, id);
             assert!(app.regeneration.is_some(), "the overlay opened");
         }
-        Screen::Sfx => app.enter_sfx(),
+        Screen::Sfx => super::enter_sfx(app),
         _ => {}
     }
     if let Some(tab) = screen.tab() {
@@ -46,7 +46,12 @@ fn every_registry_screen_draws_the_strip_above_the_hints() {
         let buffer = draw(&mut app, 100, 30);
 
         let hints = row_text(&buffer, 29);
-        assert!(hints.contains("octave"), "{}: {hints}", entry.title);
+        if entry.screen == Screen::Files {
+            assert!(hints.contains("N new SFX"), "{}: {hints}", entry.title);
+            assert!(hints.contains("F5 refresh"), "{}: {hints}", entry.title);
+        } else {
+            assert!(hints.contains("octave"), "{}: {hints}", entry.title);
+        }
         let white = row_text(&buffer, 28);
         assert_eq!(&white[..2], "<<", "{}: {white}", entry.title);
         assert_eq!(white.chars().count(), 100);

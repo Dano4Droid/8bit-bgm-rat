@@ -12,75 +12,38 @@ const SHOW_CLOSE_HINT: &str = "Close SFX to return to music";
 /// through; global Ctrl+Q, dialog/help handling and SFX content are the only
 /// owners.
 pub(crate) fn key(app: &mut App, key: KeyEvent) {
-    if app.sfx_ui.command_editor.is_some() {
-        super::command::key(app, key);
-        return;
-    }
     let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
-    let shift = key.modifiers.contains(KeyModifiers::SHIFT);
     let alt = key.modifiers.contains(KeyModifiers::ALT);
 
     if ctrl {
         let picker_open = app.sfx_ui.picker.is_some();
-        if let KeyCode::Char(character) = key.code {
-            match character.to_ascii_lowercase() {
-                'q' => {
-                    app.request_quit();
-                    return;
-                }
-                's' if !picker_open => {
-                    if shift || character == 'S' {
-                        app.prompt_sfx_save_as(None);
-                    } else {
-                        app.save_sfx_action(None);
-                    }
-                    return;
-                }
-                'n' if !picker_open => {
-                    app.request_new_sfx();
-                    return;
-                }
-                'o' if !picker_open => {
-                    app.open_sfx_picker();
-                    return;
-                }
-                'w' if !picker_open => {
-                    app.request_close_sfx();
-                    return;
-                }
-                'z' if !picker_open => {
-                    app.sfx_undo_action();
-                    return;
-                }
-                'y' if !picker_open => {
-                    app.sfx_redo_action();
-                    return;
-                }
-                'g' if !picker_open => {
-                    app.convert_sfx_to_grid();
-                    return;
-                }
-                'e' if !picker_open => {
-                    app.export_sfx_action();
-                    return;
-                }
-                'b' if !picker_open => {
-                    app.open_sfx_tempo_editor();
-                    return;
-                }
-                't' if !picker_open => {
-                    app.trim_sfx_selected_to_cursor();
-                    return;
-                }
-                '1'..='4' if !picker_open => {
-                    let index = (character as u8 - b'1') as usize;
-                    select_voice(app, index);
-                    return;
-                }
-                _ => {}
-            }
-        }
         if !picker_open {
+            if let KeyCode::Char(character) = key.code {
+                match character.to_ascii_lowercase() {
+                    'o' => {
+                        app.open_sfx_picker();
+                        return;
+                    }
+                    'g' => {
+                        app.convert_sfx_to_grid();
+                        return;
+                    }
+                    'b' => {
+                        app.open_sfx_tempo_editor();
+                        return;
+                    }
+                    't' => {
+                        app.trim_sfx_selected_to_cursor();
+                        return;
+                    }
+                    '1'..='4' => {
+                        let index = (character as u8 - b'1') as usize;
+                        select_voice(app, index);
+                        return;
+                    }
+                    _ => {}
+                }
+            }
             app.set_status(SHOW_CLOSE_HINT);
         }
         return;

@@ -8,11 +8,9 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 use super::{paste, press, press_with, type_text};
 use crate::sfx::{SfxService, validate_voice};
 use crate::ui::dialog::Dialog;
-use crate::ui::screen::Tab;
 
 fn enter_sfx(app: &mut crate::ui::App) {
-    app.set_tab(Tab::Sfx);
-    assert!(app.sfx.is_some());
+    super::enter_sfx(app);
 }
 
 fn ctrl_e(app: &mut crate::ui::App) {

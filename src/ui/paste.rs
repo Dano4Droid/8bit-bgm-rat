@@ -25,7 +25,9 @@ impl App {
             return;
         }
         if self.sfx.is_some() {
-            super::sfx::paste(self, text);
+            if self.tab == Tab::Sfx {
+                super::sfx::paste(self, text);
+            }
             return;
         }
         if matches!(self.active_overlay(), ActiveOverlay::Page(Tab::Chat)) {

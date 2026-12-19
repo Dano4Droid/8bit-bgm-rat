@@ -90,8 +90,12 @@ pub(crate) fn grid_key(app: &mut App, key: KeyEvent) {
             app.last_strip_note = None;
             return;
         }
-        KeyCode::Char('[') | KeyCode::Char(']') => {
-            app.set_status("Close SFX to return to music");
+        KeyCode::Char('[') => {
+            app.cycle_tab(false);
+            return;
+        }
+        KeyCode::Char(']') => {
+            app.cycle_tab(true);
             return;
         }
         KeyCode::Up => {

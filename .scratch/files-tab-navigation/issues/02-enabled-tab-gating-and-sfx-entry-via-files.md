@@ -4,14 +4,14 @@
 
 **Blocked by:** 01: Rename Songs tab to Files (prefactor)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] One enabled-tab predicate drives tab dim styling, `[` / `]` cycling, tab clicks, and tab switching; no scattered per-site tab gating remains; all tab rectangles stay hit-test registered.
-- [ ] Music mode: SFX is greyed; `[` / `]` skips SFX in both directions (including Export → Chat on Windows and Export → Files wrap); clicking SFX shows `Open or create an SFX in Files` and stays on the current tab; switching to SFX does not enter SFX or drop the song.
-- [ ] Files `New SFX` (`N` / button) runs the dirty-song guard (Save / Discard / Cancel); Cancel stays on Files with the song untouched; Save/Discard opens a new untitled SFX with the SFX tab active.
-- [ ] SFX-active mode: only SFX and Files are enabled; every music tab is greyed; clicking or switching to a greyed tab shows `Close SFX to return to music` without switching; `[` / `]` toggles SFX ↔ Files and skips all greyed tabs.
-- [ ] Files is reachable during SFX mode without closing or guarding the SFX; switching back to the SFX tab keeps the SFX document intact.
-- [ ] Layered key dispatch replaces the SFX early return: overlay guards keep precedence; document-level shortcuts work on both SFX and Files tabs while SFX is active; music-mode shortcuts (including `Alt+←/→` input octave and Chat's existing chords) are unchanged; SFX editor keys only act on the SFX tab; Files keys while SFX is active do not trigger SFX editor actions; `Ctrl+N` behaves as New Song (→ Song tab) in music mode and New SFX (→ SFX tab) while SFX is active; `Alt+←/→` still adjusts input octave in music mode.
-- [ ] Chat behavior is unchanged and stays greyed/blocked while SFX is active; the predicate's SFX branch carries a comment naming Chat as the future extension point.
-- [ ] Tests (existing ones that entered SFX by switching to the SFX tab are updated to the new entry path) cover the enabled-tab truth table, skip-disabled cycling, greyed-click feedback, New SFX entry, Files↔SFX switching, and key routing in both modes.
-- [ ] Relevant help/hint text reflects greyed tabs and SFX entry through Files; formatter clean and affected tests green.
+- [x] One enabled-tab predicate drives tab dim styling, `[` / `]` cycling, tab clicks, and tab switching; no scattered per-site tab gating remains; all tab rectangles stay hit-test registered.
+- [x] Music mode: SFX is greyed; `[` / `]` skips SFX in both directions (including Export → Chat on Windows and Export → Files wrap); clicking SFX shows `Open or create an SFX in Files` and stays on the current tab; switching to SFX does not enter SFX or drop the song.
+- [x] Files `New SFX` (`N` / button) runs the dirty-song guard (Save / Discard / Cancel); Cancel stays on Files with the song untouched; Save/Discard opens a new untitled SFX with the SFX tab active.
+- [x] SFX-active mode: only SFX and Files are enabled; every music tab is greyed; clicking or switching to a greyed tab shows `Close SFX to return to music` without switching; `[` / `]` toggles SFX ↔ Files and skips all greyed tabs.
+- [x] Files is reachable during SFX mode without closing or guarding the SFX; switching back to the SFX tab keeps the SFX document intact.
+- [x] Layered key dispatch replaces the SFX early return: overlay guards keep precedence; document-level shortcuts work on both SFX and Files tabs while SFX is active; music-mode shortcuts (including `Alt+←/→` input octave and Chat's existing chords) are unchanged; SFX editor keys only act on the SFX tab; Files keys while SFX is active do not trigger SFX editor actions; `Ctrl+N` behaves as New Song (→ Song tab) in music mode and New SFX (→ SFX tab) while SFX is active; `Alt+←/→` still adjusts input octave in music mode.
+- [x] Chat behavior is unchanged and stays greyed/blocked while SFX is active; the predicate's SFX branch carries a comment naming Chat as the future extension point.
+- [x] Tests (existing ones that entered SFX by switching to the SFX tab are updated to the new entry path) cover the enabled-tab truth table, skip-disabled cycling, greyed-click feedback, New SFX entry, Files↔SFX switching, and key routing in both modes.
+- [x] Relevant help/hint text reflects greyed tabs and SFX entry through Files; formatter clean and affected tests green.

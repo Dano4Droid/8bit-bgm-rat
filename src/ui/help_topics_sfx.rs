@@ -17,11 +17,11 @@ pub const SFX_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "one document",
-            "entering SFX from a dirty song runs Save / Discard / Cancel (Cancel stays in music); closing SFX runs the same guard on a dirty SFX and returns to a fresh unsaved song on the Song tab",
+            "entering SFX from Files with New SFX runs Save / Discard / Cancel on a dirty song (Cancel stays on Files); closing SFX runs the same guard on a dirty SFX and returns to a fresh unsaved song on the Song tab",
         ),
         TopicBlock::entry(
             "mode lock",
-            "while SFX is active every other tab, music shortcut, Configs, Chat and song API operation is blocked: tab clicks, blocked keys and grid brackets show Close SFX to return to music; song API operations answer HTTP 404 not_found with message not found: no song active (SFX mode)",
+            "while SFX is active only SFX and Files stay enabled: every other tab, music shortcut, Configs, Chat and song API operation is blocked or greyed; clicking or switching to a greyed tab shows Close SFX to return to music without switching, and Files stays reachable without closing or guarding the SFX; song API operations answer HTTP 404 not_found with message not found: no song active (SFX mode)",
         ),
         TopicBlock::entry(
             "close / quit",
@@ -30,7 +30,7 @@ pub const SFX_TOPIC: Topic = Topic {
         TopicBlock::subheading("Keys"),
         TopicBlock::entry(
             "Ctrl+S",
-            "save the active SFX; an untitled SFX opens the Save SFX as prompt",
+            "save the active SFX (works on both SFX and Files tabs); an untitled SFX opens the Save SFX as prompt",
         ),
         TopicBlock::entry(
             "Ctrl+Shift+S",
@@ -38,7 +38,7 @@ pub const SFX_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "Ctrl+N",
-            "new untitled SFX (dirty-guarded); resets focus, loop off and entry octave O4",
+            "new untitled SFX (dirty-guarded); works on both SFX and Files tabs, activates the SFX tab, and resets focus, loop off and entry octave O4",
         ),
         TopicBlock::entry(
             "Ctrl+O",
@@ -98,7 +98,7 @@ pub const SFX_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "[ / ]",
-            "in the text pane and command overlay they type; from grid focus they show Close SFX to return to music and never switch tabs",
+            "in the text pane and command overlay they type; from grid focus they cycle the enabled tabs between SFX and Files, skipping greyed music tabs",
         ),
         TopicBlock::subheading("Text pane"),
         TopicBlock::entry(

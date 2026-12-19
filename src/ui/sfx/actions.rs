@@ -14,9 +14,12 @@ impl App {
         self.sfx.as_ref().is_some_and(SfxService::is_dirty)
     }
 
-    /// Enter the SFX tab from music, guarding a dirty song first.
-    pub(crate) fn request_enter_sfx(&mut self) {
+    /// New SFX from the Files page: with a song active, guard the dirty song
+    /// and open a fresh untitled SFX on the SFX tab; with an SFX active, run
+    /// the dirty-SFX guard and replace it with a new untitled SFX.
+    pub(crate) fn request_new_sfx_from_files(&mut self) {
         if self.sfx.is_some() {
+            self.request_new_sfx();
             return;
         }
         if self.dirty {
@@ -138,6 +141,7 @@ impl App {
         if let Some(sfx) = self.sfx.as_mut() {
             sfx.new_document();
             self.sfx_ui.reset_document();
+            self.tab = Tab::Sfx;
             self.status.clear();
         }
     }

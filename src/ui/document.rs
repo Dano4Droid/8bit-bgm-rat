@@ -39,6 +39,12 @@ impl App {
 
     /// Open the selected Files row, prompting first when the song is dirty.
     pub(crate) fn open_selected_song(&mut self) {
+        // Opening a song while an SFX is active is a cross-mode document
+        // transition owned by a later ticket; leave the active SFX untouched
+        // until then.
+        if self.sfx.is_some() {
+            return;
+        }
         let Some(row) = self.files.get(self.file_selection) else {
             return;
         };
@@ -113,12 +119,21 @@ impl App {
         }
     }
 
-    /// New, prompting first when the song is dirty.
-    pub(crate) fn request_new(&mut self) {
+    /// New Song: guard the active document, open a fresh untitled song and
+    /// activate the Song tab.
+    ///
+    /// While an SFX is active this runs the dirty-SFX guard and drops the SFX
+    /// to fresh music state; in music mode it guards the dirty song.
+    pub(crate) fn request_new_song(&mut self) {
+        if self.sfx.is_some() {
+            self.request_close_sfx();
+            return;
+        }
         if self.dirty {
             self.dialog = Some(Dialog::dirty(Intent::New));
         } else {
             self.new_song();
+            self.set_tab(Tab::Song);
         }
     }
 
@@ -182,7 +197,10 @@ impl App {
     pub(crate) fn proceed(&mut self, intent: Intent) {
         match intent {
             Intent::Quit => self.quit = true,
-            Intent::New => self.new_song(),
+            Intent::New => {
+                self.new_song();
+                self.set_tab(Tab::Song);
+            }
             Intent::Open(name) => self.open_song_name(&name),
             Intent::EnterSfx => self.enter_sfx(),
             Intent::CloseSfx => self.close_sfx_to_music(),

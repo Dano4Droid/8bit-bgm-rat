@@ -11,9 +11,7 @@ use crate::ui::screen::Tab;
 use crate::ui::test_support::{Call, FakeChatRunner, draw, row_text};
 
 fn enter_sfx(app: &mut crate::ui::App) {
-    app.set_tab(Tab::Sfx);
-    assert!(app.sfx.is_some(), "SFX mode is active");
-    assert_eq!(app.tab(), Tab::Sfx);
+    super::enter_sfx(app);
 }
 
 fn save_sfx(directory: &std::path::Path, name: &str, text: &str) {
@@ -47,7 +45,8 @@ fn entering_sfx_from_a_clean_song_drops_the_song_and_song_scoped_state() {
     *position.borrow_mut() = Some(StepPosition { slot: 0, step: 0 });
     app.playing = crate::ui::playback::PlaybackKind::Tracker;
 
-    app.set_tab(Tab::Sfx);
+    app.set_tab(Tab::Files);
+    app.request_new_sfx_from_files();
 
     assert_eq!(app.tab(), Tab::Sfx);
     assert!(app.dialog.is_none(), "clean song switches without prompt");
@@ -88,26 +87,26 @@ fn entering_sfx_from_a_clean_song_drops_the_song_and_song_scoped_state() {
 
 #[test]
 fn entering_sfx_with_a_dirty_song_runs_save_discard_cancel() {
-    // Cancel stays in music unchanged.
+    // Cancel stays on Files with the song unchanged.
     let (_directory, mut app, _log) = super::app();
     app.new_song();
     assert!(app.save_to("SongA", None));
     app.song.as_mut().unwrap().metadata.title = "Dirty".to_owned();
     app.mark_edited();
-    app.tab = Tab::Export;
-    press(&mut app, KeyCode::Char(']'));
+    app.set_tab(Tab::Files);
+    press(&mut app, KeyCode::Char('N'));
     assert!(matches!(app.dialog, Some(Dialog::Dirty { .. })));
-    assert_eq!(app.tab(), Tab::Export);
+    assert_eq!(app.tab(), Tab::Files);
     assert!(app.sfx.is_none());
     assert!(app.song.is_some());
     press(&mut app, KeyCode::Enter); // starts on Cancel
     assert!(app.dialog.is_none());
-    assert_eq!(app.tab(), Tab::Export);
+    assert_eq!(app.tab(), Tab::Files);
     assert!(app.sfx.is_none());
     assert!(app.is_dirty(), "dirty song untouched");
 
     // Discard drops the song without saving.
-    press(&mut app, KeyCode::Char(']'));
+    press(&mut app, KeyCode::Char('N'));
     press(&mut app, KeyCode::Left); // Discard
     press(&mut app, KeyCode::Enter);
     assert!(app.sfx.is_some());
@@ -119,7 +118,8 @@ fn entering_sfx_with_a_dirty_song_runs_save_discard_cancel() {
     assert!(app.save_to("SongB", None));
     app.song.as_mut().unwrap().metadata.title = "Saved Title".to_owned();
     app.mark_edited();
-    app.set_tab(Tab::Sfx);
+    app.set_tab(Tab::Files);
+    press(&mut app, KeyCode::Char('N'));
     assert!(matches!(app.dialog, Some(Dialog::Dirty { .. })));
     press(&mut app, KeyCode::Left);
     press(&mut app, KeyCode::Left); // Save
@@ -135,7 +135,8 @@ fn entering_sfx_with_an_untitled_dirty_song_saves_it_first() {
     app.new_song();
     app.song.as_mut().unwrap().metadata.title = "Untitled".to_owned();
     app.mark_edited();
-    app.set_tab(Tab::Sfx);
+    app.set_tab(Tab::Files);
+    press(&mut app, KeyCode::Char('N'));
     assert!(matches!(app.dialog, Some(Dialog::Dirty { .. })));
     press(&mut app, KeyCode::Left);
     press(&mut app, KeyCode::Left); // Save -> Save As prompt
@@ -154,15 +155,15 @@ fn entering_sfx_with_an_untitled_dirty_song_saves_it_first() {
 fn music_tabs_clicks_and_shortcuts_are_blocked_with_the_close_message() {
     let (_directory, mut app, _log) = super::app();
     enter_sfx(&mut app);
-    for tab in [
-        Tab::Files,
-        Tab::Configs,
-        Tab::Song,
-        Tab::Library,
-        Tab::Export,
-    ] {
+    for tab in [Tab::Configs, Tab::Song, Tab::Library, Tab::Export] {
         app.set_tab(tab);
         assert_eq!(app.tab(), Tab::Sfx, "{tab:?} blocked");
+        assert_eq!(app.status_message(), Some("Close SFX to return to music"));
+    }
+    #[cfg(windows)]
+    {
+        app.set_tab(Tab::Chat);
+        assert_eq!(app.tab(), Tab::Sfx, "Chat blocked");
         assert_eq!(app.status_message(), Some("Close SFX to return to music"));
     }
     let buffer = draw(&mut app, 100, 30);
@@ -170,19 +171,26 @@ fn music_tabs_clicks_and_shortcuts_are_blocked_with_the_close_message() {
     for label in ["Files", "Configs", "Song", "Library", "Export", "SFX"] {
         assert!(tabs.contains(label), "tab {label} remains visible: {tabs}");
     }
-    let files_x = tabs.find("Files").unwrap() as u16;
-    click(&mut app, files_x + 1, 1);
-    assert_eq!(app.tab(), Tab::Sfx, "tab click blocked");
+    // Clicking a greyed music tab shows the message without switching.
+    let song_x = tabs.find(" Song ").expect("Song tab") as u16 + 1;
+    click(&mut app, song_x, 1);
+    assert_eq!(app.tab(), Tab::Sfx, "greyed tab click blocked");
     assert_eq!(app.status_message(), Some("Close SFX to return to music"));
+    // Files stays enabled and reachable.
+    let files_x = tabs.find(" Files ").expect("Files tab") as u16 + 1;
+    click(&mut app, files_x, 1);
+    assert_eq!(app.tab(), Tab::Files, "Files is enabled in SFX mode");
+    assert!(app.sfx.is_some(), "Files switch keeps the SFX");
+    app.set_tab(Tab::Sfx);
+    assert_eq!(app.tab(), Tab::Sfx);
 
-    // Grid-focus brackets show the message instead of switching tabs.
+    // Grid-focus brackets cycle the enabled tabs SFX <-> Files.
     press(&mut app, KeyCode::Tab);
     assert_eq!(app.sfx_ui.focus, crate::ui::sfx::SfxFocus::Grid);
     press(&mut app, KeyCode::Char('['));
-    assert_eq!(app.status_message(), Some("Close SFX to return to music"));
+    assert_eq!(app.tab(), Tab::Files);
     press(&mut app, KeyCode::Char(']'));
     assert_eq!(app.tab(), Tab::Sfx);
-    assert_eq!(app.status_message(), Some("Close SFX to return to music"));
 
     // Music shortcuts/transport are inert; Ctrl+Z does not touch the dropped song.
     press_with(&mut app, KeyCode::Char('z'), KeyModifiers::CONTROL);

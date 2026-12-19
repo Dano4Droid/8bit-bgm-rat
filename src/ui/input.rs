@@ -1,18 +1,19 @@
-//! Shell input: keys and mouse events dispatched against the latest render.
+//! Shell input: keyboard dispatch against the latest render.
+//!
+//! Mouse dispatch lives in [`super::mouse_input`]. Key dispatch is layered so
+//! the active tab owns its page keys instead of a global SFX early return:
+//! top-level guards → command-cell overlay → document-level shortcuts by
+//! active document kind → active-tab handler.
 
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
 use super::app::{ActiveOverlay, App, Control};
 use super::chat;
 use super::configs;
 use super::export;
 use super::files;
-use super::format::move_selection;
 use super::generator;
 use super::library;
-use super::mouse::{ConfigCommand, FileCommand, ListId, MouseAction};
 use super::regeneration;
 use super::screen::Tab;
 use super::song;
@@ -24,6 +25,7 @@ impl App {
         if key.kind == KeyEventKind::Release {
             return Control::Continue;
         }
+        // 1. Top-level precedence guards.
         if self.dialog.is_some() {
             self.handle_dialog_key(key);
             return self.control();
@@ -46,18 +48,90 @@ impl App {
             return Control::Continue;
         }
 
-        if self.sfx.is_some() {
-            super::sfx::key(self, key);
+        // 2. The SFX command-cell overlay keeps its own key capture while its
+        // tab is active; switching to Files hands keys back to Files.
+        if self.sfx.is_some() && self.tab == Tab::Sfx && self.sfx_ui.command_editor.is_some() {
+            super::sfx::command_key(self, key);
             return self.control();
         }
 
+        // 3. Document-level shortcuts selected by the active document kind.
+        if self.sfx.is_some() {
+            let picker_captures = self.tab == Tab::Sfx && self.sfx_ui.picker.is_some();
+            if self.sfx_document_key(key, picker_captures) {
+                return self.control();
+            }
+            // 4. SFX-active active-tab handling: only SFX and Files are enabled.
+            if self.tab == Tab::Files {
+                self.files_tab_key(key);
+            } else if self.tab == Tab::Sfx {
+                super::sfx::key(self, key);
+            }
+            return self.control();
+        }
+
+        if self.music_document_key(key) {
+            return self.control();
+        }
+
+        // Chat input focus owns printable keys (including `?`, `[`, `]`)
+        // before the shell's help/tab handling; transcript focus declines
+        // them so they keep their normal shell meanings.
+        if self.chat_owns_input() && chat::key(self, key) {
+            return self.control();
+        }
+
+        if key.code == KeyCode::Char('?') {
+            self.help_open = true;
+            self.help_page = 0;
+            self.help_page_count = 1;
+            self.last_strip_note = None;
+            return self.control();
+        }
+        match self.active_overlay() {
+            ActiveOverlay::Regeneration => {
+                regeneration::key(self, key);
+                return self.control();
+            }
+            ActiveOverlay::Tracker => {
+                tracker::key(self, key);
+                return self.control();
+            }
+            ActiveOverlay::Generator => {
+                generator::key(self, key);
+                return self.control();
+            }
+            // Help was handled at the top of `handle_key`; `?` opened it above.
+            ActiveOverlay::Help => return self.control(),
+            ActiveOverlay::Page(_) => match key.code {
+                // Bare brackets switch main tabs. Shift+[ / Shift+] (reported as
+                // `[`/`]` with SHIFT, or as `{`/`}`) must not: on the Library tab
+                // they fall through to the Library handler, which owns them.
+                KeyCode::Char('[') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
+                    self.cycle_tab(false)
+                }
+                KeyCode::Char(']') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
+                    self.cycle_tab(true)
+                }
+                _ => {
+                    self.handle_page_key(key);
+                }
+            },
+        }
+        self.control()
+    }
+
+    /// Music-mode document-level shortcut layer: existing music shortcuts
+    /// (input octave, quit/save/new/undo/redo, Chat's chords) plus the
+    /// existing modified-key dispatch into overlays and pages.
+    fn music_document_key(&mut self, key: KeyEvent) -> bool {
         if key.modifiers.contains(KeyModifiers::ALT) {
             match key.code {
                 KeyCode::Left => self.shift_octave(-1),
                 KeyCode::Right => self.shift_octave(1),
                 _ => {}
             }
-            return self.control();
+            return true;
         }
 
         if key.modifiers.contains(KeyModifiers::CONTROL) {
@@ -83,7 +157,7 @@ impl App {
                     }
                     'n' => {
                         global = true;
-                        self.request_new();
+                        self.request_new_song();
                     }
                     'z' => {
                         global = true;
@@ -128,54 +202,74 @@ impl App {
                     ActiveOverlay::Page(_) => self.handle_page_key(key),
                 }
             }
-            return self.control();
+            return true;
         }
+        false
+    }
 
-        // Chat input focus owns printable keys (including `?`, `[`, `]`)
-        // before the shell's help/tab handling; transcript focus declines
-        // them so they keep their normal shell meanings.
-        if self.chat_owns_input() && chat::key(self, key) {
-            return self.control();
+    /// SFX-document document-level shortcut layer; runs on either enabled tab
+    /// (SFX or Files) while an SFX is active. Quit stays global even while the
+    /// legacy Open picker captures the SFX tab (the picker is removed later).
+    fn sfx_document_key(&mut self, key: KeyEvent, picker_captures: bool) -> bool {
+        if !key.modifiers.contains(KeyModifiers::CONTROL) {
+            return false;
         }
+        let KeyCode::Char(character) = key.code else {
+            return false;
+        };
+        let shift = key.modifiers.contains(KeyModifiers::SHIFT);
+        let lower = character.to_ascii_lowercase();
+        if lower == 'q' {
+            self.request_quit();
+            return true;
+        }
+        if picker_captures {
+            return false;
+        }
+        match lower {
+            's' => {
+                if shift || character == 'S' {
+                    self.prompt_sfx_save_as(None);
+                } else {
+                    self.save_sfx_action(None);
+                }
+            }
+            'n' => self.request_new_sfx(),
+            'w' => self.request_close_sfx(),
+            'z' => self.sfx_undo_action(),
+            'y' => self.sfx_redo_action(),
+            'e' => self.export_sfx_action(),
+            _ => return false,
+        }
+        true
+    }
 
+    /// Files-tab keys while an SFX is active: shell keys (`?`, enabled-tab
+    /// cycling) and the Files page keys, without triggering SFX editor actions.
+    fn files_tab_key(&mut self, key: KeyEvent) {
+        if key.modifiers.contains(KeyModifiers::CONTROL)
+            || key.modifiers.contains(KeyModifiers::ALT)
+        {
+            return;
+        }
         if key.code == KeyCode::Char('?') {
             self.help_open = true;
             self.help_page = 0;
             self.help_page_count = 1;
             self.last_strip_note = None;
-            return self.control();
+            return;
         }
-        match self.active_overlay() {
-            ActiveOverlay::Regeneration => {
-                regeneration::key(self, key);
-                return self.control();
+        match key.code {
+            KeyCode::Char('[') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
+                self.cycle_tab(false)
             }
-            ActiveOverlay::Tracker => {
-                tracker::key(self, key);
-                return self.control();
+            KeyCode::Char(']') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
+                self.cycle_tab(true)
             }
-            ActiveOverlay::Generator => {
-                generator::key(self, key);
-                return self.control();
+            _ => {
+                files::key(self, key);
             }
-            // Help was handled at the top of `handle_key`; `?` opened it above.
-            ActiveOverlay::Help => return self.control(),
-            ActiveOverlay::Page(tab) => match key.code {
-                // Bare brackets switch main tabs. Shift+[ / Shift+] (reported as
-                // `[`/`]` with SHIFT, or as `{`/`}`) must not: on the Library tab
-                // they fall through to the Library handler, which owns them.
-                KeyCode::Char('[') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
-                    self.set_tab(tab.previous())
-                }
-                KeyCode::Char(']') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
-                    self.set_tab(tab.next())
-                }
-                _ => {
-                    self.handle_page_key(key);
-                }
-            },
         }
-        self.control()
     }
 
     fn control(&self) -> Control {
@@ -206,8 +300,7 @@ impl App {
             // Chat keys already ran in the focus intercept above; reaching
             // the page key means they declined, so nothing remains to do.
             Tab::Chat => {}
-            // SFX is entered through the mode transition, never as a plain
-            // music page; the SFX branch handles every active SFX key.
+            // SFX is dispatched by the SFX-active layer, never as a music page.
             Tab::Sfx => {}
         }
     }
@@ -221,168 +314,7 @@ impl App {
 
     /// Whether a content-area overlay (help, regeneration, tracker, generator)
     /// owns input.
-    fn overlay_owns_input(&self) -> bool {
+    pub(crate) fn overlay_owns_input(&self) -> bool {
         !matches!(self.active_overlay(), ActiveOverlay::Page(_))
-    }
-
-    /// Handle one mouse event against the latest render's registry.
-    pub(crate) fn handle_mouse(&mut self, mouse: MouseEvent) {
-        if self.dialog.is_some() || self.song_info || self.warnings_open {
-            return;
-        }
-        match mouse.kind {
-            MouseEventKind::Down(MouseButton::Left) => {
-                let column = mouse.column;
-                if let Some(action) = self.mouse.action_at(column, mouse.row) {
-                    // An overlay fills the content area and owns the tab row with it;
-                    // the strip stays live as the shell's shared instrument.
-                    if self.overlay_owns_input() && matches!(action, MouseAction::Tab(_)) {
-                        return;
-                    }
-                    self.run_mouse(action, column);
-                }
-            }
-            MouseEventKind::Down(MouseButton::Right) => {
-                if let Some(MouseAction::LibraryCell { row, column }) =
-                    self.mouse.action_at(mouse.column, mouse.row)
-                {
-                    library::cell_right_click(self, row, column);
-                }
-            }
-            MouseEventKind::Drag(MouseButton::Left) => {
-                if let Some(handle) = self.play_drag {
-                    song::drag_range_handle(self, handle, mouse.column);
-                }
-            }
-            MouseEventKind::Up(_) => {
-                self.play_drag = None;
-                self.held_key = None;
-                self.audio.stop_preview();
-            }
-            MouseEventKind::ScrollUp => self.wheel(mouse.column, mouse.row, -3),
-            MouseEventKind::ScrollDown => self.wheel(mouse.column, mouse.row, 3),
-            _ => {}
-        }
-    }
-
-    fn wheel(&mut self, column: u16, row: u16, delta: i32) {
-        if self.help_open {
-            // Only the help target pages, one page per event; the list delta
-            // magnitude is ignored. Anything else — the strip, or a scroll
-            // target left over from before help's first draw — is inert, so
-            // the wheel never falls through to a list beneath help. The page
-            // count guard mirrors the Up/Down keys, including before the
-            // first draw stores a count.
-            if matches!(
-                self.mouse.wheel_at(column, row),
-                Some(MouseAction::Scroll(ListId::Help))
-            ) {
-                if delta > 0 {
-                    if self.help_page + 1 < self.help_page_count {
-                        self.help_page += 1;
-                    }
-                } else if delta < 0 {
-                    self.help_page = self.help_page.saturating_sub(1);
-                }
-            }
-            return;
-        }
-        let Some(action) = self.mouse.wheel_at(column, row) else {
-            return;
-        };
-        match action {
-            MouseAction::Scroll(ListId::Files) => {
-                move_selection(&mut self.file_selection, self.files.len(), delta)
-            }
-            MouseAction::Scroll(ListId::Templates) => {
-                move_selection(&mut self.template_selection, self.templates.len(), delta)
-            }
-            MouseAction::Scroll(ListId::Chat) => chat::scroll_by(self, delta),
-            _ => {}
-        }
-    }
-
-    fn run_mouse(&mut self, action: MouseAction, click_column: u16) {
-        match action {
-            MouseAction::Tab(tab) => self.set_tab(tab),
-            MouseAction::FileRow(index) => {
-                self.file_selection = index;
-            }
-            MouseAction::TemplateRow(index) => {
-                self.template_selection = index;
-            }
-            MouseAction::FileCommand(command) => self.file_command(command),
-            MouseAction::ConfigCommand(command) => self.config_command(command),
-            MouseAction::Export => export::export(self),
-            MouseAction::SongPatternRow(index) => {
-                self.song_focus = song::SongPane::Pool;
-                self.pool_selection = self
-                    .song
-                    .as_ref()
-                    .and_then(|song| self.cached_song_rows(song).pool_id(index));
-            }
-            MouseAction::SongSlotRow(index) => {
-                self.stop_playback_if_song();
-                self.song_focus = song::SongPane::Arrangement;
-                self.arrangement_selection = index;
-            }
-            MouseAction::SongPattern(command) => song::command(self, command),
-            MouseAction::PlayRangeTie => {
-                self.play_drag = Some(song::PlayDrag::Tie {
-                    column: click_column,
-                });
-            }
-            MouseAction::PlayRangeStart => {
-                self.play_drag = Some(song::PlayDrag::Handle(song::RangeHandle::Start));
-            }
-            MouseAction::PlayRangeEnd => {
-                self.play_drag = Some(song::PlayDrag::Handle(song::RangeHandle::End));
-            }
-            MouseAction::StripKey(note) => {
-                self.held_key = Some(note);
-                self.last_strip_note = Some(note);
-                self.audition(note);
-            }
-            MouseAction::OctaveDown => self.shift_active_octave(-1),
-            MouseAction::OctaveUp => self.shift_active_octave(1),
-            MouseAction::Scroll(_) => {}
-            MouseAction::LibrarySubtab(index) => library::subtab_click(self, index),
-            MouseAction::LibraryItem(index) => library::item_click(self, index),
-            MouseAction::LibraryField(row) => library::field_click(self, row),
-            MouseAction::LibraryEntry(index) => library::entry_click(self, index),
-            MouseAction::LibraryCell { row, column } => library::cell_click(self, row, column),
-            MouseAction::LibraryAction(index) => library::action_click(self, index),
-            MouseAction::ChatFocusTranscript => {
-                chat::set_focus(self, super::chat::ChatFocus::Transcript)
-            }
-            MouseAction::ChatFocusSessionId => {
-                chat::set_focus(self, super::chat::ChatFocus::SessionId)
-            }
-            MouseAction::ChatFocusInput => chat::set_focus(self, super::chat::ChatFocus::Input),
-            MouseAction::SfxTempo => self.open_sfx_tempo_editor(),
-        }
-    }
-
-    fn file_command(&mut self, command: FileCommand) {
-        match command {
-            FileCommand::New => self.request_new(),
-            FileCommand::Open => self.open_selected_song(),
-            FileCommand::Save => self.save_song_action(),
-            FileCommand::SaveAs => self.prompt_save_as(None),
-            FileCommand::Rename => self.prompt_rename_song(),
-            FileCommand::Delete => self.prompt_delete_song(),
-            FileCommand::Refresh => files::refresh(self),
-        }
-    }
-
-    fn config_command(&mut self, command: ConfigCommand) {
-        match command {
-            ConfigCommand::New => self.prompt_new_template(),
-            ConfigCommand::SaveFromSong => self.save_template_from_song(),
-            ConfigCommand::ApplyToSong => self.apply_template_to_song(),
-            ConfigCommand::Rename => self.prompt_rename_template(),
-            ConfigCommand::Delete => self.prompt_delete_template(),
-            ConfigCommand::Refresh => configs::refresh(self),
-        }
     }
 }

@@ -9,8 +9,7 @@ use crate::ui::sfx::SfxFocus;
 use crate::ui::test_support::{draw, row_text};
 
 fn enter_sfx(app: &mut crate::ui::App) {
-    app.set_tab(crate::ui::screen::Tab::Sfx);
-    assert!(app.sfx.is_some());
+    super::enter_sfx(app);
 }
 
 fn type_chars(app: &mut crate::ui::App, text: &str) {
@@ -335,9 +334,14 @@ fn focus_tab_help_precedence_and_text_bracket_typing() {
     assert!(!app.help_open);
 
     press(&mut app, KeyCode::Char('['));
-    assert_eq!(app.status_message(), Some("Close SFX to return to music"));
+    assert_eq!(app.tab(), crate::ui::screen::Tab::Files);
     press(&mut app, KeyCode::Char(']'));
-    assert_eq!(app.status_message(), Some("Close SFX to return to music"));
+    assert_eq!(app.tab(), crate::ui::screen::Tab::Sfx);
+    assert_eq!(
+        app.sfx_ui.focus,
+        SfxFocus::Grid,
+        "focus survives tab switch"
+    );
     press(&mut app, KeyCode::Char(' '));
     assert_eq!(
         app.status_message(),

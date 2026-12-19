@@ -119,6 +119,8 @@ pub fn draw_tabs(frame: &mut Frame, app: &App, area: Rect) {
     for (tab, _) in tab_rects(area) {
         let style = if tab == app.tab() {
             Style::default().add_modifier(Modifier::REVERSED | Modifier::BOLD)
+        } else if !app.tab_enabled(tab) {
+            Style::default().add_modifier(Modifier::DIM)
         } else {
             Style::default()
         };
@@ -131,7 +133,13 @@ pub fn draw_tabs(frame: &mut Frame, app: &App, area: Rect) {
 /// 80-column terminals show every advertised key whole.
 pub fn draw_hints(frame: &mut Frame, app: &App, area: Rect) {
     use ratatui::style::{Modifier, Style};
-    let text = if app.sfx.is_some() {
+    let text = if app.tab() == Tab::Files {
+        if area.width >= 100 {
+            "n new song  N new SFX  Enter open  F2 rename  Del delete  F5 refresh  [] tabs  ? help  Ctrl+S save"
+        } else {
+            "n song N SFX Enter open F2 rename Del delete F5 refresh [] tabs ? help"
+        }
+    } else if app.sfx.is_some() {
         if area.width >= 100 {
             "Tab focus F5 play F6 loop Ctrl+S save Ctrl+G convert Enter cell Alt+\u{2190}/\u{2192} octave Ctrl+W close ? help"
         } else {

@@ -18,6 +18,7 @@ mod tempo;
 
 use super::app::App;
 
+pub(crate) use command::key as command_key;
 pub(crate) use editor::selected_voice;
 pub(crate) use key::key;
 pub(crate) use render::draw;

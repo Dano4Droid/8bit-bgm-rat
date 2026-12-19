@@ -11,8 +11,7 @@ use crate::ui::strip::STRIP_WIDTH;
 use crate::ui::test_support::{Call, draw, row_text};
 
 fn enter(app: &mut crate::ui::App) {
-    app.set_tab(crate::ui::screen::Tab::Sfx);
-    assert!(app.sfx.is_some());
+    super::enter_sfx(app);
 }
 
 fn ctrl(app: &mut crate::ui::App, key: char) {

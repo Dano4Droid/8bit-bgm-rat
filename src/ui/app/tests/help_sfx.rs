@@ -58,12 +58,12 @@ fn sfx_help_covers_workflow_keys_precedence_messages_and_mode_lock() {
         "Tab toggle focus between the MML text pane and the grid",
         "Alt+Left/Right lower / raise the SFX entry octave O-1..O9",
         "? help opens this help from grid focus only; in the text pane and command overlay ? types normally; while help is open ? or Esc closes it, Up/Down or the wheel pages it, and every other key is ignored",
-        "[ / ] in the text pane and command overlay they type; from grid focus they show Close SFX to return to music and never switch tabs",
+        "[ / ] in the text pane and command overlay they type; from grid focus they cycle the enabled tabs between SFX and Files, skipping greyed music tabs",
         "Enter note on a note cell Enter starts or stops playback",
         "Enter command on a command cell Enter opens the command overlay when synced",
         "Up/Down select (clamped at the ends), PageUp/PageDown move ten, Home/End first/last, Enter load the selected SFX",
         "Esc cancel, F2 rename, Delete delete after Delete SFX <name>? with Delete / Cancel, R refresh the list",
-        "while SFX is active every other tab, music shortcut, Configs, Chat and song API operation is blocked",
+        "while SFX is active only SFX and Files stay enabled: every other tab, music shortcut, Configs, Chat and song API operation is blocked or greyed",
         "Close SFX to return to music",
         "not found: no song active (SFX mode)",
         "Save SFX as",
@@ -93,7 +93,8 @@ fn sfx_help_covers_workflow_keys_precedence_messages_and_mode_lock() {
         );
     }
     for binding in [
-        "while SFX is active other tabs show Close SFX to return to music",
+        "while SFX is active only SFX and Files are enabled and other tabs show Close SFX to return to music without switching",
+        "in music mode SFX is greyed and clicking it shows Open or create an SFX in Files",
         "in the SFX text pane ? types, and from SFX grid focus ? opens help",
         "Ctrl+S save the active document",
         "SFX mode one active document",

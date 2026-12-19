@@ -8,8 +8,7 @@ use crate::sfx::SfxService;
 use crate::ui::test_support::{draw, row_text};
 
 fn enter_sfx(app: &mut crate::ui::App) {
-    app.set_tab(crate::ui::screen::Tab::Sfx);
-    assert!(app.sfx.is_some());
+    super::enter_sfx(app);
 }
 
 fn ctrl(app: &mut crate::ui::App, key: char) {
@@ -69,7 +68,7 @@ fn narrow_80_columns_keep_header_hints_and_mode_lock_message_visible() {
 
     // Mode-lock message sits at the transient tail and stays visible at 80.
     press(&mut app, KeyCode::Tab);
-    press(&mut app, KeyCode::Char('['));
+    app.set_tab(crate::ui::screen::Tab::Song);
     let buffer = draw(&mut app, 80, 30);
     let status = row_text(&buffer, 0);
     assert!(

@@ -1,0 +1,177 @@
+//! Shell mouse dispatch: clicks, wheel and dragging against the latest render.
+
+use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+
+use super::app::App;
+use super::chat;
+use super::configs;
+use super::export;
+use super::files;
+use super::format::move_selection;
+use super::library;
+use super::mouse::{ConfigCommand, FileCommand, ListId, MouseAction};
+use super::song;
+
+impl App {
+    /// Handle one mouse event against the latest render's registry.
+    pub(crate) fn handle_mouse(&mut self, mouse: MouseEvent) {
+        if self.dialog.is_some() || self.song_info || self.warnings_open {
+            return;
+        }
+        match mouse.kind {
+            MouseEventKind::Down(MouseButton::Left) => {
+                let column = mouse.column;
+                if let Some(action) = self.mouse.action_at(column, mouse.row) {
+                    // An overlay fills the content area and owns the tab row with it;
+                    // the strip stays live as the shell's shared instrument.
+                    if self.overlay_owns_input() && matches!(action, MouseAction::Tab(_)) {
+                        return;
+                    }
+                    self.run_mouse(action, column);
+                }
+            }
+            MouseEventKind::Down(MouseButton::Right) => {
+                if let Some(MouseAction::LibraryCell { row, column }) =
+                    self.mouse.action_at(mouse.column, mouse.row)
+                {
+                    library::cell_right_click(self, row, column);
+                }
+            }
+            MouseEventKind::Drag(MouseButton::Left) => {
+                if let Some(handle) = self.play_drag {
+                    song::drag_range_handle(self, handle, mouse.column);
+                }
+            }
+            MouseEventKind::Up(_) => {
+                self.play_drag = None;
+                self.held_key = None;
+                self.audio.stop_preview();
+            }
+            MouseEventKind::ScrollUp => self.wheel(mouse.column, mouse.row, -3),
+            MouseEventKind::ScrollDown => self.wheel(mouse.column, mouse.row, 3),
+            _ => {}
+        }
+    }
+
+    fn wheel(&mut self, column: u16, row: u16, delta: i32) {
+        if self.help_open {
+            // Only the help target pages, one page per event; the list delta
+            // magnitude is ignored. Anything else — the strip, or a scroll
+            // target left over from before help's first draw — is inert, so
+            // the wheel never falls through to a list beneath help. The page
+            // count guard mirrors the Up/Down keys, including before the
+            // first draw stores a count.
+            if matches!(
+                self.mouse.wheel_at(column, row),
+                Some(MouseAction::Scroll(ListId::Help))
+            ) {
+                if delta > 0 {
+                    if self.help_page + 1 < self.help_page_count {
+                        self.help_page += 1;
+                    }
+                } else if delta < 0 {
+                    self.help_page = self.help_page.saturating_sub(1);
+                }
+            }
+            return;
+        }
+        let Some(action) = self.mouse.wheel_at(column, row) else {
+            return;
+        };
+        match action {
+            MouseAction::Scroll(ListId::Files) => {
+                move_selection(&mut self.file_selection, self.files.len(), delta)
+            }
+            MouseAction::Scroll(ListId::Templates) => {
+                move_selection(&mut self.template_selection, self.templates.len(), delta)
+            }
+            MouseAction::Scroll(ListId::Chat) => chat::scroll_by(self, delta),
+            _ => {}
+        }
+    }
+
+    fn run_mouse(&mut self, action: MouseAction, click_column: u16) {
+        match action {
+            MouseAction::Tab(tab) => self.set_tab(tab),
+            MouseAction::FileRow(index) => {
+                self.file_selection = index;
+            }
+            MouseAction::TemplateRow(index) => {
+                self.template_selection = index;
+            }
+            MouseAction::FileCommand(command) => self.file_command(command),
+            MouseAction::ConfigCommand(command) => self.config_command(command),
+            MouseAction::Export => export::export(self),
+            MouseAction::SongPatternRow(index) => {
+                self.song_focus = song::SongPane::Pool;
+                self.pool_selection = self
+                    .song
+                    .as_ref()
+                    .and_then(|song| self.cached_song_rows(song).pool_id(index));
+            }
+            MouseAction::SongSlotRow(index) => {
+                self.stop_playback_if_song();
+                self.song_focus = song::SongPane::Arrangement;
+                self.arrangement_selection = index;
+            }
+            MouseAction::SongPattern(command) => song::command(self, command),
+            MouseAction::PlayRangeTie => {
+                self.play_drag = Some(song::PlayDrag::Tie {
+                    column: click_column,
+                });
+            }
+            MouseAction::PlayRangeStart => {
+                self.play_drag = Some(song::PlayDrag::Handle(song::RangeHandle::Start));
+            }
+            MouseAction::PlayRangeEnd => {
+                self.play_drag = Some(song::PlayDrag::Handle(song::RangeHandle::End));
+            }
+            MouseAction::StripKey(note) => {
+                self.held_key = Some(note);
+                self.last_strip_note = Some(note);
+                self.audition(note);
+            }
+            MouseAction::OctaveDown => self.shift_active_octave(-1),
+            MouseAction::OctaveUp => self.shift_active_octave(1),
+            MouseAction::Scroll(_) => {}
+            MouseAction::LibrarySubtab(index) => library::subtab_click(self, index),
+            MouseAction::LibraryItem(index) => library::item_click(self, index),
+            MouseAction::LibraryField(row) => library::field_click(self, row),
+            MouseAction::LibraryEntry(index) => library::entry_click(self, index),
+            MouseAction::LibraryCell { row, column } => library::cell_click(self, row, column),
+            MouseAction::LibraryAction(index) => library::action_click(self, index),
+            MouseAction::ChatFocusTranscript => {
+                chat::set_focus(self, super::chat::ChatFocus::Transcript)
+            }
+            MouseAction::ChatFocusSessionId => {
+                chat::set_focus(self, super::chat::ChatFocus::SessionId)
+            }
+            MouseAction::ChatFocusInput => chat::set_focus(self, super::chat::ChatFocus::Input),
+            MouseAction::SfxTempo => self.open_sfx_tempo_editor(),
+        }
+    }
+
+    fn file_command(&mut self, command: FileCommand) {
+        match command {
+            FileCommand::New => self.request_new_song(),
+            FileCommand::NewSfx => self.request_new_sfx_from_files(),
+            FileCommand::Open => self.open_selected_song(),
+            FileCommand::Save => self.save_song_action(),
+            FileCommand::SaveAs => self.prompt_save_as(None),
+            FileCommand::Rename => self.prompt_rename_song(),
+            FileCommand::Delete => self.prompt_delete_song(),
+            FileCommand::Refresh => files::refresh(self),
+        }
+    }
+
+    fn config_command(&mut self, command: ConfigCommand) {
+        match command {
+            ConfigCommand::New => self.prompt_new_template(),
+            ConfigCommand::SaveFromSong => self.save_template_from_song(),
+            ConfigCommand::ApplyToSong => self.apply_template_to_song(),
+            ConfigCommand::Rename => self.prompt_rename_template(),
+            ConfigCommand::Delete => self.prompt_delete_template(),
+            ConfigCommand::Refresh => configs::refresh(self),
+        }
+    }
+}

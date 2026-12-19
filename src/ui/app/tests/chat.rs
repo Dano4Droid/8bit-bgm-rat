@@ -241,7 +241,7 @@ fn transcript_focus_restores_shell_meanings_of_question_and_brackets() {
     #[cfg(windows)]
     {
         press(&mut app, KeyCode::Char('['));
-        assert_eq!(app.tab(), Tab::Sfx, "[ cycles tabs again");
+        assert_eq!(app.tab(), Tab::Export, "[ skips greyed SFX");
     }
 }
 

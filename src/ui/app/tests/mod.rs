@@ -91,6 +91,8 @@ mod song_warnings_lifecycle;
 mod song_warnings_popup;
 mod song_warnings_support;
 mod status_duration;
+mod tab_key_routing;
+mod tab_navigation;
 mod tracker;
 mod tracker_spans;
 mod tracker_spans_focus;
@@ -142,6 +144,38 @@ pub fn press(app: &mut App, code: KeyCode) {
 
 pub fn press_with(app: &mut App, code: KeyCode, modifiers: KeyModifiers) {
     app.handle_key(KeyEvent::new(code, modifiers));
+}
+
+/// Enter SFX mode through the user-facing Files New SFX path.
+pub fn enter_sfx(app: &mut App) {
+    app.set_tab(crate::ui::screen::Tab::Files);
+    press(app, KeyCode::Char('N'));
+    assert!(app.sfx.is_some(), "SFX mode is active");
+    assert_eq!(app.tab(), crate::ui::screen::Tab::Sfx);
+}
+
+/// Click the center of a tab label in the current rendered tab row.
+pub fn click_tab_label(app: &mut App, label: &str) {
+    let buffer = draw(app, 120, 30);
+    let tabs = row_text(&buffer, 1);
+    let x = tabs
+        .find(&format!(" {label} "))
+        .unwrap_or_else(|| panic!("tab {label} in {tabs}")) as u16
+        + 1;
+    click(app, x, 1);
+}
+
+/// Find a rendered substring and click its first cell.
+pub fn click_text(app: &mut App, needle: &str) {
+    let buffer = draw(app, 120, 30);
+    for y in 0..30 {
+        let row = row_text(&buffer, y);
+        if let Some(x) = row.find(needle) {
+            click(app, x as u16 + 1, y);
+            return;
+        }
+    }
+    panic!("{needle} not found in rendered frame");
 }
 
 /// Open help with `?` and draw once so the renderer stores the page count.

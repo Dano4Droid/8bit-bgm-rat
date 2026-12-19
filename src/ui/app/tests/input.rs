@@ -36,14 +36,31 @@ fn brackets_cycle_music_tabs_to_the_sfx_boundary_and_keep_shift_meanings() {
     assert_eq!(app.tab(), Tab::Library);
     press(&mut app, KeyCode::Char(']'));
     assert_eq!(app.tab(), Tab::Export);
+    #[cfg(windows)]
+    {
+        press(&mut app, KeyCode::Char(']'));
+        assert_eq!(app.tab(), Tab::Chat, "] skips greyed SFX to Chat");
+        // Chat input owns printable keys; transcript focus restores shell
+        // bracket cycling, which then wraps past greyed SFX to Files.
+        press(&mut app, KeyCode::Tab);
+        press(&mut app, KeyCode::Tab);
+        press(&mut app, KeyCode::Char(']'));
+        assert_eq!(app.tab(), Tab::Files, "] wraps from Chat to Files");
+    }
+    #[cfg(not(windows))]
+    {
+        press(&mut app, KeyCode::Char(']'));
+        assert_eq!(app.tab(), Tab::Files, "] skips greyed SFX and wraps");
+    }
+    assert!(app.sfx.is_none(), "cycling never enters SFX");
+    assert!(app.song.is_some(), "the song stays open");
+    // `]` from Files cycles to Configs, still skipping SFX.
     press(&mut app, KeyCode::Char(']'));
-    assert_eq!(app.tab(), Tab::Sfx, "] enters SFX from Export");
-    assert!(app.sfx.is_some(), "SFX mode is active");
-    assert!(app.song.is_none(), "the song was dropped on entry");
-    // Text focus owns the brackets as typed MML now.
-    press(&mut app, KeyCode::Char(']'));
-    assert_eq!(app.tab(), Tab::Sfx, "no tab switch while SFX is active");
-    assert_eq!(app.sfx.as_ref().unwrap().voice(0), Some("]"));
+    assert_eq!(app.tab(), Tab::Configs);
+    // Text typed into the SFX tab can only happen after explicit entry;
+    // cycling never reaches SFX from music mode.
+    press(&mut app, KeyCode::Char('['));
+    assert_eq!(app.tab(), Tab::Files);
 
     let (_directory, mut app2, _log) = super::app();
     assert_eq!(app2.tab(), Tab::Song);

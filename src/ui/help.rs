@@ -21,7 +21,11 @@ const TOPICS: &[Topic] = &[
         blocks: &[
             TopicBlock::entry(
                 "[ / ]",
-                "previous / next tab; while SFX is active other tabs show Close SFX to return to music",
+                "previous / next enabled tab; greyed tabs are skipped and never switch",
+            ),
+            TopicBlock::entry(
+                "greyed tabs",
+                "in music mode SFX is greyed and clicking it shows Open or create an SFX in Files; while SFX is active only SFX and Files are enabled and other tabs show Close SFX to return to music without switching",
             ),
             TopicBlock::entry(
                 "?",
@@ -34,20 +38,23 @@ const TOPICS: &[Topic] = &[
             TopicBlock::entry("Esc", "close an overlay or dialog"),
             TopicBlock::entry(
                 "Ctrl+S",
-                "save the active document; while the Regeneration overlay is open, plain Ctrl+S toggles the seed at the pattern's existing seed instead and never saves",
+                "save the active document (the song or SFX; works on both SFX and Files tabs while an SFX is active); while the Regeneration overlay is open, plain Ctrl+S toggles the seed at the pattern's existing seed instead and never saves",
             ),
             TopicBlock::entry("Ctrl+Shift+S", "save as the active document"),
-            TopicBlock::entry("Ctrl+N", "new song, or a new SFX in SFX mode"),
+            TopicBlock::entry(
+                "Ctrl+N",
+                "follows the active document: a new song on the Song tab in music mode, or a new SFX on the SFX tab while an SFX is active",
+            ),
             TopicBlock::entry("Ctrl+Q", "quit, guarding the active song or SFX"),
             TopicBlock::entry("Ctrl+Z", "undo the active document"),
             TopicBlock::entry("Ctrl+Y", "redo the active document"),
             TopicBlock::entry(
                 "Alt+Left/Right",
-                "input octave; in SFX mode it shifts the SFX entry octave",
+                "input octave in music mode; on the SFX tab it shifts the SFX entry octave",
             ),
             TopicBlock::entry(
                 "SFX mode",
-                "one active document: the SFX tab swaps the song for one SFX, other tabs and music shortcuts show Close SFX to return to music, and Ctrl+W closes SFX; see SFX",
+                "one active document: SFX is entered from Files with New SFX (dirty-song guard first); while active only SFX and Files stay enabled, music tabs are greyed and show Close SFX to return to music, and Ctrl+W closes SFX; see the SFX topic",
             ),
         ],
     },
@@ -58,6 +65,11 @@ const TOPICS: &[Topic] = &[
             TopicBlock::entry("PageUp/PageDown", "move the selection by ten"),
             TopicBlock::entry("Home/End", "first or last selection"),
             TopicBlock::entry("Enter", "open the selected song"),
+            TopicBlock::entry("n", "new song (dirty guard; opens on the Song tab)"),
+            TopicBlock::entry(
+                "N",
+                "new untitled SFX (dirty-song guard; opens on the SFX tab)",
+            ),
             TopicBlock::entry("F2", "rename the selected song file"),
             TopicBlock::entry("Del", "delete the selected song file"),
             TopicBlock::entry("F5", "refresh the song list"),

@@ -12,8 +12,7 @@ use crate::ui::screen::Tab;
 use crate::ui::test_support::{draw, row_text};
 
 fn enter_sfx(app: &mut crate::ui::App) {
-    app.set_tab(Tab::Sfx);
-    assert!(app.sfx.is_some());
+    super::enter_sfx(app);
 }
 
 fn type_chars(app: &mut crate::ui::App, text: &str) {

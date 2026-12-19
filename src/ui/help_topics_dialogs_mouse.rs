@@ -13,7 +13,7 @@ pub const DIALOGS_TOPIC: Topic = Topic {
         TopicBlock::subheading("Dirty prompt"),
         TopicBlock::entry(
             "applies",
-            "quitting, new or open song, entering the SFX tab from a dirty song, and closing, new-ing or loading an SFX while it is dirty; Backspace/Delete/Left/Right/Home/End edit, Enter commits and Esc cancels; paste inserts through the field filter",
+            "quitting, new or open song, creating an SFX from Files with New SFX while the song is dirty, and closing, new-ing or loading an SFX while it is dirty; Backspace/Delete/Left/Right/Home/End edit, Enter commits and Esc cancels; paste inserts through the field filter",
         ),
         TopicBlock::entry("focus", "Save / Discard / Cancel starts on Cancel"),
         TopicBlock::entry("Left/Right", "move the selection"),
@@ -61,7 +61,7 @@ pub const MOUSE_TOPIC: Topic = Topic {
     blocks: &[
         TopicBlock::entry(
             "click",
-            "a tab label switches to that tab; while SFX is active other tabs show Close SFX to return to music; clicking the SFX header opens the shared-tempo prompt",
+            "a tab label switches to that tab unless greyed: in music mode the greyed SFX tab shows Open or create an SFX in Files without switching, and while SFX is active greyed music tabs show Close SFX to return to music without switching while Files stays enabled; clicking the SFX header opens the shared-tempo prompt",
         ),
         TopicBlock::entry(
             "click",

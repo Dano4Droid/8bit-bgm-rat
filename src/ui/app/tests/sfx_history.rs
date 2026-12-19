@@ -5,12 +5,10 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 use super::{paste, press, press_with, retype, type_text};
 use crate::sfx::SfxService;
 use crate::ui::dialog::Dialog;
-use crate::ui::screen::Tab;
 use crate::ui::sfx::SfxFocus;
 
 fn enter_sfx(app: &mut crate::ui::App) {
-    app.set_tab(Tab::Sfx);
-    assert!(app.sfx.is_some());
+    super::enter_sfx(app);
 }
 
 fn type_chars(app: &mut crate::ui::App, text: &str) {

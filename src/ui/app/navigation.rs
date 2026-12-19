@@ -4,20 +4,34 @@ use super::super::screen::Tab;
 use super::App;
 
 impl App {
+    /// Whether `tab` is functional with the active document.
+    ///
+    /// The single source of truth for tab dim styling, bracket cycling, tab
+    /// clicks and tab switching. A song document enables every tab except SFX;
+    /// an SFX document keeps only SFX and Files usable.
+    pub(crate) fn tab_enabled(&self, tab: Tab) -> bool {
+        match &self.sfx {
+            None => tab != Tab::Sfx,
+            Some(_) => {
+                // Only SFX and Files stay usable while an SFX document is
+                // active. The later Chat-in-SFX spec extends this enabled set
+                // here; Chat stays disabled until then.
+                matches!(tab, Tab::Sfx | Tab::Files)
+            }
+        }
+    }
+
     /// Switch tabs, dropping the previous screen's audition note and any preview.
     ///
-    /// While an SFX is active every other tab is blocked with a visible
-    /// message; entering the SFX tab from music first runs the music dirty
-    /// guard and swaps the single active document.
+    /// Disabled tabs never switch: they only show status feedback. Switching
+    /// never enters SFX or drops a document; SFX entry is a Files action.
     pub(crate) fn set_tab(&mut self, tab: Tab) {
-        if self.sfx.is_some() {
-            if tab != Tab::Sfx {
+        if !self.tab_enabled(tab) {
+            if self.sfx.is_some() {
                 self.set_status("Close SFX to return to music");
+            } else {
+                self.set_status("Open or create an SFX in Files");
             }
-            return;
-        }
-        if tab == Tab::Sfx {
-            self.request_enter_sfx();
             return;
         }
         if self.tab == tab {
@@ -33,6 +47,27 @@ impl App {
         if tab == Tab::Chat {
             // Chat activation focuses the input and lazily starts the API.
             super::super::chat::activate(self);
+        }
+    }
+
+    /// Move to the next/previous enabled tab, wrapping and skipping disabled
+    /// tabs.
+    pub(crate) fn cycle_tab(&mut self, forward: bool) {
+        let mut candidate = if forward {
+            self.tab.next()
+        } else {
+            self.tab.previous()
+        };
+        for _ in 0..Tab::ALL.len() {
+            if self.tab_enabled(candidate) {
+                self.set_tab(candidate);
+                return;
+            }
+            candidate = if forward {
+                candidate.next()
+            } else {
+                candidate.previous()
+            };
         }
     }
 
