@@ -278,17 +278,33 @@ fn a_failing_song_source_empties_only_songs_and_shows_an_error_status() {
 }
 
 #[test]
-fn song_only_rename_and_delete_ignore_selected_sfx_rows() {
+fn rename_and_delete_act_on_selected_sfx_rows_and_enter_opens_them() {
+    use crate::ui::dialog::Dialog;
+
     let (directory, mut app, _log) = app();
     seed_song(directory.path(), "Alpha");
     seed_sfx(directory.path(), "Zap");
     app.set_tab(Tab::Files);
     app.file_selection = 1;
     assert_eq!(app.files[app.file_selection].kind, FileKind::Sfx);
+
     press(&mut app, KeyCode::F(2));
+    match app.dialog.as_ref().expect("rename SFX prompt") {
+        Dialog::Text { title, field, .. } => {
+            assert_eq!(title, "Rename SFX");
+            assert_eq!(field.value(), "Zap");
+        }
+        other => panic!("expected Rename SFX, got {other:?}"),
+    }
+    press(&mut app, KeyCode::Esc);
     press(&mut app, KeyCode::Delete);
-    assert!(app.dialog.is_none(), "song actions are no-ops on SFX rows");
-    assert_eq!(app.filename(), None);
+    match app.dialog.as_ref().expect("delete SFX confirm") {
+        Dialog::Confirm { confirm, .. } => {
+            assert!(confirm.prompt.contains("Delete SFX Zap"), "{confirm:?}");
+        }
+        other => panic!("expected delete confirm, got {other:?}"),
+    }
+    press(&mut app, KeyCode::Esc);
     assert!(song_path(directory.path(), "Alpha").exists());
     assert_eq!(app.tab(), Tab::Files);
 

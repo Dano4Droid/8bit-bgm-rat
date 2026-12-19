@@ -143,6 +143,12 @@ impl FileRow {
 /// exists; otherwise the previous index clamps to the new length. A failing
 /// source empties only its group and shows an error status.
 pub fn refresh(app: &mut App) {
+    refresh_with_selection(app, None);
+}
+
+/// Refresh the list and select `(kind, name)` when it is present, otherwise
+/// fall back to the normal same-file or clamped-index rule.
+pub fn refresh_with_selection(app: &mut App, prefer: Option<(FileKind, &str)>) {
     let previous_index = app.file_selection;
     let previous_selection = app
         .files
@@ -167,11 +173,18 @@ pub fn refresh(app: &mut App) {
     let mut rows: Vec<FileRow> = songs;
     rows.extend(sfx);
     app.files = rows;
-    app.file_selection = previous_selection
+    app.file_selection = prefer
         .and_then(|(kind, name)| {
             app.files
                 .iter()
                 .position(|row| row.kind == kind && row.name == name)
+        })
+        .or_else(|| {
+            previous_selection.and_then(|(kind, name)| {
+                app.files
+                    .iter()
+                    .position(|row| row.kind == kind && row.name == name)
+            })
         })
         .unwrap_or_else(|| previous_index.min(app.files.len().saturating_sub(1)));
     app.file_scroll = app.file_scroll.min(app.file_selection);
@@ -250,8 +263,8 @@ pub fn key(app: &mut App, key: ratatui::crossterm::event::KeyEvent) -> bool {
         KeyCode::Home => app.file_selection = 0,
         KeyCode::End => app.file_selection = app.files.len().saturating_sub(1),
         KeyCode::Enter => app.open_selected_row(),
-        KeyCode::F(2) => app.prompt_rename_song(),
-        KeyCode::Delete => app.prompt_delete_song(),
+        KeyCode::F(2) => app.prompt_rename_selected_file(),
+        KeyCode::Delete => app.prompt_delete_selected_file(),
         KeyCode::F(5) => refresh(app),
         KeyCode::Char('n') => app.request_new_song(),
         KeyCode::Char('N') => app.request_new_sfx_from_files(),

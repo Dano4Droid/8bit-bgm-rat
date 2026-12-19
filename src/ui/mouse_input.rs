@@ -158,8 +158,8 @@ impl App {
             FileCommand::Open => self.open_selected_row(),
             FileCommand::Save => self.save_active_document(),
             FileCommand::SaveAs => self.prompt_save_as_active_document(),
-            FileCommand::Rename => self.prompt_rename_song(),
-            FileCommand::Delete => self.prompt_delete_song(),
+            FileCommand::Rename => self.prompt_rename_selected_file(),
+            FileCommand::Delete => self.prompt_delete_selected_file(),
             FileCommand::Refresh => files::refresh(self),
         }
     }

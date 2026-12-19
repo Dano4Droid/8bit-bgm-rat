@@ -62,8 +62,8 @@ one table, songs first and then SFX, each group sorted case-insensitively by nam
 are name (song title or file name for songs, file name for SFX), kind (`song` or `sfx`),
 BPM, bar count, pattern count and modified time; SFX rows show `-` for BPM, bars and
 patterns without parsing the files. It is the place to open or create either document
-kind and to save the active document; rename and delete currently act on song files. A
-saved SFX row can be opened with no active SFX document, and opening it enters SFX mode.
+kind, to save the active document, and to rename or delete either kind. A saved SFX row
+can be renamed or deleted with no active SFX document, and opening it enters SFX mode.
 
 - `Up` / `Down`, `PageUp` / `PageDown`, `Home` / `End` move the selection.
 - `Enter` opens the selected song or saved SFX. It first guards the active document (the
@@ -78,19 +78,24 @@ saved SFX row can be opened with no active SFX document, and opening it enters S
 - `n` opens a new song on the Song tab guarded by the active document's dirty guard;
   `N` opens a new untitled SFX on the SFX tab in Neutral focus, guarded the same way.
   While an SFX is active, `Ctrl+N` is New SFX; in music mode it is New Song.
-- `F2` renames the selected song file, `Delete` deletes the selected song file after a
-  confirmation, and `F5` rescans the song and SFX lists.
+- `F2` renames the selected song or saved SFX file, and `Delete` deletes the selected
+  row after a confirmation (`Delete song <name>?` or `Delete SFX <name>?`). Renaming the
+  open file rebinds it; deleting the open song leaves an untitled dirty song, while
+  deleting the open SFX clears its filename/saved binding and keeps the editor open and
+  dirty in SFX mode. Deleting an inactive row only updates the list. `F5` rescans the
+  song and SFX lists, keeping the selection on the same file or clamping it.
 - The button row runs `New Song`, `New SFX`, `Open`, `Save`, `Save As`, `Rename`,
   `Delete` and `Refresh`. `New Song` and `New SFX` follow the same guard and destination
   rules as `n` and `N`. `Open` opens the selected row, `Save` writes the active document
   (the song or the active SFX, asking for a name when untitled), and `Save As` always asks
-  for a name for the active document. The list refreshes after open, new and save
-  mutations.
+  for a name for the active document. The list refreshes after open, new, save, rename
+  and delete mutations; SFX rename and delete work in music mode through the stateless
+  workspace SFX path.
 - Click a row to select it, click a button to run it, and scroll the wheel over the table
   to move the selection; the mouse buttons act on the selected row.
-- Renaming or deleting files never mutates the open document, its dirty flag or its
-  filename. While Files is focused with an SFX active, the status line keeps describing
-  that active SFX document.
+- Renaming or deleting an inactive file never mutates the open document, its dirty flag
+  or its filename. While Files is focused with an SFX active, the status line keeps
+  describing that active SFX document.
 
 ### Configs
 

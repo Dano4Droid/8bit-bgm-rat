@@ -1,10 +1,26 @@
 //! SFX saved-file rename and delete lifecycle on the service seam.
 
+use std::path::Path;
+
 use super::super::error::SfxError;
 use super::super::storage;
 use super::{SfxService, validate_sfx_name};
 
 impl SfxService {
+    /// Rename saved file `name` in `workspace` without an active document.
+    pub fn rename_workspace(
+        workspace: &Path,
+        name: &str,
+        new_name: &str,
+        overwrite: bool,
+    ) -> Result<bool, SfxError> {
+        storage::rename_sfx(workspace, name, new_name, overwrite)
+    }
+
+    /// Delete saved file `name` in `workspace` without an active document.
+    pub fn delete_workspace(workspace: &Path, name: &str, confirmed: bool) -> Result<(), SfxError> {
+        delete_saved(workspace, name, confirmed)
+    }
     /// Rename the active bound saved file; an untitled SFX is refused with
     /// the `save first` status text.
     pub fn rename_active(&mut self, new_name: &str, overwrite: bool) -> Result<(), SfxError> {
@@ -46,14 +62,8 @@ impl SfxService {
     /// as an untitled dirty SFX; deleting another file leaves active state
     /// alone.
     pub fn delete(&mut self, name: &str, confirmed: bool) -> Result<(), SfxError> {
-        validate_sfx_name(name)?;
-        if !confirmed {
-            return Err(SfxError::ConfirmationNeeded {
-                message: format!("deleting SFX \"{name}\" requires confirmation"),
-            });
-        }
         let was_active = self.is_bound(name);
-        storage::delete_sfx(&self.workspace, name)?;
+        delete_saved(&self.workspace, name, confirmed)?;
         if was_active {
             self.filename = None;
             self.saved = None;
@@ -68,4 +78,14 @@ impl SfxService {
             .as_deref()
             .is_some_and(|bound| bound.eq_ignore_ascii_case(name))
     }
+}
+
+fn delete_saved(workspace: &Path, name: &str, confirmed: bool) -> Result<(), SfxError> {
+    validate_sfx_name(name)?;
+    if !confirmed {
+        return Err(SfxError::ConfirmationNeeded {
+            message: format!("deleting SFX \"{name}\" requires confirmation"),
+        });
+    }
+    storage::delete_sfx(workspace, name)
 }

@@ -36,14 +36,6 @@ impl App {
         self.set_status("Loaded");
     }
 
-    /// The selected Files row when it is a song; SFX rows are ignored by
-    /// song-only row actions.
-    fn selected_song_row(&self) -> Option<&super::files::FileRow> {
-        self.files
-            .get(self.file_selection)
-            .filter(|row| row.kind == super::files::FileKind::Song)
-    }
-
     /// Open the selected Files row of either kind, running its dirty guard.
     pub(crate) fn open_selected_row(&mut self) {
         let Some(row) = self.files.get(self.file_selection) else {
@@ -264,27 +256,62 @@ impl App {
         }
     }
 
-    pub(crate) fn prompt_rename_song(&mut self) {
-        let Some(row) = self.selected_song_row() else {
+    /// Prompt to rename the selected Files row of either kind, using the
+    /// row's own file name. No selection is a silent no-op.
+    pub(crate) fn prompt_rename_selected_file(&mut self) {
+        let Some((kind, name)) = self
+            .files
+            .get(self.file_selection)
+            .map(|row| (row.kind, row.name.clone()))
+        else {
             return;
         };
-        let name = row.name.clone();
-        self.dialog = Some(Dialog::text_name(
-            "Rename song",
-            &name,
-            super::dialog::TextAction::RenameSong(name.clone()),
-        ));
+        match kind {
+            super::files::FileKind::Song => {
+                self.dialog = Some(Dialog::text_name(
+                    "Rename song",
+                    &name,
+                    super::dialog::TextAction::RenameSong(name.clone()),
+                ));
+            }
+            super::files::FileKind::Sfx => {
+                self.stop_if_active_name(&name);
+                self.dialog = Some(Dialog::text(
+                    "Rename SFX",
+                    &name,
+                    super::dialog::TextAction::RenameSfx(name.clone()),
+                ));
+            }
+        }
     }
 
-    pub(crate) fn prompt_delete_song(&mut self) {
-        let Some(row) = self.selected_song_row() else {
+    /// Confirm deleting the selected Files row of either kind. No selection
+    /// is a silent no-op.
+    pub(crate) fn prompt_delete_selected_file(&mut self) {
+        let Some((kind, name)) = self
+            .files
+            .get(self.file_selection)
+            .map(|row| (row.kind, row.name.clone()))
+        else {
             return;
         };
-        self.dialog = Some(Dialog::confirm(
-            format!("Delete song {}?", row.name),
-            &["Delete", "Cancel"],
-            super::dialog::ConfirmAction::DeleteSong(row.name.clone()),
-        ));
+        match kind {
+            super::files::FileKind::Song => {
+                self.dialog = Some(Dialog::confirm(
+                    format!("Delete song {name}?"),
+                    &["Delete", "Cancel"],
+                    super::dialog::ConfirmAction::DeleteSong(name),
+                ));
+            }
+            super::files::FileKind::Sfx => {
+                self.stop_if_active_name(&name);
+                self.dialog = Some(Dialog::confirm(
+                    format!("Delete SFX {name}?"),
+                    &["Delete", "Cancel"],
+                    super::dialog::ConfirmAction::DeleteSfx(name),
+                ));
+            }
+        }
     }
 
     pub(crate) fn prompt_new_template(&mut self) {

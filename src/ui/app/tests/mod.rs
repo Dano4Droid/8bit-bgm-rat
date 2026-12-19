@@ -32,6 +32,7 @@ mod derived_rows_runtime;
 mod derived_rows_support;
 mod effective_tempo;
 mod files_actions;
+mod files_manage;
 mod files_open_failures;
 mod files_open_switch;
 mod files_table;

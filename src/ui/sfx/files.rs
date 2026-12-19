@@ -2,6 +2,7 @@
 
 use super::super::app::App;
 use super::super::dialog::{ConfirmAction, Dialog, TextAction};
+use super::super::files;
 use super::super::screen::Tab;
 use super::SfxPicker;
 use crate::sfx::SfxService;
@@ -116,16 +117,15 @@ impl App {
         let result = match self.sfx.as_mut() {
             Some(sfx) if active_old => sfx.rename_active(new, false),
             Some(sfx) => sfx.rename(old, new, false).map(|_| ()),
-            None => {
-                self.set_status("no SFX is active");
-                return false;
-            }
+            None => SfxService::rename_workspace(&self.dir, old, new, false).map(|_| ()),
         };
         match result {
             Ok(()) => {
-                if self.refresh_sfx_picker(Some(new)) {
-                    self.set_status(format!("Renamed SFX {old} to {new}"));
+                self.set_status(format!("Renamed SFX {old} to {new}"));
+                if self.sfx_ui.picker.is_some() {
+                    self.refresh_sfx_picker(Some(new));
                 }
+                files::refresh_with_selection(self, Some((files::FileKind::Sfx, new)));
                 true
             }
             Err(error) => {
@@ -143,16 +143,15 @@ impl App {
         }
         let result = match self.sfx.as_mut() {
             Some(sfx) => sfx.delete(name, true),
-            None => {
-                self.set_status("no SFX is active");
-                return false;
-            }
+            None => SfxService::delete_workspace(&self.dir, name, true),
         };
         match result {
             Ok(()) => {
-                if self.refresh_sfx_picker(None) {
-                    self.set_status(format!("Deleted SFX {name}"));
+                self.set_status(format!("Deleted SFX {name}"));
+                if self.sfx_ui.picker.is_some() {
+                    self.refresh_sfx_picker(None);
                 }
+                files::refresh(self);
                 true
             }
             Err(error) => {
@@ -170,7 +169,7 @@ impl App {
         })
     }
 
-    fn stop_if_active_name(&mut self, name: &str) {
+    pub(crate) fn stop_if_active_name(&mut self, name: &str) {
         if self.sfx_name_is_active(name) {
             self.stop_sfx_playback_for_edit();
         }

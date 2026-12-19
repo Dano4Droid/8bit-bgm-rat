@@ -80,8 +80,11 @@ const TOPICS: &[Topic] = &[
                 "N",
                 "new untitled SFX (dirty guard on the active document; opens on the SFX tab in Neutral focus)",
             ),
-            TopicBlock::entry("F2", "rename the selected song file"),
-            TopicBlock::entry("Del", "delete the selected song file"),
+            TopicBlock::entry("F2", "rename the selected song or saved SFX file"),
+            TopicBlock::entry(
+                "Del",
+                "delete the selected song or saved SFX file after a confirmation",
+            ),
             TopicBlock::entry("F5", "refresh the song and SFX lists"),
         ],
     },

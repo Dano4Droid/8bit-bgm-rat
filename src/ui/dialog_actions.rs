@@ -116,7 +116,10 @@ impl App {
                     },
                 ) {
                     Ok(_) => {
-                        super::files::refresh(self);
+                        super::files::refresh_with_selection(
+                            self,
+                            Some((super::files::FileKind::Song, value)),
+                        );
                         true
                     }
                     Err(error) => {

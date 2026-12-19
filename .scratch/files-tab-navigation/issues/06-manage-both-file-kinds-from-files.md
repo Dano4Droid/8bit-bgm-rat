@@ -4,13 +4,13 @@
 
 **Blocked by:** 04: Files table lists songs and SFX in one combined table
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] F2/Rename on a selected song row or SFX row prompts and renames that file with existing validation/confirmation rules; renaming the open song or open SFX rebinds the active document; after success the list refreshes and selection follows the renamed file.
-- [ ] SFX rename works in music mode with no active SFX document via the stateless SFX path.
-- [ ] Del/Delete on a selected song row or SFX row confirms and deletes that file; deleting the open song leaves an untitled dirty song; deleting the open SFX clears its binding while the SFX editor stays open and dirty in SFX mode; deleting an inactive row only updates the list; the list refreshes and selection follows the same file or clamps.
-- [ ] SFX delete works in music mode with no active SFX document via the stateless SFX path.
-- [ ] F5 and Refresh reload both groups, including SFX rows with no active SFX document; selection follows the same file (kind + name) when present else clamps the old index to the new length, and scroll keeps the selection visible.
-- [ ] Rename, Delete, and Refresh with no selection or an empty table are no-ops (no dialog, no status change).
-- [ ] A failing list source empties only its group and shows an error status while the other group still renders.
-- [ ] App-seam tests cover rename/delete for both kinds (including active-file binding cases and music-mode stateless SFX operations), Refresh both groups, selection follow/clamp, and no-op selection cases; relevant help/hint text updated; formatter clean and affected tests green.
+- [x] F2/Rename on a selected song row or SFX row prompts and renames that file with existing validation/confirmation rules; renaming the open song or open SFX rebinds the active document; after success the list refreshes and selection follows the renamed file.
+- [x] SFX rename works in music mode with no active SFX document via the stateless SFX path.
+- [x] Del/Delete on a selected song row or SFX row confirms and deletes that file; deleting the open song leaves an untitled dirty song; deleting the open SFX clears its binding while the SFX editor stays open and dirty in SFX mode; deleting an inactive row only updates the list; the list refreshes and selection follows the same file or clamps.
+- [x] SFX delete works in music mode with no active SFX document via the stateless SFX path.
+- [x] F5 and Refresh reload both groups, including SFX rows with no active SFX document; selection follows the same file (kind + name) when present else clamps the old index to the new length, and scroll keeps the selection visible.
+- [x] Rename, Delete, and Refresh with no selection or an empty table are no-ops (no dialog, no status change).
+- [x] A failing list source empties only its group and shows an error status while the other group still renders.
+- [x] App-seam tests cover rename/delete for both kinds (including active-file binding cases and music-mode stateless SFX operations), Refresh both groups, selection follow/clamp, and no-op selection cases; relevant help/hint text updated; formatter clean and affected tests green.
