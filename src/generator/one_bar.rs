@@ -107,7 +107,7 @@ pub struct RegenerationInput<'a> {
 ///
 /// The caller supplies the effective params (origin params plus any overlay overrides),
 /// the current song chord progression for an empty-span fallback, and the new seed
-/// (`origin.seed + 1` for a re-roll, or the same seed for `Ctrl+Shift+R`). The rows read
+/// (`origin.seed + 1` for a re-roll, or the same seed when keep-seed is requested). The rows read
 /// are the pattern's stored regen rows: see `stored_rows`. The fresh origin carries
 /// the pattern's stored entries forward unchanged: see `provenance_entries`.
 pub fn regenerate_pattern(

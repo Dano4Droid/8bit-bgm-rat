@@ -72,15 +72,11 @@ pub const TRACKER_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "Ctrl+R",
-            "regenerate the pattern with a new seed (stored seed plus one), applying this pattern's retained Regeneration form overrides and freeze; an explicit retained seed is sent as-is",
-        ),
-        TopicBlock::entry(
-            "Ctrl+Shift+R",
-            "regenerate the pattern keeping its stored seed, applying the retained overrides and freeze; an explicit retained seed is sent as-is",
+            "regenerate the current pattern using its retained Regeneration form verbatim: an explicit retained seed is sent as-is (keep seed off), a blank retained seed uses the retained keep seed toggle (off next seed, on stored seed), and retained overrides and freeze always apply; with no retained form it uses a new seed, no overrides and no freeze; Ctrl+Shift+R is ignored in the tracker with no action or status",
         ),
         TopicBlock::entry(
             "Ctrl+E",
-            "open the Regeneration overlay for the current pattern, prefilled with that pattern's retained settings",
+            "open the Regeneration overlay for the current pattern, prefilled with that pattern's retained settings; Esc or Close keeps the entered seed, keep seed, overrides and freeze for Ctrl+R without regenerating",
         ),
         TopicBlock::entry("Ctrl+B", "rebuild the accompaniment, keeping the melody"),
         TopicBlock::entry("Ctrl+Z/Y", "undo / redo"),

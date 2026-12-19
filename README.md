@@ -648,11 +648,13 @@ pattern's slot in song playback.
   that row (never later than the cursor).
 - `Ctrl+C` copies the current block, `Ctrl+V` pastes it at the cursor (refused when it would
   leave the grid or the lane columns), and `Ctrl+O` / `Ctrl+I` transpose.
-- `Ctrl+R` regenerates the pattern with a new seed and `Ctrl+Shift+R` regenerates with the
-  stored seed; both apply the current pattern's retained Regeneration-overlay overrides
-  and freeze, and an explicit retained seed is sent unchanged (see Regeneration below).
-  `Ctrl+E` opens that overlay for the current pattern; `Ctrl+B` rebuilds the accompaniment
-  while keeping the melody.
+- `Ctrl+R` regenerates the current pattern using its retained Regeneration-overlay form
+  verbatim: an explicit retained seed is sent with `keep_seed: false`, a blank retained
+  seed uses the retained `keep seed` toggle (off draws the next seed, on keeps the stored
+  seed), and retained overrides and freeze always apply. With no retained form it draws the
+  next seed with no overrides and empty freeze. `Ctrl+Shift+R` is unbound in the Tracker and
+  ignored with no action or status. `Ctrl+E` opens that overlay for the current pattern;
+  `Ctrl+B` rebuilds the accompaniment while keeping the melody.
 - `Ctrl+Z` / `Ctrl+Y` undo and redo.
 - `Ctrl+K` opens the chord-span editor for the current pattern (see below). Opening it is
   refused while playback runs.
@@ -806,9 +808,11 @@ inert, and there are no mouse actions inside the overlay), with one global-key e
 plain `Ctrl+S` toggles the seed freeze as described below instead of saving, while
 `Ctrl+Shift+S` and uppercase-Control-`S` encodings keep the global save/Save As path.
 `Esc` or the `Close` action row
-closes it with no song side effects and restores the previous screen and selection;
-Song-tab overlays start from the default form every time and never write Tracker retained
-settings, so closing one discards the entered values.
+closes it with no song side effects and restores the previous screen and selection. For a
+Tracker-opened overlay, `Esc` and `Close` keep the entered values (seed, `keep seed`,
+overrides and freeze) for `Ctrl+R` without regenerating — they do not reset or discard
+them; Song-tab overlays start from the default form every time and never write Tracker
+retained settings, so closing one discards the entered values.
 
 Rows are a seed field and `keep seed` toggle, all twelve partial overrides with an
 `unchanged` sentinel, the ten freeze toggles, and the action rows `Preview candidate`,
@@ -882,10 +886,13 @@ changing stale-target refusal behavior.
 Closing a Tracker-originated overlay (`Esc` or `Close`; a commit keeps it open) stores the
 current form in memory under the Tracker's pattern id: the optional explicit seed, the
 keep-seed state for a blank seed, the explicitly set overrides and the freeze selection.
-The preview/dry-run flag and result are never retained. `Ctrl+E` reopens prefilled from
-that form, and the Tracker's `Ctrl+R` / `Ctrl+Shift+R` apply the retained overrides and
-freeze. An explicit retained seed is sent by both quick keys with `keep_seed: false`; a
-blank seed keeps their usual meaning (`Ctrl+R` next seed, `Ctrl+Shift+R` keep current).
+`Esc` keeps those values for `Ctrl+R` rather than resetting them. The preview/dry-run flag
+and result are never retained. `Ctrl+E` reopens prefilled from that form, and the Tracker's
+single `Ctrl+R` applies the retained form verbatim: an explicit retained seed is sent with
+`keep_seed: false`, a blank retained seed uses the retained `keep seed` toggle (off draws
+the next seed, on keeps the stored seed), and retained overrides and freeze always apply.
+With no retained form `Ctrl+R` draws the next seed with no overrides and empty freeze;
+`Ctrl+Shift+R` is unbound in the Tracker and ignored with no action or status.
 
 Retained settings survive repeated quick regenerations, previews, commits, ordinary edits
 and undo/redo while the same pattern stays open. They are discarded on `Esc` when an

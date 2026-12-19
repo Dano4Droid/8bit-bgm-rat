@@ -99,6 +99,10 @@ fn the_complete_keymap_covers_every_topic_subheading_and_representative_binding(
         "Preview candidate dry-run with the current form; renders Preview — seed <seed>",
         "an aligned header line labels the editable value column and the read-only when not overridden column",
         "every override row shows the value regeneration would inherit if left unchanged",
+        "Ctrl+R regenerate the current pattern using its retained Regeneration form verbatim",
+        "Esc or Close keeps the entered seed, keep seed, overrides and freeze for Ctrl+R without regenerating",
+        "Esc keeps those values for Ctrl+R rather than resetting them",
+        "Ctrl+Shift+R is ignored in the tracker with no action or status",
         "Ctrl+S toggle the seed at the pattern's existing seed (origin seed when present, otherwise the song generator seed)",
         "plain Ctrl+S is routed here before global save and never saves, opens Save As or dirties the song",
         "Commit regeneration commits through the existing pattern-regeneration operation and keeps the overlay open",
@@ -119,6 +123,14 @@ fn the_complete_keymap_covers_every_topic_subheading_and_representative_binding(
         );
     }
     assert!(headings.windows(2).all(|pair| pair[0] < pair[1]));
+    assert!(
+        !normalized.contains("Ctrl+Shift+R regenerate the pattern keeping its stored seed"),
+        "the Tracker topic must not advertise Ctrl+Shift+R"
+    );
+    assert!(
+        !normalized.contains("both Ctrl+R and Ctrl+Shift+R send that seed"),
+        "the Regeneration topic must not advertise Tracker Ctrl+Shift+R"
+    );
 }
 
 #[test]

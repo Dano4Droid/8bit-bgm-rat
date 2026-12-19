@@ -37,9 +37,8 @@ pub use one_bar::{
 };
 pub use song::{GeneratedSong, generate_song};
 
-/// The spec's seed rule for a regeneration: `Ctrl+R` adds one to the pattern's origin
-/// seed, `Ctrl+Shift+R` reuses it. A pattern without an origin starts from the song
-/// generator's seed.
+/// The spec's seed rule for a regeneration: `keep` reuses the pattern's origin seed
+/// (or the song generator seed without an origin); otherwise the seed adds one.
 pub fn next_seed(pattern: &Pattern, keep: bool, generator_seed: u64) -> u64 {
     let base = pattern
         .origin

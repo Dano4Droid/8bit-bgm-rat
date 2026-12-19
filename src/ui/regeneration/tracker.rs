@@ -1,6 +1,6 @@
 //! Tracker-originated Regeneration overlay integration: open prefilled from
 //! the Tracker pattern's retained form, store the form on close only while the
-//! Tracker still holds the original pattern, and map the quick keys onto the
+//! Tracker still holds the original pattern, and map the quick key onto the
 //! shared regeneration request.
 
 use crate::model::ids::PatternId;
@@ -54,18 +54,18 @@ pub(super) fn retain_on_close(app: &mut App, state: RegenerationState) {
 }
 
 /// The Tracker's quick regeneration request: apply the pattern's retained form
-/// overrides and freeze when one exists. A blank retained seed keeps the
-/// shortcut's own keep-seed meaning; an explicit retained seed is sent by both
-/// shortcuts with `keep_seed: false`.
-pub(crate) fn quick_request(app: &App, pattern_id: PatternId, keep_seed: bool) -> OperationRequest {
+/// verbatim when one exists. An explicit retained seed is sent with
+/// `keep_seed: false`; a blank retained seed uses the retained `keep seed`
+/// toggle; retained overrides and freeze tokens are always included. Without a
+/// retained form it is the plain next-seed request with no overrides or freeze.
+pub(crate) fn quick_request(app: &App, pattern_id: PatternId) -> OperationRequest {
     let retained = app
         .tracker_regeneration
         .as_ref()
         .filter(|retained| retained.pattern_id == pattern_id);
     let (seed, keep_seed, overrides, freeze) = match retained {
         Some(retained) => {
-            let (seed, _) = retained.form.seed_request();
-            let keep_seed = if seed.is_some() { false } else { keep_seed };
+            let (seed, keep_seed) = retained.form.seed_request();
             (
                 seed,
                 keep_seed,
@@ -73,7 +73,7 @@ pub(crate) fn quick_request(app: &App, pattern_id: PatternId, keep_seed: bool) -
                 retained.form.freeze_tokens(),
             )
         }
-        None => (None, keep_seed, None, Vec::new()),
+        None => (None, false, None, Vec::new()),
     };
     OperationRequest::RegeneratePattern {
         pattern_id,

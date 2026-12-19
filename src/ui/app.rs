@@ -124,7 +124,7 @@ pub struct App {
     pub(crate) regeneration: Option<RegenerationState>,
     /// The Tracker's retained Regeneration form for its current pattern,
     /// stored when a Tracker-originated overlay closes and reused by `Ctrl+E`
-    /// and the quick regenerate keys until that pattern or song changes.
+    /// and the quick regenerate key until that pattern or song changes.
     pub(crate) tracker_regeneration: Option<RetainedRegeneration>,
     /// Song-snapshot undo and redo stacks.
     pub(crate) undo: VecDeque<Song>,

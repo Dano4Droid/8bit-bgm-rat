@@ -173,13 +173,9 @@ fn control_key(app: &mut App, key: KeyEvent) -> bool {
             range::transpose(app, -1);
             true
         }
-        KeyCode::Char('r') | KeyCode::Char('R') => {
+        KeyCode::Char('r') if !key.modifiers.contains(KeyModifiers::SHIFT) => {
             if let Some(id) = app.tracker.as_ref().map(|tracker| tracker.pattern_id) {
-                super::super::pattern_actions::regenerate_tracker(
-                    app,
-                    id,
-                    key.modifiers.contains(KeyModifiers::SHIFT),
-                );
+                super::super::pattern_actions::regenerate_tracker(app, id);
             }
             true
         }

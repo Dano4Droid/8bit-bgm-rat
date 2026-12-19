@@ -39,8 +39,8 @@ fn retained_form_survives_quick_regenerations_edits_and_undo_on_the_same_pattern
     press(&mut app, KeyCode::Esc);
     assert!(app.tracker_regeneration.is_some(), "defaults are retained");
 
-    quick_regenerate(&mut app, false);
-    quick_regenerate(&mut app, true);
+    quick_regenerate(&mut app);
+    quick_regenerate(&mut app);
     assert_eq!(app.tracker.as_ref().unwrap().pattern_id, id);
     let retained = app
         .tracker_regeneration

@@ -11,15 +11,15 @@ pub const REGENERATION_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "tracker target",
-            "on the tracker, Ctrl+E opens the overlay for the current pattern with the fixed pattern title, prefilled from that pattern's retained settings; while the overlay is open the tracker Ctrl+R, Ctrl+Shift+R and Ctrl+E are inert",
+            "on the tracker, Ctrl+E opens the overlay for the current pattern with the fixed pattern title, prefilled from that pattern's retained settings; while the overlay is open the tracker Ctrl+R and Ctrl+E are inert",
         ),
         TopicBlock::entry(
             "retained settings",
-            "Esc or Close on a tracker overlay stores its seed, keep seed, explicitly set overrides and freeze selection in memory for the current pattern (preview is never retained); reopening prefills them, and Ctrl+R/Ctrl+Shift+R apply the retained overrides and freeze. They survive quick regenerations, edits and undo/redo while that pattern stays open, and clear on tracker close, another pattern, an undo/redo clamp to a different pattern, or song replacement/open/new; Song-tab overlays always start fresh and never write them",
+            "Esc or Close on a tracker overlay stores its seed, keep seed, explicitly set overrides and freeze selection in memory for the current pattern (preview is never retained); Esc keeps those values for Ctrl+R rather than resetting them, and reopening prefills them; Ctrl+R applies the retained form verbatim. They survive quick regenerations, edits and undo/redo while that pattern stays open, and clear on tracker close, another pattern, an undo/redo clamp to a different pattern, or song replacement/open/new; Song-tab overlays always start fresh and never write them and discard their form on close",
         ),
         TopicBlock::entry(
             "quick keys",
-            "with a retained explicit seed both Ctrl+R and Ctrl+Shift+R send that seed; with a blank retained seed Ctrl+R means next seed and Ctrl+Shift+R keeps the current seed",
+            "plain Ctrl+R uses the retained form verbatim: an explicit retained seed is sent with keep_seed false; a blank retained seed uses the retained keep seed toggle (off next seed, on stored seed); retained overrides and freeze are always included; with no retained form Ctrl+R uses a new seed, no overrides and empty freeze; Ctrl+Shift+R is ignored in the tracker with no action or status",
         ),
         TopicBlock::entry(
             "arrangement target",
@@ -35,7 +35,7 @@ pub const REGENERATION_TOPIC: Topic = Topic {
         ),
         TopicBlock::entry(
             "close",
-            "Esc or the Close action closes with no song side effects and restores the previous screen and selection; while open the overlay owns content input (Song keys and tracker/generator shortcuts are inert) and has no mouse actions",
+            "Esc or the Close action closes with no song side effects and restores the previous screen and selection; on a tracker overlay it keeps the entered values for Ctrl+R without regenerating, while Song-page overlays discard them; while open the overlay owns content input (Song keys and tracker/generator shortcuts are inert) and has no mouse actions",
         ),
         TopicBlock::entry(
             "Up/Down",

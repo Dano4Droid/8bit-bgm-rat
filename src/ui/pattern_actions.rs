@@ -18,8 +18,8 @@ pub(crate) struct MelodyOverrides {
 
 /// The Tracker's quick regeneration: apply the pattern's retained form
 /// through the shared regeneration request mapping.
-pub(crate) fn regenerate_tracker(app: &mut App, pattern_id: PatternId, keep_seed: bool) {
-    let request = super::regeneration::tracker_quick_request(app, pattern_id, keep_seed);
+pub(crate) fn regenerate_tracker(app: &mut App, pattern_id: PatternId) {
+    let request = super::regeneration::tracker_quick_request(app, pattern_id);
     if let Err(error) = execute(app, request) {
         app.set_status(error.message());
     }
